@@ -1,20 +1,21 @@
 # risparmiocasa.app
 
-Monorepo della piattaforma `risparmiocasa.app`. Single TanStack Start app + Hono API serverless su AWS Lambda, infra SST Ion, DB Neon Postgres, auth Clerk.
+Monorepo di Risparmio Casa: un sito TanStack Start con le sotto-app (Quale
+conviene, Dispensa, Utilità), un'API Hono e Postgres. **Per ora gira solo in
+locale**, senza login: c'è un unico utente locale.
 
-## Quick start
+Infrastruttura e servizi cloud (SST/AWS, deploy da GitHub, Neon, Sentry, Clerk,
+Google Analytics, banner cookie) sono stati tolti il 9 dicembre 2026, per
+rifarli più avanti: com'erano e come recuperarli è in
+[`docs/infra-e-cloud-archiviati.md`](docs/infra-e-cloud-archiviati.md).
 
-### Online dev (consigliato)
+## Avvio
+
 ```bash
 bun install
-bun sst dev --stage dev-$USER
-```
-
-### Offline dev
-```bash
-bun install
-docker compose up -d
-bun run dev:bootstrap   # migrate + seed
+cp .env.example .env
+docker compose up -d     # Postgres (5433) e MailHog
+bun run dev:bootstrap    # migrazioni + utente locale
 bun dev
 ```
 
@@ -24,33 +25,26 @@ Porte da `.env` (`WEB_PORT` / `API_PORT`, allineate a `VITE_API_URL` / `WEB_ORIG
 
 ## Struttura
 
-- `apps/web/` — single TanStack Start (home, sub-app routes, gated /app)
-- `services/api/` — Hono monolite (Lambda Node 22 arm64)
-- `services/webhook-clerk/` — Lambda dedicata webhook Clerk
-- `packages/` — `ui`, `auth`, `db`, `i18n`, `api-client`, `config`
-- `infra/` — moduli SST (Router, Web, Api, Secrets, Observability, Guardrails)
-- `scripts/` — bun script (dev-bootstrap, backup-dry-run, clerk-backup)
-
-## Stage
-
-| Stage | Trigger | URL |
-|---|---|---|
-| staging | push `main` | https://staging.risparmiocasa.app |
-| production | tag `v*` + approvazione manuale | https://risparmiocasa.app |
-| pr-N | apertura PR | https://pr-N.staging.risparmiocasa.app |
-| dev-USER | `bun sst dev --stage dev-$USER` | url temporaneo SST |
+- `apps/web/` — sito TanStack Start (home e route delle sotto-app)
+- `services/api/` — API Hono (in locale con `src/dev.ts`)
+- `packages/` — `ui`, `db`, `i18n`, `api-client`, `config`
+- `scripts/` — `dev-bootstrap`
 
 ## Comandi
 
 ```bash
-bun run dev            # turbo dev --parallel (apps + services)
-bun run build          # turbo build
+bun run dev            # turbo dev --parallel (sito + API)
+bun run build          # turbo build (genera anche services/api/openapi.json)
 bun run lint           # biome check
 bun run typecheck      # turbo typecheck
-bun run test           # vitest tutti i package
-bun sst deploy --stage staging
+bun run test           # vitest in tutti i package
+bun run test:e2e       # Playwright sul build SSR
 ```
 
-Tutta l'infra è dichiarata in `sst.config.ts` e `infra/*`. Niente self-hosted: AWS managed + Clerk + Neon + Sentry sono tutti SaaS.
+I test dell'API usano un Postgres vero e senza `DATABASE_URL` vengono saltati:
 
-Piano completo: `/home/giacomo/.claude/plans/dobbiamo-creare-un-app-melodic-stardust.md`.
+```bash
+cd services/api && DATABASE_URL=postgres://rc:rc@localhost:5433/risparmiocasa bunx vitest run
+```
+
+L'e2e della Dispensa è opt-in (serve il DB): `DISPENSA_E2E=1 bun run test:e2e`.

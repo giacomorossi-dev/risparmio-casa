@@ -515,12 +515,14 @@ export function initConsent(): void {
   re-export dei componenti Clerk.
 - **Script:** `scripts/neon-branch.ts`, `scripts/backup-dry-run.ts`,
   `scripts/clerk-backup.ts`.
-- **Web:** `src/start.ts`, `src/lib/clerk.ts`, `src/lib/clerk-server.ts`,
+- **Web:** `src/lib/clerk.ts`, `src/lib/clerk-server.ts`,
   `src/lib/analytics.ts`, `src/lib/consent.ts`,
   `src/components/ClerkBoundary.tsx`, `src/components/CookieConsent.tsx`,
   `src/components/AuthLayout.tsx`, `src/routes/sign-in.tsx`,
   `src/routes/sign-up.tsx`, `src/routes/app/` (`route.tsx`, `index.tsx`),
-  `apps/web/.gitignore`.
+  `apps/web/.gitignore` (con la cartella locale `.clerk/` della modalità
+  keyless di Clerk). `src/start.ts` resta, senza `clerkMiddleware`: serve ai
+  tipi delle route server.
 - **Dipendenze:** `sst`, `@sentry/aws-serverless`, `@types/aws-lambda`,
   `@neondatabase/serverless`, `@clerk/tanstack-react-start`,
   `@clerk/backend`, `@clerk/tanstack-start`, `svix`, `vanilla-cookieconsent`.
