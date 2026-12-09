@@ -2,7 +2,7 @@
 /* biome-ignore-all lint/suspicious/noConsole: dev tool output */
 
 import { spawnSync } from 'node:child_process';
-import { createDb, users } from '@rc/db';
+import { createDb, getOrCreateLocalUser } from '@rc/db';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -18,12 +18,8 @@ const migrate = spawnSync('bun', ['run', 'db:migrate'], {
 });
 if (migrate.status !== 0) process.exit(migrate.status ?? 1);
 
-console.log('→ Seed utente test (idempotente)');
-const db = createDb(databaseUrl);
-await db
-  .insert(users)
-  .values({ clerkId: 'user_offline_dev', email: 'dev@risparmiocasa.app' })
-  .onConflictDoNothing();
+console.log('→ Utente locale (idempotente)');
+await getOrCreateLocalUser(createDb(databaseUrl));
 
 console.log('✔  Dev bootstrap completato.');
 console.log(`   App     → http://localhost:${process.env.WEB_PORT ?? 3000}`);

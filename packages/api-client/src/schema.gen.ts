@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Profilo utente corrente */
+        /** Utente corrente (in locale: l’utente unico) */
         get: {
             parameters: {
                 query?: never;
@@ -21,7 +21,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Profilo utente */
+                /** @description Utente */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -29,20 +29,6 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["Me"];
                     };
-                };
-                /** @description Non autenticato */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Utente non trovato */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
                 };
             };
         };
@@ -854,11 +840,10 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Me: {
-            clerkId: string;
+            /** Format: uuid */
+            id: string;
             /** Format: email */
             email: string;
-            /** @enum {string} */
-            plan: "free" | "pro";
         };
         DispensaTag: {
             /** Format: uuid */

@@ -1,5 +1,3 @@
-import { Avatar, AvatarFallback, AvatarImage } from '@rc/ui/components/avatar';
-import { Button } from '@rc/ui/components/button';
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -13,18 +11,9 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import { APPS } from '../apps.ts';
-import { clerkEnabled } from '../lib/clerk.ts';
 import { ThemeToggle } from './ThemeToggle.tsx';
 
-// `isSignedIn`/avatar arrivano dal loader di root (auth verificata lato server):
-// l'header non carica clerk-js. clerk-js si carica solo entrando in /sign-in o /app.
-type Props = {
-  isSignedIn: boolean;
-  imageUrl: string;
-  initials: string;
-};
-
-export const Header = ({ isSignedIn, imageUrl, initials }: Props) => {
+export const Header = () => {
   const { t } = useTranslation();
 
   return (
@@ -82,20 +71,6 @@ export const Header = ({ isSignedIn, imageUrl, initials }: Props) => {
           </div>
 
           <ThemeToggle />
-
-          {clerkEnabled &&
-            (isSignedIn ? (
-              <Link to="/app" aria-label={t('nav.dashboard')} className="rounded-full">
-                <Avatar className="size-8">
-                  <AvatarImage src={imageUrl} alt="" />
-                  <AvatarFallback>{initials}</AvatarFallback>
-                </Avatar>
-              </Link>
-            ) : (
-              <Button render={<Link to="/sign-in" />} nativeButton={false} size="sm">
-                {t('nav.signIn')}
-              </Button>
-            ))}
         </nav>
       </div>
     </header>

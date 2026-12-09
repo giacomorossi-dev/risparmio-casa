@@ -15,6 +15,13 @@
       "when": 1780655819386,
       "tag": "0001_damp_wallflower",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796844377621,
+      "tag": "0002_clean_sebastian_shaw",
+      "breakpoints": true
     }
   ]
 }

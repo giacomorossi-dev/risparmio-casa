@@ -1,47 +1,37 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import type { AuthContext } from '@rc/auth/server';
-import { createDb, users } from '@rc/db';
+import { users } from '@rc/db';
 import { eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 
+import { getDb } from '../../lib/request.ts';
+import type { UserContext } from '../../lib/user.ts';
+
 const MeResponse = z
   .object({
-    clerkId: z.string(),
+    id: z.string().uuid(),
     email: z.string().email(),
-    plan: z.enum(['free', 'pro']),
   })
   .openapi('Me');
 
 export const meRouter = () => {
-  const router = new OpenAPIHono<AuthContext>();
+  const router = new OpenAPIHono<UserContext>();
 
   router.openapi(
     createRoute({
       method: 'get',
       path: '/',
-      summary: 'Profilo utente corrente',
+      summary: 'Utente corrente (in locale: l’utente unico)',
       responses: {
         200: {
           content: { 'application/json': { schema: MeResponse } },
-          description: 'Profilo utente',
+          description: 'Utente',
         },
-        401: { description: 'Non autenticato' },
-        404: { description: 'Utente non trovato' },
       },
     }),
     async (c) => {
-      const clerkId = c.get('userId');
-      const databaseUrl = process.env.DATABASE_URL;
-      if (!databaseUrl) throw new HTTPException(500, { message: 'DB non configurato' });
-
-      const db = createDb(databaseUrl);
-      const row = await db.query.users.findFirst({
-        where: eq(users.clerkId, clerkId),
-      });
-
-      if (!row) throw new HTTPException(404, { message: 'Utente non ancora sincronizzato' });
-
-      return c.json({ clerkId: row.clerkId, email: row.email, plan: 'free' as const });
+      const row = await getDb().query.users.findFirst({ where: eq(users.id, c.get('userId')) });
+      if (!row) throw new HTTPException(500, { message: 'Utente locale non trovato' });
+      return c.json({ id: row.id, email: row.email });
     },
   );
 

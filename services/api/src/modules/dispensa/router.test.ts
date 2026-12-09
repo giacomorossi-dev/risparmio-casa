@@ -4,24 +4,24 @@
 //   DATABASE_URL=postgres://rc:rc@localhost:5433/risparmiocasa bunx vitest run
 import { randomUUID } from 'node:crypto';
 import { OpenAPIHono } from '@hono/zod-openapi';
-import type { AuthContext } from '@rc/auth/server';
 import { createDb, users } from '@rc/db';
 import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import type { UserContext } from '../../lib/user.ts';
 import { dispensaRouter } from './router.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 
 describe.skipIf(!databaseUrl)('dispensa: tag, negozi e opzioni di un altro utente', () => {
-  const alice = `test_${randomUUID()}`;
-  const bob = `test_${randomUUID()}`;
+  // Due utenti oltre a quello locale: il test controlla che non si vedano a vicenda.
+  let alice = '';
+  let bob = '';
 
-  // Al posto di clerkAuth: l'utente arriva da un header, così il test ne usa due.
-  const app = new OpenAPIHono<AuthContext>();
+  // Al posto di localUser(): l'utente arriva da un header, così il test ne usa due.
+  const app = new OpenAPIHono<UserContext>();
   app.use('*', async (c, next) => {
     c.set('userId', c.req.header('x-test-user') ?? '');
-    c.set('sessionId', 'test');
     await next();
   });
   app.route('/', dispensaRouter());
@@ -45,7 +45,15 @@ describe.skipIf(!databaseUrl)('dispensa: tag, negozi e opzioni di un altro utent
   > & { bobOption: string; bobOtherOption: string };
 
   beforeAll(async () => {
-    process.env.OFFLINE_AUTH = '1'; // email stub, nessuna chiamata a Clerk
+    const rows = await createDb(databaseUrl ?? '')
+      .insert(users)
+      .values([
+        { email: `alice-${randomUUID()}@test.local` },
+        { email: `bob-${randomUUID()}@test.local` },
+      ])
+      .returning();
+    alice = rows[0]?.id ?? '';
+    bob = rows[1]?.id ?? '';
 
     ids.aliceTag = (
       await created(call(alice, 'POST', '/tags', { label: 'Bio', color: '#0a0' }))
@@ -78,7 +86,7 @@ describe.skipIf(!databaseUrl)('dispensa: tag, negozi e opzioni di un altro utent
     // Le righe dispensa_* cadono in cascata con l'utente.
     await createDb(databaseUrl ?? '')
       .delete(users)
-      .where(inArray(users.clerkId, [alice, bob]));
+      .where(inArray(users.id, [alice, bob]));
   });
 
   it('non crea un prodotto con il tag di un altro utente', async () => {

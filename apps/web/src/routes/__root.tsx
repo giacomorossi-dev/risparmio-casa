@@ -12,15 +12,9 @@ import { themeForPath } from '../apps.ts';
 import { Footer } from '../components/Footer.tsx';
 import { Header } from '../components/Header.tsx';
 import { ServiceWorkerRegister } from '../components/ServiceWorkerRegister.tsx';
-import { fetchAuthState } from '../lib/clerk-server.ts';
 import appCss from '../styles.css?url';
 
 export const Route = createRootRoute({
-  // Stato "loggato?" risolto una volta sul server (no clerk-js sulle pagine
-  // pubbliche). `staleTime: Infinity`: l'auth è stabile nella sessione e i
-  // cambi (login/logout) passano da navigazioni complete che ri-inizializzano.
-  loader: () => fetchAuthState(),
-  staleTime: Number.POSITIVE_INFINITY,
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -44,33 +38,19 @@ export const Route = createRootRoute({
 
 const i18n = createI18n('it');
 
-// Le route di autenticazione usano un layout a tutto schermo (gradient + card),
-// senza header/footer del sito.
-const isAuthPath = (pathname: string) =>
-  pathname.startsWith('/sign-in') || pathname.startsWith('/sign-up');
-
 function RootComponent() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const theme = themeForPath(pathname);
-  const { isSignedIn, imageUrl, initials } = Route.useLoaderData();
 
-  // Niente <ClerkProvider> qui: le pagine pubbliche non caricano clerk-js.
-  // L'auth interattiva vive in /sign-in e /app (che montano ClerkBoundary).
   return (
     <I18nextProvider i18n={i18n}>
       <RootDocument>
         <div className={`theme-${theme} flex min-h-screen flex-col bg-background text-foreground`}>
-          {isAuthPath(pathname) ? (
+          <Header />
+          <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
             <Outlet />
-          ) : (
-            <>
-              <Header isSignedIn={isSignedIn} imageUrl={imageUrl} initials={initials} />
-              <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
-                <Outlet />
-              </main>
-              <Footer />
-            </>
-          )}
+          </main>
+          <Footer />
         </div>
       </RootDocument>
     </I18nextProvider>

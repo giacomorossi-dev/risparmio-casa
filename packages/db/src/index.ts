@@ -22,4 +22,4 @@ export {
   type User,
   users,
 } from './schema.ts';
-export { getOrCreateUser } from './users.ts';
+export { getOrCreateLocalUser, LOCAL_USER_EMAIL } from './users.ts';

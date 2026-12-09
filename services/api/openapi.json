@@ -9,25 +9,18 @@
       "Me": {
         "type": "object",
         "properties": {
-          "clerkId": {
-            "type": "string"
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
           "email": {
             "type": "string",
             "format": "email"
-          },
-          "plan": {
-            "type": "string",
-            "enum": [
-              "free",
-              "pro"
-            ]
           }
         },
         "required": [
-          "clerkId",
-          "email",
-          "plan"
+          "id",
+          "email"
         ]
       },
       "DispensaTag": {
@@ -380,10 +373,10 @@
   "paths": {
     "/api/me": {
       "get": {
-        "summary": "Profilo utente corrente",
+        "summary": "Utente corrente (in locale: l’utente unico)",
         "responses": {
           "200": {
-            "description": "Profilo utente",
+            "description": "Utente",
             "content": {
               "application/json": {
                 "schema": {
@@ -391,12 +384,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "Non autenticato"
-          },
-          "404": {
-            "description": "Utente non trovato"
           }
         }
       }

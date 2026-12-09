@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-// Smoke e2e della Dispensa contro l'API reale in modalità offline (OFFLINE_AUTH).
-// Opt-in: richiede API + Postgres con migrazioni e un build key-less. Vedi
-// playwright.config.ts (DISPENSA_E2E=1). Salta in CI pubblica (senza DB).
+// Smoke e2e della Dispensa contro l'API reale (utente locale unico).
+// Opt-in: richiede API + Postgres con migrazioni. Vedi playwright.config.ts
+// (DISPENSA_E2E=1). Salta in CI (senza DB).
 test.describe('dispensa', () => {
   test.skip(process.env.DISPENSA_E2E !== '1', 'Richiede API + DB (DISPENSA_E2E=1)');
 

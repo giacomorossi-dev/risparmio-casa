@@ -1,5 +1,4 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import type { AuthContext } from '@rc/auth/server';
 import {
   type Database,
   dispensaProductOptions,
@@ -12,7 +11,8 @@ import {
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 
-import { getDb, resolveUserId } from '../../lib/request.ts';
+import { getDb } from '../../lib/request.ts';
+import type { UserContext } from '../../lib/user.ts';
 import {
   IdParam,
   Movement,
@@ -134,7 +134,7 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
 };
 
 export const dispensaRouter = () => {
-  const router = new OpenAPIHono<AuthContext>();
+  const router = new OpenAPIHono<UserContext>();
 
   // ─── Tag ─────────────────────────────────────────────────────────────────
   router.openapi(
@@ -146,7 +146,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const rows = await db.select().from(dispensaTags).where(eq(dispensaTags.userId, userId));
       return c.json(rows.map(toTag));
     },
@@ -162,7 +162,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const input = c.req.valid('json');
       const [row] = await db
         .insert(dispensaTags)
@@ -183,7 +183,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const { id } = c.req.valid('param');
       const input = c.req.valid('json');
       const [row] = await db
@@ -206,7 +206,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const { id } = c.req.valid('param');
       await db
         .delete(dispensaTags)
@@ -225,7 +225,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const rows = await db.select().from(dispensaStores).where(eq(dispensaStores.userId, userId));
       return c.json(rows.map(toStore));
     },
@@ -241,7 +241,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const input = c.req.valid('json');
       const [row] = await db
         .insert(dispensaStores)
@@ -262,7 +262,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const { id } = c.req.valid('param');
       const [row] = await db
         .update(dispensaStores)
@@ -284,7 +284,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const { id } = c.req.valid('param');
       await db
         .delete(dispensaStores)
@@ -303,7 +303,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       return c.json(await loadProducts(db, userId));
     },
   );
@@ -318,7 +318,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const input = c.req.valid('json');
       if (input.tagIds) await assertTagsOwned(db, userId, input.tagIds);
       const [row] = await db
@@ -352,7 +352,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const { id } = c.req.valid('param');
       await assertProductOwned(db, userId, id);
       const { tagIds, ...fields } = c.req.valid('json');
@@ -386,7 +386,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const { id } = c.req.valid('param');
       await db
         .delete(dispensaProducts)
@@ -406,7 +406,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const { productId } = c.req.valid('param');
       await assertProductOwned(db, userId, productId);
       const input = c.req.valid('json');
@@ -438,7 +438,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const { productId, optionId } = c.req.valid('param');
       await assertProductOwned(db, userId, productId);
       const input = c.req.valid('json');
@@ -475,7 +475,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const { productId, optionId } = c.req.valid('param');
       await assertProductOwned(db, userId, productId);
       await db
@@ -501,7 +501,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const { productId } = c.req.valid('param');
       await assertProductOwned(db, userId, productId);
       const rows = await db
@@ -522,7 +522,7 @@ export const dispensaRouter = () => {
     }),
     async (c) => {
       const db = getDb();
-      const userId = await resolveUserId(c, db);
+      const userId = c.get('userId');
       const { productId } = c.req.valid('param');
       await assertProductOwned(db, userId, productId);
       const input = c.req.valid('json');

@@ -13,16 +13,12 @@ export default defineConfig({
   // vitest, altrimenti il suo glob `*.spec.ts` li raccoglie e `test.describe`
   // di Playwright esplode.
   test: { exclude: [...configDefaults.exclude, 'e2e/**'] },
-  // I pacchetti Clerk importano il modulo CJS use-sync-external-store/shim
-  // (tramite @clerk/shared). Forzando il pre-bundling di @clerk/tanstack-react-start,
-  // esbuild inlina il CJS con l'interop corretto; senza, Vite serve lo shim raw
-  // e il client si rompe con "does not provide an export named useSyncExternalStore".
+  // use-sync-external-store/shim è CJS (lo usano Base UI, TanStack Store,
+  // react-i18next): il pre-bundling lo inlina con l'interop corretto; servito
+  // raw, il client si rompe con "does not provide an export named
+  // useSyncExternalStore".
   optimizeDeps: {
-    include: [
-      '@clerk/tanstack-react-start',
-      'use-sync-external-store/shim',
-      'use-sync-external-store/shim/with-selector',
-    ],
+    include: ['use-sync-external-store/shim', 'use-sync-external-store/shim/with-selector'],
   },
   plugins: [tailwindcss(), tanstackStart(), viteReact(), nitro()],
 });

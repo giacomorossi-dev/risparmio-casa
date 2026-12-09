@@ -6,7 +6,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 
@@ -157,21 +156,9 @@ function useDispensaState(client: ApiClient): DispensaState {
   );
 }
 
-/**
- * Monta il client API (token via `getToken`) e lo stato della dispensa. Il client
- * è costruito una sola volta: `getToken` è letto da una ref, così cambi d'identità
- * della callback non rigenerano il client né ricaricano i dati.
- */
-export function DispensaProvider({
-  getToken,
-  children,
-}: {
-  getToken: () => Promise<string | null | undefined>;
-  children: ReactNode;
-}) {
-  const tokenRef = useRef(getToken);
-  tokenRef.current = getToken;
-  const client = useMemo(() => makeApiClient(() => tokenRef.current()), []);
+/** Monta il client API (costruito una sola volta) e lo stato della dispensa. */
+export function DispensaProvider({ children }: { children: ReactNode }) {
+  const client = useMemo(() => makeApiClient(), []);
   const state = useDispensaState(client);
   return <DispensaContext.Provider value={state}>{children}</DispensaContext.Provider>;
 }

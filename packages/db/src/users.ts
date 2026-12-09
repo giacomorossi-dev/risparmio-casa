@@ -1,29 +1,16 @@
-import { eq } from 'drizzle-orm';
-
 import type { Database } from './client.ts';
 import { type User, users } from './schema.ts';
 
-/**
- * Restituisce l'utente locale per un dato `clerkId`, creandolo (upsert) se è la
- * prima richiesta autenticata di quell'utente. L'email viene risolta in modo
- * pigro (`resolveEmail`) solo quando serve davvero inserire la riga, così le
- * richieste successive non pagano la chiamata a Clerk.
- */
-export const getOrCreateUser = async (
-  db: Database,
-  clerkId: string,
-  resolveEmail: () => Promise<string>,
-): Promise<User> => {
-  const existing = await db.query.users.findFirst({ where: eq(users.clerkId, clerkId) });
-  if (existing) return existing;
+/** L'app gira in locale con un solo utente, senza login: è sempre questo. */
+export const LOCAL_USER_EMAIL = 'locale@risparmiocasa.local';
 
-  const email = await resolveEmail();
+/** L'utente locale, creato alla prima richiesta. */
+export const getOrCreateLocalUser = async (db: Database): Promise<User> => {
   const [row] = await db
     .insert(users)
-    .values({ clerkId, email })
-    .onConflictDoUpdate({ target: users.clerkId, set: { email } })
+    .values({ email: LOCAL_USER_EMAIL })
+    .onConflictDoUpdate({ target: users.email, set: { email: LOCAL_USER_EMAIL } })
     .returning();
-
-  if (!row) throw new Error('Provisioning utente fallito');
+  if (!row) throw new Error('Utente locale non creato');
   return row;
 };

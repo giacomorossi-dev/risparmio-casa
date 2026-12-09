@@ -6,11 +6,7 @@
   "nav": {
     "home": "Home",
     "apps": "App",
-    "contact": "Contatti",
-    "signIn": "Accedi",
-    "signUp": "Registrati",
-    "signOut": "Esci",
-    "dashboard": "Area personale"
+    "contact": "Contatti"
   },
   "home": {
     "heroTitle": "Risparmia ogni giorno, senza fatica",

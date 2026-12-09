@@ -12,7 +12,6 @@
   "dependencies": {
     "@hono/node-server": "^2.0.0",
     "@hono/zod-openapi": "^1.4.0",
-    "@rc/auth": "workspace:*",
     "@rc/config": "workspace:*",
     "@rc/db": "workspace:*",
     "drizzle-orm": "^0.45.2",

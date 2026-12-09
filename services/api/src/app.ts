@@ -1,15 +1,14 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { type AuthContext, clerkAuth } from '@rc/auth/server';
 import { createLogger, type Logger } from '@rc/config/pino';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { requestId } from 'hono/request-id';
-
+import { localUser, type UserContext } from './lib/user.ts';
 import { dispensaRouter } from './modules/dispensa/router.ts';
 import { meRouter } from './modules/me/router.ts';
 
-type AppContext = AuthContext & {
-  Variables: AuthContext['Variables'] & {
+type AppContext = UserContext & {
+  Variables: UserContext['Variables'] & {
     logger: Logger;
     requestId: string;
   };
@@ -22,9 +21,8 @@ export const createApp = () => {
 
   app.use('*', requestId());
 
-  // CORS: il web (origine diversa, es. :3000 in dev / Lambda in prod) chiama l'API
-  // col token nell'header Authorization. Origini ammesse da WEB_ORIGIN (CSV),
-  // fallback all'origine di sviluppo.
+  // CORS: il web gira su un'altra porta e chiama l'API. Origini ammesse da
+  // WEB_ORIGIN (CSV), fallback all'origine di sviluppo.
   const allowedOrigins = (process.env.WEB_ORIGIN ?? 'http://localhost:3000')
     .split(',')
     .map((o) => o.trim());
@@ -32,7 +30,7 @@ export const createApp = () => {
     '/api/*',
     cors({
       origin: (origin) => (allowedOrigins.includes(origin) ? origin : allowedOrigins[0]),
-      allowHeaders: ['Authorization', 'Content-Type'],
+      allowHeaders: ['Content-Type'],
       allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
   );
@@ -57,10 +55,10 @@ export const createApp = () => {
 
   app.get('/api/health', (c) => c.json({ ok: true }));
 
-  app.use('/api/me/*', clerkAuth());
+  app.use('/api/me/*', localUser());
   app.route('/api/me', meRouter());
 
-  app.use('/api/dispensa/*', clerkAuth());
+  app.use('/api/dispensa/*', localUser());
   app.route('/api/dispensa', dispensaRouter());
 
   app.doc('/api/openapi.json', {

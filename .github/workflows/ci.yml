@@ -48,8 +48,7 @@ jobs:
   e2e:
     name: e2e (quale-conviene)
     runs-on: ubuntu-latest
-    # Le route /quale-conviene sono pubbliche e l'app rende anche senza Clerk
-    # (build key-less → clerkEnabled=false). Nessun secret necessario.
+    # Nessun secret necessario: l'e2e gira contro il build SSR.
     steps:
       - uses: actions/checkout@v4
 
