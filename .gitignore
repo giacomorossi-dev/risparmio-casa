@@ -31,3 +31,8 @@ bun.lockb
 .bun-cache/
 .playwright-mcp/
 .tanstack/
+
+# Note di ricerca, report e dati personali: restano fuori dal repo
+/research_notes/
+/reports/
+/Prodotti casa - *.csv
