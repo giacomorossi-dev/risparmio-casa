@@ -23,9 +23,9 @@
       "title": "Quale conviene",
       "description": "Confronta i prezzi al chilo o al litro tra prodotti diversi."
     },
-    "scorte": {
-      "title": "Scorte di casa",
-      "description": "Tieni traccia di ciò che hai in dispensa e ricevi promemoria per le scadenze."
+    "dispensa": {
+      "title": "Dispensa",
+      "description": "Gestisci prodotti, negozi e scorte di casa: traccia carichi e consumi e scopri dove conviene comprare."
     },
     "utilita": {
       "title": "Utilità",

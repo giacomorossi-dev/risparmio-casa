@@ -13,17 +13,18 @@ import { Route as TerminiRouteImport } from './routes/termini'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SignInRouteImport } from './routes/sign-in'
-import { Route as ScorteRouteImport } from './routes/scorte'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as CookieRouteImport } from './routes/cookie'
 import { Route as ContattiRouteImport } from './routes/contatti'
 import { Route as QualeConvieneRouteRouteImport } from './routes/quale-conviene/route'
+import { Route as DispensaRouteRouteImport } from './routes/dispensa/route'
 import { Route as AppRouteRouteImport } from './routes/app/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as UtilitaIndexRouteImport } from './routes/utilita/index'
 import { Route as QualeConvieneIndexRouteImport } from './routes/quale-conviene/index'
+import { Route as DispensaIndexRouteImport } from './routes/dispensa/index'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as UtilitaSlugRouteImport } from './routes/utilita/$slug'
 import { Route as QualeConvieneConfrontaRouteImport } from './routes/quale-conviene/confronta'
@@ -47,11 +48,6 @@ const SignUpRoute = SignUpRouteImport.update({
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ScorteRoute = ScorteRouteImport.update({
-  id: '/scorte',
-  path: '/scorte',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -84,6 +80,11 @@ const QualeConvieneRouteRoute = QualeConvieneRouteRouteImport.update({
   path: '/quale-conviene',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DispensaRouteRoute = DispensaRouteRouteImport.update({
+  id: '/dispensa',
+  path: '/dispensa',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/app',
   path: '/app',
@@ -103,6 +104,11 @@ const QualeConvieneIndexRoute = QualeConvieneIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => QualeConvieneRouteRoute,
+} as any)
+const DispensaIndexRoute = DispensaIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DispensaRouteRoute,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
@@ -128,13 +134,13 @@ const QualeConvieneCategoryRoute = QualeConvieneCategoryRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteRouteWithChildren
+  '/dispensa': typeof DispensaRouteRouteWithChildren
   '/quale-conviene': typeof QualeConvieneRouteRouteWithChildren
   '/contatti': typeof ContattiRoute
   '/cookie': typeof CookieRoute
   '/design': typeof DesignRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/scorte': typeof ScorteRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
   '/app/': typeof AppIndexRoute
+  '/dispensa/': typeof DispensaIndexRoute
   '/quale-conviene/': typeof QualeConvieneIndexRoute
   '/utilita/': typeof UtilitaIndexRoute
 }
@@ -153,7 +160,6 @@ export interface FileRoutesByTo {
   '/design': typeof DesignRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/scorte': typeof ScorteRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -162,6 +168,7 @@ export interface FileRoutesByTo {
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
   '/app': typeof AppIndexRoute
+  '/dispensa': typeof DispensaIndexRoute
   '/quale-conviene': typeof QualeConvieneIndexRoute
   '/utilita': typeof UtilitaIndexRoute
 }
@@ -169,13 +176,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app': typeof AppRouteRouteWithChildren
+  '/dispensa': typeof DispensaRouteRouteWithChildren
   '/quale-conviene': typeof QualeConvieneRouteRouteWithChildren
   '/contatti': typeof ContattiRoute
   '/cookie': typeof CookieRoute
   '/design': typeof DesignRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/scorte': typeof ScorteRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -184,6 +191,7 @@ export interface FileRoutesById {
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
   '/app/': typeof AppIndexRoute
+  '/dispensa/': typeof DispensaIndexRoute
   '/quale-conviene/': typeof QualeConvieneIndexRoute
   '/utilita/': typeof UtilitaIndexRoute
 }
@@ -192,13 +200,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/dispensa'
     | '/quale-conviene'
     | '/contatti'
     | '/cookie'
     | '/design'
     | '/privacy'
     | '/robots.txt'
-    | '/scorte'
     | '/sign-in'
     | '/sign-up'
     | '/sitemap.xml'
@@ -207,6 +215,7 @@ export interface FileRouteTypes {
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
     | '/app/'
+    | '/dispensa/'
     | '/quale-conviene/'
     | '/utilita/'
   fileRoutesByTo: FileRoutesByTo
@@ -217,7 +226,6 @@ export interface FileRouteTypes {
     | '/design'
     | '/privacy'
     | '/robots.txt'
-    | '/scorte'
     | '/sign-in'
     | '/sign-up'
     | '/sitemap.xml'
@@ -226,19 +234,20 @@ export interface FileRouteTypes {
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
     | '/app'
+    | '/dispensa'
     | '/quale-conviene'
     | '/utilita'
   id:
     | '__root__'
     | '/'
     | '/app'
+    | '/dispensa'
     | '/quale-conviene'
     | '/contatti'
     | '/cookie'
     | '/design'
     | '/privacy'
     | '/robots.txt'
-    | '/scorte'
     | '/sign-in'
     | '/sign-up'
     | '/sitemap.xml'
@@ -247,6 +256,7 @@ export interface FileRouteTypes {
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
     | '/app/'
+    | '/dispensa/'
     | '/quale-conviene/'
     | '/utilita/'
   fileRoutesById: FileRoutesById
@@ -254,13 +264,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRouteRoute: typeof AppRouteRouteWithChildren
+  DispensaRouteRoute: typeof DispensaRouteRouteWithChildren
   QualeConvieneRouteRoute: typeof QualeConvieneRouteRouteWithChildren
   ContattiRoute: typeof ContattiRoute
   CookieRoute: typeof CookieRoute
   DesignRoute: typeof DesignRoute
   PrivacyRoute: typeof PrivacyRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
-  ScorteRoute: typeof ScorteRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -297,13 +307,6 @@ declare module '@tanstack/react-router' {
       path: '/sign-in'
       fullPath: '/sign-in'
       preLoaderRoute: typeof SignInRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/scorte': {
-      id: '/scorte'
-      path: '/scorte'
-      fullPath: '/scorte'
-      preLoaderRoute: typeof ScorteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -348,6 +351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QualeConvieneRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dispensa': {
+      id: '/dispensa'
+      path: '/dispensa'
+      fullPath: '/dispensa'
+      preLoaderRoute: typeof DispensaRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app': {
       id: '/app'
       path: '/app'
@@ -375,6 +385,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/quale-conviene/'
       preLoaderRoute: typeof QualeConvieneIndexRouteImport
       parentRoute: typeof QualeConvieneRouteRoute
+    }
+    '/dispensa/': {
+      id: '/dispensa/'
+      path: '/'
+      fullPath: '/dispensa/'
+      preLoaderRoute: typeof DispensaIndexRouteImport
+      parentRoute: typeof DispensaRouteRoute
     }
     '/app/': {
       id: '/app/'
@@ -419,6 +436,18 @@ const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
   AppRouteRouteChildren,
 )
 
+interface DispensaRouteRouteChildren {
+  DispensaIndexRoute: typeof DispensaIndexRoute
+}
+
+const DispensaRouteRouteChildren: DispensaRouteRouteChildren = {
+  DispensaIndexRoute: DispensaIndexRoute,
+}
+
+const DispensaRouteRouteWithChildren = DispensaRouteRoute._addFileChildren(
+  DispensaRouteRouteChildren,
+)
+
 interface QualeConvieneRouteRouteChildren {
   QualeConvieneCategoryRoute: typeof QualeConvieneCategoryRoute
   QualeConvieneConfrontaRoute: typeof QualeConvieneConfrontaRoute
@@ -437,13 +466,13 @@ const QualeConvieneRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRouteRoute: AppRouteRouteWithChildren,
+  DispensaRouteRoute: DispensaRouteRouteWithChildren,
   QualeConvieneRouteRoute: QualeConvieneRouteRouteWithChildren,
   ContattiRoute: ContattiRoute,
   CookieRoute: CookieRoute,
   DesignRoute: DesignRoute,
   PrivacyRoute: PrivacyRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
-  ScorteRoute: ScorteRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

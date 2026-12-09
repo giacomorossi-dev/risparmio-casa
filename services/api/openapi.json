@@ -29,6 +29,350 @@
           "email",
           "plan"
         ]
+      },
+      "DispensaTag": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "color",
+          "createdAt"
+        ]
+      },
+      "DispensaTagInput": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+          }
+        },
+        "required": [
+          "label",
+          "color"
+        ]
+      },
+      "DispensaStore": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "createdAt"
+        ]
+      },
+      "DispensaStoreInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "DispensaProduct": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "tagIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DispensaOption"
+            }
+          },
+          "currentStock": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "unit",
+          "imageUrl",
+          "tagIds",
+          "options",
+          "currentStock",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "DispensaOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "storeId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "packageQty": {
+            "type": "number"
+          },
+          "packagePrice": {
+            "type": "number",
+            "nullable": true
+          },
+          "unitPrice": {
+            "type": "number",
+            "nullable": true
+          },
+          "quality": {
+            "type": "integer",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "productId",
+          "brand",
+          "storeId",
+          "packageQty",
+          "packagePrice",
+          "unitPrice",
+          "quality",
+          "note"
+        ]
+      },
+      "DispensaProductInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "imageUrl": {
+            "type": "string",
+            "maxLength": 2000,
+            "format": "uri"
+          },
+          "tagIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "unit"
+        ]
+      },
+      "DispensaOptionInput": {
+        "type": "object",
+        "properties": {
+          "brand": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packageQty": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "packagePrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "quality": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "packageQty"
+        ]
+      },
+      "DispensaMovement": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "add",
+              "remove"
+            ]
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "storeId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "optionId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "productId",
+          "type",
+          "quantity",
+          "occurredAt",
+          "storeId",
+          "optionId",
+          "createdAt"
+        ]
+      },
+      "DispensaMovementInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "add",
+              "remove"
+            ]
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "optionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "type",
+          "quantity"
+        ]
       }
     },
     "parameters": {}
@@ -53,6 +397,663 @@
           },
           "404": {
             "description": "Utente non trovato"
+          }
+        }
+      }
+    },
+    "/api/dispensa/tags": {
+      "get": {
+        "summary": "Lista tag",
+        "responses": {
+          "200": {
+            "description": "Tag",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispensaTag"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crea tag",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispensaTagInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Tag creato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaTag"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      }
+    },
+    "/api/dispensa/tags/{id}": {
+      "patch": {
+        "summary": "Aggiorna tag",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tag aggiornato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaTag"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Elimina tag",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Eliminato"
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      }
+    },
+    "/api/dispensa/stores": {
+      "get": {
+        "summary": "Lista negozi",
+        "responses": {
+          "200": {
+            "description": "Negozi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispensaStore"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crea negozio",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispensaStoreInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Negozio creato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaStore"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      }
+    },
+    "/api/dispensa/stores/{id}": {
+      "patch": {
+        "summary": "Aggiorna negozio",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "address": {
+                    "type": "string",
+                    "maxLength": 240
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Negozio aggiornato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaStore"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Elimina negozio",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Eliminato"
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      }
+    },
+    "/api/dispensa/products": {
+      "get": {
+        "summary": "Lista prodotti (con opzioni e scorta corrente)",
+        "responses": {
+          "200": {
+            "description": "Prodotti",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispensaProduct"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crea prodotto",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispensaProductInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Prodotto creato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaProduct"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      }
+    },
+    "/api/dispensa/products/{id}": {
+      "patch": {
+        "summary": "Aggiorna prodotto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "imageUrl": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "format": "uri"
+                  },
+                  "tagIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Prodotto aggiornato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaProduct"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Elimina prodotto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Eliminato"
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      }
+    },
+    "/api/dispensa/products/{productId}/options": {
+      "post": {
+        "summary": "Aggiunge un'opzione d'acquisto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "productId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispensaOptionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Opzione creata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaOption"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      }
+    },
+    "/api/dispensa/products/{productId}/options/{optionId}": {
+      "patch": {
+        "summary": "Aggiorna un'opzione d'acquisto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "productId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "optionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "brand": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "storeId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "packageQty": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true
+                  },
+                  "packagePrice": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "quality": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 240
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Opzione aggiornata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaOption"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Elimina un'opzione d'acquisto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "productId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "optionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Eliminata"
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      }
+    },
+    "/api/dispensa/products/{productId}/movements": {
+      "get": {
+        "summary": "Storico movimenti del prodotto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "productId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Movimenti",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispensaMovement"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      },
+      "post": {
+        "summary": "Registra carico/scarico",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "productId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispensaMovementInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Movimento registrato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaMovement"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
           }
         }
       }

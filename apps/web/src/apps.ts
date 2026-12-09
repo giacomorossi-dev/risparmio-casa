@@ -1,12 +1,12 @@
 import type { LucideIcon } from 'lucide-react';
 import { PackageOpen, Scale, Wrench } from 'lucide-react';
 
-export type ThemeKey = 'site' | 'quale-conviene' | 'scorte' | 'utilita';
+export type ThemeKey = 'site' | 'quale-conviene' | 'dispensa' | 'utilita';
 export type Tier = 'free' | 'premium';
 
 export type AppDef = {
   /** route segment + i18n key under `subapps.*` */
-  slug: 'quale-conviene' | 'scorte' | 'utilita';
+  slug: 'quale-conviene' | 'dispensa' | 'utilita';
   /** absolute route path */
   path: string;
   theme: ThemeKey;
@@ -24,12 +24,12 @@ export const APPS: readonly AppDef[] = [
     tier: 'free',
     mascot: Scale,
   },
-  { slug: 'scorte', path: '/scorte', theme: 'scorte', tier: 'premium', mascot: PackageOpen },
+  { slug: 'dispensa', path: '/dispensa', theme: 'dispensa', tier: 'premium', mascot: PackageOpen },
   { slug: 'utilita', path: '/utilita', theme: 'utilita', tier: 'free', mascot: Wrench },
 ] as const;
 
 /** Tutte le ThemeKey, utile per la route /design. */
-export const THEME_KEYS: readonly ThemeKey[] = ['site', 'quale-conviene', 'scorte', 'utilita'];
+export const THEME_KEYS: readonly ThemeKey[] = ['site', 'quale-conviene', 'dispensa', 'utilita'];
 
 /** Tema attivo dal pathname (match longest-prefix), fallback 'site'. */
 export function themeForPath(pathname: string): ThemeKey {

@@ -1,0 +1,209 @@
+import { Button } from '@rc/ui/components/button';
+import { Card, CardContent, CardHeader } from '@rc/ui/components/card';
+import { Minus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+
+import {
+  cheapestOption,
+  type DispensaProduct,
+  type DispensaStore,
+  isLowStock,
+  unitPrice,
+} from '../lib/stock.ts';
+import { useDispensa } from '../lib/useDispensa.tsx';
+import { OptionDialog } from './OptionDialog.tsx';
+import { ProductDialog } from './ProductDialog.tsx';
+import { StockMovementDialog } from './StockMovementDialog.tsx';
+
+const storeName = (stores: DispensaStore[], id: string | null) =>
+  id ? stores.find((s) => s.id === id)?.name : undefined;
+
+export function ProductCard({
+  product,
+  lastStoreId,
+  onStoreUsed,
+}: {
+  product: DispensaProduct;
+  lastStoreId?: string | undefined;
+  onStoreUsed?: ((storeId: string) => void) | undefined;
+}) {
+  const { stores, tags, deleteProduct, deleteOption } = useDispensa();
+  const [movement, setMovement] = useState<'add' | 'remove' | null>(null);
+  const [editingProduct, setEditingProduct] = useState(false);
+  const [optionDialog, setOptionDialog] = useState<{ id: string | null } | null>(null);
+
+  const best = cheapestOption(product.options);
+  const low = isLowStock(product.currentStock);
+  const productTags = tags.filter((t) => product.tagIds.includes(t.id));
+
+  return (
+    <Card className="flex flex-col" data-testid="product-card" data-product-name={product.name}>
+      <CardHeader className="gap-2">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 className="font-semibold text-lg leading-tight">{product.name}</h3>
+            <p className="text-muted-foreground text-xs">{product.unit}</p>
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Modifica prodotto"
+              onClick={() => setEditingProduct(true)}
+            >
+              <Pencil className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Elimina prodotto"
+              onClick={() => deleteProduct(product.id)}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
+        </div>
+
+        {productTags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {productTags.map((tag) => (
+              <span
+                key={tag.id}
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs"
+                style={{ backgroundColor: `${tag.color}22`, color: tag.color }}
+              >
+                <span
+                  className="inline-block h-2 w-2 rounded-full"
+                  style={{ backgroundColor: tag.color }}
+                  aria-hidden="true"
+                />
+                {tag.label}
+              </span>
+            ))}
+          </div>
+        )}
+      </CardHeader>
+
+      <CardContent className="flex flex-1 flex-col gap-4">
+        {/* Scorta corrente + azioni rapide */}
+        <div className="flex items-center justify-between">
+          <div>
+            <span
+              className={`font-bold text-2xl tabular-nums ${low ? 'text-destructive' : ''}`}
+              data-testid="current-stock"
+            >
+              {product.currentStock}
+            </span>
+            <span className="ml-1 text-muted-foreground text-sm">in scorta</span>
+            {low && (
+              <span className="ml-2 rounded-full bg-destructive/10 px-2 py-0.5 text-destructive text-xs">
+                in esaurimento
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Rimuovi scorta"
+              disabled={product.currentStock <= 0}
+              onClick={() => setMovement('remove')}
+            >
+              <Minus className="size-4" />
+            </Button>
+            <Button size="icon" aria-label="Aggiungi scorta" onClick={() => setMovement('add')}>
+              <Plus className="size-4" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Opzioni d'acquisto */}
+        <div className="flex flex-col gap-1.5">
+          {product.options.map((opt) => {
+            const price = unitPrice(opt);
+            const isBest = best?.id === opt.id;
+            return (
+              <div
+                key={opt.id}
+                className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-sm ${
+                  isBest ? 'border-primary bg-primary/5' : ''
+                }`}
+              >
+                <div className="min-w-0">
+                  <span className="font-medium">{opt.brand ?? 'Senza marca'}</span>
+                  {opt.quality ? <span className="ml-1">{'⭐'.repeat(opt.quality)}</span> : null}
+                  {isBest && (
+                    <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground">
+                      più conveniente
+                    </span>
+                  )}
+                  <div className="text-muted-foreground text-xs">
+                    {storeName(stores, opt.storeId) ?? 'Negozio n/d'}
+                    {opt.packagePrice != null ? ` · ${opt.packagePrice.toFixed(2)} €` : ''}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="tabular-nums">
+                    {price !== null ? `${price.toFixed(2)} €/${product.unit}` : '—'}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Modifica opzione"
+                    onClick={() => setOptionDialog({ id: opt.id })}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Elimina opzione"
+                    onClick={() => deleteOption(product.id, opt.id)}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-1 self-start"
+            onClick={() => setOptionDialog({ id: null })}
+          >
+            <Plus className="size-3.5" /> Aggiungi opzione
+          </Button>
+        </div>
+      </CardContent>
+
+      {movement && (
+        <StockMovementDialog
+          product={product}
+          type={movement}
+          open
+          onOpenChange={(o) => !o && setMovement(null)}
+          lastStoreId={lastStoreId}
+          onStoreUsed={onStoreUsed}
+        />
+      )}
+      {editingProduct && (
+        <ProductDialog
+          product={product}
+          open
+          onOpenChange={(o) => !o && setEditingProduct(false)}
+        />
+      )}
+      {optionDialog && (
+        <OptionDialog
+          product={product}
+          option={
+            optionDialog.id ? product.options.find((o) => o.id === optionDialog.id) : undefined
+          }
+          open
+          onOpenChange={(o) => !o && setOptionDialog(null)}
+        />
+      )}
+    </Card>
+  );
+}

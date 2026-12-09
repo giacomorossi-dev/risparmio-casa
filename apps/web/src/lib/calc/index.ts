@@ -1,5 +1,5 @@
 // Libreria di calcolo condivisa (utilità). Funzioni pure, riusabili in tutte le
-// app (quale-conviene, scorte, utilità) e testate granularmente in *.test.ts.
+// app (quale-conviene, dispensa, utilità) e testate granularmente in *.test.ts.
 export * from './data.ts';
 export * from './energy.ts';
 export * from './home.ts';

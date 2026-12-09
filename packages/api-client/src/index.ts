@@ -1,8 +1,11 @@
 import createClient from 'openapi-fetch';
 
-// Lo schema viene generato in build-time da `bun run generate` su services/api openapi.json.
-// Placeholder: tipi vuoti finché il primo build dell'API non è stato eseguito.
-type Paths = Record<string, never>;
+import type { components, paths } from './schema.gen.ts';
+
+// I tipi sono generati da `bun run generate` (openapi-typescript su services/api/openapi.json).
+export type { components, paths } from './schema.gen.ts';
+/** Scorciatoia per gli schemi: `Schemas['DispensaProduct']`, ecc. */
+export type Schemas = components['schemas'];
 
 type CreateApiClientArgs = {
   baseUrl: string;
@@ -10,7 +13,7 @@ type CreateApiClientArgs = {
 };
 
 export const createApiClient = ({ baseUrl, getToken }: CreateApiClientArgs) => {
-  const client = createClient<Paths>({ baseUrl });
+  const client = createClient<paths>({ baseUrl });
 
   if (getToken) {
     client.use({
