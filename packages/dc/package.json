@@ -9,7 +9,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "fixtures:update": "bun scripts/update-fixtures.ts"
   },
   "dependencies": {
     "cheerio": "^1.2.0"
