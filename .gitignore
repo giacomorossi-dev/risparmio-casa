@@ -4,7 +4,6 @@ dist/
 build/
 .output/
 .vinxi/
-.sst/
 .docker/
 *.log
 .DS_Store

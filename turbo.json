@@ -2,10 +2,9 @@
   "$schema": "https://turbo.build/schema.json",
   "ui": "stream",
   "globalDependencies": ["tsconfig.base.json", "biome.json", "bun.lockb", ".env"],
-  "globalEnv": ["NODE_ENV", "SST_STAGE"],
+  "globalEnv": ["NODE_ENV"],
   "globalPassThroughEnv": [
     "DATABASE_URL",
-    "DATABASE_DRIVER",
     "OFFLINE_AUTH",
     "CLERK_SECRET_KEY",
     "CLERK_WEBHOOK_SECRET",
@@ -16,8 +15,6 @@
     "WEB_ORIGIN",
     "SMTP_HOST",
     "SMTP_PORT",
-    "SENTRY_DSN",
-    "AWS_REGION",
     "PORT",
     "WEB_PORT",
     "API_PORT"

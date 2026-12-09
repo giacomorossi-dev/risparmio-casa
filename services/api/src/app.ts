@@ -55,7 +55,7 @@ export const createApp = () => {
 
   app.notFound((c) => c.json({ code: 404, message: 'Risorsa non trovata' }, 404));
 
-  app.get('/api/health', (c) => c.json({ ok: true, stage: process.env.SST_STAGE ?? 'local' }));
+  app.get('/api/health', (c) => c.json({ ok: true }));
 
   app.use('/api/me/*', clerkAuth());
   app.route('/api/me', meRouter());

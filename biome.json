@@ -17,7 +17,6 @@
       "**/*.css",
       "!**/node_modules",
       "!**/.turbo",
-      "!**/.sst",
       "!**/dist",
       "!**/build",
       "!**/.output",
