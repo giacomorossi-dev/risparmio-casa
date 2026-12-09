@@ -57,6 +57,45 @@ const assertProductOwned = async (db: Database, userId: string, productId: strin
   return row;
 };
 
+/** Verifica che tutti i tag appartengano all'utente, altrimenti 404. */
+const assertTagsOwned = async (db: Database, userId: string, tagIds: readonly string[]) => {
+  const unique = [...new Set(tagIds)];
+  if (unique.length === 0) return;
+  const rows = await db
+    .select({ id: dispensaTags.id })
+    .from(dispensaTags)
+    .where(and(inArray(dispensaTags.id, unique), eq(dispensaTags.userId, userId)));
+  if (rows.length !== unique.length) throw new HTTPException(404, { message: 'Tag non trovato' });
+};
+
+/** Verifica che il negozio, se indicato, appartenga all'utente, altrimenti 404. */
+const assertStoreOwned = async (db: Database, userId: string, storeId: string | undefined) => {
+  if (!storeId) return;
+  const row = await db.query.dispensaStores.findFirst({
+    where: and(eq(dispensaStores.id, storeId), eq(dispensaStores.userId, userId)),
+  });
+  if (!row) throw new HTTPException(404, { message: 'Negozio non trovato' });
+};
+
+/**
+ * Verifica che l'opzione, se indicata, sia di quel prodotto, altrimenti 404.
+ * Il prodotto va già verificato come dell'utente (assertProductOwned).
+ */
+const assertOptionOfProduct = async (
+  db: Database,
+  productId: string,
+  optionId: string | undefined,
+) => {
+  if (!optionId) return;
+  const row = await db.query.dispensaProductOptions.findFirst({
+    where: and(
+      eq(dispensaProductOptions.id, optionId),
+      eq(dispensaProductOptions.productId, productId),
+    ),
+  });
+  if (!row) throw new HTTPException(404, { message: 'Opzione non trovata' });
+};
+
 /** Assembla i prodotti (con tag, opzioni, scorta corrente) per un utente. */
 const loadProducts = async (db: Database, userId: string, onlyProductId?: string) => {
   const where = onlyProductId
@@ -281,6 +320,7 @@ export const dispensaRouter = () => {
       const db = getDb();
       const userId = await resolveUserId(c, db);
       const input = c.req.valid('json');
+      if (input.tagIds) await assertTagsOwned(db, userId, input.tagIds);
       const [row] = await db
         .insert(dispensaProducts)
         .values({
@@ -316,6 +356,7 @@ export const dispensaRouter = () => {
       const { id } = c.req.valid('param');
       await assertProductOwned(db, userId, id);
       const { tagIds, ...fields } = c.req.valid('json');
+      if (tagIds) await assertTagsOwned(db, userId, tagIds);
       if (Object.keys(fields).length > 0) {
         await db
           .update(dispensaProducts)
@@ -369,6 +410,7 @@ export const dispensaRouter = () => {
       const { productId } = c.req.valid('param');
       await assertProductOwned(db, userId, productId);
       const input = c.req.valid('json');
+      await assertStoreOwned(db, userId, input.storeId);
       const [row] = await db
         .insert(dispensaProductOptions)
         .values({
@@ -400,6 +442,7 @@ export const dispensaRouter = () => {
       const { productId, optionId } = c.req.valid('param');
       await assertProductOwned(db, userId, productId);
       const input = c.req.valid('json');
+      await assertStoreOwned(db, userId, input.storeId);
       const [row] = await db
         .update(dispensaProductOptions)
         .set({
@@ -483,6 +526,8 @@ export const dispensaRouter = () => {
       const { productId } = c.req.valid('param');
       await assertProductOwned(db, userId, productId);
       const input = c.req.valid('json');
+      await assertStoreOwned(db, userId, input.storeId);
+      await assertOptionOfProduct(db, productId, input.optionId);
       const [row] = await db
         .insert(dispensaStockMovements)
         .values({
