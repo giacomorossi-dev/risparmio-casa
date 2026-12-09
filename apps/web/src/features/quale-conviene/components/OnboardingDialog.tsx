@@ -11,13 +11,8 @@ const KOFI_URL = 'https://ko-fi.com/giacomorossidev';
 const TOTAL_STEPS = 3;
 
 // Delay the first-visit auto-open so the user gets a moment to read the page
-// before a modal pops up; also avoids visual conflict with the cookie banner.
+// before a modal pops up.
 const AUTO_OPEN_DELAY_MS = 10_000;
-
-// vanilla-cookieconsent sets `show--consent` on <html> while the banner is
-// visible, and dispatches `cc:onConsent` once the user accepts or rejects.
-const CONSENT_VISIBLE_CLASS = 'show--consent';
-const CONSENT_DONE_EVENT = 'cc:onConsent';
 
 export default function OnboardingDialog() {
   const [open, setOpen] = useState(false);
@@ -45,33 +40,11 @@ export default function OnboardingDialog() {
       return () => window.removeEventListener(OPEN_EVENT, openOnboarding);
     }
 
-    let timerId: number | null = null;
-    let consentListener: (() => void) | null = null;
-
-    const tryAutoOpen = () => {
-      timerId = null;
-      const bannerUp = document.documentElement.classList.contains(CONSENT_VISIBLE_CLASS);
-      if (!bannerUp) {
-        openOnboarding();
-        return;
-      }
-      // Cookie banner is still on screen — wait for the user to dismiss it
-      // (accept or reject) and only then surface the tutorial.
-      consentListener = () => {
-        if (!consentListener) return;
-        window.removeEventListener(CONSENT_DONE_EVENT, consentListener);
-        consentListener = null;
-        openOnboarding();
-      };
-      window.addEventListener(CONSENT_DONE_EVENT, consentListener);
-    };
-
-    timerId = window.setTimeout(tryAutoOpen, AUTO_OPEN_DELAY_MS);
+    const timerId = window.setTimeout(openOnboarding, AUTO_OPEN_DELAY_MS);
 
     return () => {
       window.removeEventListener(OPEN_EVENT, openOnboarding);
-      if (timerId !== null) window.clearTimeout(timerId);
-      if (consentListener) window.removeEventListener(CONSENT_DONE_EVENT, consentListener);
+      window.clearTimeout(timerId);
     };
   }, []);
 
