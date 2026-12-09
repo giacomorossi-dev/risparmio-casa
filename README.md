@@ -18,7 +18,9 @@ bun run dev:bootstrap   # migrate + seed
 bun dev
 ```
 
-App → http://localhost:3000  •  API → http://localhost:3001  •  MailHog UI → http://localhost:8025
+App → http://localhost:4100  •  API → http://localhost:4101  •  MailHog UI → http://localhost:8025
+
+Porte da `.env` (`WEB_PORT` / `API_PORT`, allineate a `VITE_API_URL` / `WEB_ORIGIN`).
 
 ## Struttura
 

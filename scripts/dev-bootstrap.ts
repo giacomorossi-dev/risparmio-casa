@@ -26,6 +26,6 @@ await db
   .onConflictDoNothing();
 
 console.log('✔  Dev bootstrap completato.');
-console.log('   App     → http://localhost:3000');
-console.log('   API     → http://localhost:3001');
+console.log(`   App     → http://localhost:${process.env.WEB_PORT ?? 3000}`);
+console.log(`   API     → http://localhost:${process.env.API_PORT ?? 3001}`);
 console.log('   MailHog → http://localhost:8025');

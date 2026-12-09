@@ -5,7 +5,9 @@ import { nitro } from 'nitro/vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  server: { port: 3000 },
+  // Porta da WEB_PORT (.env). strictPort: se è occupata fallisce invece di
+  // scivolare sulla successiva, che di solito è quella dell'API.
+  server: { port: Number(process.env.WEB_PORT ?? 3000), strictPort: true },
   resolve: { tsconfigPaths: true },
   // Gli spec e2e Playwright (e2e/**) usano la propria runtime: vanno esclusi da
   // vitest, altrimenti il suo glob `*.spec.ts` li raccoglie e `test.describe`
