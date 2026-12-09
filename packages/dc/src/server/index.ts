@@ -1,4 +1,24 @@
 export {
+  type BuildState,
+  buildCatalog,
+  type CatalogEntry,
+  countStoreLinks,
+  logoUrl,
+  parseRetailerPage,
+  retailerPages,
+  SITEMAPS,
+} from './catalog.ts';
+export {
+  acceptList,
+  CATALOG_MAX_AGE,
+  CATALOG_MAX_RESUME_AGE,
+  CATALOG_MIN_KEEP,
+  isResumable,
+  isStale,
+  RejectedList,
+  toRetailers,
+} from './catalog-rules.ts';
+export {
   type FlyerPage,
   fetchFlyerPage,
   filterProducts,
@@ -21,5 +41,6 @@ export {
 } from './http.ts';
 export { getNearbyFlyers } from './nearby.ts';
 export { reversePlace, searchPlaces } from './places.ts';
+export { type ScrapeDeps, scrapeFlyersStream } from './scrape.ts';
 export { openPlaceSession, type PlaceSession } from './session.ts';
 export { ttlCache } from './ttl-cache.ts';
