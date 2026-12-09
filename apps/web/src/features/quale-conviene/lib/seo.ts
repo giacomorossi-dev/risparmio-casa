@@ -4,9 +4,8 @@ const SITE_NAME = 'Quale Conviene';
 const SITE_BRAND = 'Risparmio Casa';
 
 /**
- * Public canonical URL of the deployment. Set `VITE_SITE_URL` at build time
- * (e.g. in Cloudflare Pages env vars). Falls back to a placeholder for
- * local dev so meta tags are still well-formed.
+ * Base for canonical URLs and structured data, so meta tags stay well-formed.
+ * `VITE_SITE_URL` overrides it at build time.
  */
 const SITE_URL =
   (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://risparmiocasa.app';

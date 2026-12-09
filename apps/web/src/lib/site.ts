@@ -1,4 +1,4 @@
-// URL canonico del deploy. Imposta VITE_SITE_URL a build time.
+// Base degli URL canonici; VITE_SITE_URL la sostituisce a build time.
 export const SITE_URL =
   (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://risparmiocasa.app';
 

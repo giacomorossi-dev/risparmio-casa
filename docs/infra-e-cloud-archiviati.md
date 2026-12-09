@@ -43,31 +43,34 @@ sul disco.
   `scripts/neon-branch.ts`, che esige `NEON_API_KEY` e `NEON_PROJECT_ID`, ma il
   workflow non li passa nell'ambiente.
 
-### Cosa può essere rimasto fuori dal repo
+### Fuori dal repo: cosa c'era e cosa è stato tolto
 
-Togliere il codice **non spegne niente**. Da verificare a mano quando servirà:
+Il 9 dicembre 2026, dopo aver tolto il codice:
 
-- **AWS, regione `eu-south-1`, app SST `risparmiocasa`.** In locale c'era uno
-  stage personale `giacomo` (file `.sst/stage`): se è stato lanciato `sst dev` o
-  `sst deploy` da questo computer, ci possono essere risorse attive con i tag
-  `sst:app=risparmiocasa` e `sst:stage=giacomo`, più le risorse di bootstrap di
-  SST nell'account (bucket di stato, parametri SSM). Per rimuovere uno stage:
+- **GitHub (repo `giacomorossi-dev/risparmio-casa`, pubblico).** Cancellati i 27
+  deploy registrati (staging e `pr-1` … `pr-5`, 29 maggio – 1 giugno 2026), gli
+  environment `staging` e `pr-1` … `pr-5` e le esecuzioni dei workflow di
+  deploy; "Deploy production" disattivato. Segreti: né il repo né gli
+  environment ne avevano (`AWS_DEPLOY_ROLE_ARN`, `TURBO_TOKEN`, `TURBO_TEAM` non
+  sono mai stati impostati), quindi la CI non è mai arrivata ad AWS: è per
+  questo che ogni deploy falliva.
+- **AWS.** Nessuna traccia di SST lanciato contro AWS per questo progetto: nessun
+  profilo AWS per risparmio-casa su questo computer, nessun `sst dev` o
+  `sst deploy` nella cronologia della shell né nelle sessioni di Claude Code,
+  nessuna app `risparmiocasa` tra i workspace locali di SST. Lo stage
+  `giacomo` in `.sst/stage` era solo il nome scelto in locale. Ruolo IAM per
+  l'OIDC, zona Route 53 per `risparmiocasa.app` e bootstrap SST non risultano
+  mai creati. Se un giorno servisse rimuovere uno stage:
   ```bash
   git worktree add ../rc-infra 188d885 && cd ../rc-infra
-  bun install && bunx sst remove --stage giacomo
+  bun install && bunx sst remove --stage <stage>
   ```
   Con `removal: 'retain'` e `protect: true`, lo stage `production` non si
   cancella da solo.
-- **GitHub (repo `giacomorossi-dev/risparmio-casa`, pubblico).** Restano gli
-  environment `staging`, `pr-1` … `pr-5`. I workflow usavano i segreti
-  `AWS_DEPLOY_ROLE_ARN`, `TURBO_TOKEN` e `TURBO_TEAM`: a livello di repo non ce
-  n'è nessuno, quindi se esistono stanno negli environment.
-- **AWS IAM.** Il ruolo per l'OIDC di GitHub (in `AWS_DEPLOY_ROLE_ARN`) e il suo
-  identity provider stavano fuori dal repo.
-- **Route 53.** `sst.aws.dns()` presuppone una zona per `risparmiocasa.app`.
 - **Clerk.** L'istanza di sviluppo (chiavi `pk_test_…`/`sk_test_…`) resta sulla
-  dashboard Clerk. Le chiavi vere erano solo nel `.env` locale (non in git).
-- **Neon.** Il progetto (se creato) resta sulla console Neon.
+  dashboard Clerk, da chiudere a mano se non serve più. Le chiavi erano solo nel
+  `.env` locale (non in git).
+- **Neon.** Il progetto, se è stato creato, resta sulla console Neon.
 
 ## SST: configurazione completa
 
