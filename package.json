@@ -19,7 +19,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
-    "dev:bootstrap": "bun run scripts/dev-bootstrap.ts"
+    "dev:bootstrap": "bun run scripts/dev-bootstrap.ts",
+    "db:test": "bun --env-file=.env run scripts/test-db.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.16",

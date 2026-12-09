@@ -5,6 +5,7 @@
   "globalEnv": ["NODE_ENV"],
   "globalPassThroughEnv": [
     "DATABASE_URL",
+    "TEST_DATABASE_URL",
     "VITE_API_URL",
     "WEB_ORIGIN",
     "SMTP_HOST",
