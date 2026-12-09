@@ -141,6 +141,22 @@ describe('readDoveConvieneExport', () => {
     expect(data.place?.name).toBe('Bologna');
   });
 
+  it('località dei formati vecchi: solo dal preset attivo salvato, non dal più recente', () => {
+    const data = readDoveConvieneExport(
+      {
+        [DOVE_CONVIENE_KEYS.presets]: json([
+          preset({
+            place: { name: 'Bologna', zip: null, lat: 44.49, lng: 11.34 },
+          }),
+        ]),
+      },
+      catalog,
+      NOW,
+    );
+    expect(data.activePresetId).toBe('p1');
+    expect(data.place).toBeNull();
+  });
+
   it('senza chiavi dove-conviene non c’è niente da importare', () => {
     const data = readDoveConvieneExport({ foo: 'x' }, catalog, NOW);
     expect(data.hasData).toBe(false);

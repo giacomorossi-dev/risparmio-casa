@@ -72,8 +72,7 @@ export function readDoveConvieneExport(
     hasData: Object.values(DOVE_CONVIENE_KEYS).some((key) => typeof raw[key] === 'string'),
     presets,
     activePresetId,
-    place:
-      parsePlace(read(DOVE_CONVIENE_KEYS.place)) ?? storedPresetPlace(presetsRaw, activePresetId),
+    place: parsePlace(read(DOVE_CONVIENE_KEYS.place)) ?? storedPresetPlace(presetsRaw, activeRaw),
     shoppingList: initialShoppingList(
       read(DOVE_CONVIENE_KEYS.shoppingList),
       read(DOVE_CONVIENE_KEYS.lists),
