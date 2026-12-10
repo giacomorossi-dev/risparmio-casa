@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node ../../node_modules/@typescript/native/bin/tsc --noEmit",
     "generate": "openapi-typescript ../../services/api/openapi.json -o ./src/schema.gen.ts"
   },
   "dependencies": {
@@ -16,6 +16,6 @@
   "devDependencies": {
     "@rc/config": "workspace:*",
     "openapi-typescript": "^7.13.0",
-    "typescript": "^5.7.0"
+    "typescript": "^6.0.3"
   }
 }

@@ -2,13 +2,20 @@
 
 Convenzioni di progetto per `risparmiocasa.app`. Vedi `README.md` per setup e architettura.
 
+## Toolchain
+
+- **Node 24** (`.nvmrc`, `engines >=24`) e **Bun 1.3** (`packageManager`).
+- **TypeScript in due versioni.** Il typecheck usa **TS 7** (compilatore nativo, alias `@typescript/native` → `npm:typescript@~7`, chiamato per percorso: `node ../../node_modules/@typescript/native/bin/tsc`). Il pacchetto `typescript` resta alla **6** perché TS 7 non ha ancora l'API JavaScript, che serve a `openapi-typescript` (generazione di `@rc/api-client`) e all'editor. Non "correggere" `bun outdated` che propone typescript 7.
+- **`routeTree.gen.ts`** lo scrive solo il plugin Vite di TanStack Start (`bun dev`, `bun run build`), che ci aggiunge la registrazione dei tipi di Start. Niente CLI `tsr`: generava lo stesso file in un altro formato e senza quella parte. Dopo aver aggiunto una route, avvia `bun dev` o `bun run build` prima del typecheck.
+- **Test del web** con `apps/web/vitest.config.ts`, separato da `vite.config.ts`: con Vitest 5 i plugin di Start e Nitro impediscono di caricare le dipendenze esterne.
+
 ## UI — shadcn/ui (Base UI) + wrapper components
 
 In `packages/ui` (`@rc/ui`) usiamo shadcn/ui variante **Base UI** (preset `base-nova`, `style: "base-nova"` in `components.json`) su **`@base-ui/react`, NON Radix**, **più un wrapper sottile per ogni componente**. Aggiungere componenti con la CLI: `shadcn add <x>` (variante base, non radix).
 
 > Polimorfismo: si usa il pattern Base UI `render` (es. `<Button render={<a href="/x" />} nativeButton={false}>…</Button>`), **non** `asChild`/`Slot` di Radix. Quando `render` cambia l'elemento in un non-button (`<a>`, `Link`), aggiungere `nativeButton={false}`.
 
-> Setup CSS (in `src/styles/globals.css`): `@import "shadcn/tailwind.css"` (infra: keyframes + custom-variant `data-*`), il set token completo (`:root`/`.dark` + `@theme inline`), e `@source "../components/**/*.{ts,tsx}"` — necessario perché Tailwind v4 salta `node_modules` e `@rc/ui` è symlinkato lì (senza, le utility usate solo nei primitivi non vengono generate). I primitivi in `components/ui/**` sono esclusi da `useSortedClasses`/`organizeImports` per restare fedeli al registry.
+> Setup CSS (in `src/styles/globals.css`): `@import "shadcn/tailwind.css"` (infra: keyframes + custom-variant `data-*`), il set token completo (`:root`/`.dark` + `@theme inline`), e `@source "../components/**/*.{ts,tsx}"` — necessario perché Tailwind v4 salta `node_modules` e `@rc/ui` è symlinkato lì (senza, le utility usate solo nei primitivi non vengono generate). I primitivi in `components/ui/**` sono esclusi da `useTailwindSortedClasses`/`organizeImports` per restare fedeli al registry.
 
 ```
 packages/ui/src/components/
@@ -44,7 +51,7 @@ L'app è un contenitore di sotto-app, ognuna con un **tema** (accento) diverso c
 Portata da un repo standalone in `apps/web/src/features/quale-conviene/` (logica `lib/*` + dati `data/categories.ts`, 100% client-side, persistenza `localStorage` `qc:*`, test golden `lib/*.test.ts`) e route `apps/web/src/routes/quale-conviene/{route,index,$category,confronta}.tsx`.
 
 - I componenti portati importano da un layer compat `features/quale-conviene/components/app/*` che rimappa su `@rc/ui` (il `Button` adatta `asChild`→`render` di Base UI). Le utility "brand" originali (gradient/glass/Poppins) sono de-brandizzate sul tema teal.
-- I dir portati (`features/quale-conviene/**`, `routes/quale-conviene/**`) hanno un override in `biome.json` che spegne solo le regole **stilistiche** non adatte al codice portato (`noNonNullAssertion`, `noExcessiveCognitiveComplexity`, `noUselessFragments`, `useSemanticElements`, `useSortedClasses`). Le regole di **correttezza** `useExhaustiveDependencies` e `noArrayIndexKey` restano **attive**: le key per indice sopravvissute sono solo su liste di sola lettura/statiche e annotate con `biome-ignore` motivati; le righe del `Comparator` usano key stabili (`rowKeys` ref) perché `EntryForm` ha stato locale. I primitivi shadcn in `packages/ui/src/components/ui/**` hanno il linter disattivato.
+- I dir portati (`features/quale-conviene/**`, `routes/quale-conviene/**`) hanno un override in `biome.json` che spegne solo le regole **stilistiche** non adatte al codice portato (`noNonNullAssertion`, `noExcessiveCognitiveComplexity`, `noUselessFragments`, `useSemanticElements`, `useTailwindSortedClasses`). Le regole di **correttezza** `useExhaustiveDependencies` e `noArrayIndexKey` restano **attive**: le key per indice sopravvissute sono solo su liste di sola lettura/statiche e annotate con `biome-ignore` motivati; le righe del `Comparator` usano key stabili (`rowKeys` ref) perché `EntryForm` ha stato locale. I primitivi shadcn in `packages/ui/src/components/ui/**` hanno il linter disattivato.
 - `exactOptionalPropertyTypes` è **attivo** a livello repo: i campi opzionali realmente assegnabili a `undefined` sono tipizzati `?: T | undefined`.
 - SEO/`head()` per categoria in `lib/seo.ts` (URL con prefisso `/quale-conviene`, `VITE_SITE_URL`, brand `Risparmio Casa`). OG image: `public/og-image.svg`.
 

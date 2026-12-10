@@ -8,17 +8,17 @@
     "./locales/*": "./src/locales/*"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node ../../node_modules/@typescript/native/bin/tsc --noEmit"
   },
   "dependencies": {
-    "i18next": "^26.0.0",
-    "react-i18next": "^17.0.0"
+    "i18next": "^27.2.11",
+    "react-i18next": "^18.0.3"
   },
   "devDependencies": {
     "@rc/config": "workspace:*",
-    "@types/react": "^19.0.0",
-    "react": "^19.2.0",
-    "typescript": "^5.7.0"
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1",
+    "typescript": "^6.0.3"
   },
   "peerDependencies": {
     "react": "^19.0.0"

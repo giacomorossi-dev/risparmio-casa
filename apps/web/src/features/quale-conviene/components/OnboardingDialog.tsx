@@ -120,7 +120,7 @@ function StepHeader({ step }: { step: number }) {
 
 function StepIntro() {
   return (
-    <div className="space-y-3 text-sm leading-relaxed text-foreground/90">
+    <div className="text-foreground/90 space-y-3 text-sm leading-relaxed">
       <p>
         Confronti due o più prodotti della stessa categoria — acqua, pasta, detersivi, capsule del
         caffè — e per ognuno scopri il{' '}
@@ -194,7 +194,6 @@ function StepSupport() {
       </p>
       <div className="flex justify-center pt-2">
         <Button
-          // biome-ignore lint/a11y/useAnchorContent: il contenuto dell'anchor è fornito dai children di <Button> via il pattern render di Base UI
           render={<a href={KOFI_URL} target="_blank" rel="noopener noreferrer" />}
           nativeButton={false}
           size="lg"
@@ -203,7 +202,7 @@ function StepSupport() {
           Supporta il progetto
         </Button>
       </div>
-      <p className="text-center text-xs text-muted-foreground">
+      <p className="text-muted-foreground text-center text-xs">
         Anche solo un grazie da{' '}
         <a
           href="/contatti"
@@ -231,7 +230,7 @@ function StepFooter({
   onNext: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+    <div className="border-border flex items-center justify-between gap-2 border-t pt-4">
       <Button
         type="button"
         variant="ghost"
@@ -251,7 +250,7 @@ function StepFooter({
             className={
               i === step
                 ? 'bg-primary h-2 w-6 rounded-full transition-all'
-                : 'h-2 w-2 rounded-full bg-muted transition-all'
+                : 'bg-muted h-2 w-2 rounded-full transition-all'
             }
           />
         ))}

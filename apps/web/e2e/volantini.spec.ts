@@ -81,8 +81,9 @@ test.describe('volantini', () => {
     await expect(page.getByRole('link', { name: /Lista della spesa\s*1/ })).toBeVisible();
     await expect.poll(() => mock.puts.length).toBe(1);
     const [put] = mock.puts;
-    expect(put?.path).toBe('/api/volantini/shopping-list');
-    const { items } = put?.body as { items: { productName: string }[] };
+    if (!put) throw new Error('manca il salvataggio della lista');
+    expect(put.path).toBe('/api/volantini/shopping-list');
+    const { items } = put.body as { items: { productName: string }[] };
     expect(items).toHaveLength(1);
     expect(items[0]?.productName).toBe('Latte intero 1 l');
   });
@@ -156,7 +157,8 @@ test.describe('volantini', () => {
     await expect(dialog).toBeHidden();
     await expect.poll(() => mock.puts.some((p) => p.path === '/api/volantini/presets')).toBe(true);
     const put = mock.puts.find((p) => p.path === '/api/volantini/presets');
-    const { presets } = put?.body as { presets: { name: string; retailers: string[] }[] };
+    if (!put) throw new Error('manca il salvataggio dei preset');
+    const { presets } = put.body as { presets: { name: string; retailers: string[] }[] };
     expect(presets.map((p) => p.name).sort()).toEqual(['Copia di Spesa', 'Spesa']);
     expect(presets.find((p) => p.name === 'Copia di Spesa')?.retailers).toEqual(['conad', 'lidl']);
   });

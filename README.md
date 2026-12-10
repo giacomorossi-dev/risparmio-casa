@@ -13,6 +13,8 @@ CI: lint, typecheck, test ed e2e si lanciano in locale.
 
 ## Avvio
 
+Servono Node 24 (`.nvmrc`: `nvm use`), Bun 1.3 e Docker.
+
 ```bash
 bun install
 cp .env.example .env

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.4.16/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -20,7 +20,7 @@
       "!**/dist",
       "!**/build",
       "!**/.output",
-      "!**/.vinxi",
+      "!!**/.docker",
       "!**/coverage",
       "!**/migrations",
       "!**/*.gen.ts",
@@ -62,7 +62,7 @@
       "project": "recommended"
     },
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "style": {
         "useImportType": "error",
         "useNodejsImportProtocol": "error",
@@ -87,13 +87,10 @@
         "noUnusedVariables": "error"
       },
       "nursery": {
-        "useSortedClasses": {
-          "level": "warn",
-          "options": {
-            "functions": ["clsx", "cva", "cn"]
-          }
-        },
-        "noFloatingPromises": "warn"
+        "noFloatingPromises": "warn",
+        "useTailwindSortedClasses": {
+          "level": "warn"
+        }
       },
       "complexity": {
         "noExcessiveCognitiveComplexity": {
@@ -132,9 +129,12 @@
       "linter": {
         "rules": {
           "style": { "noNonNullAssertion": "off" },
-          "complexity": { "noExcessiveCognitiveComplexity": "off", "noUselessFragments": "off" },
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off",
+            "noUselessFragments": "off"
+          },
           "a11y": { "useSemanticElements": "off" },
-          "nursery": { "useSortedClasses": "off" }
+          "nursery": { "useTailwindSortedClasses": "off" }
         }
       }
     },
@@ -149,5 +149,6 @@
         }
       }
     }
-  ]
+  ],
+  "tailwind": { "mergeFunctions": ["clsx", "cn"], "variantFunctions": ["cva"] }
 }
