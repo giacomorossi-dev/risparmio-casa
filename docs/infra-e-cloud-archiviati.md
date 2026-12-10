@@ -288,6 +288,10 @@ ${{ secrets.AWS_DEPLOY_ROLE_ARN }}`, `aws-region: eu-south-1`, permesso
   remove --stage pr-<n>` e cancellazione del branch Neon. Concorrenza per PR,
   con annullamento delle esecuzioni in corso.
 
+Il 10 dicembre 2026, oltre a togliere `ci.yml`, su GitHub sono state cancellate
+le 28 esecuzioni della CI e le sue cache, e Actions è stato disattivato nelle
+impostazioni del repo (Settings → Actions → General per riattivarlo).
+
 ## Neon
 
 - `packages/db/src/client.ts` sceglieva il driver da solo: `neon-http`
@@ -385,8 +389,8 @@ Versione: `vanilla-cookieconsent ^3.1.0`.
   (`data-cc="show-preferencesModal"`).
 - `OnboardingDialog` di Quale conviene aspettava che il banner sparisse (classe
   `show--consent` su `<html>`, evento `cc:onConsent`) prima di aprirsi.
-- La pagina `/cookie` (testo "in fase di redazione") resta, come privacy e
-  termini.
+- La pagina `/cookie` (testo "in fase di redazione") è rimasta, con privacy e
+  termini, fino al 10 dicembre 2026: vedi "Le parti da sito pubblico".
 
 `src/lib/consent.ts` completo (configurazione e testi del banner):
 
@@ -490,6 +494,35 @@ export function initConsent(): void {
 }
 ```
 
+## Le parti da sito pubblico (tolte il 10 dicembre 2026)
+
+Servivano al sito online su `risparmiocasa.app`; in locale non servono.
+L'ultimo commit che le ha tutte è **`28c45ef`** (per esempio
+`git show '28c45ef:apps/web/src/routes/sitemap[.]xml.ts'`). File sotto
+`apps/web/`:
+
+- **SEO.** Le route server `src/routes/sitemap[.]xml.ts` (sotto-app, pagine
+  legali e categorie di Quale conviene) e `src/routes/robots[.]txt.ts`; il link
+  `canonical` su ogni pagina (`src/lib/site.ts`, con base `VITE_SITE_URL` o
+  `https://risparmiocasa.app`); i meta `description`; `robots: noindex` su
+  Dispensa, Volantini e sul confronto su misura. Per Quale conviene,
+  `src/features/quale-conviene/lib/seo.ts`: titoli pensati per Google
+  ("<categoria> al miglior prezzo · €/<unità> · Quale Conviene · Risparmio
+  Casa"), meta Open Graph e Twitter, JSON-LD `Article`, `BreadcrumbList` e
+  `FAQPage`, e l'immagine `public/og-image.png` (1200×630, sorgente
+  `og-image.svg`).
+- **Pagine.** `/contatti` (un modulo con argomento e consenso privacy, che non
+  inviava niente), `/privacy`, `/termini` e `/cookie` (testi "in fase di
+  redazione", componente `StaticPage`, chiavi i18n `pages.*`). Nell'header la
+  voce "Contatti"; nel footer le sezioni "Risorse" e "Legale" e la riga del
+  copyright.
+- **Service worker.** `public/sw.js` (passthrough senza cache, rendeva l'app
+  installabile) e `src/components/ServiceWorkerRegister.tsx` (solo in
+  produzione). Restano `manifest.json` e `icon.svg`.
+- **Tutorial di Quale conviene.** Il terzo passo chiedeva un contributo su
+  Ko-fi e un grazie da `/contatti`.
+- `src/start.ts`, che serviva solo ai tipi delle route server.
+
 ## Variabili d'ambiente tolte
 
 | Variabile | Dove si usava | Valore |
@@ -530,8 +563,8 @@ export function initConsent(): void {
   `src/components/AuthLayout.tsx`, `src/routes/sign-in.tsx`,
   `src/routes/sign-up.tsx`, `src/routes/app/` (`route.tsx`, `index.tsx`),
   `apps/web/.gitignore` (con la cartella locale `.clerk/` della modalità
-  keyless di Clerk). `src/start.ts` resta, senza `clerkMiddleware`: serve ai
-  tipi delle route server.
+  keyless di Clerk). `src/start.ts` è rimasto senza `clerkMiddleware` per i
+  tipi delle route server, fino al 10 dicembre 2026.
 - **Dipendenze:** `sst`, `@sentry/aws-serverless`, `@types/aws-lambda`,
   `@neondatabase/serverless`, `@clerk/tanstack-react-start`,
   `@clerk/backend`, `@clerk/tanstack-start`, `svix`, `vanilla-cookieconsent`.

@@ -5,8 +5,9 @@ conviene, Dispensa, Utilità, Volantini), un'API Hono e Postgres. **Per ora gira
 locale**, senza login: c'è un unico utente locale.
 
 Infrastruttura e servizi cloud (SST/AWS, deploy da GitHub, Neon, Sentry, Clerk,
-Google Analytics, banner cookie) sono stati tolti il 9 dicembre 2026, la CI di
-GitHub Actions e MailHog il 10 dicembre, per rifarli più avanti: com'erano e
+Google Analytics, banner cookie) sono stati tolti il 9 dicembre 2026; la CI di
+GitHub Actions, MailHog e le parti da sito pubblico (SEO, pagine legali e
+contatti, service worker) il 10 dicembre, per rifarli più avanti: com'erano e
 come recuperarli è in
 [`docs/infra-e-cloud-archiviati.md`](docs/infra-e-cloud-archiviati.md). Non c'è
 CI: lint, typecheck, test ed e2e si lanciano in locale.

@@ -11,7 +11,6 @@ import type { ReactNode } from 'react';
 import { themeForPath } from '../apps.ts';
 import { Footer } from '../components/Footer.tsx';
 import { Header } from '../components/Header.tsx';
-import { ServiceWorkerRegister } from '../components/ServiceWorkerRegister.tsx';
 import appCss from '../styles.css?url';
 
 export const Route = createRootRoute({
@@ -20,11 +19,6 @@ export const Route = createRootRoute({
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { title: 'Risparmio Casa — Strumenti pratici per risparmiare' },
-      {
-        name: 'description',
-        content:
-          'Una raccolta di piccole app italiane per la spesa, le scorte di casa e le bollette.',
-      },
       { name: 'theme-color', content: '#5b9e84' },
     ],
     links: [
@@ -71,7 +65,6 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body className="bg-background text-foreground min-h-screen">
         {children}
-        <ServiceWorkerRegister />
         <Scripts />
       </body>
     </html>

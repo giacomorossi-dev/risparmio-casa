@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Comparator from '../../features/quale-conviene/components/Comparator.tsx';
 import CustomCategoryWizard from '../../features/quale-conviene/components/CustomCategoryWizard.tsx';
 import SectionIcon from '../../features/quale-conviene/components/SectionIcon.tsx';
+import { APP_NAME } from '../../features/quale-conviene/lib/brand.ts';
 import {
   buildCustomShareUrl,
   CUSTOM_SLUG,
@@ -15,22 +16,13 @@ import type {
   ProductEntry,
 } from '../../features/quale-conviene/lib/pricing.ts';
 import { pushRecentCustom } from '../../features/quale-conviene/lib/recent.ts';
-import { SITE_NAME } from '../../features/quale-conviene/lib/seo.ts';
 
 const STORAGE_CATEGORY_KEY = 'qc:custom-category';
 const STORAGE_ENTRIES_KEY = 'qc:custom-entries';
 
 export const Route = createFileRoute('/quale-conviene/confronta')({
   head: () => ({
-    meta: [
-      { title: `Confronto personalizzato · ${SITE_NAME}` },
-      {
-        name: 'description',
-        content: `Crea un confronto su misura per qualunque prodotto, anche quelli non ancora coperti dalle categorie di ${SITE_NAME}.`,
-      },
-      // Each rendered instance is user-generated; we don't want it indexed.
-      { name: 'robots', content: 'noindex, follow' },
-    ],
+    meta: [{ title: `Confronto personalizzato · ${APP_NAME} · Risparmio Casa` }],
   }),
   component: CustomComparePage,
 });

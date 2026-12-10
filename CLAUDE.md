@@ -53,11 +53,11 @@ Portata da un repo standalone in `apps/web/src/features/quale-conviene/` (logica
 - I componenti portati importano da un layer compat `features/quale-conviene/components/app/*` che rimappa su `@rc/ui` (il `Button` adatta `asChild`→`render` di Base UI). Le utility "brand" originali (gradient/glass/Poppins) sono de-brandizzate sul tema teal.
 - I dir portati (`features/quale-conviene/**`, `routes/quale-conviene/**`) hanno un override in `biome.json` che spegne solo le regole **stilistiche** non adatte al codice portato (`noNonNullAssertion`, `noExcessiveCognitiveComplexity`, `noUselessFragments`, `useSemanticElements`, `useTailwindSortedClasses`). Le regole di **correttezza** `useExhaustiveDependencies` e `noArrayIndexKey` restano **attive**: le key per indice sopravvissute sono solo su liste di sola lettura/statiche e annotate con `biome-ignore` motivati; le righe del `Comparator` usano key stabili (`rowKeys` ref) perché `EntryForm` ha stato locale. I primitivi shadcn in `packages/ui/src/components/ui/**` hanno il linter disattivato.
 - `exactOptionalPropertyTypes` è **attivo** a livello repo: i campi opzionali realmente assegnabili a `undefined` sono tipizzati `?: T | undefined`.
-- SEO/`head()` per categoria in `lib/seo.ts` (URL con prefisso `/quale-conviene`, `VITE_SITE_URL`, brand `Risparmio Casa`). OG image: `public/og-image.svg`.
+- I titoli delle pagine usano `APP_NAME` di `lib/brand.ts`. Niente SEO (vedi "Site-wide").
 
 ### Decisioni accettate (porting)
-- **i18n**: copy/FAQ/guide delle categorie restano **inline in italiano** in `data/categories.ts` (~2 k righe). Non migrate a `@rc/i18n`: l'app è IT-only e la mole non giustifica la traduzione; le stringhe di shell (header/footer/legali) usano invece `@rc/i18n`.
-- **Test**: la matematica (contratto) è coperta dai test golden `lib/*.test.ts` (35). I percorsi utente (home/ricerca, categoria, share `?d=`, wizard, SEO/JSON-LD) sono coperti da una suite **e2e Playwright** in `apps/web/e2e/` (`playwright.config.ts`, script `test:e2e` → task turbo) che gira contro il **build SSR di produzione**, senza alcun secret.
+- **i18n**: copy/FAQ/guide delle categorie restano **inline in italiano** in `data/categories.ts` (~2 k righe). Non migrate a `@rc/i18n`: l'app è IT-only e la mole non giustifica la traduzione; le stringhe di shell (header/footer) usano invece `@rc/i18n`.
+- **Test**: la matematica (contratto) è coperta dai test golden `lib/*.test.ts` (35). I percorsi utente (home/ricerca, categoria, share `?d=`, wizard) sono coperti da una suite **e2e Playwright** in `apps/web/e2e/` (`playwright.config.ts`, script `test:e2e` → task turbo) che gira contro il **build SSR di produzione**, senza alcun secret.
 - **PWA**: `icon.svg`/`manifest.json` usano un'icona **placeholder**; le icone PNG di brand (192/512, maskable) vanno generate quando il brand è definito.
 
 ## Sotto-app "Volantini"
@@ -85,5 +85,5 @@ Logica delle utility in `apps/web/src/lib/calc/` — **funzioni pure** raggruppa
 ## Site-wide
 - **Niente login, utente locale unico**: l'app gira solo in locale. Ogni richiesta all'API è dell'utente locale (`localUser()` in `services/api/src/lib/user.ts`, `getOrCreateLocalUser` in `@rc/db`); le route per-utente leggono `c.get('userId')` (`users.id`). Infrastruttura e servizi cloud (SST/AWS, Clerk, GA4, banner cookie, Neon, Sentry) sono stati tolti il 2026-12-09, la CI di GitHub Actions e MailHog il 2026-12-10: com'erano è in `docs/infra-e-cloud-archiviati.md`. Non c'è CI: i controlli si lanciano in locale.
 - **Dark mode**: `ThemeToggle` (chiave `rc:theme`) nell'`Header` + bootstrap pre-hydration in `__root`.
-- **SEO**: `routes/sitemap[.]xml.ts` + `robots[.]txt.ts` (aggregano sotto-app + categorie).
-- **PWA**: `public/manifest.json` + `icon.svg` (placeholder) + `sw.js`; `ServiceWorkerRegister` (solo prod).
+- **Niente parti da sito pubblico** (tolte il 2026-12-10, com'erano è in `docs/infra-e-cloud-archiviati.md`): niente SEO (sitemap, robots, canonical, `description`, Open Graph, JSON-LD, `noindex`), niente pagine contatti/privacy/termini/cookie, niente service worker. Le pagine hanno solo il `title`.
+- **Manifest**: `public/manifest.json` + `icon.svg` (placeholder).

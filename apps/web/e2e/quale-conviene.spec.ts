@@ -3,7 +3,7 @@ import { encodeEntries } from '../src/features/quale-conviene/lib/share.ts';
 
 // Smoke e2e dei percorsi utente principali di /quale-conviene contro il build SSR.
 // La matematica fine è coperta dai test golden (lib/*.test.ts): qui verifichiamo
-// rendering, routing, ripristino da share e i meta/JSON-LD per la SEO.
+// rendering, routing e ripristino da share.
 
 test.describe('quale-conviene', () => {
   test('home: hero, griglia categorie e ricerca', async ({ page }) => {
@@ -26,23 +26,12 @@ test.describe('quale-conviene', () => {
     await expect(cta).toHaveAttribute('href', /\/quale-conviene\/confronta/);
   });
 
-  test('categoria: comparatore, canonical e JSON-LD FAQPage', async ({ page }) => {
+  test('categoria: comparatore e domande frequenti', async ({ page }) => {
     await page.goto('/quale-conviene/acqua');
     await expect(page).toHaveTitle(/Acqua.*Risparmio Casa/);
 
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-      'href',
-      'https://risparmiocasa.app/quale-conviene/acqua',
-    );
-
     // Tabella risultati con almeno una riga (sample entries pre-caricate).
     expect(await page.locator('table tbody tr').count()).toBeGreaterThan(0);
-
-    // Il FAQPage JSON-LD è emesso dal componente (chunk lazy), non dall'head.
-    const jsonLd = (
-      await page.locator('script[type="application/ld+json"]').allTextContents()
-    ).join(' ');
-    expect(jsonLd).toContain('FAQPage');
 
     await expect(page.getByRole('heading', { name: 'Domande frequenti' })).toBeVisible();
   });

@@ -8,19 +8,10 @@ import { Hero } from '../../components/Hero.tsx';
 import { SECTIONS, searchTools } from '../../features/utilita/catalog.tsx';
 import { ToolCard } from '../../features/utilita/components/ToolCard.tsx';
 import { usePinned } from '../../features/utilita/usePinned.ts';
-import { canonical } from '../../lib/site.ts';
 
 export const Route = createFileRoute('/utilita/')({
   head: () => ({
-    meta: [
-      { title: 'Utilità · Risparmio Casa' },
-      {
-        name: 'description',
-        content:
-          'Piccoli strumenti pratici per cucina, risparmio e casa: convertitori, calcolatori e stime, tutti gratuiti.',
-      },
-    ],
-    links: canonical('/utilita'),
+    meta: [{ title: 'Utilità · Risparmio Casa' }],
   }),
   component: UtilitaIndex,
 });

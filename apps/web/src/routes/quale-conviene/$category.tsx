@@ -10,12 +10,7 @@ import {
   getRelatedCategories,
 } from '../../features/quale-conviene/data/categories.ts';
 import { getCategoryContent } from '../../features/quale-conviene/data/category-content.ts';
-import {
-  buildCanonicalLinks,
-  buildCategoryJsonLd,
-  buildCategoryMeta,
-  buildFaqJsonLd,
-} from '../../features/quale-conviene/lib/seo.ts';
+import { APP_NAME } from '../../features/quale-conviene/lib/brand.ts';
 
 export const Route = createFileRoute('/quale-conviene/$category')({
   loader: ({ params }) => {
@@ -23,20 +18,8 @@ export const Route = createFileRoute('/quale-conviene/$category')({
     if (!category) throw notFound();
     return category;
   },
-  // `head` resta eager (chunk principale): solo Article + BreadcrumbList, niente
-  // dati pesanti. Il FAQPage JSON-LD è emesso dal componente (chunk lazy) perché
-  // dipende dal copy in `category-content.ts`, che non deve finire nella landing.
-  head: ({ loaderData }) => {
-    if (!loaderData) return {};
-    return {
-      meta: buildCategoryMeta(loaderData),
-      links: buildCanonicalLinks(`/quale-conviene/${loaderData.slug}`),
-      scripts: buildCategoryJsonLd(loaderData).map((item) => ({
-        type: 'application/ld+json',
-        children: JSON.stringify(item),
-      })),
-    };
-  },
+  head: ({ loaderData }) =>
+    loaderData ? { meta: [{ title: `${loaderData.name} · ${APP_NAME} · Risparmio Casa` }] } : {},
   component: CategoryPage,
 });
 
@@ -45,7 +28,6 @@ const route = getRouteApi('/quale-conviene/$category');
 function CategoryPage() {
   const category = route.useLoaderData();
   const content = getCategoryContent(category.slug);
-  const faqJsonLd = buildFaqJsonLd(content.faq);
   const related = getRelatedCategories(category);
   const { prev, next } = getAdjacentCategories(category);
 
@@ -99,14 +81,6 @@ function CategoryPage() {
             </div>
           ))}
         </section>
-      )}
-
-      {faqJsonLd && (
-        <script
-          type="application/ld+json"
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD serializzato da noi (nessun input utente)
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-        />
       )}
 
       {content.faq && content.faq.length > 0 && (
