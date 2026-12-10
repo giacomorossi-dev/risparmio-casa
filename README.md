@@ -1,7 +1,7 @@
 # risparmiocasa.app
 
 Monorepo di Risparmio Casa: un sito TanStack Start con le sotto-app (Quale
-conviene, Dispensa, Utilità), un'API Hono e Postgres. **Per ora gira solo in
+conviene, Dispensa, Utilità, Volantini), un'API Hono e Postgres. **Per ora gira solo in
 locale**, senza login: c'è un unico utente locale.
 
 Infrastruttura e servizi cloud (SST/AWS, deploy da GitHub, Neon, Sentry, Clerk,
@@ -27,8 +27,8 @@ Porte da `.env` (`WEB_PORT` / `API_PORT`, allineate a `VITE_API_URL` / `WEB_ORIG
 
 - `apps/web/` — sito TanStack Start (home e route delle sotto-app)
 - `services/api/` — API Hono (in locale con `src/dev.ts`)
-- `packages/` — `ui`, `db`, `i18n`, `api-client`, `config`
-- `scripts/` — `dev-bootstrap`
+- `packages/` — `ui`, `db`, `i18n`, `api-client`, `config`, `dc` (client di doveconviene.it)
+- `scripts/` — `dev-bootstrap`, `test-db`, `volantini-insegne`
 
 ## Comandi
 
@@ -41,10 +41,38 @@ bun run test           # vitest in tutti i package
 bun run test:e2e       # Playwright sul build SSR
 ```
 
-I test dell'API usano un Postgres vero e senza `DATABASE_URL` vengono saltati:
+I test dell'API che usano il DB girano su un database a parte,
+`risparmiocasa_test`, letto da `TEST_DATABASE_URL` (senza, vengono saltati).
+`bun run db:test` lo crea e lo migra:
 
 ```bash
-cd services/api && DATABASE_URL=postgres://rc:rc@localhost:5433/risparmiocasa bunx vitest run
+bun run db:test
+cd services/api && TEST_DATABASE_URL=postgres://rc:rc@localhost:5433/risparmiocasa_test bunx vitest run
 ```
 
 L'e2e della Dispensa è opt-in (serve il DB): `DISPENSA_E2E=1 bun run test:e2e`.
+
+## Volantini
+
+Ricerca dei prodotti nei volantini di doveconviene.it ("dc"), su `/volantini`
+(pagine Risultati, Preset, Lista, Importa). Insegne, volantini e prodotti letti
+da dc, più preset, lista e località dell'utente, stanno nel Postgres locale
+(tabelle `volantini_*`). Tutte le richieste a dc passano da un'unica coda, una
+alla volta, con pause e retry.
+
+Prima dell'uso:
+
+1. Carica l'elenco delle insegne dal file di dove-conviene
+   (altrimenti il primo `bun dev` lo costruisce da dc, in circa un'ora):
+   `bun run volantini:insegne <cartella di dove-conviene>/data/retailers.json`
+2. Importa preset, lista e località da `/volantini/importa`.
+
+Poi:
+
+- Con `bun dev` acceso l'elenco delle insegne si aggiorna da solo quando ha più
+  di 7 giorni; i volantini non usati da 7 giorni vengono cancellati.
+- `VOLANTINI_JOBS=off` spegne questi lavori in background (li accende solo
+  `services/api/src/dev.ts`).
+- Non tenere acceso dove-conviene insieme all'API: sarebbero due code di
+  richieste verso dc.
+- I test non toccano mai dc né Photon.

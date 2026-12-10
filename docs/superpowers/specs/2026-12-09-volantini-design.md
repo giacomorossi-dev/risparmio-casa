@@ -1,6 +1,6 @@
 # Volantini — design
 
-Data: 2026-12-09 · Stato: approvato
+Data: 2026-12-09 · Stato: implementato
 
 ## Obiettivo
 
