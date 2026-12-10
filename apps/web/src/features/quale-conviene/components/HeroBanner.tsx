@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { Hero } from '../../../components/Hero.tsx';
 import { CATEGORIES } from '../data/categories.ts';
-import { SITE_NAME } from '../lib/seo.ts';
+import { APP_NAME } from '../lib/brand.ts';
 
 // Evento ascoltato da OnboardingDialog per aprire il tour guidato.
 const OPEN_EVENT = 'qc:open-onboarding';
@@ -65,7 +65,7 @@ const openTour = () => {
 export default function HeroBanner() {
   return (
     <Hero
-      ariaLabel={`${SITE_NAME} — banner`}
+      ariaLabel={`${APP_NAME} — banner`}
       eyebrow={
         <>
           <span className="relative flex h-1.5 w-1.5">

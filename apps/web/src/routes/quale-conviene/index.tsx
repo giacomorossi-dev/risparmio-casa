@@ -10,13 +10,10 @@ import HeroBanner from '../../features/quale-conviene/components/HeroBanner.tsx'
 import RecentComparisons from '../../features/quale-conviene/components/RecentComparisons.tsx';
 import SectionIcon from '../../features/quale-conviene/components/SectionIcon.tsx';
 import { CATEGORIES } from '../../features/quale-conviene/data/categories.ts';
-import { buildCanonicalLinks, buildHomeMeta } from '../../features/quale-conviene/lib/seo.ts';
+import { APP_NAME } from '../../features/quale-conviene/lib/brand.ts';
 
 export const Route = createFileRoute('/quale-conviene/')({
-  head: () => ({
-    meta: buildHomeMeta(),
-    links: buildCanonicalLinks('/quale-conviene'),
-  }),
+  head: () => ({ meta: [{ title: `${APP_NAME} · Risparmio Casa` }] }),
   component: Home,
 });
 

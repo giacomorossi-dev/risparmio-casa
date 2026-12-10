@@ -5,11 +5,7 @@ import { useVolantini } from '../../features/volantini/lib/useVolantini.tsx';
 
 export const Route = createFileRoute('/volantini/preset')({
   head: () => ({
-    meta: [
-      { title: 'Preset · Volantini · Risparmio Casa' },
-      // Area riservata per-utente: fuori dall'indicizzazione.
-      { name: 'robots', content: 'noindex' },
-    ],
+    meta: [{ title: 'Preset · Volantini · Risparmio Casa' }],
   }),
   component: PresetPage,
 });

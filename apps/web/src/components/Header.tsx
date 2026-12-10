@@ -57,12 +57,6 @@ export const Header = () => {
                   </ul>
                 </NavigationMenuContent>
               </NavigationMenuItem>
-
-              <NavigationMenuItem>
-                <NavigationMenuLink render={<Link to="/contatti" />} className="font-medium">
-                  {t('nav.contact')}
-                </NavigationMenuLink>
-              </NavigationMenuItem>
             </NavigationMenuList>
           </NavigationMenu>
 

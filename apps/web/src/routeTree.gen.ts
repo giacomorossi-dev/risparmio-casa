@@ -10,15 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ContattiRouteImport } from './routes/contatti'
-import { Route as CookieRouteImport } from './routes/cookie'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as DispensaRouteRouteImport } from './routes/dispensa/route'
-import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as QualeConvieneRouteRouteImport } from './routes/quale-conviene/route'
-import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as TerminiRouteImport } from './routes/termini'
 import { Route as VolantiniRouteRouteImport } from './routes/volantini/route'
 import { Route as DispensaIndexRouteImport } from './routes/dispensa/index'
 import { Route as QualeConvieneIndexRouteImport } from './routes/quale-conviene/index'
@@ -36,16 +30,6 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ContattiRoute = ContattiRouteImport.update({
-  id: '/contatti',
-  path: '/contatti',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CookieRoute = CookieRouteImport.update({
-  id: '/cookie',
-  path: '/cookie',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DesignRoute = DesignRouteImport.update({
   id: '/design',
   path: '/design',
@@ -56,29 +40,9 @@ const DispensaRouteRoute = DispensaRouteRouteImport.update({
   path: '/dispensa',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PrivacyRoute = PrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const QualeConvieneRouteRoute = QualeConvieneRouteRouteImport.update({
   id: '/quale-conviene',
   path: '/quale-conviene',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
-  id: '/robots.txt',
-  path: '/robots.txt',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TerminiRoute = TerminiRouteImport.update({
-  id: '/termini',
-  path: '/termini',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VolantiniRouteRoute = VolantiniRouteRouteImport.update({
@@ -142,13 +106,7 @@ export interface FileRoutesByFullPath {
   '/dispensa': typeof DispensaRouteRouteWithChildren
   '/quale-conviene': typeof QualeConvieneRouteRouteWithChildren
   '/volantini': typeof VolantiniRouteRouteWithChildren
-  '/contatti': typeof ContattiRoute
-  '/cookie': typeof CookieRoute
   '/design': typeof DesignRoute
-  '/privacy': typeof PrivacyRoute
-  '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/termini': typeof TerminiRoute
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
@@ -162,13 +120,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/contatti': typeof ContattiRoute
-  '/cookie': typeof CookieRoute
   '/design': typeof DesignRoute
-  '/privacy': typeof PrivacyRoute
-  '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/termini': typeof TerminiRoute
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
@@ -186,13 +138,7 @@ export interface FileRoutesById {
   '/dispensa': typeof DispensaRouteRouteWithChildren
   '/quale-conviene': typeof QualeConvieneRouteRouteWithChildren
   '/volantini': typeof VolantiniRouteRouteWithChildren
-  '/contatti': typeof ContattiRoute
-  '/cookie': typeof CookieRoute
   '/design': typeof DesignRoute
-  '/privacy': typeof PrivacyRoute
-  '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/termini': typeof TerminiRoute
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
@@ -211,13 +157,7 @@ export interface FileRouteTypes {
     | '/dispensa'
     | '/quale-conviene'
     | '/volantini'
-    | '/contatti'
-    | '/cookie'
     | '/design'
-    | '/privacy'
-    | '/robots.txt'
-    | '/sitemap.xml'
-    | '/termini'
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
@@ -231,13 +171,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/contatti'
-    | '/cookie'
     | '/design'
-    | '/privacy'
-    | '/robots.txt'
-    | '/sitemap.xml'
-    | '/termini'
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
@@ -254,13 +188,7 @@ export interface FileRouteTypes {
     | '/dispensa'
     | '/quale-conviene'
     | '/volantini'
-    | '/contatti'
-    | '/cookie'
     | '/design'
-    | '/privacy'
-    | '/robots.txt'
-    | '/sitemap.xml'
-    | '/termini'
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
@@ -278,13 +206,7 @@ export interface RootRouteChildren {
   DispensaRouteRoute: typeof DispensaRouteRouteWithChildren
   QualeConvieneRouteRoute: typeof QualeConvieneRouteRouteWithChildren
   VolantiniRouteRoute: typeof VolantiniRouteRouteWithChildren
-  ContattiRoute: typeof ContattiRoute
-  CookieRoute: typeof CookieRoute
   DesignRoute: typeof DesignRoute
-  PrivacyRoute: typeof PrivacyRoute
-  RobotsDottxtRoute: typeof RobotsDottxtRoute
-  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  TerminiRoute: typeof TerminiRoute
   UtilitaSlugRoute: typeof UtilitaSlugRoute
   UtilitaIndexRoute: typeof UtilitaIndexRoute
 }
@@ -296,20 +218,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contatti': {
-      id: '/contatti'
-      path: '/contatti'
-      fullPath: '/contatti'
-      preLoaderRoute: typeof ContattiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cookie': {
-      id: '/cookie'
-      path: '/cookie'
-      fullPath: '/cookie'
-      preLoaderRoute: typeof CookieRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/design': {
@@ -326,39 +234,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DispensaRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/privacy': {
-      id: '/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/quale-conviene': {
       id: '/quale-conviene'
       path: '/quale-conviene'
       fullPath: '/quale-conviene'
       preLoaderRoute: typeof QualeConvieneRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/robots.txt': {
-      id: '/robots.txt'
-      path: '/robots.txt'
-      fullPath: '/robots.txt'
-      preLoaderRoute: typeof RobotsDottxtRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/termini': {
-      id: '/termini'
-      path: '/termini'
-      fullPath: '/termini'
-      preLoaderRoute: typeof TerminiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/volantini': {
@@ -491,13 +371,7 @@ const rootRouteChildren: RootRouteChildren = {
   DispensaRouteRoute: DispensaRouteRouteWithChildren,
   QualeConvieneRouteRoute: QualeConvieneRouteRouteWithChildren,
   VolantiniRouteRoute: VolantiniRouteRouteWithChildren,
-  ContattiRoute: ContattiRoute,
-  CookieRoute: CookieRoute,
   DesignRoute: DesignRoute,
-  PrivacyRoute: PrivacyRoute,
-  RobotsDottxtRoute: RobotsDottxtRoute,
-  SitemapDotxmlRoute: SitemapDotxmlRoute,
-  TerminiRoute: TerminiRoute,
   UtilitaSlugRoute: UtilitaSlugRoute,
   UtilitaIndexRoute: UtilitaIndexRoute,
 }
@@ -506,11 +380,10 @@ export const routeTree = rootRouteImport
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
+import type { createStart } from '@tanstack/react-start'
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
     router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }

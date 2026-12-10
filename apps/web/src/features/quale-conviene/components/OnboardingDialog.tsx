@@ -1,14 +1,12 @@
 import { Button } from '@rc/ui/components/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rc/ui/components/dialog';
-import { ArrowLeft, ArrowRight, Heart, Scale, Sparkles, Trophy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Scale, Sparkles, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 const STORAGE_KEY = 'qc:onboarding-seen';
 const OPEN_EVENT = 'qc:open-onboarding';
 
-const KOFI_URL = 'https://ko-fi.com/giacomorossidev';
-
-const TOTAL_STEPS = 3;
+const TOTAL_STEPS = 2;
 
 // Delay the first-visit auto-open so the user gets a moment to read the page
 // before a modal pops up.
@@ -27,7 +25,7 @@ export default function OnboardingDialog() {
       setOpen(true);
     };
 
-    // Manual trigger (Aiuto button, footer link) — always allowed, never deferred.
+    // Manual trigger (Aiuto button) — always allowed, never deferred.
     window.addEventListener(OPEN_EVENT, openOnboarding);
 
     let alreadySeen = false;
@@ -86,7 +84,6 @@ export default function OnboardingDialog() {
           <div className="min-h-[180px]">
             {step === 0 && <StepIntro />}
             {step === 1 && <StepHowto />}
-            {step === 2 && <StepSupport />}
           </div>
           <StepFooter step={step} isFirst={isFirst} isLast={isLast} onPrev={prev} onNext={next} />
         </div>
@@ -96,15 +93,12 @@ export default function OnboardingDialog() {
 }
 
 function StepHeader({ step }: { step: number }) {
-  const Icon = step === 0 ? Sparkles : step === 1 ? Scale : Heart;
-  const title =
-    step === 0 ? 'Benvenuto su Quale Conviene' : step === 1 ? 'Come si usa' : 'Ti è piaciuta?';
+  const Icon = step === 0 ? Sparkles : Scale;
+  const title = step === 0 ? 'Benvenuto su Quale Conviene' : 'Come si usa';
   const subtitle =
     step === 0
       ? 'Capire al volo quale prodotto del supermercato conviene davvero.'
-      : step === 1
-        ? 'Tre passaggi e hai il vincitore in mano.'
-        : "L'app è gratis e senza pubblicità invadenti.";
+      : 'Tre passaggi e hai il vincitore in mano.';
   return (
     <div className="flex items-start gap-3">
       <div className="bg-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-[0_8px_24px_-10px_rgba(99,102,241,0.55)]">
@@ -181,38 +175,6 @@ function HowtoItem({
         <p className="text-muted-foreground">{body}</p>
       </div>
     </li>
-  );
-}
-
-function StepSupport() {
-  return (
-    <div className="space-y-4 text-sm leading-relaxed">
-      <p className="text-foreground/90">
-        Quale Conviene è un progetto indipendente, mantenuto nei ritagli di tempo. Se ti ha fatto
-        risparmiare anche solo una spesa, un piccolo contributo aiuta a tenerlo online e senza
-        pubblicità invadenti.
-      </p>
-      <div className="flex justify-center pt-2">
-        <Button
-          render={<a href={KOFI_URL} target="_blank" rel="noopener noreferrer" />}
-          nativeButton={false}
-          size="lg"
-        >
-          <Heart className="h-4 w-4" />
-          Supporta il progetto
-        </Button>
-      </div>
-      <p className="text-muted-foreground text-center text-xs">
-        Anche solo un grazie da{' '}
-        <a
-          href="/contatti"
-          className="text-primary font-semibold underline-offset-4 hover:underline"
-        >
-          /contatti
-        </a>{' '}
-        è benissimo.
-      </p>
-    </div>
   );
 }
 

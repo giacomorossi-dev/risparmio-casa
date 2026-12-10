@@ -12,12 +12,7 @@ import { useDispensa } from '../../features/dispensa/lib/useDispensa.tsx';
 
 export const Route = createFileRoute('/dispensa/')({
   head: () => ({
-    meta: [
-      { title: 'Dispensa · Risparmio Casa' },
-      { name: 'description', content: 'Gestisci prodotti, negozi e scorte di casa.' },
-      // Area riservata per-utente: fuori dall'indicizzazione.
-      { name: 'robots', content: 'noindex' },
-    ],
+    meta: [{ title: 'Dispensa · Risparmio Casa' }],
   }),
   component: DispensaIndex,
 });

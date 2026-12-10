@@ -6,7 +6,6 @@ import { Suspense } from 'react';
 import { getTool } from '../../features/utilita/catalog.tsx';
 import { TOOL_COMPONENTS } from '../../features/utilita/lazy.tsx';
 import { usePinned } from '../../features/utilita/usePinned.ts';
-import { canonical } from '../../lib/site.ts';
 
 export const Route = createFileRoute('/utilita/$slug')({
   loader: ({ params }) => {
@@ -17,11 +16,7 @@ export const Route = createFileRoute('/utilita/$slug')({
     const tool = loaderData ? getTool(loaderData.slug) : undefined;
     if (!tool) return {};
     return {
-      meta: [
-        { title: `${tool.name} · Utilità · Risparmio Casa` },
-        { name: 'description', content: tool.description },
-      ],
-      links: canonical(`/utilita/${tool.slug}`),
+      meta: [{ title: `${tool.name} · Utilità · Risparmio Casa` }],
     };
   },
   component: ToolPage,
