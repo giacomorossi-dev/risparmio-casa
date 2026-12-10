@@ -41,9 +41,10 @@ bun run test           # vitest in tutti i package
 bun run test:e2e       # Playwright sul build SSR
 ```
 
-I test dell'API che usano il DB girano su un database a parte,
-`risparmiocasa_test`, letto da `TEST_DATABASE_URL` (senza, vengono saltati).
-`bun run db:test` lo crea e lo migra:
+I test del DB di Volantini girano su un database a parte, `risparmiocasa_test`,
+letto da `TEST_DATABASE_URL` (senza, vengono saltati). `app.test.ts` e
+`dispensa/router.test.ts` usano invece `DATABASE_URL`, cioè il DB di sviluppo.
+`bun run db:test` crea e migra il database di test:
 
 ```bash
 bun run db:test
