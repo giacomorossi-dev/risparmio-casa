@@ -8,7 +8,7 @@
     "./locales/*": "./src/locales/*"
   },
   "scripts": {
-    "typecheck": "node ../../node_modules/@typescript/native/bin/tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "i18next": "^27.2.11",
@@ -18,7 +18,7 @@
     "@rc/config": "workspace:*",
     "@types/react": "^19.3.3",
     "react": "^19.3.1",
-    "typescript": "^6.0.3"
+    "typescript": "^7.0.2"
   },
   "peerDependencies": {
     "react": "^19.0.0"

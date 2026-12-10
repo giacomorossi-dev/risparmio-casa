@@ -5,7 +5,7 @@ Convenzioni di progetto per `risparmiocasa.app`. Vedi `README.md` per setup e ar
 ## Toolchain
 
 - **Node 24** (`.nvmrc`, `engines >=24`) e **Bun 1.3** (`packageManager`).
-- **TypeScript in due versioni.** Il typecheck usa **TS 7** (compilatore nativo, alias `@typescript/native` → `npm:typescript@~7`, chiamato per percorso: `node ../../node_modules/@typescript/native/bin/tsc`). Il pacchetto `typescript` resta alla **6** perché TS 7 non ha ancora l'API JavaScript, che serve a `openapi-typescript` (generazione di `@rc/api-client`) e all'editor. Non "correggere" `bun outdated` che propone typescript 7.
+- **TypeScript 7** (compilatore nativo) è il `typescript` di tutti i workspace; il typecheck è `tsc --noEmit`. Unica eccezione `packages/api-client`, che tiene `typescript` **6**: `openapi-typescript`, che genera `schema.gen.ts`, usa l'API JavaScript di TypeScript, che TS 7 non ha ancora. Con il linker isolato di Bun (il default per i workspace) `openapi-typescript` vede la 6 e il resto la 7; il typecheck di `api-client` usa comunque la 7 della radice (`node ../../node_modules/typescript/bin/tsc`). Non portare `api-client` a TS 7 finché `openapi-typescript` non lo supporta. TS 7 non ha `tsserver`: l'editor usa il TypeScript che ha incorporato.
 - **`routeTree.gen.ts`** lo scrive solo il plugin Vite di TanStack Start (`bun dev`, `bun run build`), che ci aggiunge la registrazione dei tipi di Start. Niente CLI `tsr`: generava lo stesso file in un altro formato e senza quella parte. Dopo aver aggiunto una route, avvia `bun dev` o `bun run build` prima del typecheck.
 - **Test del web** con `apps/web/vitest.config.ts`, separato da `vite.config.ts`: con Vitest 5 i plugin di Start e Nitro impediscono di caricare le dipendenze esterne.
 

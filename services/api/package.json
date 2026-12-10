@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/dev.ts",
-    "build": "node ../../node_modules/@typescript/native/bin/tsc -p tsconfig.json && bun run scripts/emit-openapi.ts",
-    "typecheck": "node ../../node_modules/@typescript/native/bin/tsc --noEmit",
+    "build": "tsc -p tsconfig.json && bun run scripts/emit-openapi.ts",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
@@ -22,7 +22,7 @@
   "devDependencies": {
     "@types/node": "^24.19.5",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
 }
