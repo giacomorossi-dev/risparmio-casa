@@ -28,8 +28,8 @@ export const Route = createFileRoute('/utilita/')({
 function SectionGrid({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-4">
-      <h2 className="font-semibold text-xl">{title}</h2>
-      <div className="-mt-2 h-[2px] w-full bg-primary" aria-hidden="true" />
+      <h2 className="text-xl font-semibold">{title}</h2>
+      <div className="bg-primary -mt-2 h-[2px] w-full" aria-hidden="true" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
     </section>
   );
@@ -53,7 +53,7 @@ function UtilitaIndex() {
 
       <div className="relative max-w-xl">
         <Search
-          className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
           aria-hidden="true"
         />
         <Input
@@ -76,7 +76,7 @@ function UtilitaIndex() {
             <SectionGrid
               title={
                 <span className="inline-flex items-center gap-2">
-                  <Pin className="size-4 fill-primary text-primary" />
+                  <Pin className="fill-primary text-primary size-4" />
                   Preferite
                 </span>
               }

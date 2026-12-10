@@ -5,21 +5,25 @@ conviene, Dispensa, Utilità, Volantini), un'API Hono e Postgres. **Per ora gira
 locale**, senza login: c'è un unico utente locale.
 
 Infrastruttura e servizi cloud (SST/AWS, deploy da GitHub, Neon, Sentry, Clerk,
-Google Analytics, banner cookie) sono stati tolti il 9 dicembre 2026, per
-rifarli più avanti: com'erano e come recuperarli è in
-[`docs/infra-e-cloud-archiviati.md`](docs/infra-e-cloud-archiviati.md).
+Google Analytics, banner cookie) sono stati tolti il 9 dicembre 2026, la CI di
+GitHub Actions e MailHog il 10 dicembre, per rifarli più avanti: com'erano e
+come recuperarli è in
+[`docs/infra-e-cloud-archiviati.md`](docs/infra-e-cloud-archiviati.md). Non c'è
+CI: lint, typecheck, test ed e2e si lanciano in locale.
 
 ## Avvio
+
+Servono Node 24 (`.nvmrc`: `nvm use`), Bun 1.3 e Docker.
 
 ```bash
 bun install
 cp .env.example .env
-docker compose up -d     # Postgres (5433) e MailHog
+docker compose up -d     # Postgres (5433)
 bun run dev:bootstrap    # migrazioni + utente locale
 bun dev
 ```
 
-App → http://localhost:4100  •  API → http://localhost:4101  •  MailHog UI → http://localhost:8025
+App → http://localhost:4100  •  API → http://localhost:4101
 
 Porte da `.env` (`WEB_PORT` / `API_PORT`, allineate a `VITE_API_URL` / `WEB_ORIGIN`).
 

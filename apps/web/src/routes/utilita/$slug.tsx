@@ -40,13 +40,13 @@ function ToolPage() {
     <div className="space-y-6">
       <nav
         aria-label="breadcrumb"
-        className="flex flex-wrap items-center gap-1.5 text-muted-foreground text-sm"
+        className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm"
       >
-        <Link to="/" className="transition-colors hover:text-foreground hover:underline">
+        <Link to="/" className="hover:text-foreground transition-colors hover:underline">
           Home
         </Link>
         <span aria-hidden="true">/</span>
-        <Link to="/utilita" className="transition-colors hover:text-foreground hover:underline">
+        <Link to="/utilita" className="hover:text-foreground transition-colors hover:underline">
           Utilità
         </Link>
         <span aria-hidden="true">/</span>
@@ -55,8 +55,8 @@ function ToolPage() {
 
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-2">
-          <h1 className="font-semibold text-2xl tracking-tight sm:text-3xl">{tool.name}</h1>
-          <p className="max-w-2xl text-muted-foreground leading-relaxed">{tool.description}</p>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{tool.name}</h1>
+          <p className="text-muted-foreground max-w-2xl leading-relaxed">{tool.description}</p>
         </div>
         <Button
           type="button"
@@ -71,14 +71,14 @@ function ToolPage() {
         </Button>
       </div>
 
-      <div className="max-w-md rounded-xl border bg-card p-4">
-        <Suspense fallback={<div className="h-40 animate-pulse rounded-lg bg-muted/40" />}>
+      <div className="bg-card max-w-md rounded-xl border p-4">
+        <Suspense fallback={<div className="bg-muted/40 h-40 animate-pulse rounded-lg" />}>
           <Body />
         </Suspense>
       </div>
 
       {tool.estimate && (
-        <p className="flex max-w-md items-start gap-2 text-muted-foreground text-xs">
+        <p className="text-muted-foreground flex max-w-md items-start gap-2 text-xs">
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           Risultato indicativo: si basa su valori medi e può variare nella realtà.
         </p>
@@ -87,7 +87,7 @@ function ToolPage() {
       <div className="border-t pt-6">
         <Link
           to="/utilita"
-          className="inline-flex items-center gap-2 text-muted-foreground text-sm transition-colors hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm transition-colors"
         >
           <ArrowLeft className="size-4" />
           Torna alle utilità

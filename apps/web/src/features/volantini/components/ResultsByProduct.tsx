@@ -52,7 +52,7 @@ const FlyerLink = ({ r }: { r: RowData }) => {
       src={r.flyerImage}
       alt=""
       loading="lazy"
-      className="h-8 w-6 shrink-0 rounded-sm bg-muted object-cover object-top"
+      className="bg-muted h-8 w-6 shrink-0 rounded-sm object-cover object-top"
     />
   );
   return r.flyerUrl ? (
@@ -98,7 +98,7 @@ function Group({ group, id, running, isInCart, onToggleCart }: GroupProps) {
       {/* The summary scrolls here and moves the focus, clear of the top bar. */}
       <h3 id={id} tabIndex={-1} className="scroll-mt-40 font-semibold outline-none sm:scroll-mt-20">
         {group.query || 'Altri prodotti'}{' '}
-        <span className="font-normal text-muted-foreground">
+        <span className="text-muted-foreground font-normal">
           ·{' '}
           {rows.length > 0
             ? offers(rows.length)
@@ -132,7 +132,7 @@ function Group({ group, id, running, isInCart, onToggleCart }: GroupProps) {
                   </ItemDescription>
                 </ItemContent>
                 <ItemActions>
-                  <span className="whitespace-nowrap font-medium">
+                  <span className="font-medium whitespace-nowrap">
                     {r.price === null ? '—' : formatPrice(r.price)}
                   </span>
                   <CartButton inList={isInCart(r)} onToggle={() => onToggleCart(r)} />
@@ -186,17 +186,17 @@ export const ResultsByProduct = ({
             type="checkbox"
             checked={filter.hideExpired}
             onChange={(e) => onFilterChange({ ...filter, hideExpired: e.target.checked })}
-            className="h-4 w-4 accent-foreground"
+            className="accent-foreground h-4 w-4"
           />
           Nascondi scaduti
         </label>
-        <span className="ml-auto text-muted-foreground text-xs" aria-live="polite">
+        <span className="text-muted-foreground ml-auto text-xs" aria-live="polite">
           {count}
         </span>
       </div>
 
       {groups.length === 0 ? (
-        <div className="py-10 text-center text-muted-foreground text-sm">
+        <div className="text-muted-foreground py-10 text-center text-sm">
           Nessun risultato per i filtri attivi
         </div>
       ) : (

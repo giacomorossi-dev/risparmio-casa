@@ -10,13 +10,13 @@
     "./pino": "./src/pino.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.lib.json"
+    "typecheck": "node ../../node_modules/@typescript/native/bin/tsc --noEmit -p tsconfig.lib.json"
   },
   "dependencies": {
-    "pino": "^10.3.0",
-    "pino-pretty": "^13.1.0"
+    "pino": "^10.4.0",
+    "pino-pretty": "^13.2.0"
   },
   "devDependencies": {
-    "typescript": "^5.7.0"
+    "typescript": "^6.0.3"
   }
 }

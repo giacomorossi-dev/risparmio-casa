@@ -63,7 +63,7 @@ function chooseBaseDisplay(
 export default function ResultsTable({ category, results }: Props) {
   if (results.length === 0) {
     return (
-      <div className="py-8 text-center text-sm text-muted-foreground">
+      <div className="text-muted-foreground py-8 text-center text-sm">
         Aggiungi almeno un prodotto per vedere il confronto.
       </div>
     );
@@ -85,7 +85,7 @@ export default function ResultsTable({ category, results }: Props) {
 
   return (
     <div
-      className="overflow-x-auto rounded-lg border bg-card shadow-sm [&_tbody_td]:py-3.5 [&_thead_th]:h-12"
+      className="bg-card overflow-x-auto rounded-lg border shadow-sm [&_tbody_td]:py-3.5 [&_thead_th]:h-12"
       role="region"
       aria-label="Risultati del confronto"
       aria-live="polite"
@@ -144,7 +144,7 @@ export default function ResultsTable({ category, results }: Props) {
                   )}
                   {/* Compact mobile delta replacing the hidden "vs migliore" column. */}
                   {!r.invalid && r.rank !== 1 && Number.isFinite(r.diffPctFromBest) && (
-                    <span className="text-xs font-normal text-destructive sm:hidden">
+                    <span className="text-destructive text-xs font-normal sm:hidden">
                       {pct.format(r.diffPctFromBest)} % vs migliore
                     </span>
                   )}
@@ -165,7 +165,7 @@ export default function ResultsTable({ category, results }: Props) {
               </TableCell>
               <TableCell
                 className={cn(
-                  'hidden text-right tabular-nums text-sm sm:table-cell',
+                  'hidden text-right text-sm tabular-nums sm:table-cell',
                   !r.invalid && r.rank !== 1 ? 'text-destructive' : 'text-muted-foreground',
                 )}
               >
@@ -176,7 +176,7 @@ export default function ResultsTable({ category, results }: Props) {
         </TableBody>
       </Table>
       {allInvalid && (
-        <div className="border-t p-3 text-center text-sm text-muted-foreground">
+        <div className="text-muted-foreground border-t p-3 text-center text-sm">
           Inserisci prezzo, quantità e i count di tutti i livelli per ottenere il confronto.
         </div>
       )}

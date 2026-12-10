@@ -14,7 +14,7 @@ export const MascotSlot = ({ icon: Icon, label, className }: Props) => (
     role="img"
     aria-label={label}
     className={cn(
-      'flex size-16 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground',
+      'bg-accent text-accent-foreground flex size-16 shrink-0 items-center justify-center rounded-2xl',
       className,
     )}
   >

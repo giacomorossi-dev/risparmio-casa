@@ -21,12 +21,12 @@ export default function CategoryPager({ prev, next }: Props) {
         className="group bg-card flex items-center gap-3 rounded-xl p-4 transition-all hover:-translate-y-px hover:shadow-[0_18px_50px_-20px_rgba(13,148,136,0.4)]"
       >
         <ChevronLeft
-          className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-0.5 group-hover:text-foreground"
+          className="text-muted-foreground group-hover:text-foreground h-5 w-5 shrink-0 transition-transform group-hover:-translate-x-0.5"
           aria-hidden="true"
         />
         <div className="min-w-0 flex-1">
-          <div className="text-xs uppercase tracking-widest text-muted-foreground">Precedente</div>
-          <div className="truncate font-semibold group-hover:text-primary">{prev.name}</div>
+          <div className="text-muted-foreground text-xs tracking-widest uppercase">Precedente</div>
+          <div className="group-hover:text-primary truncate font-semibold">{prev.name}</div>
         </div>
       </Link>
 
@@ -36,11 +36,11 @@ export default function CategoryPager({ prev, next }: Props) {
         className="group bg-card flex items-center gap-3 rounded-xl p-4 transition-all hover:-translate-y-px hover:shadow-[0_18px_50px_-20px_rgba(13,148,136,0.4)] sm:text-right"
       >
         <div className="min-w-0 flex-1 sm:order-1">
-          <div className="text-xs uppercase tracking-widest text-muted-foreground">Successiva</div>
-          <div className="truncate font-semibold group-hover:text-primary">{next.name}</div>
+          <div className="text-muted-foreground text-xs tracking-widest uppercase">Successiva</div>
+          <div className="group-hover:text-primary truncate font-semibold">{next.name}</div>
         </div>
         <ChevronRight
-          className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground sm:order-2"
+          className="text-muted-foreground group-hover:text-foreground h-5 w-5 shrink-0 transition-transform group-hover:translate-x-0.5 sm:order-2"
           aria-hidden="true"
         />
       </Link>

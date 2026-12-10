@@ -36,7 +36,7 @@ export const ResultsSummary = ({ groups, bySlug, running, onJump }: Props) => {
   const id = useId();
   return (
     <section aria-labelledby={id} className="grid gap-2">
-      <h3 id={id} className="font-medium text-sm">
+      <h3 id={id} className="text-sm font-medium">
         Riepilogo
       </h3>
       <ul className="divide-y rounded-lg border">
@@ -47,11 +47,11 @@ export const ResultsSummary = ({ groups, bySlug, running, onJump }: Props) => {
               <button
                 type="button"
                 onClick={() => onJump(i)}
-                className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-sm transition-colors hover:bg-muted sm:grid-cols-[minmax(0,12rem)_5rem_minmax(0,1fr)]"
+                className="hover:bg-muted grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-sm transition-colors sm:grid-cols-[minmax(0,12rem)_5rem_minmax(0,1fr)]"
               >
                 <span className="truncate font-medium">{g.query || 'Altri prodotti'}</span>
                 {g.best === null ? (
-                  <span className="text-right text-muted-foreground sm:col-span-2 sm:text-left">
+                  <span className="text-muted-foreground text-right sm:col-span-2 sm:text-left">
                     {g.rows.length > 0
                       ? 'senza prezzo'
                       : running
@@ -60,10 +60,10 @@ export const ResultsSummary = ({ groups, bySlug, running, onJump }: Props) => {
                   </span>
                 ) : (
                   <>
-                    <span className="whitespace-nowrap text-right font-medium sm:text-left">
+                    <span className="text-right font-medium whitespace-nowrap sm:text-left">
                       {formatPrice(g.best)}
                     </span>
-                    <span className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground sm:col-span-1">
+                    <span className="text-muted-foreground col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:col-span-1">
                       {flyers.slice(0, NAMED).map((r) => (
                         <FlyerName key={r.flyerUrl} r={r} bySlug={bySlug} />
                       ))}

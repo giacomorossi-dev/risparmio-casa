@@ -37,7 +37,7 @@ function VolantiniFrame() {
       {/* Relative: il pannello della località si apre sotto l'intestazione. */}
       <header className="relative space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <h1 className="font-semibold text-2xl tracking-tight">Volantini</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Volantini</h1>
           <div className="flex h-8 items-center">
             <LocationPicker
               place={place}

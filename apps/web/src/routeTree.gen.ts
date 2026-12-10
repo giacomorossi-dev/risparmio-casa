@@ -9,56 +9,31 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as TerminiRouteImport } from './routes/termini'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
-import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as DesignRouteImport } from './routes/design'
-import { Route as CookieRouteImport } from './routes/cookie'
-import { Route as ContattiRouteImport } from './routes/contatti'
-import { Route as VolantiniRouteRouteImport } from './routes/volantini/route'
-import { Route as QualeConvieneRouteRouteImport } from './routes/quale-conviene/route'
-import { Route as DispensaRouteRouteImport } from './routes/dispensa/route'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as VolantiniIndexRouteImport } from './routes/volantini/index'
-import { Route as UtilitaIndexRouteImport } from './routes/utilita/index'
-import { Route as QualeConvieneIndexRouteImport } from './routes/quale-conviene/index'
+import { Route as ContattiRouteImport } from './routes/contatti'
+import { Route as CookieRouteImport } from './routes/cookie'
+import { Route as DesignRouteImport } from './routes/design'
+import { Route as DispensaRouteRouteImport } from './routes/dispensa/route'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as QualeConvieneRouteRouteImport } from './routes/quale-conviene/route'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TerminiRouteImport } from './routes/termini'
+import { Route as VolantiniRouteRouteImport } from './routes/volantini/route'
 import { Route as DispensaIndexRouteImport } from './routes/dispensa/index'
-import { Route as VolantiniPresetRouteImport } from './routes/volantini/preset'
-import { Route as VolantiniListaRouteImport } from './routes/volantini/lista'
-import { Route as VolantiniImportaRouteImport } from './routes/volantini/importa'
-import { Route as UtilitaSlugRouteImport } from './routes/utilita/$slug'
-import { Route as QualeConvieneConfrontaRouteImport } from './routes/quale-conviene/confronta'
+import { Route as QualeConvieneIndexRouteImport } from './routes/quale-conviene/index'
 import { Route as QualeConvieneCategoryRouteImport } from './routes/quale-conviene/$category'
+import { Route as QualeConvieneConfrontaRouteImport } from './routes/quale-conviene/confronta'
+import { Route as UtilitaIndexRouteImport } from './routes/utilita/index'
+import { Route as UtilitaSlugRouteImport } from './routes/utilita/$slug'
+import { Route as VolantiniIndexRouteImport } from './routes/volantini/index'
+import { Route as VolantiniImportaRouteImport } from './routes/volantini/importa'
+import { Route as VolantiniListaRouteImport } from './routes/volantini/lista'
+import { Route as VolantiniPresetRouteImport } from './routes/volantini/preset'
 
-const TerminiRoute = TerminiRouteImport.update({
-  id: '/termini',
-  path: '/termini',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
-  id: '/robots.txt',
-  path: '/robots.txt',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrivacyRoute = PrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DesignRoute = DesignRouteImport.update({
-  id: '/design',
-  path: '/design',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CookieRoute = CookieRouteImport.update({
-  id: '/cookie',
-  path: '/cookie',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContattiRoute = ContattiRouteImport.update({
@@ -66,14 +41,14 @@ const ContattiRoute = ContattiRouteImport.update({
   path: '/contatti',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VolantiniRouteRoute = VolantiniRouteRouteImport.update({
-  id: '/volantini',
-  path: '/volantini',
+const CookieRoute = CookieRouteImport.update({
+  id: '/cookie',
+  path: '/cookie',
   getParentRoute: () => rootRouteImport,
 } as any)
-const QualeConvieneRouteRoute = QualeConvieneRouteRouteImport.update({
-  id: '/quale-conviene',
-  path: '/quale-conviene',
+const DesignRoute = DesignRouteImport.update({
+  id: '/design',
+  path: '/design',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DispensaRouteRoute = DispensaRouteRouteImport.update({
@@ -81,9 +56,64 @@ const DispensaRouteRoute = DispensaRouteRouteImport.update({
   path: '/dispensa',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QualeConvieneRouteRoute = QualeConvieneRouteRouteImport.update({
+  id: '/quale-conviene',
+  path: '/quale-conviene',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TerminiRoute = TerminiRouteImport.update({
+  id: '/termini',
+  path: '/termini',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VolantiniRouteRoute = VolantiniRouteRouteImport.update({
+  id: '/volantini',
+  path: '/volantini',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DispensaIndexRoute = DispensaIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => DispensaRouteRoute,
+} as any)
+const QualeConvieneIndexRoute = QualeConvieneIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => QualeConvieneRouteRoute,
+} as any)
+const QualeConvieneCategoryRoute = QualeConvieneCategoryRouteImport.update({
+  id: '/$category',
+  path: '/$category',
+  getParentRoute: () => QualeConvieneRouteRoute,
+} as any)
+const QualeConvieneConfrontaRoute = QualeConvieneConfrontaRouteImport.update({
+  id: '/confronta',
+  path: '/confronta',
+  getParentRoute: () => QualeConvieneRouteRoute,
+} as any)
+const UtilitaIndexRoute = UtilitaIndexRouteImport.update({
+  id: '/utilita/',
+  path: '/utilita/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UtilitaSlugRoute = UtilitaSlugRouteImport.update({
+  id: '/utilita/$slug',
+  path: '/utilita/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VolantiniIndexRoute = VolantiniIndexRouteImport.update({
@@ -91,24 +121,9 @@ const VolantiniIndexRoute = VolantiniIndexRouteImport.update({
   path: '/',
   getParentRoute: () => VolantiniRouteRoute,
 } as any)
-const UtilitaIndexRoute = UtilitaIndexRouteImport.update({
-  id: '/utilita/',
-  path: '/utilita/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const QualeConvieneIndexRoute = QualeConvieneIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => QualeConvieneRouteRoute,
-} as any)
-const DispensaIndexRoute = DispensaIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => DispensaRouteRoute,
-} as any)
-const VolantiniPresetRoute = VolantiniPresetRouteImport.update({
-  id: '/preset',
-  path: '/preset',
+const VolantiniImportaRoute = VolantiniImportaRouteImport.update({
+  id: '/importa',
+  path: '/importa',
   getParentRoute: () => VolantiniRouteRoute,
 } as any)
 const VolantiniListaRoute = VolantiniListaRouteImport.update({
@@ -116,25 +131,10 @@ const VolantiniListaRoute = VolantiniListaRouteImport.update({
   path: '/lista',
   getParentRoute: () => VolantiniRouteRoute,
 } as any)
-const VolantiniImportaRoute = VolantiniImportaRouteImport.update({
-  id: '/importa',
-  path: '/importa',
+const VolantiniPresetRoute = VolantiniPresetRouteImport.update({
+  id: '/preset',
+  path: '/preset',
   getParentRoute: () => VolantiniRouteRoute,
-} as any)
-const UtilitaSlugRoute = UtilitaSlugRouteImport.update({
-  id: '/utilita/$slug',
-  path: '/utilita/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const QualeConvieneConfrontaRoute = QualeConvieneConfrontaRouteImport.update({
-  id: '/confronta',
-  path: '/confronta',
-  getParentRoute: () => QualeConvieneRouteRoute,
-} as any)
-const QualeConvieneCategoryRoute = QualeConvieneCategoryRouteImport.update({
-  id: '/$category',
-  path: '/$category',
-  getParentRoute: () => QualeConvieneRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -291,46 +291,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/termini': {
-      id: '/termini'
-      path: '/termini'
-      fullPath: '/termini'
-      preLoaderRoute: typeof TerminiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/robots.txt': {
-      id: '/robots.txt'
-      path: '/robots.txt'
-      fullPath: '/robots.txt'
-      preLoaderRoute: typeof RobotsDottxtRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/privacy': {
-      id: '/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/design': {
-      id: '/design'
-      path: '/design'
-      fullPath: '/design'
-      preLoaderRoute: typeof DesignRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cookie': {
-      id: '/cookie'
-      path: '/cookie'
-      fullPath: '/cookie'
-      preLoaderRoute: typeof CookieRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contatti': {
@@ -340,18 +305,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContattiRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/volantini': {
-      id: '/volantini'
-      path: '/volantini'
-      fullPath: '/volantini'
-      preLoaderRoute: typeof VolantiniRouteRouteImport
+    '/cookie': {
+      id: '/cookie'
+      path: '/cookie'
+      fullPath: '/cookie'
+      preLoaderRoute: typeof CookieRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/quale-conviene': {
-      id: '/quale-conviene'
-      path: '/quale-conviene'
-      fullPath: '/quale-conviene'
-      preLoaderRoute: typeof QualeConvieneRouteRouteImport
+    '/design': {
+      id: '/design'
+      path: '/design'
+      fullPath: '/design'
+      preLoaderRoute: typeof DesignRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dispensa': {
@@ -361,11 +326,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DispensaRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quale-conviene': {
+      id: '/quale-conviene'
+      path: '/quale-conviene'
+      fullPath: '/quale-conviene'
+      preLoaderRoute: typeof QualeConvieneRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termini': {
+      id: '/termini'
+      path: '/termini'
+      fullPath: '/termini'
+      preLoaderRoute: typeof TerminiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/volantini': {
+      id: '/volantini'
+      path: '/volantini'
+      fullPath: '/volantini'
+      preLoaderRoute: typeof VolantiniRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dispensa/': {
+      id: '/dispensa/'
       path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      fullPath: '/dispensa/'
+      preLoaderRoute: typeof DispensaIndexRouteImport
+      parentRoute: typeof DispensaRouteRoute
+    }
+    '/quale-conviene/': {
+      id: '/quale-conviene/'
+      path: '/'
+      fullPath: '/quale-conviene/'
+      preLoaderRoute: typeof QualeConvieneIndexRouteImport
+      parentRoute: typeof QualeConvieneRouteRoute
+    }
+    '/quale-conviene/$category': {
+      id: '/quale-conviene/$category'
+      path: '/$category'
+      fullPath: '/quale-conviene/$category'
+      preLoaderRoute: typeof QualeConvieneCategoryRouteImport
+      parentRoute: typeof QualeConvieneRouteRoute
+    }
+    '/quale-conviene/confronta': {
+      id: '/quale-conviene/confronta'
+      path: '/confronta'
+      fullPath: '/quale-conviene/confronta'
+      preLoaderRoute: typeof QualeConvieneConfrontaRouteImport
+      parentRoute: typeof QualeConvieneRouteRoute
+    }
+    '/utilita/': {
+      id: '/utilita/'
+      path: '/utilita'
+      fullPath: '/utilita/'
+      preLoaderRoute: typeof UtilitaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/utilita/$slug': {
+      id: '/utilita/$slug'
+      path: '/utilita/$slug'
+      fullPath: '/utilita/$slug'
+      preLoaderRoute: typeof UtilitaSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/volantini/': {
@@ -375,32 +417,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VolantiniIndexRouteImport
       parentRoute: typeof VolantiniRouteRoute
     }
-    '/utilita/': {
-      id: '/utilita/'
-      path: '/utilita'
-      fullPath: '/utilita/'
-      preLoaderRoute: typeof UtilitaIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/quale-conviene/': {
-      id: '/quale-conviene/'
-      path: '/'
-      fullPath: '/quale-conviene/'
-      preLoaderRoute: typeof QualeConvieneIndexRouteImport
-      parentRoute: typeof QualeConvieneRouteRoute
-    }
-    '/dispensa/': {
-      id: '/dispensa/'
-      path: '/'
-      fullPath: '/dispensa/'
-      preLoaderRoute: typeof DispensaIndexRouteImport
-      parentRoute: typeof DispensaRouteRoute
-    }
-    '/volantini/preset': {
-      id: '/volantini/preset'
-      path: '/preset'
-      fullPath: '/volantini/preset'
-      preLoaderRoute: typeof VolantiniPresetRouteImport
+    '/volantini/importa': {
+      id: '/volantini/importa'
+      path: '/importa'
+      fullPath: '/volantini/importa'
+      preLoaderRoute: typeof VolantiniImportaRouteImport
       parentRoute: typeof VolantiniRouteRoute
     }
     '/volantini/lista': {
@@ -410,33 +431,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VolantiniListaRouteImport
       parentRoute: typeof VolantiniRouteRoute
     }
-    '/volantini/importa': {
-      id: '/volantini/importa'
-      path: '/importa'
-      fullPath: '/volantini/importa'
-      preLoaderRoute: typeof VolantiniImportaRouteImport
+    '/volantini/preset': {
+      id: '/volantini/preset'
+      path: '/preset'
+      fullPath: '/volantini/preset'
+      preLoaderRoute: typeof VolantiniPresetRouteImport
       parentRoute: typeof VolantiniRouteRoute
-    }
-    '/utilita/$slug': {
-      id: '/utilita/$slug'
-      path: '/utilita/$slug'
-      fullPath: '/utilita/$slug'
-      preLoaderRoute: typeof UtilitaSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/quale-conviene/confronta': {
-      id: '/quale-conviene/confronta'
-      path: '/confronta'
-      fullPath: '/quale-conviene/confronta'
-      preLoaderRoute: typeof QualeConvieneConfrontaRouteImport
-      parentRoute: typeof QualeConvieneRouteRoute
-    }
-    '/quale-conviene/$category': {
-      id: '/quale-conviene/$category'
-      path: '/$category'
-      fullPath: '/quale-conviene/$category'
-      preLoaderRoute: typeof QualeConvieneCategoryRouteImport
-      parentRoute: typeof QualeConvieneRouteRoute
     }
   }
 }

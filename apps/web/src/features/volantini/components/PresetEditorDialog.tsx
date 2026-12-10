@@ -115,7 +115,7 @@ export const PresetEditorDialog = ({
           <ol className="flex flex-wrap items-center gap-1 text-sm">
             {STEPS.map((label, i) => (
               <li key={label} className="flex items-center gap-1">
-                {i > 0 && <span aria-hidden className="h-px w-4 bg-border" />}
+                {i > 0 && <span aria-hidden className="bg-border h-px w-4" />}
                 <button
                   type="button"
                   disabled={!free}
@@ -123,7 +123,7 @@ export const PresetEditorDialog = ({
                   onClick={() => setStep(i)}
                   className={cn(
                     'flex items-center gap-1.5 rounded-md px-1.5 py-1 disabled:cursor-default',
-                    i === step ? 'font-medium text-foreground' : 'text-muted-foreground',
+                    i === step ? 'text-foreground font-medium' : 'text-muted-foreground',
                     free && i !== step && 'hover:bg-accent',
                   )}
                 >

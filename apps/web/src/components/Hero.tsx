@@ -20,7 +20,7 @@ export function Hero({ eyebrow, title, subtitle, children, ariaLabel }: Props) {
       aria-label={ariaLabel}
       className="relative isolate flex min-h-[340px] items-center justify-center overflow-hidden rounded-2xl px-6 py-12 sm:min-h-[380px] sm:px-12 sm:py-14"
     >
-      <div className="absolute inset-0 bg-primary" aria-hidden="true" />
+      <div className="bg-primary absolute inset-0" aria-hidden="true" />
 
       {/* Blob luminosi neutri: leggibili su teal/ambra/violetto allo stesso modo. */}
       <div
@@ -41,11 +41,11 @@ export function Hero({ eyebrow, title, subtitle, children, ariaLabel }: Props) {
 
       <div className="relative z-10 max-w-3xl space-y-4 text-center text-white">
         {eyebrow && (
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/15 px-3 py-1 font-medium text-xs backdrop-blur-sm">
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm">
             {eyebrow}
           </p>
         )}
-        <h1 className="font-semibold text-4xl leading-[1.05] tracking-tight drop-shadow-sm sm:text-5xl">
+        <h1 className="text-4xl leading-[1.05] font-semibold tracking-tight drop-shadow-sm sm:text-5xl">
           {title}
         </h1>
         {subtitle && (

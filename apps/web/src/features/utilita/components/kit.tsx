@@ -114,7 +114,7 @@ export function Result({
   muted?: boolean;
 }) {
   return (
-    <div role="status" aria-live="polite" className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
+    <div role="status" aria-live="polite" className="bg-muted/50 rounded-lg px-3 py-2 text-sm">
       {label && <span className="text-muted-foreground">{label}: </span>}
       <strong className={`tabular-nums ${muted ? 'text-muted-foreground' : 'text-foreground'}`}>
         {value}

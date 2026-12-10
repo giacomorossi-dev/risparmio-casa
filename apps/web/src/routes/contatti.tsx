@@ -86,9 +86,9 @@ function ContattiPage() {
     <div className="space-y-8">
       <nav
         aria-label="breadcrumb"
-        className="flex items-center gap-1.5 text-muted-foreground text-sm"
+        className="text-muted-foreground flex items-center gap-1.5 text-sm"
       >
-        <Link to="/" className="transition-colors hover:text-foreground hover:underline">
+        <Link to="/" className="hover:text-foreground transition-colors hover:underline">
           Home
         </Link>
         <span aria-hidden="true">/</span>
@@ -96,8 +96,8 @@ function ContattiPage() {
       </nav>
 
       <header className="space-y-3">
-        <h1 className="font-semibold text-3xl tracking-tight sm:text-4xl">Contatti</h1>
-        <div className="max-w-2xl space-y-3 text-muted-foreground leading-relaxed">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Contatti</h1>
+        <div className="text-muted-foreground max-w-2xl space-y-3 leading-relaxed">
           <p>
             Hai una domanda, un'idea o hai trovato qualcosa che non torna? Siamo a tua disposizione.
             Risparmio Casa è un progetto pensato per essere utile davvero, e il tuo riscontro ci
@@ -113,8 +113,8 @@ function ContattiPage() {
       </header>
 
       {sent ? (
-        <div className="max-w-xl space-y-3 rounded-xl border bg-card p-6">
-          <h2 className="font-semibold text-lg">Messaggio inviato 🎉</h2>
+        <div className="bg-card max-w-xl space-y-3 rounded-xl border p-6">
+          <h2 className="text-lg font-semibold">Messaggio inviato 🎉</h2>
           <p className="text-muted-foreground text-sm leading-relaxed">
             Grazie per averci scritto: abbiamo ricevuto la tua richiesta e ti risponderemo al più
             presto all'indirizzo che ci hai indicato.
@@ -229,7 +229,7 @@ function ContattiPage() {
               />
               <Label
                 htmlFor="terms"
-                className="font-normal text-muted-foreground text-sm leading-snug"
+                className="text-muted-foreground text-sm leading-snug font-normal"
               >
                 Ho letto e accetto i{' '}
                 <Link to="/termini" className="text-foreground underline hover:no-underline">

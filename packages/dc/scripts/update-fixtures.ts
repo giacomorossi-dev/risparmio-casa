@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/suspicious/noConsole: output di uno strumento da riga di comando */
 // Refreshes the HTML fixtures used by the scraper tests with live pages.
 // Run `bun run fixtures:update`, then `bun run test`: failing tests mean
 // doveconviene.it changed its markup and the parsers need an update.

@@ -56,7 +56,7 @@ export const ProductsChipsInput = ({
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: the same product can appear twice
               key={i}
-              className="inline-flex items-center gap-1.5 rounded-full bg-secondary py-1 pr-1 pl-3 text-secondary-foreground text-sm"
+              className="bg-secondary text-secondary-foreground inline-flex items-center gap-1.5 rounded-full py-1 pr-1 pl-3 text-sm"
             >
               <span className="font-medium">{p.name}</span>
               {p.maxPrice !== undefined && (
@@ -66,7 +66,7 @@ export const ProductsChipsInput = ({
                 type="button"
                 onClick={() => remove(i)}
                 aria-label={`rimuovi ${p.name}`}
-                className="ml-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-background/60"
+                className="hover:bg-background/60 ml-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full"
               >
                 <X className="h-3 w-3" />
               </button>

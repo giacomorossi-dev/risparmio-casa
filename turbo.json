@@ -1,15 +1,13 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "stream",
-  "globalDependencies": ["tsconfig.base.json", "biome.json", "bun.lockb", ".env"],
+  "globalDependencies": ["tsconfig.base.json", "biome.json", "bun.lock", ".env"],
   "globalEnv": ["NODE_ENV"],
   "globalPassThroughEnv": [
     "DATABASE_URL",
     "TEST_DATABASE_URL",
     "VITE_API_URL",
     "WEB_ORIGIN",
-    "SMTP_HOST",
-    "SMTP_PORT",
     "PORT",
     "WEB_PORT",
     "API_PORT",
@@ -19,7 +17,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".output/**", "dist/**", "build/**", ".vinxi/**", "openapi.json"]
+      "outputs": [".output/**", "dist/**", "build/**", "openapi.json"]
     },
     "dev": {
       "cache": false,

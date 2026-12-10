@@ -173,8 +173,8 @@ export default function Comparator({ category, storageKey, shareBuilder, onEntri
     <div className="space-y-6">
       {fromShareLink && (
         <div className="bg-card flex flex-wrap items-center gap-3 rounded-lg p-4" data-print="hide">
-          <Share2 className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-          <div className="flex-1 min-w-0 text-sm">
+          <Share2 className="text-primary h-5 w-5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0 flex-1 text-sm">
             <strong className="font-semibold">Comparazione condivisa caricata.</strong>{' '}
             <span className="text-muted-foreground">
               Stai vedendo i prodotti scelti da chi ti ha mandato il link. Puoi modificarli
@@ -197,7 +197,7 @@ export default function Comparator({ category, storageKey, shareBuilder, onEntri
       )}
 
       {entries.length === 0 ? (
-        <div className="rounded-lg border border-dashed bg-muted/40 py-12 px-4 text-center space-y-4">
+        <div className="bg-muted/40 space-y-4 rounded-lg border border-dashed px-4 py-12 text-center">
           <p className="text-muted-foreground">
             Nessun prodotto in confronto. Aggiungi i tuoi oppure carica gli esempi.
           </p>

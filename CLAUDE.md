@@ -2,13 +2,20 @@
 
 Convenzioni di progetto per `risparmiocasa.app`. Vedi `README.md` per setup e architettura.
 
+## Toolchain
+
+- **Node 24** (`.nvmrc`, `engines >=24`) e **Bun 1.3** (`packageManager`).
+- **TypeScript in due versioni.** Il typecheck usa **TS 7** (compilatore nativo, alias `@typescript/native` → `npm:typescript@~7`, chiamato per percorso: `node ../../node_modules/@typescript/native/bin/tsc`). Il pacchetto `typescript` resta alla **6** perché TS 7 non ha ancora l'API JavaScript, che serve a `openapi-typescript` (generazione di `@rc/api-client`) e all'editor. Non "correggere" `bun outdated` che propone typescript 7.
+- **`routeTree.gen.ts`** lo scrive solo il plugin Vite di TanStack Start (`bun dev`, `bun run build`), che ci aggiunge la registrazione dei tipi di Start. Niente CLI `tsr`: generava lo stesso file in un altro formato e senza quella parte. Dopo aver aggiunto una route, avvia `bun dev` o `bun run build` prima del typecheck.
+- **Test del web** con `apps/web/vitest.config.ts`, separato da `vite.config.ts`: con Vitest 5 i plugin di Start e Nitro impediscono di caricare le dipendenze esterne.
+
 ## UI — shadcn/ui (Base UI) + wrapper components
 
 In `packages/ui` (`@rc/ui`) usiamo shadcn/ui variante **Base UI** (preset `base-nova`, `style: "base-nova"` in `components.json`) su **`@base-ui/react`, NON Radix**, **più un wrapper sottile per ogni componente**. Aggiungere componenti con la CLI: `shadcn add <x>` (variante base, non radix).
 
 > Polimorfismo: si usa il pattern Base UI `render` (es. `<Button render={<a href="/x" />} nativeButton={false}>…</Button>`), **non** `asChild`/`Slot` di Radix. Quando `render` cambia l'elemento in un non-button (`<a>`, `Link`), aggiungere `nativeButton={false}`.
 
-> Setup CSS (in `src/styles/globals.css`): `@import "shadcn/tailwind.css"` (infra: keyframes + custom-variant `data-*`), il set token completo (`:root`/`.dark` + `@theme inline`), e `@source "../components/**/*.{ts,tsx}"` — necessario perché Tailwind v4 salta `node_modules` e `@rc/ui` è symlinkato lì (senza, le utility usate solo nei primitivi non vengono generate). I primitivi in `components/ui/**` sono esclusi da `useSortedClasses`/`organizeImports` per restare fedeli al registry.
+> Setup CSS (in `src/styles/globals.css`): `@import "shadcn/tailwind.css"` (infra: keyframes + custom-variant `data-*`), il set token completo (`:root`/`.dark` + `@theme inline`), e `@source "../components/**/*.{ts,tsx}"` — necessario perché Tailwind v4 salta `node_modules` e `@rc/ui` è symlinkato lì (senza, le utility usate solo nei primitivi non vengono generate). I primitivi in `components/ui/**` sono esclusi da `useTailwindSortedClasses`/`organizeImports` per restare fedeli al registry.
 
 ```
 packages/ui/src/components/
@@ -44,13 +51,13 @@ L'app è un contenitore di sotto-app, ognuna con un **tema** (accento) diverso c
 Portata da un repo standalone in `apps/web/src/features/quale-conviene/` (logica `lib/*` + dati `data/categories.ts`, 100% client-side, persistenza `localStorage` `qc:*`, test golden `lib/*.test.ts`) e route `apps/web/src/routes/quale-conviene/{route,index,$category,confronta}.tsx`.
 
 - I componenti portati importano da un layer compat `features/quale-conviene/components/app/*` che rimappa su `@rc/ui` (il `Button` adatta `asChild`→`render` di Base UI). Le utility "brand" originali (gradient/glass/Poppins) sono de-brandizzate sul tema teal.
-- I dir portati (`features/quale-conviene/**`, `routes/quale-conviene/**`) hanno un override in `biome.json` che spegne solo le regole **stilistiche** non adatte al codice portato (`noNonNullAssertion`, `noExcessiveCognitiveComplexity`, `noUselessFragments`, `useSemanticElements`, `useSortedClasses`). Le regole di **correttezza** `useExhaustiveDependencies` e `noArrayIndexKey` restano **attive**: le key per indice sopravvissute sono solo su liste di sola lettura/statiche e annotate con `biome-ignore` motivati; le righe del `Comparator` usano key stabili (`rowKeys` ref) perché `EntryForm` ha stato locale. I primitivi shadcn in `packages/ui/src/components/ui/**` hanno il linter disattivato.
+- I dir portati (`features/quale-conviene/**`, `routes/quale-conviene/**`) hanno un override in `biome.json` che spegne solo le regole **stilistiche** non adatte al codice portato (`noNonNullAssertion`, `noExcessiveCognitiveComplexity`, `noUselessFragments`, `useSemanticElements`, `useTailwindSortedClasses`). Le regole di **correttezza** `useExhaustiveDependencies` e `noArrayIndexKey` restano **attive**: le key per indice sopravvissute sono solo su liste di sola lettura/statiche e annotate con `biome-ignore` motivati; le righe del `Comparator` usano key stabili (`rowKeys` ref) perché `EntryForm` ha stato locale. I primitivi shadcn in `packages/ui/src/components/ui/**` hanno il linter disattivato.
 - `exactOptionalPropertyTypes` è **attivo** a livello repo: i campi opzionali realmente assegnabili a `undefined` sono tipizzati `?: T | undefined`.
 - SEO/`head()` per categoria in `lib/seo.ts` (URL con prefisso `/quale-conviene`, `VITE_SITE_URL`, brand `Risparmio Casa`). OG image: `public/og-image.svg`.
 
 ### Decisioni accettate (porting)
 - **i18n**: copy/FAQ/guide delle categorie restano **inline in italiano** in `data/categories.ts` (~2 k righe). Non migrate a `@rc/i18n`: l'app è IT-only e la mole non giustifica la traduzione; le stringhe di shell (header/footer/legali) usano invece `@rc/i18n`.
-- **Test**: la matematica (contratto) è coperta dai test golden `lib/*.test.ts` (35). I percorsi utente (home/ricerca, categoria, share `?d=`, wizard, SEO/JSON-LD) sono coperti da una suite **e2e Playwright** in `apps/web/e2e/` (`playwright.config.ts`, script `test:e2e` → task turbo, job `e2e` in `ci.yml`) che gira contro il **build SSR di produzione**, senza alcun secret, né in locale né in CI.
+- **Test**: la matematica (contratto) è coperta dai test golden `lib/*.test.ts` (35). I percorsi utente (home/ricerca, categoria, share `?d=`, wizard, SEO/JSON-LD) sono coperti da una suite **e2e Playwright** in `apps/web/e2e/` (`playwright.config.ts`, script `test:e2e` → task turbo) che gira contro il **build SSR di produzione**, senza alcun secret.
 - **PWA**: `icon.svg`/`manifest.json` usano un'icona **placeholder**; le icone PNG di brand (192/512, maskable) vanno generate quando il brand è definito.
 
 ## Sotto-app "Volantini"
@@ -76,7 +83,7 @@ Logica delle utility in `apps/web/src/lib/calc/` — **funzioni pure** raggruppa
 - Tool con `estimate: true` mostrano un avviso "risultato indicativo". e2e in `e2e/utilita.spec.ts`.
 
 ## Site-wide
-- **Niente login, utente locale unico**: l'app gira solo in locale. Ogni richiesta all'API è dell'utente locale (`localUser()` in `services/api/src/lib/user.ts`, `getOrCreateLocalUser` in `@rc/db`); le route per-utente leggono `c.get('userId')` (`users.id`). Infrastruttura e servizi cloud (SST/AWS, Clerk, GA4, banner cookie, Neon, Sentry) sono stati tolti il 2026-12-09: com'erano è in `docs/infra-e-cloud-archiviati.md`.
+- **Niente login, utente locale unico**: l'app gira solo in locale. Ogni richiesta all'API è dell'utente locale (`localUser()` in `services/api/src/lib/user.ts`, `getOrCreateLocalUser` in `@rc/db`); le route per-utente leggono `c.get('userId')` (`users.id`). Infrastruttura e servizi cloud (SST/AWS, Clerk, GA4, banner cookie, Neon, Sentry) sono stati tolti il 2026-12-09, la CI di GitHub Actions e MailHog il 2026-12-10: com'erano è in `docs/infra-e-cloud-archiviati.md`. Non c'è CI: i controlli si lanciano in locale.
 - **Dark mode**: `ThemeToggle` (chiave `rc:theme`) nell'`Header` + bootstrap pre-hydration in `__root`.
 - **SEO**: `routes/sitemap[.]xml.ts` + `robots[.]txt.ts` (aggregano sotto-app + categorie).
 - **PWA**: `public/manifest.json` + `icon.svg` (placeholder) + `sw.js`; `ServiceWorkerRegister` (solo prod).

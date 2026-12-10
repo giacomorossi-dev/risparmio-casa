@@ -45,7 +45,7 @@ function RootComponent() {
   return (
     <I18nextProvider i18n={i18n}>
       <RootDocument>
-        <div className={`theme-${theme} flex min-h-screen flex-col bg-background text-foreground`}>
+        <div className={`theme-${theme} bg-background text-foreground flex min-h-screen flex-col`}>
           <Header />
           <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
             <Outlet />
@@ -69,7 +69,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: theme bootstrap must run before hydration */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
-      <body className="min-h-screen bg-background text-foreground">
+      <body className="bg-background text-foreground min-h-screen">
         {children}
         <ServiceWorkerRegister />
         <Scripts />

@@ -45,7 +45,7 @@ function Home() {
             </SectionIcon>
             Categorie disponibili
           </h2>
-          <span className="text-sm text-muted-foreground ml-auto">
+          <span className="text-muted-foreground ml-auto text-sm">
             {filtered.length === CATEGORIES.length
               ? `${CATEGORIES.length} totali`
               : `${filtered.length} di ${CATEGORIES.length}`}
@@ -57,7 +57,7 @@ function Home() {
 
         {filtered.length === 0 ? (
           <div className="space-y-4 py-10 text-center">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               Nessuna categoria trovata per <strong>«{query}»</strong>. Prova con un sinonimo o crea
               un confronto su misura.
             </p>
@@ -84,7 +84,7 @@ function Home() {
 
       <section
         aria-labelledby="custom-cta-heading"
-        className="relative isolate overflow-hidden rounded-2xl border bg-card p-6 sm:p-8"
+        className="bg-card relative isolate overflow-hidden rounded-2xl border p-6 sm:p-8"
       >
         <div
           aria-hidden="true"
@@ -98,7 +98,7 @@ function Home() {
               </SectionIcon>
               Non trovi quello che cerchi?
             </h2>
-            <p className="text-sm text-muted-foreground max-w-xl">
+            <p className="text-muted-foreground max-w-xl text-sm">
               Crea un confronto personalizzato in pochi click: scegli come misurare i prodotti, dai
               un nome alle unità, e parti. Funziona per qualunque cosa.
             </p>

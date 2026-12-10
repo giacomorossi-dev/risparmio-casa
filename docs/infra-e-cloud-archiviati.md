@@ -25,7 +25,7 @@ sul disco.
 | Pezzo | Cosa faceva | Stato reale |
 |---|---|---|
 | SST v4 ("Ion") su AWS | Router con dominio, web TanStack Start, API e webhook su Lambda, segreti, budget | **Mai andato online da CI**: vedi "Deploy" |
-| GitHub Actions | CI + deploy staging, produzione, anteprime per PR | CI tenuta (solo controlli); deploy rimossi |
+| GitHub Actions | CI + deploy staging, produzione, anteprime per PR | Deploy rimossi il 9 dicembre, la CI il 10 |
 | Neon | Postgres serverless online, branch per le anteprime | Rimosso; in locale resta il Postgres di `compose.yml` |
 | Sentry | Errori lato server | **Mai collegato nel codice**: c'erano solo la dipendenza e il segreto |
 | Clerk | Login, registrazione, area personale, utenti nel DB via webhook | Rimosso; l'app ha **un utente locale unico** |
@@ -267,9 +267,12 @@ Le credenziali AWS arrivavano via OIDC
 ${{ secrets.AWS_DEPLOY_ROLE_ARN }}`, `aws-region: eu-south-1`, permesso
 `id-token: write`).
 
-- **`ci.yml` (resta, senza lo step SST).** Su PR e push verso `main`: lint,
-  `bunx sst install` (per i tipi di SST), typecheck, test, build; job e2e
-  Playwright (chromium) sul build SSR, con il report caricato se fallisce.
+- **`ci.yml` (tolta il 10 dicembre 2026).** Su PR e push verso `main`: lint,
+  `bunx sst install` (per i tipi di SST, tolto il 9 dicembre), typecheck, test,
+  build; job e2e Playwright (chromium) sul build SSR, con il report caricato se
+  fallisce. Per rileggerla: `git log --diff-filter=D -- .github/workflows/ci.yml`
+  dà il commit che la toglie, e `git show <commit>^:.github/workflows/ci.yml` il
+  file.
 - **`deploy-staging.yml`.** Su push a `main`, environment `staging`
   (`https://staging.risparmiocasa.app`), `bun sst deploy --stage staging` con
   `TURBO_TOKEN`/`TURBO_TEAM`. Concorrenza `deploy-staging`, senza annullare le
@@ -504,14 +507,17 @@ export function initConsent(): void {
 | `NEON_API_KEY`, `NEON_PROJECT_ID` | script Neon | mai nei workflow |
 | `AWS_DEPLOY_ROLE_ARN`, `TURBO_TOKEN`, `TURBO_TEAM` | segreti GitHub | environment GitHub |
 
-`DATABASE_URL`, `SMTP_*`, porte, `VITE_API_URL` e `WEB_ORIGIN` restano.
+`DATABASE_URL`, porte, `VITE_API_URL` e `WEB_ORIGIN` restano. `SMTP_HOST` e
+`SMTP_PORT` (MailHog), mai usati dal codice, sono stati tolti il 10 dicembre 2026.
 
 ## File e pacchetti rimossi
 
 - **Radice:** `sst.config.ts`, `sst-env.d.ts`, `tsconfig.infra.json`, `infra/`
   (`api.ts`, `guardrails.ts`, `router.ts`, `secrets.ts`, `web.ts`).
 - **Workflow:** `.github/workflows/deploy-prod.yml`, `deploy-staging.yml`,
-  `pr-preview.yml`.
+  `pr-preview.yml`; il 10 dicembre 2026 anche `ci.yml`.
+- **MailHog** (10 dicembre 2026): il servizio in `compose.yml`, che nessun
+  codice usava.
 - **Servizi:** `services/webhook-clerk/` (`@rc/webhook-clerk`) e
   `services/api/src/index.ts` (handler Lambda).
 - **Pacchetto** `packages/auth` (`@rc/auth`): middleware `clerkAuth` e

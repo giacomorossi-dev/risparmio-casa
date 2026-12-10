@@ -186,20 +186,19 @@ describeWithTestDb('volantini: importazione da dove-conviene', () => {
     expect(state.presets.find((p) => p.name === 'Vecchio')?.retailers).toEqual(['conad']);
   });
 
-  it.each([
-    'ciao',
-    '{"a":"b"}',
-    '[1]',
-  ])('testo illeggibile o senza chiavi: 400 (%s)', async (text) => {
-    const user = await newTestUser(testDb());
-    for (const path of ['/import/preview', '/import']) {
-      const res = await withConad(user, 'POST', path, { text });
-      expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({
-        code: 400,
-        message: 'Non riconosco questi dati: incolla quello che ha copiato il comando',
-      });
-    }
-    expect(await (await withConad(user, 'GET', '/state')).json()).toMatchObject({ presets: [] });
-  });
+  it.each(['ciao', '{"a":"b"}', '[1]'])(
+    'testo illeggibile o senza chiavi: 400 (%s)',
+    async (text) => {
+      const user = await newTestUser(testDb());
+      for (const path of ['/import/preview', '/import']) {
+        const res = await withConad(user, 'POST', path, { text });
+        expect(res.status).toBe(400);
+        expect(await res.json()).toEqual({
+          code: 400,
+          message: 'Non riconosco questi dati: incolla quello che ha copiato il comando',
+        });
+      }
+      expect(await (await withConad(user, 'GET', '/state')).json()).toMatchObject({ presets: [] });
+    },
+  );
 });

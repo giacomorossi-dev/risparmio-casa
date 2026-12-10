@@ -36,7 +36,7 @@ function CopyCommand() {
   };
   return (
     <div className="grid gap-2">
-      <pre className="select-all overflow-x-auto whitespace-pre-wrap break-all rounded-md border bg-muted p-3 text-xs">
+      <pre className="bg-muted overflow-x-auto rounded-md border p-3 text-xs break-all whitespace-pre-wrap select-all">
         <code>{COMMAND}</code>
       </pre>
       <div className="flex items-center gap-2">

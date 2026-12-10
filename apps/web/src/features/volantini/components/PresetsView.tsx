@@ -63,7 +63,7 @@ export const PresetsView = ({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold text-lg">Preset</h2>
+        <h2 className="text-lg font-semibold">Preset</h2>
         <Button onClick={onRequestCreate}>
           <Plus /> Nuovo preset
         </Button>

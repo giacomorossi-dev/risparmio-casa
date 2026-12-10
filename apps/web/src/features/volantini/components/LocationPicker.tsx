@@ -46,7 +46,7 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   return (
     <span className="text-muted-foreground">
       {text.slice(0, start)}
-      <strong className="font-semibold text-foreground">{text.slice(start, end)}</strong>
+      <strong className="text-foreground font-semibold">{text.slice(start, end)}</strong>
       {text.slice(end)}
     </span>
   );
@@ -168,13 +168,13 @@ export const LocationPicker = ({ place, onChange, open, onOpenChange, triggerRef
         onClick={toggle}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex min-w-0 items-center gap-1.5 rounded-md text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="focus-visible:ring-ring/50 flex min-w-0 items-center gap-1.5 rounded-md text-sm outline-none focus-visible:ring-3"
       >
-        <span className="shrink-0 text-muted-foreground">Sei qui:</span>
+        <span className="text-muted-foreground shrink-0">Sei qui:</span>
         {/* Keeps "Sei qui: Rimini" readable as one phrase for screen readers. */}{' '}
         <span className="truncate font-semibold">{placeLabel(place)}</span>
         <ChevronDown
-          className={cn('size-4 shrink-0 text-primary transition-transform', open && 'rotate-180')}
+          className={cn('text-primary size-4 shrink-0 transition-transform', open && 'rotate-180')}
         />
       </button>
 
@@ -184,7 +184,7 @@ export const LocationPicker = ({ place, onChange, open, onOpenChange, triggerRef
           id={panelId}
           role="dialog"
           aria-label="Modifica la tua posizione"
-          className="absolute inset-x-0 top-full z-50 rounded-b-lg border bg-background shadow-md"
+          className="bg-background absolute inset-x-0 top-full z-50 rounded-b-lg border shadow-md"
         >
           <div className="flex flex-col items-center gap-3 py-6">
             <h2 className="font-semibold">Modifica la tua posizione!</h2>
@@ -214,7 +214,7 @@ export const LocationPicker = ({ place, onChange, open, onOpenChange, triggerRef
                   type="button"
                   aria-label="Cancella"
                   onClick={() => setQuery('')}
-                  className="absolute top-1/2 right-2.5 grid size-5 -translate-y-1/2 place-items-center rounded-full bg-muted-foreground/60 text-background hover:bg-muted-foreground"
+                  className="bg-muted-foreground/60 text-background hover:bg-muted-foreground absolute top-1/2 right-2.5 grid size-5 -translate-y-1/2 place-items-center rounded-full"
                 >
                   <X className="size-3" strokeWidth={3} />
                 </button>
@@ -223,7 +223,7 @@ export const LocationPicker = ({ place, onChange, open, onOpenChange, triggerRef
                 <div
                   id={listId}
                   role="listbox"
-                  className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-md border bg-popover py-1 text-popover-foreground shadow-md"
+                  className="bg-popover text-popover-foreground absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-md border py-1 shadow-md"
                 >
                   {suggestions.map((s, i) => (
                     <div
@@ -242,14 +242,14 @@ export const LocationPicker = ({ place, onChange, open, onOpenChange, triggerRef
                         i === highlighted && 'bg-accent',
                       )}
                     >
-                      <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                      <MapPin className="text-muted-foreground mt-0.5 size-4 shrink-0" />
                       <Highlighted text={s.label} query={q} />
                     </div>
                   ))}
                 </div>
               )}
             </div>
-            <p className="flex items-center gap-1.5 text-muted-foreground text-sm">
+            <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
               oppure
               <Button
                 variant="link"
