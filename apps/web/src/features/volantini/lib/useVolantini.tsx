@@ -208,6 +208,8 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
       setLoadError(null);
       setReady(true);
     } else {
+      // Stato vecchio e salvabile: i saver si disarmano finché non si ricarica.
+      setReady(false);
       setLoadError(UNREADABLE);
     }
   };

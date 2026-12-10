@@ -1,3 +1,4 @@
+import { Button } from '@rc/ui/components/button';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 
@@ -28,7 +29,7 @@ function VolantiniLayout() {
 const ERROR_BOX = 'rounded-md bg-destructive/10 px-3 py-2 text-destructive text-sm';
 
 function VolantiniFrame() {
-  const { ready, loadError, save, shopping, place, setPlace } = useVolantini();
+  const { ready, loadError, reload, save, shopping, place, setPlace } = useVolantini();
   const [locationOpen, setLocationOpen] = useState(false);
   const locationTrigger = useRef<HTMLButtonElement>(null);
   return (
@@ -60,7 +61,14 @@ function VolantiniFrame() {
           className="fixed inset-0 z-40 bg-black/40"
         />
       )}
-      {loadError && <p className={ERROR_BOX}>{loadError}</p>}
+      {loadError && (
+        <div className={`${ERROR_BOX} flex flex-wrap items-center gap-3`}>
+          <p>{loadError}</p>
+          <Button variant="outline" size="sm" onClick={() => void reload()}>
+            Riprova
+          </Button>
+        </div>
+      )}
       {save.error && <p className={ERROR_BOX}>{save.error}</p>}
       {/* Sul server e finché lo stato non arriva dall'API. */}
       {ready ? <Outlet /> : !loadError && <p className="text-muted-foreground">Caricamento…</p>}

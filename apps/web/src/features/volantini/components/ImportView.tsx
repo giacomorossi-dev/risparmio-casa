@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@rc/ui/components/card
 import { Label } from '@rc/ui/components/label';
 import { Textarea } from '@rc/ui/components/textarea';
 import { useNavigate } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -100,6 +100,9 @@ export function ImportView() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const current = useRef(text);
+  current.current = text;
+
   const edit = (value: string) => {
     setText(value);
     // Il riepilogo riguarda il testo controllato: se cambia, si ricontrolla.
@@ -108,13 +111,15 @@ export function ImportView() {
   };
 
   const check = async () => {
+    const checked = text;
     setBusy(true);
     setError(null);
     setSummary(null);
     const sent = await client
-      .POST('/api/volantini/import/preview', { body: { text } })
+      .POST('/api/volantini/import/preview', { body: { text: checked } })
       .catch(() => null);
     setBusy(false);
+    if (current.current !== checked) return; // il testo è cambiato: la risposta è vecchia
     if (!sent) return setError(UNREACHABLE);
     if (sent.data) setSummary(sent.data);
     else setError(messageOf(sent.error) ?? `Il server ha risposto ${sent.response.status}`);
@@ -155,6 +160,7 @@ export function ImportView() {
               id="import-text"
               rows={6}
               value={text}
+              disabled={busy}
               onChange={(e) => edit(e.target.value)}
               className="font-mono text-xs"
             />
