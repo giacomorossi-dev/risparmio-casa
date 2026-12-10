@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@rc/api-client": "workspace:*",
+    "@rc/dc": "workspace:*",
     "@rc/i18n": "workspace:*",
     "@rc/ui": "workspace:*",
     "@tanstack/react-router": "^1.170.0",
