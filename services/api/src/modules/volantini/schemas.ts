@@ -9,6 +9,10 @@ export const VolantiniPlaceSchema = z
   })
   .openapi('VolantiniPlace');
 
+// Una località che può mancare. Non `.nullable()`: su uno schema registrato
+// esce come `allOf` e il client tipizzato perderebbe il `null`.
+const nullablePlace = () => z.union([VolantiniPlaceSchema, z.null()]);
+
 export const VolantiniPlaceSuggestionSchema = VolantiniPlaceSchema.extend({
   label: z.string(),
 }).openapi('VolantiniPlaceSuggestion');
@@ -89,7 +93,7 @@ export const VolantiniShoppingItemSchema = z
 export const VolantiniSettingsSchema = z
   .object({
     activePresetId: z.string().nullable(),
-    place: VolantiniPlaceSchema.nullable(),
+    place: nullablePlace(),
   })
   .openapi('VolantiniSettings');
 
@@ -97,7 +101,7 @@ export const VolantiniStateSchema = z
   .object({
     presets: z.array(VolantiniPresetSchema),
     activePresetId: z.string().nullable(),
-    place: VolantiniPlaceSchema.nullable(),
+    place: nullablePlace(),
     shoppingList: z.array(VolantiniShoppingItemSchema),
   })
   .openapi('VolantiniState');

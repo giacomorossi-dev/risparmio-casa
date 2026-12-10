@@ -76,8 +76,10 @@
             "type": "string"
           },
           "address": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdAt": {
             "type": "string"
@@ -118,15 +120,19 @@
             "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "unit": {
             "type": "string"
           },
           "imageUrl": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "tagIds": {
             "type": "array",
@@ -176,32 +182,44 @@
             "format": "uuid"
           },
           "brand": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "storeId": {
-            "type": "string",
-            "nullable": true,
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "packageQty": {
             "type": "number"
           },
           "packagePrice": {
-            "type": "number",
-            "nullable": true
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "unitPrice": {
-            "type": "number",
-            "nullable": true
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "quality": {
-            "type": "integer",
-            "nullable": true
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "note": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -264,8 +282,7 @@
           },
           "packageQty": {
             "type": "number",
-            "minimum": 0,
-            "exclusiveMinimum": true
+            "exclusiveMinimum": 0
           },
           "packagePrice": {
             "type": "number",
@@ -310,13 +327,17 @@
             "type": "string"
           },
           "storeId": {
-            "type": "string",
-            "nullable": true,
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "optionId": {
-            "type": "string",
-            "nullable": true,
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "createdAt": {
@@ -346,8 +367,7 @@
           },
           "quantity": {
             "type": "integer",
-            "minimum": 0,
-            "exclusiveMinimum": true
+            "exclusiveMinimum": 0
           },
           "occurredAt": {
             "type": "string",
@@ -392,8 +412,10 @@
             "type": "string"
           },
           "zip": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lat": {
             "type": "number"
@@ -470,8 +492,10 @@
         "type": "object",
         "properties": {
           "updatedAt": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "count": {
             "type": "number"
@@ -480,8 +504,10 @@
             "type": "boolean"
           },
           "progress": {
-            "type": "object",
-            "nullable": true,
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
               "phase": {
                 "type": "string",
@@ -505,8 +531,10 @@
             ]
           },
           "error": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -527,16 +555,18 @@
             }
           },
           "activePresetId": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "place": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/VolantiniPlace"
               },
               {
-                "nullable": true
+                "type": "null"
               }
             ]
           },
@@ -610,12 +640,16 @@
             "type": "string"
           },
           "productImage": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "price": {
-            "type": "number",
-            "nullable": true
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "flyerName": {
             "type": "string"
@@ -624,8 +658,10 @@
             "type": "string"
           },
           "validUntil": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "retailerSlug": {
             "type": "string"
@@ -661,16 +697,18 @@
         "type": "object",
         "properties": {
           "activePresetId": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "place": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/VolantiniPlace"
               },
               {
-                "nullable": true
+                "type": "null"
               }
             ]
           }
@@ -706,15 +744,19 @@
             }
           },
           "activePreset": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "shoppingItems": {
             "type": "integer"
           },
           "place": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "unresolved": {
             "type": "array",
@@ -741,8 +783,10 @@
             "type": "boolean"
           },
           "reason": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1280,8 +1324,7 @@
                   },
                   "packageQty": {
                     "type": "number",
-                    "minimum": 0,
-                    "exclusiveMinimum": true
+                    "exclusiveMinimum": 0
                   },
                   "packagePrice": {
                     "type": "number",
@@ -1820,5 +1863,6 @@
         }
       }
     }
-  }
+  },
+  "webhooks": {}
 }

@@ -66,7 +66,9 @@ export const createApp = (options: { volantini?: () => VolantiniDeps } = {}) => 
   app.use('/api/volantini/*', localUser());
   app.route('/api/volantini', volantiniRouter(options.volantini));
 
-  app.doc('/api/openapi.json', {
+  // Generatore 3.1, come la versione dichiarata: i null escono come tipo `null`,
+  // che openapi-typescript traduce in `T | null` anche per i riferimenti.
+  app.doc31('/api/openapi.json', {
     openapi: '3.1.0',
     info: { title: 'risparmiocasa API', version: '0.0.0' },
   });

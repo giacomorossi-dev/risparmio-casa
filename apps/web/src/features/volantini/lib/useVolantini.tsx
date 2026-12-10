@@ -1,7 +1,7 @@
 // Lo stato di Volantini: la logica di App.tsx, usePresets e useShoppingList di
 // dove-conviene. Lo stato arriva da GET /api/volantini/state invece che dal
 // localStorage e ogni cambiamento successivo si salva con un PUT.
-import type { ApiClient, Schemas } from '@rc/api-client';
+import type { ApiClient } from '@rc/api-client';
 import {
   applyDraft,
   createPreset as buildPreset,
@@ -132,11 +132,9 @@ function useSavers(client: ApiClient) {
         (presets) => put(client.PUT('/api/volantini/presets', { body: { presets } })),
         track('presets'),
       ),
-      // Il tipo generato perde il `nullable` della località (allOf in OpenAPI 3.1):
-      // il server accetta null, cioè "nessuna località scelta".
+      // place null: nessuna località scelta (si mostra DEFAULT_PLACE).
       settings: createSaver<Settings>(
-        (s) =>
-          put(client.PUT('/api/volantini/settings', { body: s as Schemas['VolantiniSettings'] })),
+        (s) => put(client.PUT('/api/volantini/settings', { body: s })),
         track('settings'),
       ),
       shopping: createSaver<ShoppingItem[]>(
@@ -184,7 +182,7 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
         loadPresets(data.presets);
         loadSettings({
           activePresetId: initialActiveId(data.presets, data.activePresetId),
-          place: data.place ?? null,
+          place: data.place,
         });
         loadItems(data.shoppingList);
         setReady(true);

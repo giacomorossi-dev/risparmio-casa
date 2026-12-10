@@ -1487,7 +1487,7 @@ export interface components {
         VolantiniState: {
             presets: components["schemas"]["VolantiniPreset"][];
             activePresetId: string | null;
-            place: components["schemas"]["VolantiniPlace"] & unknown;
+            place: components["schemas"]["VolantiniPlace"] | null;
             shoppingList: components["schemas"]["VolantiniShoppingItem"][];
         };
         VolantiniPreset: {
@@ -1517,7 +1517,7 @@ export interface components {
         };
         VolantiniSettings: {
             activePresetId: string | null;
-            place: components["schemas"]["VolantiniPlace"] & unknown;
+            place: components["schemas"]["VolantiniPlace"] | null;
         };
         VolantiniImportSummary: {
             presets: {
