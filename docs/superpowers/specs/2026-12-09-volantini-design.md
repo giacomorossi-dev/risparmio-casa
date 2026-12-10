@@ -212,7 +212,7 @@ Dell'implementatore (proposte approvate nel riepilogo, o scelte qui):
 - Sicurezza locale, come in dove-conviene, e senza login è l'unica protezione:
   le richieste che fanno partire letture da dc accettano solo il sito (CORS +
   controllo `sec-fetch-site` sulle scritture); il server locale ascolta su
-  `127.0.0.1` salvo `HOST` impostato.
+  `127.0.0.1` salvo `API_HOST` impostato.
 - Annullamento: su Node la disconnessione del client si vede, e si usa; in più
   resta l'annulla esplicito (`searchId`), mandato con `fetch` `keepalive`
   all'uscita dalla pagina (`sendBeacon` con JSON verso un'altra origine non

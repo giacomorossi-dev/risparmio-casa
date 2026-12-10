@@ -58,7 +58,7 @@ Portata da un repo standalone in `apps/web/src/features/quale-conviene/` (logica
 Ricerca nei volantini di doveconviene.it ("dc"), portata da `dove-conviene-scraper`. Solo locale, dati nel Postgres (tabelle `volantini_*`). Design: `docs/superpowers/specs/2026-12-09-volantini-design.md`.
 
 - `packages/dc` (`@rc/dc`): client di dc, con due export. `@rc/dc/model` = tipi e logica pura (usabile dal browser); `@rc/dc/server` = client HTTP, coda unica, Photon. Niente API Bun (`gunzipSync` di `node:zlib`).
-- API: `services/api/src/modules/volantini/` (`router`, `catalog-store`, `flyer-store`, `user-data`, `jobs`, `deps`, `schemas`). Route `/api/volantini/*` per-utente: leggono `c.get('userId')`. Scritture `sec-fetch-site: cross-site` → 403; l'API ascolta su `127.0.0.1` salvo `HOST`.
+- API: `services/api/src/modules/volantini/` (`router`, `catalog-store`, `flyer-store`, `user-data`, `jobs`, `deps`, `schemas`). Route `/api/volantini/*` per-utente: leggono `c.get('userId')`. Scritture `sec-fetch-site: cross-site` → 403; l'API ascolta su `127.0.0.1` salvo `API_HOST`.
 - Tutte le richieste a dc passano da un'unica coda (una alla volta, pause, retry, `Retry-After`). Un volantino si cancella 7 giorni dopo l'ultima ricerca che l'ha usato; uno letto senza prodotti non si salva.
 - I lavori in background (aggiornamento elenco insegne, pulizia volantini) partono **solo** da `services/api/src/dev.ts`, mai da `createApp()`; `VOLANTINI_JOBS=off` li spegne (lo fa `playwright.config.ts`). Mai avviare l'API con i lavori accesi senza volerlo: l'elenco insegne richiede un'ora di richieste a dc.
 - Web: `apps/web/src/routes/volantini/` (Risultati, Preset, Lista, Importa). Aprire Volantini non deve scrivere nulla finché lo stato non è caricato.

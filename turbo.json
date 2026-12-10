@@ -13,7 +13,7 @@
     "PORT",
     "WEB_PORT",
     "API_PORT",
-    "HOST",
+    "API_HOST",
     "VOLANTINI_JOBS"
   ],
   "tasks": {
