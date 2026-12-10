@@ -1,0 +1,202 @@
+import type { Page } from '@playwright/test';
+import type { Schemas } from '@rc/api-client';
+import type { CatalogStatus, Retailer, ScrapeMessage } from '@rc/dc/model';
+
+// L'API di Volantini simulata nel browser: gli e2e non hanno bisogno di API,
+// database né dc. Ogni richiesta a **/api/volantini/** riceve dati fissi.
+
+type VolantiniState = Schemas['VolantiniState'];
+type ImportSummary = Schemas['VolantiniImportSummary'];
+
+export type Mock = {
+  puts: { path: string; body: unknown }[];
+  posts: { path: string; body: unknown }[];
+};
+
+const CATEGORIES = {
+  superstore: { name: 'Iper e super', url: 'https://www.doveconviene.it/iper-e-super' },
+  discount: { name: 'Discount', url: 'https://www.doveconviene.it/discount' },
+};
+
+const RETAILERS: Retailer[] = [
+  {
+    name: 'Conad',
+    slug: 'conad',
+    imageUrl: 'https://img.test/conad.png',
+    category: CATEGORIES.superstore,
+    kind: 'store',
+  },
+  {
+    name: 'Lidl',
+    slug: 'lidl',
+    imageUrl: 'https://img.test/lidl.png',
+    category: CATEGORIES.discount,
+    kind: 'store',
+  },
+];
+
+const STATUS: CatalogStatus = {
+  updatedAt: new Date().toISOString(),
+  count: 2,
+  building: false,
+  progress: null,
+  error: null,
+};
+
+export const RIMINI = { name: 'Rimini', zip: '47921', lat: 44.0594, lng: 12.5683 };
+export const BOLOGNA = { name: 'Bologna', zip: null, lat: 44.4949, lng: 11.3426 };
+
+const NOW = Date.now();
+
+const STATE: VolantiniState = {
+  presets: [
+    {
+      id: 'spesa',
+      name: 'Spesa',
+      retailers: ['conad', 'lidl'],
+      products: [{ name: 'latte' }, { name: 'pasta' }],
+      createdAt: NOW,
+      updatedAt: NOW,
+    },
+  ],
+  activePresetId: 'spesa',
+  place: RIMINI,
+  shoppingList: [],
+};
+
+/** Tra una settimana: i prodotti non risultano scaduti. */
+const validUntil = new Date(NOW + 7 * 86_400_000).toISOString().slice(0, 10);
+
+const SEARCH: ScrapeMessage[] = [
+  { total: 2 },
+  {
+    flyer: {
+      name: 'Conad',
+      slug: 'conad',
+      imageUrl: 'https://img.test/conad-cover.png',
+      category: CATEGORIES.superstore,
+      url: 'https://www.doveconviene.it/volantino/conad',
+      validUntil,
+      products: [{ name: 'Latte intero 1 l', imageUrl: null, price: 1.19, query: 'latte' }],
+    },
+  },
+  {
+    flyer: {
+      name: 'Lidl',
+      slug: 'lidl',
+      imageUrl: 'https://img.test/lidl-cover.png',
+      category: CATEGORIES.discount,
+      url: 'https://www.doveconviene.it/volantino/lidl',
+      validUntil,
+      products: [{ name: 'Pasta penne', imageUrl: null, price: 0.89, query: 'pasta' }],
+    },
+  },
+];
+
+const IMPORT_SUMMARY: ImportSummary = {
+  presets: [],
+  activePreset: null,
+  shoppingItems: 0,
+  place: null,
+  unresolved: [],
+  canImport: false,
+  reason: 'Nessun dato da importare.',
+};
+
+// Il build gira su :4173 e l'API su un'altra origine: servono gli header CORS.
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, PUT, POST, OPTIONS',
+  'access-control-allow-headers': '*',
+};
+
+const bodyOf = (data: string | null): unknown => {
+  if (!data) return null;
+  try {
+    return JSON.parse(data);
+  } catch {
+    return data;
+  }
+};
+
+/** Intercetta nel browser ogni richiesta a **\/api/volantini/** con dati fissi. */
+export async function mockVolantiniApi(
+  page: Page,
+  opts: {
+    state?: Partial<VolantiniState>;
+    search?: ScrapeMessage[];
+    importSummary?: ImportSummary;
+    /** I PUT rispondono 500 (API in errore). */
+    failPuts?: boolean;
+  } = {},
+): Promise<Mock> {
+  const mock: Mock = { puts: [], posts: [] };
+  const state: VolantiniState = { ...STATE, ...opts.state };
+  const search = opts.search ?? SEARCH;
+
+  const json = (data: unknown) => ({
+    status: 200,
+    headers: { ...CORS, 'content-type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  const empty = (status: number) => ({ status, headers: CORS });
+
+  const get = (path: string) => {
+    const routes: Record<string, unknown> = {
+      '/api/volantini/state': state,
+      '/api/volantini/retailers': RETAILERS,
+      '/api/volantini/retailers/status': STATUS,
+      '/api/volantini/places': [{ ...BOLOGNA, label: 'Bologna, Emilia-Romagna, Italia' }],
+      '/api/volantini/places/reverse': RIMINI,
+    };
+    return path in routes ? json(routes[path]) : empty(404);
+  };
+
+  const put = (path: string, body: unknown) => {
+    mock.puts.push({ path, body });
+    if (!opts.failPuts) return empty(204);
+    return {
+      status: 500,
+      headers: { ...CORS, 'content-type': 'application/json' },
+      body: JSON.stringify({ message: 'errore finto' }),
+    };
+  };
+
+  const post = (path: string, body: unknown) => {
+    mock.posts.push({ path, body });
+    if (path === '/api/volantini/search') {
+      return {
+        status: 200,
+        headers: { ...CORS, 'content-type': 'application/x-ndjson' },
+        body: `${search.map((m) => JSON.stringify(m)).join('\n')}\n`,
+      };
+    }
+    if (path === '/api/volantini/search/cancel') return empty(204);
+    if (path === '/api/volantini/import/preview' || path === '/api/volantini/import') {
+      return json(opts.importSummary ?? IMPORT_SUMMARY);
+    }
+    if (path === '/api/volantini/retailers/update') return json(STATUS);
+    return empty(404);
+  };
+
+  await page.route('**/api/volantini/**', (route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    const path = pathname.slice(pathname.indexOf('/api/volantini'));
+    const body = bodyOf(request.postData());
+    switch (request.method()) {
+      case 'OPTIONS':
+        return route.fulfill(empty(204));
+      case 'GET':
+        return route.fulfill(get(path));
+      case 'PUT':
+        return route.fulfill(put(path, body));
+      case 'POST':
+        return route.fulfill(post(path, body));
+      default:
+        return route.fulfill(empty(404));
+    }
+  });
+
+  return mock;
+}

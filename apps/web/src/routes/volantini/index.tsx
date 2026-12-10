@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
+import { ResultsView } from '../../features/volantini/components/ResultsView.tsx';
+
 export const Route = createFileRoute('/volantini/')({
   head: () => ({
     meta: [
@@ -8,5 +10,5 @@ export const Route = createFileRoute('/volantini/')({
       { name: 'robots', content: 'noindex' },
     ],
   }),
-  component: () => null,
+  component: ResultsView,
 });
