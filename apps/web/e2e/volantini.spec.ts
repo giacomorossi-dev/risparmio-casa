@@ -4,7 +4,7 @@ import type { ShoppingItem } from '@rc/dc/model';
 import { BOLOGNA, mockVolantiniApi } from './volantini-mock.ts';
 
 // L'API di Volantini è tutta simulata nel browser (volantini-mock.ts): niente
-// API, DB né dc, quindi questi e2e non sono opt-in e girano anche in CI.
+// API, DB né dc, quindi questi e2e non sono opt-in.
 /** Un giorno di calendario locale, come lo leggono gli helper di scadenza: YYYY-MM-DD. */
 const day = (offset: number) => {
   const d = new Date();

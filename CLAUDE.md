@@ -50,7 +50,7 @@ Portata da un repo standalone in `apps/web/src/features/quale-conviene/` (logica
 
 ### Decisioni accettate (porting)
 - **i18n**: copy/FAQ/guide delle categorie restano **inline in italiano** in `data/categories.ts` (~2 k righe). Non migrate a `@rc/i18n`: l'app è IT-only e la mole non giustifica la traduzione; le stringhe di shell (header/footer/legali) usano invece `@rc/i18n`.
-- **Test**: la matematica (contratto) è coperta dai test golden `lib/*.test.ts` (35). I percorsi utente (home/ricerca, categoria, share `?d=`, wizard, SEO/JSON-LD) sono coperti da una suite **e2e Playwright** in `apps/web/e2e/` (`playwright.config.ts`, script `test:e2e` → task turbo, job `e2e` in `ci.yml`) che gira contro il **build SSR di produzione**, senza alcun secret, né in locale né in CI.
+- **Test**: la matematica (contratto) è coperta dai test golden `lib/*.test.ts` (35). I percorsi utente (home/ricerca, categoria, share `?d=`, wizard, SEO/JSON-LD) sono coperti da una suite **e2e Playwright** in `apps/web/e2e/` (`playwright.config.ts`, script `test:e2e` → task turbo) che gira contro il **build SSR di produzione**, senza alcun secret.
 - **PWA**: `icon.svg`/`manifest.json` usano un'icona **placeholder**; le icone PNG di brand (192/512, maskable) vanno generate quando il brand è definito.
 
 ## Sotto-app "Volantini"
@@ -76,7 +76,7 @@ Logica delle utility in `apps/web/src/lib/calc/` — **funzioni pure** raggruppa
 - Tool con `estimate: true` mostrano un avviso "risultato indicativo". e2e in `e2e/utilita.spec.ts`.
 
 ## Site-wide
-- **Niente login, utente locale unico**: l'app gira solo in locale. Ogni richiesta all'API è dell'utente locale (`localUser()` in `services/api/src/lib/user.ts`, `getOrCreateLocalUser` in `@rc/db`); le route per-utente leggono `c.get('userId')` (`users.id`). Infrastruttura e servizi cloud (SST/AWS, Clerk, GA4, banner cookie, Neon, Sentry) sono stati tolti il 2026-12-09: com'erano è in `docs/infra-e-cloud-archiviati.md`.
+- **Niente login, utente locale unico**: l'app gira solo in locale. Ogni richiesta all'API è dell'utente locale (`localUser()` in `services/api/src/lib/user.ts`, `getOrCreateLocalUser` in `@rc/db`); le route per-utente leggono `c.get('userId')` (`users.id`). Infrastruttura e servizi cloud (SST/AWS, Clerk, GA4, banner cookie, Neon, Sentry) sono stati tolti il 2026-12-09, la CI di GitHub Actions e MailHog il 2026-12-10: com'erano è in `docs/infra-e-cloud-archiviati.md`. Non c'è CI: i controlli si lanciano in locale.
 - **Dark mode**: `ThemeToggle` (chiave `rc:theme`) nell'`Header` + bootstrap pre-hydration in `__root`.
 - **SEO**: `routes/sitemap[.]xml.ts` + `robots[.]txt.ts` (aggregano sotto-app + categorie).
 - **PWA**: `public/manifest.json` + `icon.svg` (placeholder) + `sw.js`; `ServiceWorkerRegister` (solo prod).

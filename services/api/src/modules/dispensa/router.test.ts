@@ -1,5 +1,5 @@
 // Test d'integrazione dell'API Dispensa su un Postgres vero (con migrazioni).
-// Saltati senza DATABASE_URL, così la CI senza DB resta verde. In locale:
+// Saltati senza DATABASE_URL. Per lanciarli:
 //   docker compose up -d postgres
 //   DATABASE_URL=postgres://rc:rc@localhost:5433/risparmiocasa bunx vitest run
 import { randomUUID } from 'node:crypto';
