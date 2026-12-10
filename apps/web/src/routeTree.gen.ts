@@ -26,6 +26,7 @@ import { Route as QualeConvieneIndexRouteImport } from './routes/quale-conviene/
 import { Route as DispensaIndexRouteImport } from './routes/dispensa/index'
 import { Route as VolantiniPresetRouteImport } from './routes/volantini/preset'
 import { Route as VolantiniListaRouteImport } from './routes/volantini/lista'
+import { Route as VolantiniImportaRouteImport } from './routes/volantini/importa'
 import { Route as UtilitaSlugRouteImport } from './routes/utilita/$slug'
 import { Route as QualeConvieneConfrontaRouteImport } from './routes/quale-conviene/confronta'
 import { Route as QualeConvieneCategoryRouteImport } from './routes/quale-conviene/$category'
@@ -115,6 +116,11 @@ const VolantiniListaRoute = VolantiniListaRouteImport.update({
   path: '/lista',
   getParentRoute: () => VolantiniRouteRoute,
 } as any)
+const VolantiniImportaRoute = VolantiniImportaRouteImport.update({
+  id: '/importa',
+  path: '/importa',
+  getParentRoute: () => VolantiniRouteRoute,
+} as any)
 const UtilitaSlugRoute = UtilitaSlugRouteImport.update({
   id: '/utilita/$slug',
   path: '/utilita/$slug',
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
+  '/volantini/importa': typeof VolantiniImportaRoute
   '/volantini/lista': typeof VolantiniListaRoute
   '/volantini/preset': typeof VolantiniPresetRoute
   '/dispensa/': typeof DispensaIndexRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
+  '/volantini/importa': typeof VolantiniImportaRoute
   '/volantini/lista': typeof VolantiniListaRoute
   '/volantini/preset': typeof VolantiniPresetRoute
   '/dispensa': typeof DispensaIndexRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
+  '/volantini/importa': typeof VolantiniImportaRoute
   '/volantini/lista': typeof VolantiniListaRoute
   '/volantini/preset': typeof VolantiniPresetRoute
   '/dispensa/': typeof DispensaIndexRoute
@@ -212,6 +221,7 @@ export interface FileRouteTypes {
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
+    | '/volantini/importa'
     | '/volantini/lista'
     | '/volantini/preset'
     | '/dispensa/'
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
+    | '/volantini/importa'
     | '/volantini/lista'
     | '/volantini/preset'
     | '/dispensa'
@@ -253,6 +264,7 @@ export interface FileRouteTypes {
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
+    | '/volantini/importa'
     | '/volantini/lista'
     | '/volantini/preset'
     | '/dispensa/'
@@ -398,6 +410,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VolantiniListaRouteImport
       parentRoute: typeof VolantiniRouteRoute
     }
+    '/volantini/importa': {
+      id: '/volantini/importa'
+      path: '/importa'
+      fullPath: '/volantini/importa'
+      preLoaderRoute: typeof VolantiniImportaRouteImport
+      parentRoute: typeof VolantiniRouteRoute
+    }
     '/utilita/$slug': {
       id: '/utilita/$slug'
       path: '/utilita/$slug'
@@ -450,12 +469,14 @@ const QualeConvieneRouteRouteWithChildren =
   QualeConvieneRouteRoute._addFileChildren(QualeConvieneRouteRouteChildren)
 
 interface VolantiniRouteRouteChildren {
+  VolantiniImportaRoute: typeof VolantiniImportaRoute
   VolantiniListaRoute: typeof VolantiniListaRoute
   VolantiniPresetRoute: typeof VolantiniPresetRoute
   VolantiniIndexRoute: typeof VolantiniIndexRoute
 }
 
 const VolantiniRouteRouteChildren: VolantiniRouteRouteChildren = {
+  VolantiniImportaRoute: VolantiniImportaRoute,
   VolantiniListaRoute: VolantiniListaRoute,
   VolantiniPresetRoute: VolantiniPresetRoute,
   VolantiniIndexRoute: VolantiniIndexRoute,

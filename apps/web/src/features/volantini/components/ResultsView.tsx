@@ -2,7 +2,7 @@
 // the search is going.
 
 import type { RowData } from '@rc/dc/model';
-import { Button } from '@rc/ui/components/button';
+import { Button, buttonVariants } from '@rc/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@rc/ui/components/card';
 import {
   Empty,
@@ -13,6 +13,7 @@ import {
   EmptyTitle,
 } from '@rc/ui/components/empty';
 import { Spinner } from '@rc/ui/components/spinner';
+import { Link } from '@tanstack/react-router';
 import { ListChecks, Plus, TriangleAlert } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { onlyFlyers, type ResultFilter, resultGroups } from '../lib/results.ts';
@@ -194,6 +195,9 @@ export const ResultsView = () => {
           <Button onClick={editor.openCreate}>
             <Plus /> Crea preset
           </Button>
+          <Link to="/volantini/importa" className={buttonVariants({ variant: 'link' })}>
+            Hai già usato dove-conviene? Porta qui i tuoi dati
+          </Link>
         </EmptyContent>
       </Empty>
     );

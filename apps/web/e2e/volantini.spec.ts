@@ -216,4 +216,61 @@ test.describe('volantini', () => {
     await expect(page).toHaveURL(/\/volantini$/);
     expect(mock.puts).toHaveLength(0);
   });
+
+  test('importa i dati di dove-conviene', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: { presets: [], activePresetId: null, place: null },
+      importSummary: {
+        presets: [
+          { name: 'Spesa', retailers: 2, products: 4 },
+          { name: 'Frutta', retailers: 1, products: 2 },
+        ],
+        activePreset: 'Spesa',
+        shoppingItems: 3,
+        place: 'Rimini - 47921',
+        unresolved: [{ preset: 'Frutta', names: ['Vecchia Insegna'] }],
+        canImport: true,
+        reason: null,
+      },
+    });
+    await page.goto('/volantini');
+    await page.getByRole('link', { name: /Porta qui i tuoi dati/ }).click();
+    await expect(page).toHaveURL(/\/volantini\/importa$/);
+
+    const text = '{"dove-conviene:presets":"[]"}';
+    await page.getByRole('textbox', { name: 'Incolla qui' }).fill(text);
+    await page.getByRole('button', { name: 'Controlla' }).click();
+
+    await expect(page.getByText('Spesa', { exact: true })).toBeVisible();
+    await expect(page.getByText('Frutta', { exact: true })).toBeVisible();
+    await expect(page.getByText('3 prodotti')).toBeVisible();
+    await expect(page.getByText('Rimini - 47921')).toBeVisible();
+    await expect(page.getByText('Vecchia Insegna')).toBeVisible();
+    expect(mock.posts.map((p) => p.path)).toEqual(['/api/volantini/import/preview']);
+
+    await page.getByRole('button', { name: 'Importa' }).click();
+    await expect(page).toHaveURL(/\/volantini$/);
+    expect(mock.posts.at(-1)).toEqual({ path: '/api/volantini/import', body: { text } });
+    expect(mock.puts).toHaveLength(0);
+  });
+
+  test('con Volantini già usato spiega perché non si può importare', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      importSummary: {
+        presets: [{ name: 'Spesa', retailers: 2, products: 4 }],
+        activePreset: 'Spesa',
+        shoppingItems: 0,
+        place: null,
+        unresolved: [],
+        canImport: false,
+        reason: 'Volantini ha già dei dati: si importa solo in un Volantini vuoto.',
+      },
+    });
+    await page.goto('/volantini/importa');
+    await page.getByRole('textbox', { name: 'Incolla qui' }).fill('{}');
+    await page.getByRole('button', { name: 'Controlla' }).click();
+
+    await expect(page.getByText('Volantini ha già dei dati')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Importa' })).toHaveCount(0);
+  });
 });

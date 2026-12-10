@@ -67,6 +67,8 @@ export type Volantini = {
   search: ReturnType<typeof useSearch>;
   searchBlocker: string | null;
   startSearch(): void;
+  /** Rilegge lo stato dal server (dopo un'importazione), senza salvare nulla. */
+  reload(): Promise<void>;
   editor: EditorOpeners;
 };
 
@@ -168,32 +170,47 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: le funzioni load impostano solo lo stato; si carica una volta per client
-  useEffect(() => {
-    let gone = false;
-    client
-      .GET('/api/volantini/state')
-      .then(({ data, response }) => {
-        if (gone) return;
-        if (!response.ok || !data) {
-          setLoadError(UNREADABLE);
-          return;
-        }
-        loadPresets(data.presets);
-        loadSettings({
-          activePresetId: initialActiveId(data.presets, data.activePresetId),
-          place: data.place,
-        });
-        loadItems(data.shoppingList);
-        setReady(true);
-      })
-      .catch(() => {
-        if (!gone) setLoadError(UNREADABLE);
+  /** GET /state e lo mette nello stato senza rimandarlo ai saver; true se è andato a buon fine. */
+  const loadState = async (): Promise<boolean> => {
+    try {
+      const { data, response } = await client.GET('/api/volantini/state');
+      if (!response.ok || !data) return false;
+      loadPresets(data.presets);
+      loadSettings({
+        activePresetId: initialActiveId(data.presets, data.activePresetId),
+        place: data.place,
       });
+      loadItems(data.shoppingList);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const mounted = useRef(true);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loadState imposta solo lo stato; si carica una volta per client
+  useEffect(() => {
+    mounted.current = true;
+    void loadState().then((ok) => {
+      if (!mounted.current) return;
+      if (ok) setReady(true);
+      else setLoadError(UNREADABLE);
+    });
     return () => {
-      gone = true;
+      mounted.current = false;
     };
   }, [client]);
+
+  // Dopo un'importazione: lo stesso caricamento del primo avvio, ricerca azzerata.
+  const reload = async () => {
+    if (await loadState()) {
+      search.reset();
+      setLoadError(null);
+      setReady(true);
+    } else {
+      setLoadError(UNREADABLE);
+    }
+  };
 
   // ---- presets (usePresets) ----
 
@@ -301,6 +318,7 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
       search,
       searchBlocker: blocker,
       startSearch,
+      reload,
       editor,
     },
     dialogs,

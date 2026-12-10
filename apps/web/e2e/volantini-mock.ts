@@ -176,8 +176,15 @@ export async function mockVolantiniApi(
       };
     }
     if (path === '/api/volantini/search/cancel') return empty(204);
-    if (path === '/api/volantini/import/preview' || path === '/api/volantini/import') {
-      return json(opts.importSummary ?? IMPORT_SUMMARY);
+    if (path === '/api/volantini/import/preview') return json(opts.importSummary ?? IMPORT_SUMMARY);
+    if (path === '/api/volantini/import') {
+      const summary = opts.importSummary ?? IMPORT_SUMMARY;
+      if (summary.canImport) return { ...json(summary), status: 201 };
+      return {
+        status: 409,
+        headers: { ...CORS, 'content-type': 'application/json' },
+        body: JSON.stringify({ code: 409, message: summary.reason }),
+      };
     }
     if (path === '/api/volantini/retailers/update') return json(STATUS);
     return empty(404);
