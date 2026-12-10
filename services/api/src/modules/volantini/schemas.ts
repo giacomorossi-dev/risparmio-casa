@@ -113,3 +113,19 @@ export const VolantiniPresetsBodySchema = z.object({
 export const VolantiniShoppingListBodySchema = z.object({
   items: z.array(VolantiniShoppingItemSchema),
 });
+
+export const VolantiniImportBodySchema = z.object({ text: z.string() });
+
+export const VolantiniImportSummarySchema = z
+  .object({
+    presets: z.array(
+      z.object({ name: z.string(), retailers: z.number().int(), products: z.number().int() }),
+    ),
+    activePreset: z.string().nullable(),
+    shoppingItems: z.number().int(),
+    place: z.string().nullable(),
+    unresolved: z.array(z.object({ preset: z.string(), names: z.array(z.string()) })),
+    canImport: z.boolean(),
+    reason: z.string().nullable(),
+  })
+  .openapi('VolantiniImportSummary');

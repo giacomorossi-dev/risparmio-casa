@@ -1,6 +1,16 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Database } from '@rc/db';
-import type { Flyer, Place, Preset, ProductQuery, ScrapeMessage, ShoppingItem } from '@rc/dc/model';
+import {
+  type DoveConvieneData,
+  type Flyer,
+  type Place,
+  type Preset,
+  type ProductQuery,
+  placeLabel,
+  readDoveConvieneExport,
+  type ScrapeMessage,
+  type ShoppingItem,
+} from '@rc/dc/model';
 import { HTTPException } from 'hono/http-exception';
 import { stream } from 'hono/streaming';
 
@@ -10,6 +20,8 @@ import { defaultVolantiniDeps, type VolantiniDeps } from './deps.ts';
 import {
   VolantiniCatalogStatusSchema,
   VolantiniErrorSchema,
+  VolantiniImportBodySchema,
+  VolantiniImportSummarySchema,
   VolantiniPlaceSchema,
   VolantiniPlaceSuggestionSchema,
   VolantiniPlacesQuerySchema,
@@ -21,7 +33,15 @@ import {
   VolantiniShoppingListBodySchema,
   VolantiniStateSchema,
 } from './schemas.ts';
-import { loadState, savePresets, saveSettings, saveShoppingList } from './user-data.ts';
+import {
+  importData,
+  isEmpty,
+  loadState,
+  NotEmptyError,
+  savePresets,
+  saveSettings,
+  saveShoppingList,
+} from './user-data.ts';
 
 const json = <T extends z.ZodTypeAny>(schema: T, description: string) => ({
   content: { 'application/json': { schema } },
@@ -114,7 +134,69 @@ const shoppingListRoute = createRoute({
   },
 });
 
+const previewRoute = createRoute({
+  method: 'post',
+  path: '/import/preview',
+  request: { body: body(VolantiniImportBodySchema) },
+  responses: {
+    200: json(VolantiniImportSummarySchema, 'Cosa si importerebbe, senza salvare nulla'),
+    400: errorResponse('Dati non riconosciuti'),
+  },
+});
+
+const importRoute = createRoute({
+  method: 'post',
+  path: '/import',
+  request: { body: body(VolantiniImportBodySchema) },
+  responses: {
+    201: json(VolantiniImportSummarySchema, 'Dati importati'),
+    400: errorResponse('Dati non riconosciuti'),
+    409: errorResponse('Non si può importare'),
+  },
+});
+
+const NOT_EMPTY_REASON = 'Volantini ha già dei dati: si importa solo in un Volantini vuoto.';
+const NEEDS_CATALOG_REASON =
+  "Carica prima l'elenco insegne (bun run volantini:insegne): i preset vecchi nominano le insegne per nome.";
+
 const reply = (status: number, message: string) => ({ code: status, message });
+
+/** Il testo incollato (il JSON delle chiavi `dove-conviene:*`) letto come dove-conviene. */
+const readImportText = (
+  text: string,
+  catalog: Parameters<typeof readDoveConvieneExport>[1],
+): DoveConvieneData => {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    raw = null;
+  }
+  const data =
+    typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+      ? readDoveConvieneExport(raw as Record<string, unknown>, catalog)
+      : null;
+  if (!data?.hasData) {
+    throw new HTTPException(400, {
+      message: 'Non riconosco questi dati: incolla quello che ha copiato il comando',
+    });
+  }
+  return data;
+};
+
+const summarize = (data: DoveConvieneData, empty: boolean) => ({
+  presets: data.presets.map((p) => ({
+    name: p.name,
+    retailers: p.retailers.length,
+    products: p.products.length,
+  })),
+  activePreset: data.presets.find((p) => p.id === data.activePresetId)?.name ?? null,
+  shoppingItems: data.shoppingList.length,
+  place: data.place ? placeLabel(data.place) : null,
+  unresolved: data.unresolved,
+  canImport: empty && !data.needsCatalog,
+  reason: !empty ? NOT_EMPTY_REASON : data.needsCatalog ? NEEDS_CATALOG_REASON : null,
+});
 
 /** Legge e controlla il corpo di POST /search; errori brevi in JSON, mai uno stack. */
 const readSearchBody = async (text: string) => {
@@ -216,6 +298,27 @@ export const volantiniRouter = (
     const { items } = c.req.valid('json');
     await saveShoppingList(getDatabase(), c.get('userId'), items as ShoppingItem[]);
     return c.body(null, 204);
+  });
+
+  // Importazione una tantum dei dati di dove-conviene, solo in un Volantini vuoto.
+  router.openapi(previewRoute, async (c) => {
+    const data = readImportText(c.req.valid('json').text, await getDeps().catalog.getCatalog());
+    return c.json(summarize(data, await isEmpty(getDatabase(), c.get('userId'))), 200);
+  });
+  router.openapi(importRoute, async (c) => {
+    const userId = c.get('userId');
+    const data = readImportText(c.req.valid('json').text, await getDeps().catalog.getCatalog());
+    const summary = summarize(data, await isEmpty(getDatabase(), userId));
+    if (!summary.canImport) {
+      return c.json(reply(409, summary.reason ?? NOT_EMPTY_REASON), 409);
+    }
+    try {
+      await importData(getDatabase(), userId, data);
+    } catch (err) {
+      if (err instanceof NotEmptyError) return c.json(reply(409, NOT_EMPTY_REASON), 409);
+      throw err;
+    }
+    return c.json(summary, 201);
   });
 
   // La ricerca: una riga NDJSON per volantino letto. Fuori da OpenAPI (è uno stream).
