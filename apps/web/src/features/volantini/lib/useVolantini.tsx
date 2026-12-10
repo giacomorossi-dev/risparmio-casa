@@ -96,7 +96,7 @@ async function put(request: Promise<{ error?: unknown; response: Response }>): P
 /**
  * Un valore salvato: `change` lo aggiorna e lo manda al saver, `load` ci mette
  * quello che il server ha già, senza rimandarglielo. Prima del caricamento non
- * si salva niente.
+ * si salva niente; `disarm` torna a quello stato finché un `load` non riesce.
  */
 function useSavedState<T>(initial: T, saver: { push(value: T): void }) {
   const [value, setValue] = useState(initial);
@@ -115,7 +115,10 @@ function useSavedState<T>(initial: T, saver: { push(value: T): void }) {
     if (loaded.current) saver.push(next);
     return next;
   };
-  return [value, change, load] as const;
+  const disarm = () => {
+    loaded.current = false;
+  };
+  return [value, change, load, disarm] as const;
 }
 
 type SaveKey = 'presets' | 'settings' | 'shopping';
@@ -161,12 +164,18 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
   const catalog = useCatalog(client);
   const search = useSearch();
   const { savers, save } = useSavers(client);
-  const [stored, changePresets, loadPresets] = useSavedState<Preset[]>([], savers.presets);
-  const [settings, changeSettings, loadSettings] = useSavedState<Settings>(
+  const [stored, changePresets, loadPresets, disarmPresets] = useSavedState<Preset[]>(
+    [],
+    savers.presets,
+  );
+  const [settings, changeSettings, loadSettings, disarmSettings] = useSavedState<Settings>(
     { activePresetId: null, place: null },
     savers.settings,
   );
-  const [items, changeItems, loadItems] = useSavedState<ShoppingItem[]>([], savers.shopping);
+  const [items, changeItems, loadItems, disarmItems] = useSavedState<ShoppingItem[]>(
+    [],
+    savers.shopping,
+  );
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -202,13 +211,18 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
   }, [client]);
 
   // Dopo un'importazione: lo stesso caricamento del primo avvio, ricerca azzerata.
+  // I salvataggi si fermano subito: fino all'arrivo dello stato nuovo, un
+  // cambiamento salverebbe quello vecchio sopra i dati appena importati.
   const reload = async () => {
+    disarmPresets();
+    disarmSettings();
+    disarmItems();
     if (await loadState()) {
       search.reset();
       setLoadError(null);
       setReady(true);
     } else {
-      // Stato vecchio e salvabile: i saver si disarmano finché non si ricarica.
+      // Restano fermi, e la pagina nascosta, finché "Riprova" non rilegge lo stato.
       setReady(false);
       setLoadError(UNREADABLE);
     }

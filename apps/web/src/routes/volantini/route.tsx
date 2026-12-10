@@ -38,20 +38,23 @@ function VolantiniFrame() {
       <header className="relative space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <h1 className="text-2xl font-semibold tracking-tight">Volantini</h1>
+          {/* Solo con lo stato caricato: prima la località non è ancora quella salvata. */}
           <div className="flex h-8 items-center">
-            <LocationPicker
-              place={place}
-              onChange={setPlace}
-              open={locationOpen}
-              onOpenChange={setLocationOpen}
-              triggerRef={locationTrigger}
-            />
+            {ready && (
+              <LocationPicker
+                place={place}
+                onChange={setPlace}
+                open={locationOpen}
+                onOpenChange={setLocationOpen}
+                triggerRef={locationTrigger}
+              />
+            )}
           </div>
         </div>
         <VolantiniNav toBuy={shopping.toBuy} />
       </header>
       {/* Oscura la pagina ma non l'intestazione, come dc. */}
-      {locationOpen && (
+      {ready && locationOpen && (
         <div
           aria-hidden
           onClick={() => {
