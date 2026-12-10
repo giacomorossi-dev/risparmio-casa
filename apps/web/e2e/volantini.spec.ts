@@ -1,9 +1,43 @@
 import { expect, test } from '@playwright/test';
+import type { ShoppingItem } from '@rc/dc/model';
 
 import { BOLOGNA, mockVolantiniApi } from './volantini-mock.ts';
 
 // L'API di Volantini è tutta simulata nel browser (volantini-mock.ts): niente
 // API, DB né dc, quindi questi e2e non sono opt-in e girano anche in CI.
+/** Un giorno di calendario locale, come lo leggono gli helper di scadenza: YYYY-MM-DD. */
+const day = (offset: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+const item = (over: Partial<ShoppingItem> & Pick<ShoppingItem, 'productName'>): ShoppingItem => ({
+  productImage: null,
+  price: 1,
+  flyerName: 'Conad',
+  flyerUrl: 'https://www.doveconviene.it/volantino/conad',
+  validUntil: day(7),
+  retailerSlug: 'conad',
+  addedAt: 1,
+  purchased: false,
+  ...over,
+});
+
+const LATTE = item({ productName: 'Latte intero 1 l', price: 1.19, addedAt: 1 });
+const PANE = item({ productName: 'Pane', price: 0.5, addedAt: 2, purchased: true });
+const PASTA = item({
+  productName: 'Pasta penne',
+  price: 0.89,
+  addedAt: 3,
+  flyerName: 'Lidl',
+  flyerUrl: 'https://www.doveconviene.it/volantino/lidl',
+  retailerSlug: 'lidl',
+  validUntil: day(-1),
+});
+const LISTA = [LATTE, PANE, PASTA];
+
 test.describe('volantini', () => {
   test('apre Volantini senza salvare nulla', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
@@ -138,5 +172,48 @@ test.describe('volantini', () => {
     });
     await page.goto('/volantini');
     await expect(page.getByText('Elenco delle insegne in preparazione')).toBeVisible();
+  });
+
+  test('raggruppa per volantino e segna gli acquistati', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { state: { shoppingList: LISTA } });
+    await page.goto('/volantini/lista');
+
+    await expect(page.getByRole('heading', { name: 'Lista della spesa' })).toBeVisible();
+    await expect(page.getByText('Conad', { exact: true })).toBeVisible();
+    await expect(page.getByText('Lidl', { exact: true })).toBeVisible();
+    await expect(page.getByText('2 prodotti · 1 acquistato')).toBeVisible();
+    await expect(page.getByText('Scaduto', { exact: true })).toBeVisible();
+
+    await page.getByRole('checkbox', { name: 'Acquistato: Latte intero 1 l' }).click();
+
+    await expect.poll(() => mock.puts.length).toBe(1);
+    const [put] = mock.puts;
+    expect(put?.path).toBe('/api/volantini/shopping-list');
+    expect(put?.body).toEqual({
+      items: [{ ...LATTE, purchased: true }, PANE, PASTA],
+    });
+  });
+
+  test('rimuove gli acquistati e gli scaduti', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { state: { shoppingList: LISTA } });
+    await page.goto('/volantini/lista');
+
+    await page.getByRole('button', { name: 'Rimuovi acquistati (1)' }).click();
+    await expect.poll(() => mock.puts.length).toBe(1);
+    expect(mock.puts[0]?.body).toEqual({ items: [LATTE, PASTA] });
+
+    await page.getByRole('button', { name: 'Rimuovi scaduti (1)' }).click();
+    await expect.poll(() => mock.puts.length).toBe(2);
+    expect(mock.puts[1]?.body).toEqual({ items: [LATTE] });
+  });
+
+  test('lista vuota: rimanda ai risultati', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { state: { shoppingList: [] } });
+    await page.goto('/volantini/lista');
+
+    await expect(page.getByText('La lista della spesa è vuota')).toBeVisible();
+    await page.getByRole('link', { name: 'Vai ai risultati' }).click();
+    await expect(page).toHaveURL(/\/volantini$/);
+    expect(mock.puts).toHaveLength(0);
   });
 });
