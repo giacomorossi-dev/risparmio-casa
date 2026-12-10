@@ -1,5 +1,4 @@
 import { Badge } from '@rc/ui/components/badge';
-import { cn } from '@rc/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
 
 const TABS = [
@@ -17,13 +16,13 @@ export function VolantiniNav({ toBuy }: { toBuy: number }) {
           key={tab.to}
           to={tab.to}
           activeOptions={{ exact: tab.exact }}
-          className="rounded-md px-3 py-1.5 text-muted-foreground text-sm transition-colors hover:bg-accent/50 hover:text-foreground"
+          className="rounded-md px-3 py-1.5 text-sm transition-colors"
+          inactiveProps={{
+            className: 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+          }}
           activeProps={{
             'aria-current': 'page',
-            className: cn(
-              'rounded-md px-3 py-1.5 text-sm transition-colors',
-              'bg-accent font-medium text-accent-foreground',
-            ),
+            className: 'bg-accent font-medium text-accent-foreground',
           }}
         >
           {tab.label}

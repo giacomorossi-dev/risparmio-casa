@@ -47,6 +47,16 @@ test.describe('volantini', () => {
     expect(mock.puts).toHaveLength(0);
   });
 
+  test('la scheda attiva non ha il colore delle inattive', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    const active = page.getByRole('navigation', { name: 'Volantini' }).getByRole('link', {
+      name: 'Preset',
+    });
+    await expect(active).toHaveAttribute('aria-current', 'page');
+    await expect(active).not.toHaveClass(/text-muted-foreground/);
+  });
+
   test('cerca e mostra i risultati per prodotto', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
