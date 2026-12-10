@@ -129,6 +129,26 @@ describeWithTestDb('volantini: dati dell’utente', () => {
     expect(((await state(alice)) as { presets: unknown[] }).presets).toHaveLength(1);
   });
 
+  it('due salvataggi contemporanei dello stesso utente non falliscono', async () => {
+    const user = await newTestUser(testDb());
+    const presetsA = [preset('a', 1), preset('b', 2), preset('c', 3)];
+    const presetsB = [preset('b', 4), preset('d', 5)];
+    const itemsA = [item(1, true), item(2, true), item(3, true)];
+    const itemsB = [item(7, true), item(8, true)];
+    for (let round = 0; round < 5; round++) {
+      const results = await Promise.all([
+        call(user, 'PUT', '/presets', { presets: presetsA }),
+        call(user, 'PUT', '/presets', { presets: presetsB }),
+        call(user, 'PUT', '/shopping-list', { items: itemsA }),
+        call(user, 'PUT', '/shopping-list', { items: itemsB }),
+      ]);
+      expect(results.map((r) => r.status)).toEqual([204, 204, 204, 204]);
+      const s = (await state(user)) as { presets: Preset[]; shoppingList: ShoppingItem[] };
+      expect([presetsA, presetsB]).toContainEqual(s.presets);
+      expect([itemsA, itemsB]).toContainEqual(s.shoppingList);
+    }
+  });
+
   it('rifiuta un preset senza id', async () => {
     const { id: _id, ...noId } = preset('a', 1);
     const res = await call(alice, 'PUT', '/presets', { presets: [noId] });

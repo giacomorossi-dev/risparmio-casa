@@ -5,13 +5,25 @@
 
 import { type Database, schema } from '@rc/db';
 import type { Place, Preset, ShoppingItem } from '@rc/dc/model';
-import { count, eq } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 
 export interface VolantiniState {
   presets: Preset[];
   activePresetId: string | null;
   place: Place | null;
   shoppingList: ShoppingItem[];
+}
+
+type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/**
+ * Serializza, fino alla fine della transazione, chi sostituisce i dati di uno
+ * stesso utente: senza, due "elimina e inserisci" sovrapposti (READ COMMITTED)
+ * non vedono le righe l'uno dell'altro e il secondo va in conflitto sulla chiave.
+ * Vale l'ultimo salvataggio. Lo prende anche l'importazione.
+ */
+export async function lockUserData(tx: Tx, userId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`volantini:${userId}`}))`);
 }
 
 const { volantiniPresets, volantiniShoppingItems, volantiniSettings } = schema;
@@ -73,6 +85,7 @@ export async function loadState(db: Database, userId: string): Promise<Volantini
  */
 export async function savePresets(db: Database, userId: string, presets: Preset[]): Promise<void> {
   await db.transaction(async (tx) => {
+    await lockUserData(tx, userId);
     await tx.delete(volantiniPresets).where(eq(volantiniPresets.userId, userId));
     if (presets.length === 0) return;
     await tx.insert(volantiniPresets).values(
@@ -89,6 +102,7 @@ export async function savePresets(db: Database, userId: string, presets: Preset[
   });
 }
 
+// Un solo INSERT … ON CONFLICT: atomico, non serve il lock.
 export async function saveSettings(
   db: Database,
   userId: string,
@@ -110,6 +124,7 @@ export async function saveShoppingList(
   items: ShoppingItem[],
 ): Promise<void> {
   await db.transaction(async (tx) => {
+    await lockUserData(tx, userId);
     await tx.delete(volantiniShoppingItems).where(eq(volantiniShoppingItems.userId, userId));
     if (items.length === 0) return;
     await tx.insert(volantiniShoppingItems).values(
