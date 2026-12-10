@@ -1,8 +1,8 @@
-import { schema } from '@rc/db';
+import { type Database, schema } from '@rc/db';
 import type { Flyer, Product } from '@rc/dc/model';
 import type { FlyerPage } from '@rc/dc/server';
 import { eq } from 'drizzle-orm';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeAll, beforeEach, expect, it } from 'vitest';
 
 import { describeWithTestDb, resetCommonTables, testDb } from '../../test/db.ts';
 import { createFlyerStore, FLYER_KEEP_DAYS } from './flyer-store.ts';
@@ -39,7 +39,12 @@ function fakeFetch(result: FlyerPage, gate?: Promise<void>) {
 }
 
 describeWithTestDb('flyer store', () => {
-  const db = testDb();
+  // Preso in beforeAll, non qui: il corpo del describe gira anche quando i test
+  // si saltano, e senza TEST_DATABASE_URL testDb() lancia.
+  let db: Database;
+  beforeAll(() => {
+    db = testDb();
+  });
   beforeEach(() => resetCommonTables(db));
 
   it('lo stesso volantino cercato di nuovo non si riscarica', async () => {

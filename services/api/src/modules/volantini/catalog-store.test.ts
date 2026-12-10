@@ -1,6 +1,6 @@
-import { schema } from '@rc/db';
+import { type Database, schema } from '@rc/db';
 import type { BuildState, CatalogEntry } from '@rc/dc/server';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeAll, beforeEach, expect, it } from 'vitest';
 
 import { describeWithTestDb, resetCommonTables, testDb } from '../../test/db.ts';
 import { type CatalogStore, createCatalogStore } from './catalog-store.ts';
@@ -31,7 +31,12 @@ async function idle(store: CatalogStore) {
 }
 
 describeWithTestDb('volantini: elenco insegne nel DB', () => {
-  const db = testDb();
+  // Preso in beforeAll, non qui: il corpo del describe gira anche quando i test
+  // si saltano, e senza TEST_DATABASE_URL testDb() lancia.
+  let db: Database;
+  beforeAll(() => {
+    db = testDb();
+  });
   beforeEach(() => resetCommonTables(db));
 
   /** Un elenco già nel DB, aggiornato `ago` ms fa. */
