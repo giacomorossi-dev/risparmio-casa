@@ -232,7 +232,10 @@ const writeLines = async (
       await out.write(`${JSON.stringify(msg)}\n`);
     }
   } catch (err) {
-    if (!signal.aborted) await out.write(`${JSON.stringify({ error: String(err) })}\n`);
+    if (!signal.aborted) {
+      console.error('volantini: ricerca fallita', err);
+      await out.write(`${JSON.stringify({ error: String(err) })}\n`);
+    }
   }
 };
 
@@ -258,6 +261,7 @@ export const volantiniRouter = (
     try {
       return c.json(await getDeps().searchPlaces(c.req.valid('query').q ?? ''), 200);
     } catch (err) {
+      console.error('volantini: ricerca località fallita', err);
       return c.json(reply(502, String(err)), 502);
     }
   });
@@ -273,6 +277,7 @@ export const volantiniRouter = (
       const place = await getDeps().reversePlace(lat, lng);
       return place ? c.json(place, 200) : c.json(reply(404, 'Nessuna località trovata qui'), 404);
     } catch (err) {
+      console.error('volantini: località inversa fallita', err);
       return c.json(reply(502, String(err)), 502);
     }
   });
