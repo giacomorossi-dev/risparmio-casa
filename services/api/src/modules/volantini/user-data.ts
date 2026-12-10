@@ -1,0 +1,147 @@
+// Preset, preset attivo, località e lista della spesa dell'utente, nel DB.
+// dove-conviene li teneva nel localStorage; qui si salvano per intero, così le
+// funzioni pure del client restano quelle di prima. Gli istanti sono ms nel
+// modello e `Date` nelle colonne: la conversione sta tutta in questo file.
+
+import { type Database, schema } from '@rc/db';
+import type { Place, Preset, ShoppingItem } from '@rc/dc/model';
+import { count, eq } from 'drizzle-orm';
+
+export interface VolantiniState {
+  presets: Preset[];
+  activePresetId: string | null;
+  place: Place | null;
+  shoppingList: ShoppingItem[];
+}
+
+const { volantiniPresets, volantiniShoppingItems, volantiniSettings } = schema;
+
+export async function loadState(db: Database, userId: string): Promise<VolantiniState> {
+  const [presetRows, itemRows, settings] = await Promise.all([
+    db.select().from(volantiniPresets).where(eq(volantiniPresets.userId, userId)),
+    db
+      .select()
+      .from(volantiniShoppingItems)
+      .where(eq(volantiniShoppingItems.userId, userId))
+      .orderBy(volantiniShoppingItems.position),
+    db.select().from(volantiniSettings).where(eq(volantiniSettings.userId, userId)),
+  ]);
+
+  const presets: Preset[] = presetRows
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      retailers: r.retailers,
+      products: r.products.map((p) => ({
+        name: p.name,
+        ...(p.maxPrice !== undefined && { maxPrice: p.maxPrice }),
+      })),
+      createdAt: r.createdAt.getTime(),
+      updatedAt: r.updatedAt.getTime(),
+    }))
+    .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+
+  // I campi opzionali tornano assenti, non null: il giro salva→leggi è identico.
+  const shoppingList: ShoppingItem[] = itemRows.map((r) => ({
+    productName: r.productName,
+    productImage: r.productImage,
+    price: r.price,
+    flyerName: r.flyerName,
+    flyerUrl: r.flyerUrl,
+    validUntil: r.validUntil,
+    ...(r.retailerSlug !== null && { retailerSlug: r.retailerSlug }),
+    ...(r.flyerTitle !== null && { flyerTitle: r.flyerTitle }),
+    ...(r.flyerImage !== null && { flyerImage: r.flyerImage }),
+    ...(r.query !== null && { query: r.query }),
+    addedAt: r.addedAt.getTime(),
+    purchased: r.purchased,
+  }));
+
+  const s = settings[0];
+  return {
+    presets,
+    activePresetId: s?.activePresetId ?? null,
+    place: s?.place ?? null,
+    shoppingList,
+  };
+}
+
+/**
+ * Sostituisce tutti i preset, in transazione. `legacyRetailerNames` non ha una
+ * colonna e si perde nel salvataggio: dove-conviene lo scartava "al salvataggio
+ * successivo" allo stesso modo, e l'importazione risolve i nomi prima di salvare.
+ */
+export async function savePresets(db: Database, userId: string, presets: Preset[]): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.delete(volantiniPresets).where(eq(volantiniPresets.userId, userId));
+    if (presets.length === 0) return;
+    await tx.insert(volantiniPresets).values(
+      presets.map((p) => ({
+        userId,
+        id: p.id,
+        name: p.name,
+        retailers: p.retailers,
+        products: p.products,
+        createdAt: new Date(p.createdAt),
+        updatedAt: new Date(p.updatedAt),
+      })),
+    );
+  });
+}
+
+export async function saveSettings(
+  db: Database,
+  userId: string,
+  s: { activePresetId: string | null; place: Place | null },
+): Promise<void> {
+  await db
+    .insert(volantiniSettings)
+    .values({ userId, activePresetId: s.activePresetId, place: s.place })
+    .onConflictDoUpdate({
+      target: volantiniSettings.userId,
+      set: { activePresetId: s.activePresetId, place: s.place },
+    });
+}
+
+/** Sostituisce tutta la lista, in transazione; la posizione è l'indice. */
+export async function saveShoppingList(
+  db: Database,
+  userId: string,
+  items: ShoppingItem[],
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.delete(volantiniShoppingItems).where(eq(volantiniShoppingItems.userId, userId));
+    if (items.length === 0) return;
+    await tx.insert(volantiniShoppingItems).values(
+      items.map((i, position) => ({
+        userId,
+        position,
+        productName: i.productName,
+        productImage: i.productImage,
+        price: i.price,
+        flyerName: i.flyerName,
+        flyerUrl: i.flyerUrl,
+        validUntil: i.validUntil,
+        retailerSlug: i.retailerSlug ?? null,
+        flyerTitle: i.flyerTitle ?? null,
+        flyerImage: i.flyerImage ?? null,
+        query: i.query ?? null,
+        addedAt: new Date(i.addedAt),
+        purchased: i.purchased,
+      })),
+    );
+  });
+}
+
+/** Nessun preset, nessun prodotto in lista, nessuna località salvata. */
+export async function isEmpty(db: Database, userId: string): Promise<boolean> {
+  const [[presets], [items], settings] = await Promise.all([
+    db.select({ n: count() }).from(volantiniPresets).where(eq(volantiniPresets.userId, userId)),
+    db
+      .select({ n: count() })
+      .from(volantiniShoppingItems)
+      .where(eq(volantiniShoppingItems.userId, userId)),
+    db.select().from(volantiniSettings).where(eq(volantiniSettings.userId, userId)),
+  ]);
+  return (presets?.n ?? 0) === 0 && (items?.n ?? 0) === 0 && !settings[0]?.place;
+}

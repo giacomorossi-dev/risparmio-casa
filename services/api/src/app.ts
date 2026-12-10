@@ -33,7 +33,7 @@ export const createApp = (options: { volantini?: () => VolantiniDeps } = {}) => 
     cors({
       origin: (origin) => (allowedOrigins.includes(origin) ? origin : allowedOrigins[0]),
       allowHeaders: ['Content-Type'],
-      allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
   );
 

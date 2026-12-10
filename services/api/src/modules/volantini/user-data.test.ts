@@ -1,0 +1,166 @@
+// Preset, impostazioni e lista della spesa su un Postgres vero (database di test).
+import { OpenAPIHono } from '@hono/zod-openapi';
+import type { Preset, ShoppingItem } from '@rc/dc/model';
+import { beforeAll, expect, it } from 'vitest';
+
+import type { UserContext } from '../../lib/user.ts';
+import { describeWithTestDb, newTestUser, testDb } from '../../test/db.ts';
+import { volantiniRouter } from './router.ts';
+import { fakeDeps } from './test-app.ts';
+import { isEmpty, saveSettings } from './user-data.ts';
+
+const place = { name: 'Rimini', zip: '47921', lat: 44.06, lng: 12.57 };
+
+const preset = (id: string, createdAt: number): Preset => ({
+  id,
+  name: `Preset ${id}`,
+  retailers: ['conad', 'lidl'],
+  products: [{ name: 'latte', maxPrice: 1.5 }, { name: 'pane' }],
+  createdAt,
+  updatedAt: createdAt + 1000,
+});
+
+const item = (n: number, full: boolean): ShoppingItem => ({
+  productName: `Prodotto ${n}`,
+  productImage: full ? `https://img/${n}.png` : null,
+  price: full ? n + 0.5 : null,
+  flyerName: 'Conad',
+  flyerUrl: `https://dc/volantino/${n}`,
+  validUntil: full ? '2026-12-31' : null,
+  ...(full && {
+    retailerSlug: 'conad',
+    flyerTitle: 'BIS',
+    flyerImage: 'https://img/cover.png',
+    query: 'latte',
+  }),
+  addedAt: 1_800_000_000_000 + n,
+  purchased: n % 2 === 0,
+});
+
+describeWithTestDb('volantini: dati dell’utente', () => {
+  let alice = '';
+  let bob = '';
+
+  const app = new OpenAPIHono<UserContext>();
+  app.use('*', async (c, next) => {
+    c.set('userId', c.req.header('x-test-user') ?? '');
+    await next();
+  });
+  app.route(
+    '/',
+    volantiniRouter(
+      () => fakeDeps(),
+      () => testDb(),
+    ),
+  );
+
+  const call = (user: string, method: string, path: string, body?: unknown) =>
+    app.request(path, {
+      method,
+      headers: { 'x-test-user': user, 'content-type': 'application/json' },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  const state = async (user: string) => (await call(user, 'GET', '/state')).json();
+
+  beforeAll(async () => {
+    alice = await newTestUser(testDb());
+    bob = await newTestUser(testDb());
+  });
+
+  it('un utente nuovo ha uno stato vuoto', async () => {
+    const res = await call(await newTestUser(testDb()), 'GET', '/state');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      presets: [],
+      activePresetId: null,
+      place: null,
+      shoppingList: [],
+    });
+  });
+
+  it('preset, impostazioni e lista salvati si rileggono uguali', async () => {
+    const user = await newTestUser(testDb());
+    const presets = [preset('a', 1_700_000_000_000), preset('b', 1_700_000_100_000)];
+    const items = [item(1, true), item(2, false)];
+    expect((await call(user, 'PUT', '/presets', { presets })).status).toBe(204);
+    expect((await call(user, 'PUT', '/settings', { activePresetId: 'b', place })).status).toBe(204);
+    expect((await call(user, 'PUT', '/shopping-list', { items })).status).toBe(204);
+    expect(await state(user)).toEqual({
+      presets,
+      activePresetId: 'b',
+      place,
+      shoppingList: items,
+    });
+  });
+
+  it("l'ordine della lista resta quello salvato", async () => {
+    const user = await newTestUser(testDb());
+    const items = [item(3, true), item(1, true), item(2, true)];
+    await call(user, 'PUT', '/shopping-list', { items });
+    const { shoppingList } = (await state(user)) as { shoppingList: ShoppingItem[] };
+    expect(shoppingList.map((i) => i.productName)).toEqual([
+      'Prodotto 3',
+      'Prodotto 1',
+      'Prodotto 2',
+    ]);
+  });
+
+  it('salvare di nuovo sostituisce, non aggiunge', async () => {
+    const user = await newTestUser(testDb());
+    await call(user, 'PUT', '/presets', { presets: [preset('a', 1), preset('b', 2)] });
+    await call(user, 'PUT', '/presets', { presets: [preset('c', 3)] });
+    await call(user, 'PUT', '/shopping-list', { items: [item(1, true), item(2, true)] });
+    await call(user, 'PUT', '/shopping-list', { items: [item(9, true)] });
+    const s = (await state(user)) as { presets: Preset[]; shoppingList: ShoppingItem[] };
+    expect(s.presets.map((p) => p.id)).toEqual(['c']);
+    expect(s.shoppingList.map((i) => i.productName)).toEqual(['Prodotto 9']);
+  });
+
+  it("i dati di un utente non si vedono dall'altro", async () => {
+    await call(alice, 'PUT', '/presets', { presets: [preset('a', 1)] });
+    await call(alice, 'PUT', '/settings', { activePresetId: 'a', place });
+    await call(alice, 'PUT', '/shopping-list', { items: [item(1, true)] });
+    expect(await state(bob)).toEqual({
+      presets: [],
+      activePresetId: null,
+      place: null,
+      shoppingList: [],
+    });
+    expect(((await state(alice)) as { presets: unknown[] }).presets).toHaveLength(1);
+  });
+
+  it('rifiuta un preset senza id', async () => {
+    const { id: _id, ...noId } = preset('a', 1);
+    const res = await call(alice, 'PUT', '/presets', { presets: [noId] });
+    expect(res.status).toBe(400);
+  });
+
+  it('rifiuta preset con lo stesso id', async () => {
+    const res = await call(alice, 'PUT', '/presets', {
+      presets: [preset('a', 1), preset('a', 2)],
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('isEmpty: vero solo senza preset, lista e località', async () => {
+    const db = testDb();
+    const user = await newTestUser(db);
+    expect(await isEmpty(db, user)).toBe(true);
+
+    await saveSettings(db, user, { activePresetId: null, place: null });
+    expect(await isEmpty(db, user)).toBe(true);
+
+    await call(user, 'PUT', '/presets', { presets: [preset('a', 1)] });
+    expect(await isEmpty(db, user)).toBe(false);
+    await call(user, 'PUT', '/presets', { presets: [] });
+    expect(await isEmpty(db, user)).toBe(true);
+
+    await call(user, 'PUT', '/shopping-list', { items: [item(1, false)] });
+    expect(await isEmpty(db, user)).toBe(false);
+    await call(user, 'PUT', '/shopping-list', { items: [] });
+    expect(await isEmpty(db, user)).toBe(true);
+
+    await saveSettings(db, user, { activePresetId: null, place });
+    expect(await isEmpty(db, user)).toBe(false);
+  });
+});

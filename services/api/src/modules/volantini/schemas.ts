@@ -57,3 +57,59 @@ export const VolantiniSearchBodySchema = z.object({
   products: z.array(z.object({ name: z.string(), maxPrice: z.number().finite().optional() })),
   searchId: z.string().optional(),
 });
+
+export const VolantiniPresetSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string(),
+    retailers: z.array(z.string()),
+    products: z.array(z.object({ name: z.string(), maxPrice: z.number().finite().optional() })),
+    createdAt: z.number().finite(),
+    updatedAt: z.number().finite(),
+  })
+  .openapi('VolantiniPreset');
+
+export const VolantiniShoppingItemSchema = z
+  .object({
+    productName: z.string(),
+    productImage: z.string().nullable(),
+    price: z.number().finite().nullable(),
+    flyerName: z.string(),
+    flyerUrl: z.string(),
+    validUntil: z.string().nullable(),
+    retailerSlug: z.string().optional(),
+    flyerTitle: z.string().optional(),
+    flyerImage: z.string().optional(),
+    query: z.string().optional(),
+    addedAt: z.number().finite(),
+    purchased: z.boolean(),
+  })
+  .openapi('VolantiniShoppingItem');
+
+export const VolantiniSettingsSchema = z
+  .object({
+    activePresetId: z.string().nullable(),
+    place: VolantiniPlaceSchema.nullable(),
+  })
+  .openapi('VolantiniSettings');
+
+export const VolantiniStateSchema = z
+  .object({
+    presets: z.array(VolantiniPresetSchema),
+    activePresetId: z.string().nullable(),
+    place: VolantiniPlaceSchema.nullable(),
+    shoppingList: z.array(VolantiniShoppingItemSchema),
+  })
+  .openapi('VolantiniState');
+
+export const VolantiniPresetsBodySchema = z.object({
+  presets: z
+    .array(VolantiniPresetSchema)
+    .refine((list) => new Set(list.map((p) => p.id)).size === list.length, {
+      message: 'id dei preset duplicati',
+    }),
+});
+
+export const VolantiniShoppingListBodySchema = z.object({
+  items: z.array(VolantiniShoppingItemSchema),
+});

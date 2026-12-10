@@ -1,8 +1,10 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import type { Flyer, Place, ProductQuery, ScrapeMessage } from '@rc/dc/model';
+import type { Database } from '@rc/db';
+import type { Flyer, Place, Preset, ProductQuery, ScrapeMessage, ShoppingItem } from '@rc/dc/model';
 import { HTTPException } from 'hono/http-exception';
 import { stream } from 'hono/streaming';
 
+import { getDb } from '../../lib/request.ts';
 import type { UserContext } from '../../lib/user.ts';
 import { defaultVolantiniDeps, type VolantiniDeps } from './deps.ts';
 import {
@@ -11,10 +13,15 @@ import {
   VolantiniPlaceSchema,
   VolantiniPlaceSuggestionSchema,
   VolantiniPlacesQuerySchema,
+  VolantiniPresetsBodySchema,
   VolantiniRetailerSchema,
   VolantiniReverseQuerySchema,
   VolantiniSearchBodySchema,
+  VolantiniSettingsSchema,
+  VolantiniShoppingListBodySchema,
+  VolantiniStateSchema,
 } from './schemas.ts';
+import { loadState, savePresets, saveSettings, saveShoppingList } from './user-data.ts';
 
 const json = <T extends z.ZodTypeAny>(schema: T, description: string) => ({
   content: { 'application/json': { schema } },
@@ -66,6 +73,47 @@ const updateRoute = createRoute({
   },
 });
 
+const body = <T extends z.ZodTypeAny>(schema: T) => ({
+  content: { 'application/json': { schema } },
+  required: true,
+});
+
+const stateRoute = createRoute({
+  method: 'get',
+  path: '/state',
+  responses: { 200: json(VolantiniStateSchema, 'Preset, località e lista della spesa') },
+});
+
+const presetsRoute = createRoute({
+  method: 'put',
+  path: '/presets',
+  request: { body: body(VolantiniPresetsBodySchema) },
+  responses: {
+    204: { description: 'Preset salvati (sostituiscono i precedenti)' },
+    400: errorResponse('Corpo non valido'),
+  },
+});
+
+const settingsRoute = createRoute({
+  method: 'put',
+  path: '/settings',
+  request: { body: body(VolantiniSettingsSchema) },
+  responses: {
+    204: { description: 'Preset attivo e località salvati' },
+    400: errorResponse('Corpo non valido'),
+  },
+});
+
+const shoppingListRoute = createRoute({
+  method: 'put',
+  path: '/shopping-list',
+  request: { body: body(VolantiniShoppingListBodySchema) },
+  responses: {
+    204: { description: 'Lista della spesa salvata (sostituisce la precedente)' },
+    400: errorResponse('Corpo non valido'),
+  },
+});
+
 const reply = (status: number, message: string) => ({ code: status, message });
 
 /** Legge e controlla il corpo di POST /search; errori brevi in JSON, mai uno stack. */
@@ -106,7 +154,10 @@ const writeLines = async (
   }
 };
 
-export const volantiniRouter = (getDeps: () => VolantiniDeps = defaultVolantiniDeps) => {
+export const volantiniRouter = (
+  getDeps: () => VolantiniDeps = defaultVolantiniDeps,
+  getDatabase: () => Database = getDb,
+) => {
   const router = new OpenAPIHono<UserContext>();
   // Ricerche in corso, per l'id che la pagina ha dato loro. Chi chiude la
   // pagina o preme Annulla ferma il generatore, così dc non viene letto per nulla.
@@ -147,6 +198,25 @@ export const volantiniRouter = (getDeps: () => VolantiniDeps = defaultVolantiniD
   router.openapi(retailersRoute, async (c) => c.json(await getDeps().catalog.getCatalog(), 200));
   router.openapi(statusRoute, async (c) => c.json(await getDeps().catalog.getStatus(), 200));
   router.openapi(updateRoute, async (c) => c.json(await getDeps().catalog.update(), 200));
+
+  // Dati dell'utente: si salvano per intero, come li scriveva il localStorage.
+  router.openapi(stateRoute, async (c) =>
+    c.json(await loadState(getDatabase(), c.get('userId')), 200),
+  );
+  router.openapi(presetsRoute, async (c) => {
+    const { presets } = c.req.valid('json');
+    await savePresets(getDatabase(), c.get('userId'), presets as Preset[]);
+    return c.body(null, 204);
+  });
+  router.openapi(settingsRoute, async (c) => {
+    await saveSettings(getDatabase(), c.get('userId'), c.req.valid('json'));
+    return c.body(null, 204);
+  });
+  router.openapi(shoppingListRoute, async (c) => {
+    const { items } = c.req.valid('json');
+    await saveShoppingList(getDatabase(), c.get('userId'), items as ShoppingItem[]);
+    return c.body(null, 204);
+  });
 
   // La ricerca: una riga NDJSON per volantino letto. Fuori da OpenAPI (è uno stream).
   router.post('/search', async (c) => {
