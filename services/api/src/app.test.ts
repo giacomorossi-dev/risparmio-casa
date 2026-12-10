@@ -1,13 +1,13 @@
 // L'API locale ha un solo utente: niente login, niente token.
-// Richiede Postgres con migrazioni; senza DATABASE_URL i test sono saltati.
-//   DATABASE_URL=postgres://rc:rc@localhost:5433/risparmiocasa bunx vitest run
+// Gira sul DB di test (TEST_DATABASE_URL, vedi vitest.config.ts); senza si salta.
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from './app.ts';
+import { describeWithTestDb } from './test/db.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-describe.skipIf(!process.env.DATABASE_URL)('utente locale unico', () => {
+describeWithTestDb('utente locale unico', () => {
   const app = createApp();
 
   it('risponde senza token, sempre con lo stesso utente', async () => {
