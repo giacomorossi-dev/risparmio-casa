@@ -18,6 +18,8 @@ const apiServer = {
   env: {
     API_PORT: String(API_PORT),
     NODE_ENV: 'production',
+    // Niente lavori in background (costruzione elenco = richieste a dc).
+    VOLANTINI_JOBS: 'off',
     DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://rc:rc@localhost:5433/risparmiocasa',
     // CORS: il build SSR e2e è servito su :4173.
     WEB_ORIGIN: `${BASE_URL},http://localhost:${PORT}`,

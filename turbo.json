@@ -12,7 +12,9 @@
     "SMTP_PORT",
     "PORT",
     "WEB_PORT",
-    "API_PORT"
+    "API_PORT",
+    "HOST",
+    "VOLANTINI_JOBS"
   ],
   "tasks": {
     "build": {
