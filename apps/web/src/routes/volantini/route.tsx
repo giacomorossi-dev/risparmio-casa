@@ -1,9 +1,15 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 
+import { ConfirmDialog } from '../../features/volantini/components/ConfirmDialog.tsx';
 import { LocationPicker } from '../../features/volantini/components/LocationPicker.tsx';
+import { PresetEditorDialog } from '../../features/volantini/components/PresetEditorDialog.tsx';
 import { VolantiniNav } from '../../features/volantini/components/VolantiniNav.tsx';
-import { useVolantini, VolantiniProvider } from '../../features/volantini/lib/useVolantini.tsx';
+import {
+  usePresetDialogs,
+  useVolantini,
+  VolantiniProvider,
+} from '../../features/volantini/lib/useVolantini.tsx';
 
 export const Route = createFileRoute('/volantini')({
   component: VolantiniLayout,
@@ -58,6 +64,37 @@ function VolantiniFrame() {
       {save.error && <p className={ERROR_BOX}>{save.error}</p>}
       {/* Sul server e finché lo stato non arriva dall'API. */}
       {ready ? <Outlet /> : !loadError && <p className="text-muted-foreground">Caricamento…</p>}
+      <PresetDialogs />
     </div>
+  );
+}
+
+/** L'editor e la conferma di eliminazione, aperti da qualunque pagina. */
+function PresetDialogs() {
+  const { presets, catalog } = useVolantini();
+  const { editor, setEditorOpen, saveEditor, deleting, closeDelete, confirmDelete } =
+    usePresetDialogs();
+  return (
+    <>
+      <PresetEditorDialog
+        open={editor.open}
+        onOpenChange={setEditorOpen}
+        mode={editor.mode}
+        editingId={editor.editingId}
+        initial={editor.initial}
+        presets={presets}
+        catalog={catalog}
+        onSave={saveEditor}
+      />
+      <ConfirmDialog
+        open={deleting.open}
+        onOpenChange={(o) => !o && closeDelete()}
+        title={`Eliminare il preset «${deleting.name}»?`}
+        description="L'azione non può essere annullata."
+        confirmLabel="Elimina"
+        destructive
+        onConfirm={confirmDelete}
+      />
+    </>
   );
 }

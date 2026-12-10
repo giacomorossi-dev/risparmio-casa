@@ -128,11 +128,15 @@ export async function mockVolantiniApi(
     importSummary?: ImportSummary;
     /** I PUT rispondono 500 (API in errore). */
     failPuts?: boolean;
+    /** L'elenco insegne: stato e insegne (default: Conad e Lidl, aggiornato). */
+    catalog?: { status?: Partial<CatalogStatus>; retailers?: Retailer[] };
   } = {},
 ): Promise<Mock> {
   const mock: Mock = { puts: [], posts: [] };
   const state: VolantiniState = { ...STATE, ...opts.state };
   const search = opts.search ?? SEARCH;
+  const retailers = opts.catalog?.retailers ?? RETAILERS;
+  const catalogStatus: CatalogStatus = { ...STATUS, ...opts.catalog?.status };
 
   const json = (data: unknown) => ({
     status: 200,
@@ -144,8 +148,8 @@ export async function mockVolantiniApi(
   const get = (path: string) => {
     const routes: Record<string, unknown> = {
       '/api/volantini/state': state,
-      '/api/volantini/retailers': RETAILERS,
-      '/api/volantini/retailers/status': STATUS,
+      '/api/volantini/retailers': retailers,
+      '/api/volantini/retailers/status': catalogStatus,
       '/api/volantini/places': [{ ...BOLOGNA, label: 'Bologna, Emilia-Romagna, Italia' }],
       '/api/volantini/places/reverse': RIMINI,
     };
