@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "node ../../node_modules/@typescript/native/bin/tsc --noEmit",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit",
     "generate": "openapi-typescript ../../services/api/openapi.json -o ./src/schema.gen.ts"
   },
   "dependencies": {

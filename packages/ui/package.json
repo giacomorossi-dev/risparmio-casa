@@ -9,7 +9,7 @@
     "./components/*": "./src/components/*.tsx"
   },
   "scripts": {
-    "typecheck": "node ../../node_modules/@typescript/native/bin/tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -25,7 +25,7 @@
     "react": "^19.3.1",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
-    "typescript": "^6.0.3"
+    "typescript": "^7.0.2"
   },
   "peerDependencies": {
     "react": "^19.0.0",
