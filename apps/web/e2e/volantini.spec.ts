@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { ShoppingItem } from '@rc/dc/model';
 
-import { BOLOGNA, mockVolantiniApi } from './volantini-mock.ts';
+import { BOLOGNA, CORS, mockVolantiniApi } from './volantini-mock.ts';
 
 // L'API di Volantini è tutta simulata nel browser (volantini-mock.ts): niente
 // API, DB né dc, quindi questi e2e non sono opt-in.
@@ -264,6 +264,68 @@ test.describe('volantini', () => {
     await expect(page).toHaveURL(/\/volantini$/);
     expect(mock.posts.at(-1)).toEqual({ path: '/api/volantini/import', body: { text } });
     expect(mock.puts).toHaveLength(0);
+  });
+
+  test("dopo l'importazione non salva lo stato vecchio sopra quello importato", async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: { presets: [], activePresetId: null, place: null },
+      importSummary: {
+        presets: [{ name: 'Spesa', retailers: 2, products: 4 }],
+        activePreset: 'Spesa',
+        shoppingItems: 0,
+        place: 'Rimini - 47921',
+        unresolved: [],
+        canImport: true,
+        reason: null,
+      },
+    });
+    // Il ricaricamento dopo l'importazione aspetta finché il test non lo fa
+    // fallire; il primo caricamento e "Riprova" passano.
+    let hold: Promise<void> | null = null;
+    let fail = () => {};
+    await page.route('**/api/volantini/state', async (route) => {
+      if (!hold || route.request().method() !== 'GET') return route.fallback();
+      await hold;
+      return route.fulfill({ status: 500, headers: CORS });
+    });
+    const choosePlace = async () => {
+      await page.getByRole('button', { name: /Sei qui/ }).click();
+      await page.getByRole('combobox', { name: 'Città o CAP' }).fill('bolo');
+      await page.getByRole('option', { name: /Bologna/ }).click();
+    };
+
+    await page.goto('/volantini/importa');
+    await page.getByRole('textbox', { name: 'Incolla qui' }).fill('{}');
+    await page.getByRole('button', { name: 'Controlla' }).click();
+    hold = new Promise((resolve) => {
+      fail = resolve;
+    });
+    const reloading = page.waitForRequest(
+      (r) => r.method() === 'GET' && r.url().endsWith('/api/volantini/state'),
+    );
+    await page.getByRole('button', { name: 'Importa' }).click();
+    await reloading;
+
+    // La località cambiata mentre arriva lo stato importato non si salva.
+    await choosePlace();
+    fail();
+    await expect(page.getByText(/Non riesco a leggere i tuoi dati/)).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(mock.puts).toHaveLength(0);
+    // Finché lo stato non si rilegge la località non si può cambiare.
+    await expect(page.getByRole('button', { name: /Sei qui/ })).toHaveCount(0);
+
+    // "Riprova" rilegge lo stato e i salvataggi ripartono.
+    hold = null;
+    await page.getByRole('button', { name: 'Riprova' }).click();
+    await choosePlace();
+    await expect.poll(() => mock.puts.length).toBe(1);
+    expect(mock.puts[0]).toMatchObject({
+      path: '/api/volantini/settings',
+      body: { place: BOLOGNA },
+    });
   });
 
   test('con Volantini già usato spiega perché non si può importare', async ({ page }) => {

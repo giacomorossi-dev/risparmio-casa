@@ -46,15 +46,11 @@ bun run test           # vitest in tutti i package
 bun run test:e2e       # Playwright sul build SSR
 ```
 
-I test del DB di Volantini girano su un database a parte, `risparmiocasa_test`,
-letto da `TEST_DATABASE_URL` (senza, vengono saltati). `app.test.ts` e
-`dispensa/router.test.ts` usano invece `DATABASE_URL`, cioè il DB di sviluppo.
-`bun run db:test` crea e migra il database di test:
-
-```bash
-bun run db:test
-cd services/api && TEST_DATABASE_URL=postgres://rc:rc@localhost:5433/risparmiocasa_test bunx vitest run
-```
+I test dell'API che usano il database girano tutti su un database a parte,
+`risparmiocasa_test`, letto da `TEST_DATABASE_URL` (dall'ambiente o dal `.env`;
+senza, vengono saltati). Nei test anche `DATABASE_URL` punta lì: il DB di
+sviluppo non viene mai toccato. `bun run db:test` crea e migra il database di
+test, poi basta `bun run test`.
 
 L'e2e della Dispensa è opt-in (serve il DB): `DISPENSA_E2E=1 bun run test:e2e`.
 

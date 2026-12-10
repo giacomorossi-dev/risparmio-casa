@@ -69,7 +69,7 @@ Ricerca nei volantini di doveconviene.it ("dc"), portata da `dove-conviene-scrap
 - Tutte le richieste a dc passano da un'unica coda (una alla volta, pause, retry, `Retry-After`). Un volantino si cancella 7 giorni dopo l'ultima ricerca che l'ha usato; uno letto senza prodotti non si salva.
 - I lavori in background (aggiornamento elenco insegne, pulizia volantini) partono **solo** da `services/api/src/dev.ts`, mai da `createApp()`; `VOLANTINI_JOBS=off` li spegne (lo fa `playwright.config.ts`). Mai avviare l'API con i lavori accesi senza volerlo: l'elenco insegne richiede un'ora di richieste a dc.
 - Web: `apps/web/src/routes/volantini/` (Risultati, Preset, Lista, Importa). Aprire Volantini non deve scrivere nulla finché lo stato non è caricato.
-- Test: quelli col DB girano su `risparmiocasa_test` (`TEST_DATABASE_URL`, creato da `bun run db:test`; senza si saltano). **Nessun test tocca dc o Photon**: dipendenze finte iniettate (`deps.ts`). E2e (`apps/web/e2e/volantini*.ts`) con l'API interamente mockata nel browser, non opt-in.
+- Test: quelli col DB (Volantini, Dispensa, utente locale) girano su `risparmiocasa_test` (`TEST_DATABASE_URL`, creato da `bun run db:test`; senza si saltano). `services/api/vitest.config.ts` la legge anche dal `.env` della radice e ci fa puntare pure `DATABASE_URL`: nessun test tocca il DB di sviluppo. Un test nuovo col DB usa `describeWithTestDb` e `testDb()` di `src/test/db.ts`. **Nessun test tocca dc o Photon**: dipendenze finte iniettate (`deps.ts`). E2e (`apps/web/e2e/volantini*.ts`) con l'API interamente mockata nel browser, non opt-in.
 
 ## Libreria di calcolo (utilità)
 

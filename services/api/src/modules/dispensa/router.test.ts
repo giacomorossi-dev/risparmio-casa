@@ -1,19 +1,16 @@
-// Test d'integrazione dell'API Dispensa su un Postgres vero (con migrazioni).
-// Saltati senza DATABASE_URL. Per lanciarli:
-//   docker compose up -d postgres
-//   DATABASE_URL=postgres://rc:rc@localhost:5433/risparmiocasa bunx vitest run
+// Test d'integrazione dell'API Dispensa sul DB di test (TEST_DATABASE_URL, vedi
+// vitest.config.ts); senza si saltano.
 import { randomUUID } from 'node:crypto';
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { createDb, users } from '@rc/db';
+import { users } from '@rc/db';
 import { inArray } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import type { UserContext } from '../../lib/user.ts';
+import { describeWithTestDb, testDb } from '../../test/db.ts';
 import { dispensaRouter } from './router.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-
-describe.skipIf(!databaseUrl)('dispensa: tag, negozi e opzioni di un altro utente', () => {
+describeWithTestDb('dispensa: tag, negozi e opzioni di un altro utente', () => {
   // Due utenti oltre a quello locale: il test controlla che non si vedano a vicenda.
   let alice = '';
   let bob = '';
@@ -45,7 +42,7 @@ describe.skipIf(!databaseUrl)('dispensa: tag, negozi e opzioni di un altro utent
   > & { bobOption: string; bobOtherOption: string };
 
   beforeAll(async () => {
-    const rows = await createDb(databaseUrl ?? '')
+    const rows = await testDb()
       .insert(users)
       .values([
         { email: `alice-${randomUUID()}@test.local` },
@@ -84,7 +81,7 @@ describe.skipIf(!databaseUrl)('dispensa: tag, negozi e opzioni di un altro utent
 
   afterAll(async () => {
     // Le righe dispensa_* cadono in cascata con l'utente.
-    await createDb(databaseUrl ?? '')
+    await testDb()
       .delete(users)
       .where(inArray(users.id, [alice, bob]));
   });

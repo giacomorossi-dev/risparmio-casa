@@ -104,7 +104,7 @@ const IMPORT_SUMMARY: ImportSummary = {
 };
 
 // Il build gira su :4173 e l'API su un'altra origine: servono gli header CORS.
-const CORS = {
+export const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, PUT, POST, OPTIONS',
   'access-control-allow-headers': '*',
