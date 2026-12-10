@@ -108,7 +108,10 @@ describe('dc queue', () => {
     fakeFetch([{ status: 200, ms: 200 }]);
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 20);
-    expect(fetchWithRetry(url('a'), { signal: controller.signal })).rejects.toThrow();
+    const aborted = expect(
+      fetchWithRetry(url('a'), { signal: controller.signal }),
+    ).rejects.toThrow();
+    await aborted;
     await new Promise((r) => setTimeout(r, 400));
     expect(sent.length).toBeLessThanOrEqual(1);
   });
