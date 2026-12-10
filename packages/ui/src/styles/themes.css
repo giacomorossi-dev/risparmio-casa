@@ -64,3 +64,20 @@
   --accent-foreground: oklch(0.92 0.03 290);
   --ring: oklch(0.62 0.11 290);
 }
+
+/* ---- volantini: rosso corallo ---- */
+.theme-volantini {
+  --radius: 0.9rem;
+  --primary: oklch(0.62 0.17 30);
+  --primary-foreground: oklch(0.985 0.01 30);
+  --accent: oklch(0.95 0.04 30);
+  --accent-foreground: oklch(0.34 0.09 30);
+  --ring: oklch(0.62 0.17 30);
+}
+.dark .theme-volantini {
+  --primary: oklch(0.72 0.15 30);
+  --primary-foreground: oklch(0.18 0.02 30);
+  --accent: oklch(0.32 0.06 30);
+  --accent-foreground: oklch(0.92 0.04 30);
+  --ring: oklch(0.64 0.14 30);
+}

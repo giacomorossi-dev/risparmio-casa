@@ -20,7 +20,7 @@
 - Nessun login: tutte le route `/api/volantini/*` passano da `localUser()` e leggono `c.get('userId')`.
 - `APPS`: `tier: 'premium'`; tema `.theme-volantini` rosso corallo; pagine `/volantini`, `/volantini/preset`, `/volantini/lista`, `/volantini/importa`.
 - Primitivi UI mancanti con `shadcn add <x>` (variante Base UI) in `packages/ui/src/components/ui/`, ognuno col suo wrapper in `components/<x>.tsx`; le app importano solo dai wrapper.
-- Scritture con `sec-fetch-site: cross-site` → 403. Il server locale ascolta su `127.0.0.1` salvo `HOST`.
+- Scritture con `sec-fetch-site: cross-site` → 403. Il server locale ascolta su `127.0.0.1` salvo `API_HOST`.
 - I lavori in background (aggiornamento elenco, pulizia volantini) partono **solo** da `services/api/src/dev.ts`, mai da `createApp()`; si spengono con `VOLANTINI_JOBS=off` (e2e).
 - I test che usano il DB girano su un database a parte, `risparmiocasa_test`, letto da `TEST_DATABASE_URL`; senza, si saltano.
 - `Bun.gunzipSync` → `gunzipSync` di `node:zlib`; niente API Bun nel codice portato.
@@ -505,7 +505,7 @@ it('testo illeggibile o senza chiavi dove-conviene: 400')              // 'ciao'
 
 **Files:**
 - Create: `services/api/src/modules/volantini/jobs.ts`
-- Modify: `services/api/src/dev.ts`, `apps/web/playwright.config.ts` (env dell'`apiServer`: `VOLANTINI_JOBS: 'off'`), `.env.example` (`HOST`, `VOLANTINI_JOBS` commentati), `turbo.json` (`HOST`, `VOLANTINI_JOBS` in `globalPassThroughEnv`)
+- Modify: `services/api/src/dev.ts`, `apps/web/playwright.config.ts` (env dell'`apiServer`: `VOLANTINI_JOBS: 'off'`), `.env.example` (`API_HOST`, `VOLANTINI_JOBS` commentati), `turbo.json` (`API_HOST`, `VOLANTINI_JOBS` in `globalPassThroughEnv`)
 - Regenerate: `services/api/openapi.json`, `packages/api-client/src/schema.gen.ts`
 - Test: `services/api/src/modules/volantini/jobs.test.ts`, `services/api/src/app.test.ts` (un caso)
 
@@ -522,7 +522,7 @@ export function startVolantiniJobs(opts: {
 }): (() => void) | null;
 ```
 
-- `dev.ts`: `serve({ fetch: createApp().fetch, port, hostname: process.env.HOST ?? '127.0.0.1' })` (verificare con Context7 il nome dell'opzione in `@hono/node-server`) e `startVolantiniJobs({ env: process.env, ...defaultVolantiniDeps() })`.
+- `dev.ts`: `serve({ fetch: createApp().fetch, port, hostname: process.env.API_HOST ?? '127.0.0.1' })` (verificare con Context7 il nome dell'opzione in `@hono/node-server`) e `startVolantiniJobs({ env: process.env, ...defaultVolantiniDeps() })`.
 
 - [ ] **Step 1:** test:
 

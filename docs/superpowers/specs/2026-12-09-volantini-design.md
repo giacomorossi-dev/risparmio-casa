@@ -1,6 +1,6 @@
 # Volantini — design
 
-Data: 2026-12-09 · Stato: approvato
+Data: 2026-12-09 · Stato: implementato
 
 ## Obiettivo
 
@@ -212,7 +212,7 @@ Dell'implementatore (proposte approvate nel riepilogo, o scelte qui):
 - Sicurezza locale, come in dove-conviene, e senza login è l'unica protezione:
   le richieste che fanno partire letture da dc accettano solo il sito (CORS +
   controllo `sec-fetch-site` sulle scritture); il server locale ascolta su
-  `127.0.0.1` salvo `HOST` impostato.
+  `127.0.0.1` salvo `API_HOST` impostato.
 - Annullamento: su Node la disconnessione del client si vede, e si usa; in più
   resta l'annulla esplicito (`searchId`), mandato con `fetch` `keepalive`
   all'uscita dalla pagina (`sendBeacon` con JSON verso un'altra origine non
@@ -221,7 +221,7 @@ Dell'implementatore (proposte approvate nel riepilogo, o scelte qui):
 - Lo stato della ricerca vive nel layout di `/volantini`: risultati e ricerca in
   corso sopravvivono al passaggio tra le pagine, come oggi.
 - Un volantino letto senza prodotti non si salva (potrebbe essere un errore di
-  lettura; alla prossima ricerca si riprova).
+  lettura; si riprova dopo un'ora (o dopo un riavvio), come in dove-conviene).
 - I lavori in background si spengono negli e2e (variabile d'ambiente letta da
   `dev.ts`), così un e2e non fa mai partire letture da dc.
 - I test che usano il DB girano su un database a parte (per esempio

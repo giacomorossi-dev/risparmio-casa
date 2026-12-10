@@ -6,6 +6,8 @@ import { requestId } from 'hono/request-id';
 import { localUser, type UserContext } from './lib/user.ts';
 import { dispensaRouter } from './modules/dispensa/router.ts';
 import { meRouter } from './modules/me/router.ts';
+import type { VolantiniDeps } from './modules/volantini/deps.ts';
+import { volantiniRouter } from './modules/volantini/router.ts';
 
 type AppContext = UserContext & {
   Variables: UserContext['Variables'] & {
@@ -16,7 +18,7 @@ type AppContext = UserContext & {
 
 const log = createLogger({ service: 'api' });
 
-export const createApp = () => {
+export const createApp = (options: { volantini?: () => VolantiniDeps } = {}) => {
   const app = new OpenAPIHono<AppContext>();
 
   app.use('*', requestId());
@@ -31,7 +33,7 @@ export const createApp = () => {
     cors({
       origin: (origin) => (allowedOrigins.includes(origin) ? origin : allowedOrigins[0]),
       allowHeaders: ['Content-Type'],
-      allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
   );
 
@@ -61,7 +63,12 @@ export const createApp = () => {
   app.use('/api/dispensa/*', localUser());
   app.route('/api/dispensa', dispensaRouter());
 
-  app.doc('/api/openapi.json', {
+  app.use('/api/volantini/*', localUser());
+  app.route('/api/volantini', volantiniRouter(options.volantini));
+
+  // Generatore 3.1, come la versione dichiarata: i null escono come tipo `null`,
+  // che openapi-typescript traduce in `T | null` anche per i riferimenti.
+  app.doc31('/api/openapi.json', {
     openapi: '3.1.0',
     info: { title: 'risparmiocasa API', version: '0.0.0' },
   });

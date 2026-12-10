@@ -1,6 +1,10 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
+  doublePrecision,
+  index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -125,3 +129,119 @@ export type DispensaProductOption = typeof dispensaProductOptions.$inferSelect;
 export type NewDispensaProductOption = typeof dispensaProductOptions.$inferInsert;
 export type DispensaStockMovement = typeof dispensaStockMovements.$inferSelect;
 export type NewDispensaStockMovement = typeof dispensaStockMovements.$inferInsert;
+
+// --- Volantini -------------------------------------------------------------
+// Tipi strutturali minimi dei jsonb: @rc/db non dipende dal codice di dove-conviene.
+type JsonPlace = { name: string; zip: string | null; lat: number; lng: number };
+type JsonProductQuery = { name: string; maxPrice?: number | undefined };
+
+/** Elenco delle insegne di dc (kind: negozio o marchio). */
+export const volantiniRetailers = pgTable('volantini_retailers', {
+  slug: text('slug').primaryKey(),
+  name: text('name').notNull(),
+  imageUrl: text('image_url').notNull(),
+  categorySlug: text('category_slug').notNull(),
+  kind: text('kind').$type<'store' | 'brand'>().notNull(),
+});
+
+/** Riga singola (id = 1): quando l'elenco è stato aggiornato, l'eventuale parziale, l'ultimo errore. */
+export const volantiniCatalogState = pgTable('volantini_catalog_state', {
+  id: smallint('id').primaryKey().default(1),
+  updatedAt: timestamp('updated_at', { withTimezone: true }),
+  partial: jsonb('partial').$type<Record<string, unknown>>(),
+  lastError: text('last_error'),
+});
+
+export const volantiniFlyers = pgTable(
+  'volantini_flyers',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    url: text('url').notNull().unique(),
+    retailerSlug: text('retailer_slug'),
+    retailerName: text('retailer_name').notNull(),
+    title: text('title'),
+    imageUrl: text('image_url').notNull(),
+    categorySlug: text('category_slug').notNull(),
+    validUntil: text('valid_until'),
+    readAt: timestamp('read_at', { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('volantini_flyers_last_used_at_idx').on(t.lastUsedAt)],
+);
+
+export const volantiniFlyerProducts = pgTable(
+  'volantini_flyer_products',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    flyerId: uuid('flyer_id')
+      .notNull()
+      .references(() => volantiniFlyers.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    name: text('name').notNull(),
+    price: doublePrecision('price'),
+    imageUrl: text('image_url'),
+  },
+  (t) => [index('volantini_flyer_products_flyer_id_idx').on(t.flyerId)],
+);
+
+export const volantiniPresets = pgTable(
+  'volantini_presets',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    name: text('name').notNull(),
+    retailers: jsonb('retailers').$type<string[]>().notNull(),
+    products: jsonb('products').$type<JsonProductQuery[]>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.id] })],
+);
+
+export const volantiniShoppingItems = pgTable(
+  'volantini_shopping_items',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    productName: text('product_name').notNull(),
+    productImage: text('product_image'),
+    price: doublePrecision('price'),
+    flyerName: text('flyer_name').notNull(),
+    flyerUrl: text('flyer_url').notNull(),
+    validUntil: text('valid_until'),
+    retailerSlug: text('retailer_slug'),
+    flyerTitle: text('flyer_title'),
+    flyerImage: text('flyer_image'),
+    query: text('query'),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+    purchased: boolean('purchased').notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.position] })],
+);
+
+export const volantiniSettings = pgTable('volantini_settings', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  activePresetId: text('active_preset_id'),
+  place: jsonb('place').$type<JsonPlace>(),
+});
+
+export type VolantiniRetailer = typeof volantiniRetailers.$inferSelect;
+export type NewVolantiniRetailer = typeof volantiniRetailers.$inferInsert;
+export type VolantiniCatalogState = typeof volantiniCatalogState.$inferSelect;
+export type NewVolantiniCatalogState = typeof volantiniCatalogState.$inferInsert;
+export type VolantiniFlyer = typeof volantiniFlyers.$inferSelect;
+export type NewVolantiniFlyer = typeof volantiniFlyers.$inferInsert;
+export type VolantiniFlyerProduct = typeof volantiniFlyerProducts.$inferSelect;
+export type NewVolantiniFlyerProduct = typeof volantiniFlyerProducts.$inferInsert;
+export type VolantiniPreset = typeof volantiniPresets.$inferSelect;
+export type NewVolantiniPreset = typeof volantiniPresets.$inferInsert;
+export type VolantiniShoppingItem = typeof volantiniShoppingItems.$inferSelect;
+export type NewVolantiniShoppingItem = typeof volantiniShoppingItems.$inferInsert;
+export type VolantiniSettings = typeof volantiniSettings.$inferSelect;
+export type NewVolantiniSettings = typeof volantiniSettings.$inferInsert;

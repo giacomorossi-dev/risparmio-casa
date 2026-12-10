@@ -14,6 +14,7 @@
     "@hono/zod-openapi": "^1.4.0",
     "@rc/config": "workspace:*",
     "@rc/db": "workspace:*",
+    "@rc/dc": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.12.0",
     "zod": "^4.4.0"

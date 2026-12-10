@@ -26,6 +26,10 @@
     "utilita": {
       "title": "Utilità",
       "description": "Piccoli strumenti pratici: conversioni, consigli e best practice per la casa."
+    },
+    "volantini": {
+      "title": "Volantini",
+      "description": "Cerca i prodotti nei volantini dei negozi vicini, salva preset e lista della spesa."
     }
   },
   "common": {
