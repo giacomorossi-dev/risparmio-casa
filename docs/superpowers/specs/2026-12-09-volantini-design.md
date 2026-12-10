@@ -221,7 +221,7 @@ Dell'implementatore (proposte approvate nel riepilogo, o scelte qui):
 - Lo stato della ricerca vive nel layout di `/volantini`: risultati e ricerca in
   corso sopravvivono al passaggio tra le pagine, come oggi.
 - Un volantino letto senza prodotti non si salva (potrebbe essere un errore di
-  lettura; alla prossima ricerca si riprova).
+  lettura; si riprova dopo un'ora (o dopo un riavvio), come in dove-conviene).
 - I lavori in background si spengono negli e2e (variabile d'ambiente letta da
   `dev.ts`), così un e2e non fa mai partire letture da dc.
 - I test che usano il DB girano su un database a parte (per esempio

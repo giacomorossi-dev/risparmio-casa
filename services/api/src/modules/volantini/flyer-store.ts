@@ -4,13 +4,15 @@
 // per url: due ricerche sullo stesso volantino nuovo fanno un solo download.
 import { type Database, schema } from '@rc/db';
 import { categorySlug, type Flyer, type Product } from '@rc/dc/model';
-import { type FlyerPage, fetchFlyerPage, untilAborted } from '@rc/dc/server';
+import { type FlyerPage, fetchFlyerPage, ttlCache, untilAborted } from '@rc/dc/server';
 import { asc, eq, lt } from 'drizzle-orm';
 
 const { volantiniFlyers, volantiniFlyerProducts } = schema;
 
 export const FLYER_KEEP_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
+/** Un volantino senza prodotti si riprova dopo un'ora (o dopo un riavvio). */
+const EMPTY_TTL = 60 * 60 * 1000;
 /** Righe per INSERT: sotto il limite di parametri di Postgres. */
 const INSERT_CHUNK = 1000;
 
@@ -27,6 +29,8 @@ export function createFlyerStore(
   now: () => Date = () => new Date(),
 ): FlyerStore {
   /** Download (o lettura dal DB) in corso, per url. */
+  /** Volantini letti senza prodotti: solo in memoria, mai nel DB. */
+  const empties = ttlCache<FlyerPage>(EMPTY_TTL, () => now().getTime());
   const inFlight = new Map<string, Promise<FlyerPage>>();
 
   const readSaved = async (url: string): Promise<FlyerPage | null> => {
@@ -84,8 +88,11 @@ export function createFlyerStore(
   const load = async (flyer: Flyer, url: string): Promise<FlyerPage> => {
     const saved = await readSaved(url);
     if (saved) return saved;
-    const page = await fetchPage(url);
-    if (page.products.length > 0) await save(flyer, url, page);
+    const page = await empties.get(url, () => fetchPage(url));
+    if (page.products.length > 0) {
+      empties.delete(url);
+      await save(flyer, url, page);
+    }
     return page;
   };
 

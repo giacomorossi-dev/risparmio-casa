@@ -3,11 +3,11 @@
  * call retries; expired entries are swept on insert, so the map can't grow
  * forever in a server that runs for days.
  */
-export function ttlCache<T>(ttl: number) {
+export function ttlCache<T>(ttl: number, clock: () => number = Date.now) {
   const entries = new Map<string, { at: number; value: Promise<T> }>();
   return {
     get(key: string, load: () => Promise<T>): Promise<T> {
-      const now = Date.now();
+      const now = clock();
       const hit = entries.get(key);
       if (hit && now - hit.at < ttl) return hit.value;
       for (const [k, e] of entries) if (now - e.at >= ttl) entries.delete(k);
@@ -17,6 +17,9 @@ export function ttlCache<T>(ttl: number) {
         if (entries.get(key)?.value === value) entries.delete(key);
       });
       return value;
+    },
+    delete(key: string): void {
+      entries.delete(key);
     },
     get size() {
       return entries.size;

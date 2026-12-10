@@ -134,12 +134,24 @@ describeWithTestDb('flyer store', () => {
   });
 
   it('un volantino letto senza prodotti non si salva', async () => {
-    const { calls, fetchPage } = fakeFetch({ products: [], validUntil: null });
+    const { fetchPage } = fakeFetch({ products: [], validUntil: null });
     const store = createFlyerStore(db, fetchPage);
     expect(await store.flyerPage(flyer())).toEqual({ products: [], validUntil: null });
     expect(await db.select().from(schema.volantiniFlyers)).toHaveLength(0);
+  });
+
+  it("un volantino senza prodotti non si riscarica per un'ora", async () => {
+    const { calls, fetchPage } = fakeFetch({ products: [], validUntil: null });
+    let now = new Date('2026-12-01T10:00:00Z');
+    const store = createFlyerStore(db, fetchPage, () => now);
+    await store.flyerPage(flyer());
+    now = new Date(now.getTime() + 59 * 60 * 1000);
+    await store.flyerPage(flyer());
+    expect(calls).toHaveLength(1);
+    now = new Date(now.getTime() + 2 * 60 * 1000);
     await store.flyerPage(flyer());
     expect(calls).toHaveLength(2);
+    expect(await db.select().from(schema.volantiniFlyers)).toHaveLength(0);
   });
 
   it('un volantino senza url non tocca dc', async () => {
