@@ -24,7 +24,7 @@ export const PresetSelect = ({ presets, activeId, bySlug, onSelect }: Props) => 
         render={
           <Button
             variant="outline"
-            className="min-w-0 max-w-64 flex-1 justify-between font-normal sm:min-w-56 sm:flex-none"
+            className="max-w-64 min-w-0 flex-1 justify-between font-normal sm:min-w-56 sm:flex-none"
           />
         }
       >
@@ -38,7 +38,7 @@ export const PresetSelect = ({ presets, activeId, bySlug, onSelect }: Props) => 
               key={p.id}
               type="button"
               className={cn(
-                'w-full rounded-sm px-2 py-2 text-left hover:bg-accent',
+                'hover:bg-accent w-full rounded-sm px-2 py-2 text-left',
                 p.id === activeId && 'bg-accent/60',
               )}
               onClick={() => {
@@ -46,8 +46,8 @@ export const PresetSelect = ({ presets, activeId, bySlug, onSelect }: Props) => 
                 setOpen(false);
               }}
             >
-              <div className="truncate font-medium text-sm">{p.name}</div>
-              <div className="truncate text-muted-foreground text-xs">
+              <div className="truncate text-sm font-medium">{p.name}</div>
+              <div className="text-muted-foreground truncate text-xs">
                 {countsLabel(knownRetailers(p.retailers, bySlug).length, p.products.length)}
               </div>
             </button>

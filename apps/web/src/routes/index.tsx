@@ -24,8 +24,8 @@ function HomePage() {
   return (
     <div className="flex flex-col gap-12">
       <section className="flex flex-col gap-4 py-10">
-        <h1 className="font-bold text-4xl tracking-tight md:text-5xl">{t('home.heroTitle')}</h1>
-        <p className="max-w-2xl text-lg text-muted-foreground">{t('home.heroSubtitle')}</p>
+        <h1 className="text-4xl font-bold tracking-tight md:text-5xl">{t('home.heroTitle')}</h1>
+        <p className="text-muted-foreground max-w-2xl text-lg">{t('home.heroSubtitle')}</p>
         <div className="flex gap-3 pt-2">
           <Button
             size="lg"
@@ -46,7 +46,7 @@ function HomePage() {
               />
               <CardTitle>{t(`subapps.${app.slug}.title`)}</CardTitle>
               <CardAction>
-                <span className="text-muted-foreground text-xs uppercase tracking-wide">
+                <span className="text-muted-foreground text-xs tracking-wide uppercase">
                   {app.tier === 'free' ? t('common.free') : t('common.premium')}
                 </span>
               </CardAction>

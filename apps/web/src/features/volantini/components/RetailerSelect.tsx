@@ -57,9 +57,9 @@ function BuildBar({ progress }: { progress: BuildProgress | null }) {
   const pct = progress?.total ? (100 * progress.done) / progress.total : 0;
   return (
     <div className="grid gap-1.5">
-      <div className="h-2 overflow-hidden rounded-full bg-muted">
+      <div className="bg-muted h-2 overflow-hidden rounded-full">
         <div
-          className="h-full bg-primary transition-[width] duration-500"
+          className="bg-primary h-full transition-[width] duration-500"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -74,13 +74,13 @@ function BuildBar({ progress }: { progress: BuildProgress | null }) {
 function CatalogInfo({ status, onUpdate }: { status: CatalogStatus; onUpdate: () => void }) {
   if (status.building)
     return (
-      <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
+      <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
         <Spinner /> Aggiornamento insegne
         {status.progress && ` ${status.progress.done}/${status.progress.total}`}
       </span>
     );
   return (
-    <span className="flex items-center gap-2 text-muted-foreground text-xs">
+    <span className="text-muted-foreground flex items-center gap-2 text-xs">
       {status.updatedAt &&
         `${status.count} insegne, aggiornate il ${new Date(status.updatedAt).toLocaleDateString(
           'it-IT',
@@ -151,7 +151,7 @@ export const RetailerSelect = ({ value, onChange, catalog }: Props) => {
 
   if (error)
     return (
-      <p className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-4 text-sm">
+      <p className="bg-muted/40 flex flex-wrap items-center gap-2 rounded-lg border p-4 text-sm">
         {error}
         <Button size="sm" variant="outline" onClick={retry}>
           <RefreshCw /> Riprova
@@ -161,14 +161,14 @@ export const RetailerSelect = ({ value, onChange, catalog }: Props) => {
 
   if (!status)
     return (
-      <p className="flex items-center gap-2 text-muted-foreground text-sm">
+      <p className="text-muted-foreground flex items-center gap-2 text-sm">
         <Spinner /> Caricamento insegne…
       </p>
     );
 
   if (status.count === 0)
     return (
-      <div className="grid gap-3 rounded-lg border bg-muted/40 p-4 text-sm">
+      <div className="bg-muted/40 grid gap-3 rounded-lg border p-4 text-sm">
         {status.building ? (
           <>
             <p>
@@ -227,7 +227,7 @@ export const RetailerSelect = ({ value, onChange, catalog }: Props) => {
 
       <ItemGroup ref={listRef} className="max-h-96 overflow-y-auto rounded-lg border">
         {visible.length === 0 ? (
-          <p className="py-6 text-center text-muted-foreground text-sm">Nessuna insegna trovata.</p>
+          <p className="text-muted-foreground py-6 text-center text-sm">Nessuna insegna trovata.</p>
         ) : (
           shown.map((r) => (
             <Item
@@ -235,7 +235,7 @@ export const RetailerSelect = ({ value, onChange, catalog }: Props) => {
               size="sm"
               // biome-ignore lint/a11y/noLabelWithoutControl: the Checkbox below is the control, inside this label
               render={<label />}
-              className="cursor-pointer has-data-checked:bg-muted/60"
+              className="has-data-checked:bg-muted/60 cursor-pointer"
             >
               <ItemMedia>
                 <Avatar>

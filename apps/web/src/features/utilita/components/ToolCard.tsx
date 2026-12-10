@@ -32,13 +32,13 @@ export function ToolCard({
       <Link
         to="/utilita/$slug"
         params={{ slug: tool.slug }}
-        className="flex h-full flex-col gap-2 rounded-xl border bg-card p-4 pr-10 transition-all hover:-translate-y-px hover:border-primary/40 hover:shadow-sm"
+        className="bg-card hover:border-primary/40 flex h-full flex-col gap-2 rounded-xl border p-4 pr-10 transition-all hover:-translate-y-px hover:shadow-sm"
       >
         <div className="flex items-center gap-2">
-          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+          <span className="bg-accent text-accent-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-lg">
             <Icon className="size-4" />
           </span>
-          <h3 className="font-semibold group-hover/card:text-primary">{tool.name}</h3>
+          <h3 className="group-hover/card:text-primary font-semibold">{tool.name}</h3>
         </div>
         <p className="text-muted-foreground text-sm leading-snug">{tool.description}</p>
       </Link>

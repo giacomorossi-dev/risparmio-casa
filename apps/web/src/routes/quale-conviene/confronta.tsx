@@ -125,10 +125,10 @@ function CustomComparePage() {
     if (!category) {
       return (
         <>
-          <h1 className=" text-4xl sm:text-5xl font-semibold tracking-tight leading-[1.1]">
+          <h1 className="text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">
             <span className="text-primary">Confronto personalizzato</span>
           </h1>
-          <p className="text-lg text-muted-foreground">
+          <p className="text-muted-foreground text-lg">
             Non trovi la categoria giusta? Crea un confronto su misura: scegli come misurare i
             prodotti, dai un nome alle unità, inizia a confrontare in un minuto.
           </p>
@@ -139,11 +139,11 @@ function CustomComparePage() {
       <>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-2">
-            <p className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+            <p className="bg-muted text-muted-foreground inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium">
               <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
               Confronto personalizzato
             </p>
-            <h1 className=" text-3xl sm:text-4xl font-semibold tracking-tight leading-[1.1]">
+            <h1 className="text-3xl leading-[1.1] font-semibold tracking-tight sm:text-4xl">
               <span className="text-primary">{category.name}</span>
             </h1>
           </div>
@@ -160,9 +160,9 @@ function CustomComparePage() {
     <div className="space-y-8">
       <nav
         aria-label="breadcrumb"
-        className="flex items-center gap-1 text-sm text-muted-foreground"
+        className="text-muted-foreground flex items-center gap-1 text-sm"
       >
-        <Link to="/quale-conviene" className="hover:underline hover:text-foreground">
+        <Link to="/quale-conviene" className="hover:text-foreground hover:underline">
           Home
         </Link>
         <span aria-hidden="true">·</span>
@@ -172,7 +172,7 @@ function CustomComparePage() {
       <header className="space-y-3">{headerContent}</header>
 
       {!hydrated ? (
-        <div aria-hidden="true" className="h-64 animate-pulse rounded-lg border bg-card" />
+        <div aria-hidden="true" className="bg-card h-64 animate-pulse rounded-lg border" />
       ) : !category ? (
         <section aria-labelledby="wizard-heading" className="space-y-4">
           <h2 id="wizard-heading" className="flex items-center gap-3 text-xl font-semibold">
@@ -195,7 +195,7 @@ function CustomComparePage() {
       <div className="border-t pt-6">
         <Link
           to="/quale-conviene"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
           Torna alle categorie pronte

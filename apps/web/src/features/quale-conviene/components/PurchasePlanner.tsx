@@ -44,7 +44,7 @@ function PlannerCard({
   const hasInput = value.trim() !== '' && Number.isFinite(parsed) && parsed > 0;
 
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
+    <section className="bg-card space-y-3 rounded-lg border p-4">
       <h3 className="flex flex-wrap items-center gap-2 font-semibold">
         <span>{titlePrefix}</span>
         <Input

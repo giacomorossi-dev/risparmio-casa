@@ -28,7 +28,7 @@ export const ComingSoonPanel = ({ title, description }: Props) => {
         </CardHeader>
       ) : null}
       <CardContent className="flex flex-col gap-4">
-        <p className="text-muted-foreground text-sm uppercase tracking-wide">
+        <p className="text-muted-foreground text-sm tracking-wide uppercase">
           {t('common.comingSoon')}
         </p>
         {submitted ? (
@@ -41,7 +41,7 @@ export const ComingSoonPanel = ({ title, description }: Props) => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t('common.emailPlaceholder')}
-              className="flex-1 rounded-md border bg-background px-3 py-2 text-sm"
+              className="bg-background flex-1 rounded-md border px-3 py-2 text-sm"
             />
             <Button type="submit">{t('common.notifyMe')}</Button>
           </form>

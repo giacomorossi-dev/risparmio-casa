@@ -19,7 +19,7 @@ export const Header = () => {
   return (
     <header className="border-b">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <Link to="/" className="font-semibold text-lg">
+        <Link to="/" className="text-lg font-semibold">
           {t('app.name')}
         </Link>
 
@@ -36,14 +36,14 @@ export const Header = () => {
                         <li key={app.slug} className={`theme-${app.theme}`}>
                           <NavigationMenuLink
                             render={<Link to={`/${app.slug}`} />}
-                            className="group/app hover:bg-gradient-to-br hover:from-primary hover:to-[color-mix(in_oklch,var(--primary),#000_35%)] hover:text-white"
+                            className="group/app hover:from-primary hover:bg-gradient-to-br hover:to-[color-mix(in_oklch,var(--primary),#000_35%)] hover:text-white"
                           >
                             <Icon
-                              className="mt-0.5 shrink-0 text-primary group-hover/app:text-white"
+                              className="text-primary mt-0.5 shrink-0 group-hover/app:text-white"
                               aria-hidden="true"
                             />
                             <span className="flex flex-col gap-0.5">
-                              <span className="font-medium text-foreground leading-none group-hover/app:text-white">
+                              <span className="text-foreground leading-none font-medium group-hover/app:text-white">
                                 {t(`subapps.${app.slug}.title`)}
                               </span>
                               <span className="text-muted-foreground text-xs leading-snug group-hover/app:text-white/80">

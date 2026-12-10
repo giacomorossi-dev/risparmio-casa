@@ -142,7 +142,7 @@ export function OptionDialog({
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-md bg-muted px-3 py-2 text-sm">
+          <div className="bg-muted flex items-center justify-between rounded-md px-3 py-2 text-sm">
             <span className="text-muted-foreground">Prezzo unitario</span>
             <span className="font-semibold tabular-nums">
               {livePrice !== null ? `${livePrice.toFixed(2)} €/${product.unit}` : '—'}

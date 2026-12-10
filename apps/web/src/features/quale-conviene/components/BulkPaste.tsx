@@ -59,7 +59,7 @@ export default function BulkPaste({ category, onImport }: Props) {
   }
 
   return (
-    <div className="space-y-2 rounded-lg border bg-card p-4">
+    <div className="bg-card space-y-2 rounded-lg border p-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold">Incolla più prodotti</h3>
         <Button
@@ -75,7 +75,7 @@ export default function BulkPaste({ category, onImport }: Props) {
           <X className="h-4 w-4" />
         </Button>
       </div>
-      <p id={helpId} className="text-sm text-muted-foreground">
+      <p id={helpId} className="text-muted-foreground text-sm">
         Una riga per prodotto. Separa i campi con punto e virgola <code className="text-xs">;</code>{' '}
         o tab (per Excel). I prezzi accettano la virgola decimale (
         <code className="text-xs">2,49</code>):
@@ -100,7 +100,7 @@ export default function BulkPaste({ category, onImport }: Props) {
         placeholder={exampleFor(category)}
       />
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
       )}

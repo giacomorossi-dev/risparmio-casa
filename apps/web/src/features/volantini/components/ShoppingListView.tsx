@@ -116,7 +116,7 @@ export const ShoppingListView = ({
 
   return (
     <div className="space-y-4">
-      <h1 className="font-semibold text-lg">Lista della spesa</h1>
+      <h1 className="text-lg font-semibold">Lista della spesa</h1>
 
       <div className="flex flex-wrap items-center gap-2">
         <Select items={SORT_ITEMS} value={sort} onValueChange={(v) => v && setSort(v)}>

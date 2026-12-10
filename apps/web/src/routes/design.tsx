@@ -30,9 +30,9 @@ const SWATCHES = [
 function ThemeSection({ theme }: { theme: string }) {
   return (
     <div
-      className={`theme-${theme} flex flex-col gap-5 rounded-xl border bg-background p-6 text-foreground`}
+      className={`theme-${theme} bg-background text-foreground flex flex-col gap-5 rounded-xl border p-6`}
     >
-      <h3 className="font-heading font-semibold text-lg capitalize">{theme}</h3>
+      <h3 className="font-heading text-lg font-semibold capitalize">{theme}</h3>
 
       <div className="flex flex-wrap gap-3">
         {SWATCHES.map((s) => (
@@ -82,7 +82,7 @@ function DesignPage() {
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-1">
-        <h1 className="font-bold text-3xl tracking-tight">Design system</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Design system</h1>
         <p className="text-muted-foreground">
           Componenti @rc/ui (Base UI · base-nova) e temi per sotto-app, light e dark.
         </p>
@@ -90,8 +90,8 @@ function DesignPage() {
 
       {(['light', 'dark'] as const).map((mode) => (
         <section key={mode} className={mode === 'dark' ? 'dark' : undefined}>
-          <div className="rounded-2xl bg-background p-4 text-foreground">
-            <h2 className="mb-4 font-medium text-muted-foreground text-sm uppercase tracking-wide">
+          <div className="bg-background text-foreground rounded-2xl p-4">
+            <h2 className="text-muted-foreground mb-4 text-sm font-medium tracking-wide uppercase">
               {mode}
             </h2>
             <div className="grid gap-6 md:grid-cols-2">

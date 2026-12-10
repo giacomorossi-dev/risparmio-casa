@@ -26,7 +26,7 @@ export const FlyerStrip = ({ flyers, excluded, onToggle, onAll }: Props) => {
   return (
     <fieldset aria-label={label} className="grid min-w-0 gap-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-medium text-sm max-sm:hidden">{label}</p>
+        <p className="text-sm font-medium max-sm:hidden">{label}</p>
         <Button
           variant="ghost"
           size="sm"
@@ -61,10 +61,10 @@ export const FlyerStrip = ({ flyers, excluded, onToggle, onAll }: Props) => {
                     src={f.imageUrl}
                     alt=""
                     loading="lazy"
-                    className="h-28 w-full rounded bg-muted object-cover object-top"
+                    className="bg-muted h-28 w-full rounded object-cover object-top"
                   />
                 ) : (
-                  <div className="h-28 w-full rounded bg-muted" />
+                  <div className="bg-muted h-28 w-full rounded" />
                 )}
                 <span className="flex items-center gap-1.5">
                   <Checkbox
@@ -75,7 +75,7 @@ export const FlyerStrip = ({ flyers, excluded, onToggle, onAll }: Props) => {
                   <span className="truncate font-medium">{f.name}</span>
                 </span>
                 {f.title && <span className="truncate">{f.title}</span>}
-                {f.validity && <span className="truncate text-muted-foreground">{f.validity}</span>}
+                {f.validity && <span className="text-muted-foreground truncate">{f.validity}</span>}
                 {f.distance && <span className="text-muted-foreground">{f.distance}</span>}
                 <span className="text-muted-foreground">
                   {found} prodott{found === 1 ? 'o' : 'i'}

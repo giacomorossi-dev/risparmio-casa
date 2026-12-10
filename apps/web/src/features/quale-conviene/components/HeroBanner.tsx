@@ -49,7 +49,7 @@ function Stat({ to, suffix, label }: { to: number; suffix?: string | undefined; 
   const n = useCountUp(to, COUNT_UP_DURATION);
   return (
     <li className="flex items-baseline gap-1.5">
-      <span className="font-semibold text-lg tabular-nums">
+      <span className="text-lg font-semibold tabular-nums">
         {n}
         {suffix}
       </span>
@@ -94,7 +94,7 @@ export default function HeroBanner() {
         <button
           type="button"
           onClick={openTour}
-          className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/15 px-4 py-2 font-medium text-sm text-white backdrop-blur-sm transition-colors hover:bg-white/25"
+          className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/15 px-4 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/25"
         >
           <HelpCircle className="h-4 w-4" />
           Scopri come funziona

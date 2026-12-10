@@ -51,13 +51,13 @@ function SearchStatus({ search, rows }: { search: SearchState; rows: number }) {
     const { done, total } = progress(search);
     if (total === null)
       return (
-        <p className="flex items-center gap-2 text-muted-foreground text-sm">
+        <p className="text-muted-foreground flex items-center gap-2 text-sm">
           <Spinner /> Ricerca in corso: cerco i volantini vicini…
         </p>
       );
     return (
       <div className="grid gap-1.5">
-        <p className="flex items-center gap-2 text-muted-foreground text-sm">
+        <p className="text-muted-foreground flex items-center gap-2 text-sm">
           <Spinner /> Ricerca in corso… {done} di {flyers(total)}
         </p>
         <div
@@ -66,10 +66,10 @@ function SearchStatus({ search, rows }: { search: SearchState; rows: number }) {
           aria-valuemin={0}
           aria-valuemax={total}
           aria-valuenow={done}
-          className="h-1.5 overflow-hidden rounded-full bg-muted"
+          className="bg-muted h-1.5 overflow-hidden rounded-full"
         >
           <div
-            className="h-full bg-primary transition-[width] duration-300"
+            className="bg-primary h-full transition-[width] duration-300"
             style={{ width: `${total ? (100 * done) / total : 0}%` }}
           />
         </div>
@@ -78,7 +78,7 @@ function SearchStatus({ search, rows }: { search: SearchState; rows: number }) {
   }
   if (phase === 'failed')
     return (
-      <p className="flex items-center gap-2 text-destructive text-sm">
+      <p className="text-destructive flex items-center gap-2 text-sm">
         <TriangleAlert className="size-4 shrink-0" />
         La ricerca non è riuscita: {search.errors.at(-1)}
       </p>
@@ -104,7 +104,7 @@ function SearchWarnings({ search }: { search: SearchState }) {
   if (unread.length === 0 && shown.length === 0) return null;
   const one = unread.length === 1;
   return (
-    <div className="grid gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 text-sm">
+    <div className="grid gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
       {unread.length > 0 && (
         <p>
           {unread.length} {one ? 'volantino non letto' : 'volantini non letti'} (dc non{' '}

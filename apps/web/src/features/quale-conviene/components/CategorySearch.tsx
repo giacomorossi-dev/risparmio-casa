@@ -16,13 +16,13 @@ export default function CategorySearch({ query, onQueryChange }: Props) {
 
   return (
     <div className="relative">
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+      <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
       <Input
         type="search"
         value={query}
         onChange={handleChange}
         placeholder="Cerca un prodotto: 'panna', 'patatine', 'cola', 'capsule'…"
-        className="pl-9 pr-10"
+        className="pr-10 pl-9"
       />
       {query && (
         <Button
@@ -31,7 +31,7 @@ export default function CategorySearch({ query, onQueryChange }: Props) {
           size="icon"
           aria-label="Cancella ricerca"
           onClick={() => onQueryChange('')}
-          className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+          className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2"
         >
           <X className="h-4 w-4" />
         </Button>

@@ -53,9 +53,9 @@ function CategoryPage() {
     <div className="space-y-10">
       <nav
         aria-label="breadcrumb"
-        className="flex items-center gap-1 text-sm text-muted-foreground"
+        className="text-muted-foreground flex items-center gap-1 text-sm"
       >
-        <Link to="/quale-conviene" className="hover:underline hover:text-foreground">
+        <Link to="/quale-conviene" className="hover:text-foreground hover:underline">
           Home
         </Link>
         <ChevronRight className="h-3 w-3" />
@@ -63,11 +63,11 @@ function CategoryPage() {
       </nav>
 
       <article className="space-y-3">
-        <h1 className=" text-4xl sm:text-5xl font-semibold tracking-tight leading-[1.1]">
+        <h1 className="text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">
           <span className="text-primary">{category.name}</span>
         </h1>
-        <p className="text-lg text-muted-foreground">{category.description}</p>
-        {content.intro && <p className="text-base text-muted-foreground">{content.intro}</p>}
+        <p className="text-muted-foreground text-lg">{category.description}</p>
+        {content.intro && <p className="text-muted-foreground text-base">{content.intro}</p>}
       </article>
 
       <Comparator category={category} />
@@ -82,7 +82,7 @@ function CategoryPage() {
           </h2>
           <div aria-hidden="true" className="bg-primary mt-2 mb-4 h-[2px] w-full" />
           {content.longDescription && (
-            <div className="space-y-4 text-muted-foreground leading-relaxed">
+            <div className="text-muted-foreground space-y-4 leading-relaxed">
               {content.longDescription.split(/\n\s*\n/).map((p) => (
                 <p key={p.slice(0, 40)}>{p}</p>
               ))}
@@ -90,8 +90,8 @@ function CategoryPage() {
           )}
           {content.sections?.map((s) => (
             <div key={s.heading} className="mt-6 space-y-3">
-              <h3 className="text-lg font-semibold text-foreground">{s.heading}</h3>
-              <div className="space-y-3 text-muted-foreground leading-relaxed">
+              <h3 className="text-foreground text-lg font-semibold">{s.heading}</h3>
+              <div className="text-muted-foreground space-y-3 leading-relaxed">
                 {s.body.split(/\n\s*\n/).map((p) => (
                   <p key={p.slice(0, 40)}>{p}</p>
                 ))}
@@ -120,8 +120,8 @@ function CategoryPage() {
           <div aria-hidden="true" className="bg-primary mt-2 mb-4 h-[2px] w-full" />
           <dl className="space-y-4">
             {content.faq.map((qa) => (
-              <div key={qa.q} className="rounded-lg border bg-card p-4">
-                <dt className="font-semibold mb-2">{qa.q}</dt>
+              <div key={qa.q} className="bg-card rounded-lg border p-4">
+                <dt className="mb-2 font-semibold">{qa.q}</dt>
                 <dd className="text-muted-foreground leading-relaxed">{qa.a}</dd>
               </div>
             ))}

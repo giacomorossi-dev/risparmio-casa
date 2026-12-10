@@ -41,7 +41,7 @@ export function ProductCard({
       <CardHeader className="gap-2">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="font-semibold text-lg leading-tight">{product.name}</h3>
+            <h3 className="text-lg leading-tight font-semibold">{product.name}</h3>
             <p className="text-muted-foreground text-xs">{product.unit}</p>
           </div>
           <div className="flex items-center gap-1">
@@ -89,14 +89,14 @@ export function ProductCard({
         <div className="flex items-center justify-between">
           <div>
             <span
-              className={`font-bold text-2xl tabular-nums ${low ? 'text-destructive' : ''}`}
+              className={`text-2xl font-bold tabular-nums ${low ? 'text-destructive' : ''}`}
               data-testid="current-stock"
             >
               {product.currentStock}
             </span>
-            <span className="ml-1 text-muted-foreground text-sm">in scorta</span>
+            <span className="text-muted-foreground ml-1 text-sm">in scorta</span>
             {low && (
-              <span className="ml-2 rounded-full bg-destructive/10 px-2 py-0.5 text-destructive text-xs">
+              <span className="bg-destructive/10 text-destructive ml-2 rounded-full px-2 py-0.5 text-xs">
                 in esaurimento
               </span>
             )}
@@ -133,7 +133,7 @@ export function ProductCard({
                   <span className="font-medium">{opt.brand ?? 'Senza marca'}</span>
                   {opt.quality ? <span className="ml-1">{'⭐'.repeat(opt.quality)}</span> : null}
                   {isBest && (
-                    <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground">
+                    <span className="bg-primary text-primary-foreground ml-1.5 rounded-full px-1.5 py-0.5 text-[10px]">
                       più conveniente
                     </span>
                   )}

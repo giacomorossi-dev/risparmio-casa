@@ -100,14 +100,14 @@ export default function EntryForm({ index, category, entry, onChange, onRemove }
           so it reads as the product label. `bg-background` matches the page
           surface and creates a "notch" cut through the card border;
           `border` rings the input with the brand gradient. */}
-      <div className="absolute left-4 top-0 z-10 -translate-y-1/2 w-[min(18rem,calc(100%-4rem))]">
-        <div className="border rounded-md">
+      <div className="absolute top-0 left-4 z-10 w-[min(18rem,calc(100%-4rem))] -translate-y-1/2">
+        <div className="rounded-md border">
           <Input
             aria-label="Nome prodotto"
             placeholder={`Prodotto ${index + 1}`}
             value={entry.name ?? ''}
             onChange={(e) => onChange({ ...entry, name: e.currentTarget.value })}
-            className="border-0 bg-background font-medium"
+            className="bg-background border-0 font-medium"
           />
         </div>
       </div>
@@ -119,7 +119,7 @@ export default function EntryForm({ index, category, entry, onChange, onRemove }
             role="img"
             aria-label="Prodotto non valido"
             title="Prodotto non valido"
-            className="flex h-9 w-9 items-center justify-center text-destructive"
+            className="text-destructive flex h-9 w-9 items-center justify-center"
           >
             <AlertCircle className="h-5 w-5" />
           </span>
@@ -139,7 +139,7 @@ export default function EntryForm({ index, category, entry, onChange, onRemove }
 
       <div
         className={cn(
-          'rounded-lg border bg-card p-4 pt-8 space-y-3',
+          'bg-card space-y-3 rounded-lg border p-4 pt-8',
           isInvalid ? 'pr-[5.25rem]' : 'pr-12',
         )}
       >
@@ -148,14 +148,14 @@ export default function EntryForm({ index, category, entry, onChange, onRemove }
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
-          className="flex w-full items-center gap-2 text-left sm:hidden rounded outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="focus-visible:ring-ring flex w-full items-center gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:hidden"
           aria-expanded={!collapsed}
           aria-controls={bodyId}
         >
           <ChevronDown
             className={cn('h-4 w-4 shrink-0 transition-transform', collapsed && '-rotate-90')}
           />
-          <span className="text-xs text-muted-foreground truncate">
+          <span className="text-muted-foreground truncate text-xs">
             {summarise(entry, 'Da compilare')}
           </span>
         </button>
@@ -167,7 +167,7 @@ export default function EntryForm({ index, category, entry, onChange, onRemove }
                 <Label htmlFor={`entry-${index}-${level.id}`}>
                   {level.pluralLabel}
                   {level.optional && (
-                    <span className="ml-1 text-xs text-muted-foreground">(opz.)</span>
+                    <span className="text-muted-foreground ml-1 text-xs">(opz.)</span>
                   )}
                 </Label>
                 <Input
@@ -221,7 +221,7 @@ export default function EntryForm({ index, category, entry, onChange, onRemove }
                     </SelectContent>
                   </Select>
                 ) : units[0]!.label ? (
-                  <span className="flex items-center px-3 text-sm text-muted-foreground">
+                  <span className="text-muted-foreground flex items-center px-3 text-sm">
                     {units[0]!.label}
                   </span>
                 ) : null}
@@ -266,7 +266,7 @@ export default function EntryForm({ index, category, entry, onChange, onRemove }
         </div>
 
         {isInvalid && (
-          <p className="flex items-center gap-1.5 text-sm font-medium text-destructive">
+          <p className="text-destructive flex items-center gap-1.5 text-sm font-medium">
             <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
             Prodotto non valido
           </p>

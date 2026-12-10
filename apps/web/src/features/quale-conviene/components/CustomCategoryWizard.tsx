@@ -102,7 +102,7 @@ export default function CustomCategoryWizard({ initialName = '', onComplete }: P
           onChange={(e) => setName(e.currentTarget.value)}
           autoFocus
         />
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           Un nome breve che descriva il tipo di prodotto. Sarà visibile in cima alla pagina del
           confronto.
         </p>
@@ -121,10 +121,10 @@ export default function CustomCategoryWizard({ initialName = '', onComplete }: P
                 type="button"
                 onClick={() => setContext(opt.id)}
                 className={cn(
-                  'group text-left rounded-lg border bg-card p-4 transition-all cursor-pointer',
+                  'group bg-card cursor-pointer rounded-lg border p-4 text-left transition-all',
                   'hover:-translate-y-px hover:shadow-[0_12px_30px_-12px_rgba(13,148,136,0.4)]',
                   active &&
-                    'border-primary ring-2 ring-primary/30 shadow-[0_12px_30px_-12px_rgba(13,148,136,0.5)]',
+                    'border-primary ring-primary/30 shadow-[0_12px_30px_-12px_rgba(13,148,136,0.5)] ring-2',
                 )}
                 aria-pressed={active}
               >
@@ -140,10 +140,10 @@ export default function CustomCategoryWizard({ initialName = '', onComplete }: P
                   >
                     <Icon className="h-4 w-4" />
                   </span>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold leading-tight">{opt.title}</div>
-                    <div className="text-sm text-muted-foreground mt-0.5">{opt.tagline}</div>
-                    <div className="text-xs text-muted-foreground mt-1 italic">{opt.example}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="leading-tight font-semibold">{opt.title}</div>
+                    <div className="text-muted-foreground mt-0.5 text-sm">{opt.tagline}</div>
+                    <div className="text-muted-foreground mt-1 text-xs italic">{opt.example}</div>
                   </div>
                 </div>
               </button>
@@ -153,27 +153,27 @@ export default function CustomCategoryWizard({ initialName = '', onComplete }: P
       </div>
 
       {/* Advanced */}
-      <div className="rounded-lg border bg-card">
+      <div className="bg-card rounded-lg border">
         <button
           type="button"
           onClick={() => setAdvancedOpen((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-3 text-sm font-medium cursor-pointer hover:bg-accent/50 transition-colors rounded-lg"
+          className="hover:bg-accent/50 flex w-full cursor-pointer items-center justify-between rounded-lg px-4 py-3 text-sm font-medium transition-colors"
         >
           <span className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-muted-foreground" />
+            <Sparkles className="text-muted-foreground h-4 w-4" />
             Personalizza etichette
             <span className="text-muted-foreground font-normal">(opzionale)</span>
           </span>
           {advancedOpen ? (
-            <ChevronUp className="h-4 w-4 text-muted-foreground" />
+            <ChevronUp className="text-muted-foreground h-4 w-4" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-muted-foreground" />
+            <ChevronDown className="text-muted-foreground h-4 w-4" />
           )}
         </button>
 
         {advancedOpen && (
           <div className="space-y-4 border-t p-4">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               Lascia vuoto per usare le etichette di default in base al tipo scelto.
             </p>
 
@@ -217,7 +217,7 @@ export default function CustomCategoryWizard({ initialName = '', onComplete }: P
             </div>
 
             <div className="space-y-3 border-t pt-4">
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label className="flex cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
                   checked={hasOuterLevel}
@@ -230,7 +230,7 @@ export default function CustomCategoryWizard({ initialName = '', onComplete }: P
               </label>
 
               {hasOuterLevel && (
-                <div className="grid gap-3 sm:grid-cols-2 pl-6">
+                <div className="grid gap-3 pl-6 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label htmlFor="custom-outer">Multipack (singolare)</Label>
                     <Input
