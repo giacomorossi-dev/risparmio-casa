@@ -1,0 +1,5 @@
+#!/bin/sh
+# Non c'è CI: prima di ogni push girano tutti i controlli locali (bun run check:
+# lint, typecheck, test, build ed e2e). In un caso eccezionale: git push --no-verify
+echo "→ pre-push: bun run check"
+exec bun run check

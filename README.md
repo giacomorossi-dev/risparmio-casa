@@ -48,7 +48,8 @@ bun run db:backup      # copia del DB di sviluppo in backups/ (fuori da git)
 bun run db:restore backups/<file>.dump   # la ripristina, dopo un backup dello stato attuale
 ```
 
-Non c'è CI: prima di un push lancia `bun run check`. Il DB di sviluppo ha i
+Non c'è CI: `bun run check` lo lancia da solo l'hook di pre-push
+(`.githooks/pre-push`, attivato da `bun install`); `git push --no-verify` lo salta. Il DB di sviluppo ha i
 dati veri: fai un `bun run db:backup` prima di operazioni rischiose
 (migrazioni a mano, aggiornamenti di Postgres).
 
