@@ -10,16 +10,23 @@ if (!databaseUrl) {
   process.exit(1);
 }
 
+/** Lancia un comando mostrandone l'output; si ferma se fallisce. */
+const run = (command: string, args: string[], cwd = '.') => {
+  const result = spawnSync(command, args, { stdio: 'inherit', cwd, env: { ...process.env } });
+  if (result.status !== 0) process.exit(result.status ?? 1);
+};
+
+console.log('→ Postgres (docker compose), finché non è pronto');
+run('docker', ['compose', 'up', '-d', '--wait', 'postgres']);
+
 console.log('→ Eseguo drizzle-kit migrate su', databaseUrl);
-const migrate = spawnSync('bun', ['run', 'db:migrate'], {
-  stdio: 'inherit',
-  cwd: 'packages/db',
-  env: { ...process.env },
-});
-if (migrate.status !== 0) process.exit(migrate.status ?? 1);
+run('bun', ['run', 'db:migrate'], 'packages/db');
 
 console.log('→ Utente locale (idempotente)');
 await getOrCreateLocalUser(createDb(databaseUrl));
+
+console.log('→ Database di test');
+run('bun', ['run', 'scripts/test-db.ts']);
 
 console.log('✔  Dev bootstrap completato.');
 console.log(`   App → http://localhost:${process.env.WEB_PORT ?? 4100}`);

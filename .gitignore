@@ -3,7 +3,6 @@ node_modules/
 dist/
 build/
 .output/
-.vinxi/
 .docker/
 *.log
 .DS_Store
@@ -31,7 +30,8 @@ bun.lockb
 .playwright-mcp/
 .tanstack/
 
-# Note di ricerca, report e dati personali: restano fuori dal repo
+# Note di ricerca, report, backup del DB e dati personali: restano fuori dal repo
+/backups/
 /research_notes/
 /reports/
 /Prodotti casa - *.csv

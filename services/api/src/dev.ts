@@ -3,7 +3,7 @@ import { createApp } from './app.ts';
 import { defaultVolantiniDeps } from './modules/volantini/deps.ts';
 import { startVolantiniJobs } from './modules/volantini/jobs.ts';
 
-const port = Number(process.env.API_PORT ?? 3001);
+const port = Number(process.env.API_PORT ?? 4101);
 // Solo in locale: senza API_HOST non si è raggiungibili dalla rete.
 const hostname = process.env.API_HOST ?? '127.0.0.1';
 
