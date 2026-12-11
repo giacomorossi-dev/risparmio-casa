@@ -99,31 +99,39 @@ function retryAfter(res: Response): number | null {
  */
 export async function fetchWithRetry(url: string, init?: RequestInit): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
+    const last = attempt >= dcPacing.retryDelays.length;
     let delay = dcPacing.retryDelays[attempt] ?? 0;
     try {
-      // The timer starts when the request leaves the queue, not while it
-      // waits behind others.
-      const res = await politely(
-        url,
-        () => {
-          const timeout = AbortSignal.timeout(dcPacing.timeout);
-          const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
-          return fetch(url, { ...init, signal });
-        },
-        init?.signal ?? undefined,
-      );
-      const retryable = res.status === 429 || res.status >= 500;
-      if (!retryable || attempt >= dcPacing.retryDelays.length) return res;
+      const res = await queuedFetch(url, init);
+      if (last || !isRetryable(res)) return res;
       delay = retryAfter(res) ?? delay;
       await res.body?.cancel();
     } catch (err) {
       // Nothing to retry once the caller gave up.
-      if (init?.signal?.aborted || attempt >= dcPacing.retryDelays.length) throw err;
+      if (init?.signal?.aborted || last) throw err;
     }
     if (isDc(url)) dcHoldUntil = Math.max(dcHoldUntil, Date.now() + delay);
     await sleep(delay);
   }
 }
+
+/**
+ * One attempt, through the queue. The timer starts when the request leaves
+ * the queue, not while it waits behind others.
+ */
+const queuedFetch = (url: string, init?: RequestInit): Promise<Response> =>
+  politely(
+    url,
+    () => {
+      const timeout = AbortSignal.timeout(dcPacing.timeout);
+      const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+      return fetch(url, { ...init, signal });
+    },
+    init?.signal ?? undefined,
+  );
+
+/** Overloaded or failing: worth another try. */
+const isRetryable = (res: Response): boolean => res.status === 429 || res.status >= 500;
 
 export async function fetchHtml(url: string, signal?: AbortSignal): Promise<string> {
   const res = await fetchWithRetry(url, {

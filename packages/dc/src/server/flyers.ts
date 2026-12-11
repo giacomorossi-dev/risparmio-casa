@@ -128,6 +128,31 @@ export function filterProducts(page: FlyerPage, queries: NormalizedQuery[]): Fly
   };
 }
 
+/** The items of a JSON-LD script; none if it's empty or not valid JSON. */
+const readJsonLd = (text: string): unknown[] => {
+  if (!text) return [];
+  try {
+    return toItems(JSON.parse(text));
+  } catch {
+    return [];
+  }
+};
+
+/** The flyer's expiry date, from its Article block. */
+const expiryOf = (item: Record<string, unknown>): string | null =>
+  item['@type'] === 'Article' && typeof item.expires === 'string' ? item.expires : null;
+
+/** A product of the flyer, from a Product block with a name. */
+const productOf = (item: Record<string, unknown>): Product | null => {
+  if (!isJsonLdProduct(item)) return null;
+  const name = item.name;
+  if (typeof name !== 'string' || !name) return null;
+  const imageUrl = getStringArray(item.image)[0] ?? null;
+  const offers = item.offers;
+  const price = isRecord(offers) ? toPrice(offers.price) : null;
+  return { name, imageUrl, price };
+};
+
 /** Every product (and the expiry date) in the JSON-LD blocks of a flyer page. */
 export function parseFlyerPage(html: string): FlyerPage {
   const $ = cheerio.load(html);
@@ -136,39 +161,16 @@ export function parseFlyerPage(html: string): FlyerPage {
   let validUntil: string | null = null;
 
   $('script[type="application/ld+json"]').each((_, el) => {
-    const text = $(el).contents().text().trim();
-    if (!text) return;
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      return;
-    }
-
-    for (const item of toItems(parsed)) {
+    for (const item of readJsonLd($(el).contents().text().trim())) {
       if (!isRecord(item)) continue;
-
-      if (
-        validUntil === null &&
-        item['@type'] === 'Article' &&
-        typeof item['expires'] === 'string'
-      ) {
-        validUntil = item['expires'];
+      // The first Article gives the expiry date; it's not a product.
+      const expires = validUntil === null ? expiryOf(item) : null;
+      if (expires !== null) {
+        validUntil = expires;
         continue;
       }
-
-      if (!isJsonLdProduct(item)) continue;
-
-      const name = item['name'];
-      if (typeof name !== 'string' || !name) continue;
-
-      const images = getStringArray(item['image']);
-      const imageUrl = images[0] ?? null;
-      const offers = item['offers'];
-      const price = isRecord(offers) ? toPrice(offers['price']) : null;
-
-      products.push({ name, imageUrl, price });
+      const product = productOf(item);
+      if (product) products.push(product);
     }
   });
 

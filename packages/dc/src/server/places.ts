@@ -37,37 +37,29 @@ const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').t
 /** True when the query is (the start of) a postal code. */
 export const isPostcodeQuery = (q: string): boolean => /^\d{2,5}$/.test(q);
 
+/** One Photon result as a dc-style suggestion; null if it's not a place we suggest. */
+function toSuggestion({ geometry, properties: p }: PhotonFeature): PlaceSuggestion | null {
+  if (p.countrycode !== 'IT' || p.osm_key !== 'place' || !p.name) return null;
+  const [lng, lat] = geometry.coordinates;
+  if (p.osm_value === 'postcode') {
+    const town = p.city ?? p.county;
+    if (!town) return null;
+    return { name: town, zip: p.name, lat, lng, label: `${p.name}, ${town}, Italia` };
+  }
+  if (!((p.osm_value ?? '') in KIND_RANK)) return null;
+  // dc shows the province only when it differs: "Rimini, Italia" but
+  // "Reggiolo, Reggio nell'Emilia, Italia".
+  const parts = [p.name, p.county !== p.name ? p.county : null, 'Italia'];
+  return { name: p.name, zip: null, lat, lng, label: parts.filter(Boolean).join(', ') };
+}
+
 /** Turns Photon search results into dc-style suggestions. */
 export function toSuggestions(features: PhotonFeature[]): PlaceSuggestion[] {
   const seen = new Set<string>();
   const out: PlaceSuggestion[] = [];
-  for (const { geometry, properties: p } of features) {
-    if (p.countrycode !== 'IT' || p.osm_key !== 'place' || !p.name) continue;
-    const [lng, lat] = geometry.coordinates;
-    let suggestion: PlaceSuggestion;
-    if (p.osm_value === 'postcode') {
-      const town = p.city ?? p.county;
-      if (!town) continue;
-      suggestion = {
-        name: town,
-        zip: p.name,
-        lat,
-        lng,
-        label: `${p.name}, ${town}, Italia`,
-      };
-    } else if ((p.osm_value ?? '') in KIND_RANK) {
-      // dc shows the province only when it differs: "Rimini, Italia" but
-      // "Reggiolo, Reggio nell'Emilia, Italia".
-      const parts = [p.name, p.county !== p.name ? p.county : null, 'Italia'];
-      suggestion = {
-        name: p.name,
-        zip: null,
-        lat,
-        lng,
-        label: parts.filter(Boolean).join(', '),
-      };
-    } else continue;
-    if (seen.has(suggestion.label)) continue;
+  for (const feature of features) {
+    const suggestion = toSuggestion(feature);
+    if (!suggestion || seen.has(suggestion.label)) continue;
     seen.add(suggestion.label);
     out.push(suggestion);
   }
@@ -98,9 +90,11 @@ export async function searchPlaces(query: string): Promise<PlaceSuggestion[]> {
 
   let suggestions: PlaceSuggestion[];
   if (isPostcodeQuery(q)) {
-    const byZip = (a: PlaceSuggestion, b: PlaceSuggestion) => a.zip!.localeCompare(b.zip!);
+    // Postal-code results always have a zip.
+    const byZip = (a: PlaceSuggestion, b: PlaceSuggestion) =>
+      (a.zip ?? '').localeCompare(b.zip ?? '');
     const matches = toSuggestions(await searchPhoton(q, 'place:postcode'))
-      .filter((s) => s.zip!.startsWith(q))
+      .filter((s) => s.zip?.startsWith(q))
       .sort(byZip);
     // Like dc, a full postal code also lists the other codes of its town
     // (Photon finds them searching the first four digits).
@@ -114,7 +108,7 @@ export async function searchPlaces(query: string): Promise<PlaceSuggestion[]> {
   } else {
     // Photon is fuzzy ("reggio" also finds Rueglio): like dc, keep the places
     // that contain what was typed, unless that leaves nothing (a typo).
-    const rank = (f: PhotonFeature) => KIND_RANK[f.properties.osm_value!] ?? 9;
+    const rank = (f: PhotonFeature) => KIND_RANK[f.properties.osm_value ?? ''] ?? 9;
     const features = await searchPhoton(q, 'place');
     const all = toSuggestions(features.sort((a, b) => rank(a) - rank(b)));
     const contains = all.filter((s) => fold(s.name).includes(fold(q)));
