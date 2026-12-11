@@ -9,7 +9,8 @@
     "start": "node .output/server/index.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "e2e:browser": "playwright install chromium"
   },
   "dependencies": {
     "@rc/api-client": "workspace:*",
@@ -18,15 +19,15 @@
     "@rc/ui": "workspace:*",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
-    "i18next": "^27.2.11",
-    "lucide-react": "^1.89.0",
+    "i18next": "^27.2.12",
+    "lucide-react": "^1.90.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",
     "use-sync-external-store": "^1.7.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@rc/config": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
