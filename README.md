@@ -14,7 +14,7 @@ CI: lint, typecheck, test ed e2e si lanciano in locale.
 
 ## Avvio
 
-Servono Node 24 (`.nvmrc`: `nvm use`), Bun 1.3 e Docker.
+Servono Node 24 (`.nvmrc`: `nvm use`), Bun 1.4 e Docker.
 
 ```bash
 bun install
@@ -48,9 +48,15 @@ bun run db:backup      # copia del DB di sviluppo in backups/ (fuori da git)
 bun run db:restore backups/<file>.dump   # la ripristina, dopo un backup dello stato attuale
 ```
 
-Non c'è CI: prima di un push lancia `bun run check`. Il DB di sviluppo ha i
+Non c'è CI: `bun run check` lo lancia da solo l'hook di pre-push
+(`.githooks/pre-push`, attivato da `bun install`); `git push --no-verify` lo salta. Il DB di sviluppo ha i
 dati veri: fai un `bun run db:backup` prima di operazioni rischiose
 (migrazioni a mano, aggiornamenti di Postgres).
+
+Postgres è la 18 (`compose.yml`). Per passare a una versione nuova: `bun run
+db:backup`, `docker compose down`, sposta `.docker/pg`, cambia l'immagine,
+`docker compose up -d --wait`, `bun run db:restore <backup>` e `bun run
+db:test`. Così è stato fatto il passaggio dalla 17 l'11 dicembre 2026.
 
 I test dell'API che usano il database girano tutti su un database a parte,
 `risparmiocasa_test`, letto da `TEST_DATABASE_URL` (dall'ambiente o dal `.env`;

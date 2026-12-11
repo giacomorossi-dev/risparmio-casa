@@ -187,25 +187,28 @@ interface BuildOptions {
   onCheckpoint?: (state: BuildState) => Promise<void>;
 }
 
+/** What the two phases of a build need, defaults already filled in. */
+type BuildSteps = Required<
+  Pick<BuildOptions, 'onProgress' | 'onCheckpoint' | 'openSession' | 'pause'>
+>;
+
+/** One retailer page into the state: name, category and (mostly) kind. */
+async function readRetailer(state: BuildState, session: PlaceSession, slug: string, path: string) {
+  const html = await retailerHtml(session, path);
+  if (!html) return;
+  const page = parseRetailerPage(html);
+  if (page) state.found[slug] = { ...page, slug, imageUrl: logoUrl(slug) };
+  classify(state, slug, html);
+}
+
 /**
- * Reads every retailer page, slowly (see PAGE_DELAY), and returns the list.
- * Throws if dc couldn't be reached for too many of them.
+ * 1. Every retailer page, from Milan. The session is opened only if there is
+ * something left to read, and renewed after every chunk.
  */
-export async function buildCatalog({
-  onProgress = () => {},
-  resume,
-  onCheckpoint = async () => {},
-  openSession = openPlaceSession,
-  pause = sleep,
-}: BuildOptions = {}): Promise<CatalogEntry[]> {
-  const state = resume ?? (await startBuild(onProgress));
-  // Failures count per run: a resumed build retries the pages it missed.
-  state.unreachable = 0;
+async function readRetailerPages(state: BuildState, steps: BuildSteps) {
+  const { onProgress, onCheckpoint, openSession, pause } = steps;
   const total = Object.keys(state.pages).length;
   const read = new Set(state.read);
-
-  // 1. Every retailer page, from Milan: name, category and (mostly) kind.
-  // The session is opened only if there is something left to read.
   let session: PlaceSession | null = null;
   let sinceBreak = 0;
   for (const [slug, path] of Object.entries(state.pages)) {
@@ -213,12 +216,7 @@ export async function buildCatalog({
     onProgress({ phase: 'pages', done: read.size, total });
     session ??= await openSession(MILANO);
     try {
-      const html = await retailerHtml(session, path);
-      if (html) {
-        const page = parseRetailerPage(html);
-        if (page) state.found[slug] = { ...page, slug, imageUrl: logoUrl(slug) };
-        classify(state, slug, html);
-      }
+      await readRetailer(state, session, slug, path);
       read.add(slug);
       state.read.push(slug);
     } catch {
@@ -238,31 +236,59 @@ export async function buildCatalog({
     } else await pause(PAGE_DELAY());
   }
   await onCheckpoint(state);
+}
 
-  // 2. Retailers with no stores near Milan: look again from other cities,
-  // saving progress after each one.
+/**
+ * 2. Retailers with no stores near Milan: look again from other cities,
+ * saving progress after each one.
+ */
+async function classifyFromOtherCities(state: BuildState, steps: BuildSteps) {
+  const { onProgress, onCheckpoint, openSession, pause } = steps;
   const others = CITIES.slice(1);
   for (let c = state.kindsCity ?? 0; c < others.length; c++) {
     const unknown = Object.keys(state.found).filter((slug) => !state.kinds[slug]);
-    if (unknown.length === 0) break;
-    onProgress({ phase: 'kinds', done: c, total: others.length });
     const city = others[c];
-    if (!city) break;
+    if (unknown.length === 0 || !city) break;
+    onProgress({ phase: 'kinds', done: c, total: others.length });
     const citySession = await openSession(city);
     for (const slug of unknown) {
-      try {
-        const path = state.pages[slug];
-        if (path === undefined) continue;
-        const html = await retailerHtml(citySession, path);
-        if (html) classify(state, slug, html);
-      } catch {
-        /* stays unknown */
-      }
+      const path = state.pages[slug];
+      if (path === undefined) continue;
+      await classifyFrom(citySession, state, slug, path);
       await pause(PAGE_DELAY());
     }
     state.kindsCity = c + 1;
     await onCheckpoint(state);
   }
+}
+
+/** Looks at a retailer page from another city; if it can't be read, the kind stays unknown. */
+async function classifyFrom(session: PlaceSession, state: BuildState, slug: string, path: string) {
+  try {
+    const html = await retailerHtml(session, path);
+    if (html) classify(state, slug, html);
+  } catch {
+    /* stays unknown */
+  }
+}
+
+/**
+ * Reads every retailer page, slowly (see PAGE_DELAY), and returns the list.
+ * Throws if dc couldn't be reached for too many of them.
+ */
+export async function buildCatalog({
+  onProgress = () => {},
+  resume,
+  onCheckpoint = async () => {},
+  openSession = openPlaceSession,
+  pause = sleep,
+}: BuildOptions = {}): Promise<CatalogEntry[]> {
+  const state = resume ?? (await startBuild(onProgress));
+  // Failures count per run: a resumed build retries the pages it missed.
+  state.unreachable = 0;
+  const steps: BuildSteps = { onProgress, onCheckpoint, openSession, pause };
+  await readRetailerPages(state, steps);
+  await classifyFromOtherCities(state, steps);
 
   // No stores anywhere: banks, online shops, services.
   return Object.values(state.found)

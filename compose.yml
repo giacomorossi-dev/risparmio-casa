@@ -1,13 +1,15 @@
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     container_name: rc_postgres
     environment:
       POSTGRES_USER: rc
       POSTGRES_PASSWORD: rc
       POSTGRES_DB: risparmiocasa
     volumes:
-      - ./.docker/pg:/var/lib/postgresql/data
+      # Dalla 18 l'immagine tiene i dati in /var/lib/postgresql/<versione>/docker:
+      # si monta la cartella padre, così un aggiornamento futuro non sposta il volume.
+      - ./.docker/pg:/var/lib/postgresql
     ports:
       - "5433:5432"
     healthcheck:
