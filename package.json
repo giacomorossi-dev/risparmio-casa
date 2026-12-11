@@ -19,8 +19,11 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
+    "check": "biome check . && turbo run typecheck test test:e2e",
     "dev:bootstrap": "bun run scripts/dev-bootstrap.ts",
     "db:test": "bun --env-file=.env run scripts/test-db.ts",
+    "db:backup": "bun --env-file=.env run scripts/db-backup.ts",
+    "db:restore": "bun --env-file=.env run scripts/db-restore.ts",
     "volantini:insegne": "bun --env-file=.env run scripts/volantini-insegne.ts"
   },
   "devDependencies": {

@@ -25,7 +25,7 @@ export const createApp = (options: { volantini?: () => VolantiniDeps } = {}) => 
 
   // CORS: il web gira su un'altra porta e chiama l'API. Origini ammesse da
   // WEB_ORIGIN (CSV), fallback all'origine di sviluppo.
-  const allowedOrigins = (process.env.WEB_ORIGIN ?? 'http://localhost:3000')
+  const allowedOrigins = (process.env.WEB_ORIGIN ?? 'http://localhost:4100')
     .split(',')
     .map((o) => o.trim());
   app.use(

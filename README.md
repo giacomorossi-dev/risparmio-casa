@@ -19,8 +19,7 @@ Servono Node 24 (`.nvmrc`: `nvm use`), Bun 1.3 e Docker.
 ```bash
 bun install
 cp .env.example .env
-docker compose up -d     # Postgres (5433)
-bun run dev:bootstrap    # migrazioni + utente locale
+bun run dev:bootstrap    # Postgres (5433), migrazioni, utente locale, DB di test
 bun dev
 ```
 
@@ -33,7 +32,7 @@ Porte da `.env` (`WEB_PORT` / `API_PORT`, allineate a `VITE_API_URL` / `WEB_ORIG
 - `apps/web/` — sito TanStack Start (home e route delle sotto-app)
 - `services/api/` — API Hono (in locale con `src/dev.ts`)
 - `packages/` — `ui`, `db`, `i18n`, `api-client`, `config`, `dc` (client di doveconviene.it)
-- `scripts/` — `dev-bootstrap`, `test-db`, `volantini-insegne`
+- `scripts/` — `dev-bootstrap`, `test-db`, `db-backup`, `db-restore`, `volantini-insegne`
 
 ## Comandi
 
@@ -44,15 +43,23 @@ bun run lint           # biome check
 bun run typecheck      # turbo typecheck
 bun run test           # vitest in tutti i package
 bun run test:e2e       # Playwright sul build SSR
+bun run check          # tutto: lint, typecheck, test, build ed e2e (al posto della CI)
+bun run db:backup      # copia del DB di sviluppo in backups/ (fuori da git)
+bun run db:restore backups/<file>.dump   # la ripristina, dopo un backup dello stato attuale
 ```
+
+Non c'è CI: prima di un push lancia `bun run check`. Il DB di sviluppo ha i
+dati veri: fai un `bun run db:backup` prima di operazioni rischiose
+(migrazioni a mano, aggiornamenti di Postgres).
 
 I test dell'API che usano il database girano tutti su un database a parte,
 `risparmiocasa_test`, letto da `TEST_DATABASE_URL` (dall'ambiente o dal `.env`;
 senza, vengono saltati). Nei test anche `DATABASE_URL` punta lì: il DB di
-sviluppo non viene mai toccato. `bun run db:test` crea e migra il database di
-test, poi basta `bun run test`.
+sviluppo non viene mai toccato. `bun run db:test` (lo fa anche `dev:bootstrap`)
+crea e migra il database di test, poi basta `bun run test`.
 
-L'e2e della Dispensa è opt-in (serve il DB): `DISPENSA_E2E=1 bun run test:e2e`.
+L'e2e della Dispensa è opt-in (serve il DB): `DISPENSA_E2E=1 bun run test:e2e`,
+con `bun dev` fermo. Avvia l'API sul DB di test.
 
 ## Volantini
 
