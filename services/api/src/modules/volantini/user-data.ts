@@ -166,17 +166,27 @@ async function replaceShoppingList(tx: Tx, userId: string, items: ShoppingItem[]
   );
 }
 
-/** Nessun preset, nessun prodotto in lista, nessuna località salvata. */
+/**
+ * Nessun preset, nessun prodotto in lista, nessuna località salvata.
+ * Le query vanno una dopo l'altra: importData la chiama dentro una
+ * transazione, cioè su un solo client, dove pg non accetta query sovrapposte.
+ */
 export async function isEmpty(db: Executor, userId: string): Promise<boolean> {
-  const [[presets], [items], settings] = await Promise.all([
-    db.select({ n: count() }).from(volantiniPresets).where(eq(volantiniPresets.userId, userId)),
-    db
-      .select({ n: count() })
-      .from(volantiniShoppingItems)
-      .where(eq(volantiniShoppingItems.userId, userId)),
-    db.select().from(volantiniSettings).where(eq(volantiniSettings.userId, userId)),
-  ]);
-  return (presets?.n ?? 0) === 0 && (items?.n ?? 0) === 0 && !settings[0]?.place;
+  const [presets] = await db
+    .select({ n: count() })
+    .from(volantiniPresets)
+    .where(eq(volantiniPresets.userId, userId));
+  if ((presets?.n ?? 0) > 0) return false;
+  const [items] = await db
+    .select({ n: count() })
+    .from(volantiniShoppingItems)
+    .where(eq(volantiniShoppingItems.userId, userId));
+  if ((items?.n ?? 0) > 0) return false;
+  const [settings] = await db
+    .select({ place: volantiniSettings.place })
+    .from(volantiniSettings)
+    .where(eq(volantiniSettings.userId, userId));
+  return !settings?.place;
 }
 
 /**
