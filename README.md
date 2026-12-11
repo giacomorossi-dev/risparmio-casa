@@ -53,6 +53,11 @@ Non c'è CI: `bun run check` lo lancia da solo l'hook di pre-push
 dati veri: fai un `bun run db:backup` prima di operazioni rischiose
 (migrazioni a mano, aggiornamenti di Postgres).
 
+Postgres è la 18 (`compose.yml`). Per passare a una versione nuova: `bun run
+db:backup`, `docker compose down`, sposta `.docker/pg`, cambia l'immagine,
+`docker compose up -d --wait`, `bun run db:restore <backup>` e `bun run
+db:test`. Così è stato fatto il passaggio dalla 17 l'11 dicembre 2026.
+
 I test dell'API che usano il database girano tutti su un database a parte,
 `risparmiocasa_test`, letto da `TEST_DATABASE_URL` (dall'ambiente o dal `.env`;
 senza, vengono saltati). Nei test anche `DATABASE_URL` punta lì: il DB di
