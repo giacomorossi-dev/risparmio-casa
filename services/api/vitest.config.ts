@@ -20,6 +20,9 @@ export default defineConfig({
   test: {
     // I test Volantini svuotano tabelle comuni: non possono girare in parallelo.
     fileParallelism: false,
+    // Una deprecazione (es. di pg: due query insieme sullo stesso client in una
+    // transazione, che pg 9 rifiuterà) fa fallire i test invece di passare in silenzio.
+    execArgv: ['--throw-deprecation'],
     env: { TEST_DATABASE_URL: testDatabaseUrl, DATABASE_URL: testDatabaseUrl },
   },
 });
