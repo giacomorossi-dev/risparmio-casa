@@ -28,6 +28,10 @@ await getOrCreateLocalUser(createDb(databaseUrl));
 console.log('→ Database di test');
 run('bun', ['run', 'scripts/test-db.ts']);
 
+// Il Chromium della versione di Playwright in uso (già scaricato: non fa nulla).
+console.log('→ Browser per gli e2e (Playwright)');
+run('bun', ['run', 'e2e:browser'], 'apps/web');
+
 console.log('✔  Dev bootstrap completato.');
 console.log(`   App → http://localhost:${process.env.WEB_PORT ?? 4100}`);
 console.log(`   API → http://localhost:${process.env.API_PORT ?? 4101}`);

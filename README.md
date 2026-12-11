@@ -14,12 +14,12 @@ CI: lint, typecheck, test ed e2e si lanciano in locale.
 
 ## Avvio
 
-Servono Node 24 (`.nvmrc`: `nvm use`), Bun 1.4 e Docker.
+Servono Node 26 (`.nvmrc`: `nvm use`), Bun 1.4 e Docker.
 
 ```bash
 bun install
 cp .env.example .env
-bun run dev:bootstrap    # Postgres (5433), migrazioni, utente locale, DB di test
+bun run dev:bootstrap    # Postgres (5433), migrazioni, utente locale, DB di test, Chromium per gli e2e
 bun dev
 ```
 
@@ -37,7 +37,7 @@ Porte da `.env` (`WEB_PORT` / `API_PORT`, allineate a `VITE_API_URL` / `WEB_ORIG
 ## Comandi
 
 ```bash
-bun run dev            # turbo dev --parallel (sito + API)
+bun run dev            # turbo dev (sito + API)
 bun run build          # turbo build (genera anche services/api/openapi.json)
 bun run lint           # biome check
 bun run typecheck      # turbo typecheck
