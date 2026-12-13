@@ -54,3 +54,11 @@ export {
 } from './scrape.ts';
 export { openPlaceSession, type PlaceSession } from './session.ts';
 export { ttlCache } from './ttl-cache.ts';
+export {
+  fetchImage,
+  type GetJson,
+  listPages,
+  type PageImage,
+  pickImage,
+  VIEWER_API,
+} from './viewer.ts';
