@@ -1,0 +1,111 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MODEL, OllamaUnavailable, PAGE_PROMPT, readPage, unloadModel } from './ollama';
+
+const URL_ = 'http://ollama.test';
+const jpeg = new Uint8Array([1, 2, 3, 250]);
+
+const reply = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+const okBody = { message: { content: 'Latte | 1,19' }, total_duration: 123 };
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('readPage', () => {
+  it('manda modello, opzioni, prompt e immagine come da spec', async () => {
+    const fetchMock = vi.fn(async (_u: unknown, _i?: unknown) => reply(200, okBody));
+    await readPage(jpeg, { url: URL_, fetch: fetchMock as unknown as typeof fetch });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${URL_}/api/chat`);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({
+      model: MODEL,
+      stream: false,
+      keep_alive: '10m',
+      options: { temperature: 0, num_ctx: 4096, num_predict: 1200 },
+      messages: [
+        { role: 'user', content: PAGE_PROMPT, images: [Buffer.from(jpeg).toString('base64')] },
+      ],
+    });
+  });
+
+  it('legge le righe della risposta', async () => {
+    const fetchMock = (async () => reply(200, okBody)) as unknown as typeof fetch;
+    expect(await readPage(jpeg, { url: URL_, fetch: fetchMock })).toEqual([
+      { name: 'Latte', price: 1.19 },
+    ]);
+  });
+
+  it('Ollama spento → OllamaUnavailable "Ollama non è avviato: lancia `bun run dev`"', async () => {
+    const fetchMock = (async () => {
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch;
+    const err = await readPage(jpeg, { url: URL_, fetch: fetchMock }).catch((e) => e);
+    expect(err).toBeInstanceOf(OllamaUnavailable);
+    expect(err.message).toBe('Ollama non è avviato: lancia `bun run dev`');
+  });
+
+  it('modello mancante → "Modello non trovato: lancia `bun run dev:bootstrap`"', async () => {
+    const fetchMock = (async () =>
+      reply(404, { error: `model '${MODEL}' not found` })) as unknown as typeof fetch;
+    const err = await readPage(jpeg, { url: URL_, fetch: fetchMock }).catch((e) => e);
+    expect(err).toBeInstanceOf(OllamaUnavailable);
+    expect(err.message).toBe('Modello non trovato: lancia `bun run dev:bootstrap`');
+  });
+
+  it('modello chiuso o risposta senza tempi → OllamaUnavailable', async () => {
+    const crashed = (async () =>
+      reply(500, { error: 'model runner has unexpectedly stopped' })) as unknown as typeof fetch;
+    const e1 = await readPage(jpeg, { url: URL_, fetch: crashed }).catch((e) => e);
+    expect(e1).toBeInstanceOf(OllamaUnavailable);
+    expect(e1.message).toBe(
+      'Ollama si è fermato (memoria?): model runner has unexpectedly stopped',
+    );
+
+    const noTimings = (async () =>
+      reply(200, { message: { content: 'Latte | 1,19' } })) as unknown as typeof fetch;
+    const e2 = await readPage(jpeg, { url: URL_, fetch: noTimings }).catch((e) => e);
+    expect(e2).toBeInstanceOf(OllamaUnavailable);
+    expect(e2.message).toBe('Ollama si è fermato (memoria?): 200');
+  });
+
+  it('annullato → rilancia il motivo, non OllamaUnavailable', async () => {
+    const reason = new Error('annullata dall’utente');
+    const abortedFirst = new AbortController();
+    abortedFirst.abort(reason);
+    const rejecting = (async () => {
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch;
+    await expect(
+      readPage(jpeg, { url: URL_, signal: abortedFirst.signal, fetch: rejecting }),
+    ).rejects.toBe(reason);
+
+    // Aborted while the request is in flight.
+    const ctrl = new AbortController();
+    const midCall = ((_u: unknown, init: RequestInit) =>
+      new Promise((_res, rej) => {
+        init.signal?.addEventListener('abort', () => rej(init.signal?.reason));
+        queueMicrotask(() => ctrl.abort(reason));
+      })) as unknown as typeof fetch;
+    await expect(readPage(jpeg, { url: URL_, signal: ctrl.signal, fetch: midCall })).rejects.toBe(
+      reason,
+    );
+  });
+});
+
+describe('unloadModel', () => {
+  it('unloadModel chiede keep_alive 0; con Ollama spento non rifiuta', async () => {
+    const fetchMock = vi.fn(async (_u: unknown, _i?: unknown) => reply(200, {}));
+    await unloadModel({ url: URL_, fetch: fetchMock as unknown as typeof fetch });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${URL_}/api/generate`);
+    expect(JSON.parse(init.body as string)).toEqual({ model: MODEL, keep_alive: 0 });
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const down = (async () => {
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch;
+    await expect(unloadModel({ url: URL_, fetch: down })).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
