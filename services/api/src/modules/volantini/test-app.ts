@@ -32,7 +32,7 @@ export const fakeDeps = (overrides: Partial<VolantiniDeps> = {}): VolantiniDeps 
     startAutoUpdate: unused,
     importList: unused,
   },
-  flyers: { flyerPage: unused, deleteUnused: unused },
+  flyers: { saveScan: unused, listForPlace: unused, deleteExpired: unused },
   searchPlaces: async (): Promise<PlaceSuggestion[]> => [],
   reversePlace: async (): Promise<Place | null> => null,
   search: async function* () {},

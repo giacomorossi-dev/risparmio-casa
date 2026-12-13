@@ -5,7 +5,7 @@ import { JOBS_INTERVAL, startVolantiniJobs } from './jobs.ts';
 const setup = () => {
   const stopCatalog = vi.fn();
   const catalog = { startAutoUpdate: vi.fn(() => stopCatalog) };
-  const flyers = { deleteUnused: vi.fn(async () => 0) };
+  const flyers = { deleteExpired: vi.fn(async () => 0) };
   return { catalog, flyers, stopCatalog };
 };
 
@@ -23,7 +23,7 @@ describe('startVolantiniJobs', () => {
     const stop = startVolantiniJobs({ env: { VOLANTINI_JOBS: 'off' }, catalog, flyers });
     expect(stop).toBeNull();
     expect(catalog.startAutoUpdate).not.toHaveBeenCalled();
-    expect(flyers.deleteUnused).not.toHaveBeenCalled();
+    expect(flyers.deleteExpired).not.toHaveBeenCalled();
   });
 
   it("altrimenti aggiorna l'elenco e pulisce subito, poi ogni 6 ore, finché non si ferma", async () => {
@@ -31,20 +31,20 @@ describe('startVolantiniJobs', () => {
     const stop = startVolantiniJobs({ env: {}, catalog, flyers });
     expect(stop).toBeTypeOf('function');
     expect(catalog.startAutoUpdate).toHaveBeenCalledTimes(1);
-    expect(flyers.deleteUnused).toHaveBeenCalledTimes(1);
+    expect(flyers.deleteExpired).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(JOBS_INTERVAL);
-    expect(flyers.deleteUnused).toHaveBeenCalledTimes(2);
+    expect(flyers.deleteExpired).toHaveBeenCalledTimes(2);
 
     stop?.();
     expect(stopCatalog).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(JOBS_INTERVAL * 2);
-    expect(flyers.deleteUnused).toHaveBeenCalledTimes(2);
+    expect(flyers.deleteExpired).toHaveBeenCalledTimes(2);
   });
 
   it('una pulizia che fallisce viene registrata, non diventa un errore non gestito', async () => {
     const { catalog } = setup();
-    const flyers = { deleteUnused: vi.fn(async () => Promise.reject(new Error('db giù'))) };
+    const flyers = { deleteExpired: vi.fn(async () => Promise.reject(new Error('db giù'))) };
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const stop = startVolantiniJobs({ env: {}, catalog, flyers });
     await vi.advanceTimersByTimeAsync(0);

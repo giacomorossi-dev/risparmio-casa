@@ -20,6 +20,7 @@ describeWithTestDb('volantini: schema', () => {
     const [flyer] = await testDb()
       .insert(schema.volantiniFlyers)
       .values({
+        dcFlyerId: crypto.randomUUID(),
         url,
         retailerName: 'Coop',
         imageUrl: 'https://example.test/a.jpg',
@@ -35,8 +36,8 @@ describeWithTestDb('volantini: schema', () => {
     const db = testDb();
     const flyer = await newFlyer(`https://example.test/${crypto.randomUUID()}`);
     await db.insert(schema.volantiniFlyerProducts).values([
-      { flyerId: flyer.id, position: 0, name: 'Latte', price: 1.2 },
-      { flyerId: flyer.id, position: 1, name: 'Pane' },
+      { flyerId: flyer.id, page: 1, position: 0, name: 'Latte', price: 1.2 },
+      { flyerId: flyer.id, page: 1, position: 1, name: 'Pane' },
     ]);
 
     await db.delete(schema.volantiniFlyers).where(eq(schema.volantiniFlyers.id, flyer.id));
@@ -45,6 +46,22 @@ describeWithTestDb('volantini: schema', () => {
       .select()
       .from(schema.volantiniFlyerProducts)
       .where(eq(schema.volantiniFlyerProducts.flyerId, flyer.id));
+    expect(left).toHaveLength(0);
+  });
+
+  it('cancellare un volantino cancella i collegamenti alle località', async () => {
+    const db = testDb();
+    const flyer = await newFlyer(`https://example.test/${crypto.randomUUID()}`);
+    await db
+      .insert(schema.volantiniPlaceFlyers)
+      .values({ placeKey: '45.000,9.000', flyerId: flyer.id });
+
+    await db.delete(schema.volantiniFlyers).where(eq(schema.volantiniFlyers.id, flyer.id));
+
+    const left = await db
+      .select()
+      .from(schema.volantiniPlaceFlyers)
+      .where(eq(schema.volantiniPlaceFlyers.flyerId, flyer.id));
     expect(left).toHaveLength(0);
   });
 
@@ -90,9 +107,17 @@ describeWithTestDb('volantini: schema', () => {
     ).toHaveLength(0);
   });
 
-  it("l'URL di un volantino è unico", async () => {
-    const url = `https://example.test/${crypto.randomUUID()}`;
-    await newFlyer(url);
-    await expect(newFlyer(url)).rejects.toThrow();
+  it('dc_flyer_id di un volantino è unico', async () => {
+    const dcFlyerId = crypto.randomUUID();
+    const values = {
+      dcFlyerId,
+      url: 'https://example.test/a',
+      retailerName: 'Coop',
+      imageUrl: 'https://example.test/a.jpg',
+      categorySlug: 'supermercati',
+    };
+    const [first] = await testDb().insert(schema.volantiniFlyers).values(values).returning();
+    if (first) createdFlyers.push(first.id);
+    await expect(testDb().insert(schema.volantiniFlyers).values(values)).rejects.toThrow();
   });
 });

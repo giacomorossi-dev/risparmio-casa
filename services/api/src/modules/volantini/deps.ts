@@ -1,5 +1,12 @@
 import type { Flyer, Place, PlaceSuggestion, ProductQuery, ScrapeMessage } from '@rc/dc/model';
-import { getNearbyFlyers, reversePlace, scrapeFlyersStream, searchPlaces } from '@rc/dc/server';
+import {
+  fetchFlyerPage,
+  getNearbyFlyers,
+  reversePlace,
+  scrapeFlyersStream,
+  searchPlaces,
+  untilAborted,
+} from '@rc/dc/server';
 
 import { getDb } from '../../lib/request.ts';
 import { type CatalogStore, createCatalogStore } from './catalog-store.ts';
@@ -10,7 +17,7 @@ export interface VolantiniDeps {
   flyers: FlyerStore;
   searchPlaces: (q: string) => Promise<PlaceSuggestion[]>;
   reversePlace: (lat: number, lng: number) => Promise<Place | null>;
-  /** Lo stream di ricerca; di default scrapeFlyersStream con getNearbyFlyers e flyers.flyerPage. */
+  /** Lo stream di ricerca; di default scrapeFlyersStream con getNearbyFlyers e la pagina letta da dc (fino al Task 7). */
   search: (
     req: { place: Place; retailers: Flyer[]; products: ProductQuery[] },
     signal: AbortSignal,
@@ -35,7 +42,10 @@ export const defaultVolantiniDeps = (): VolantiniDeps => {
           place,
           retailers,
           products,
-          { nearbyFlyers: getNearbyFlyers, flyerPage: (f, s) => flyers.flyerPage(f, s) },
+          {
+            nearbyFlyers: getNearbyFlyers,
+            flyerPage: (f, s) => untilAborted(fetchFlyerPage(f.url ?? ''), s),
+          },
           signal,
         ),
     };

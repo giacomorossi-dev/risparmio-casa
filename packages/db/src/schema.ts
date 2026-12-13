@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  date,
   doublePrecision,
-  index,
   integer,
   jsonb,
   numeric,
@@ -12,6 +12,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -134,6 +135,9 @@ export type NewDispensaStockMovement = typeof dispensaStockMovements.$inferInser
 // Tipi strutturali minimi dei jsonb: @rc/db non dipende dal codice di dove-conviene.
 type JsonPlace = { name: string; zip: string | null; lat: number; lng: number };
 type JsonProductQuery = { name: string; maxPrice?: number | undefined };
+// Uguali a FlyerStatus e DownloadLevel di @rc/dc/model, che qui non si importa.
+type FlyerStatus = 'idle' | 'queued' | 'downloading' | 'downloaded' | 'error';
+type DownloadLevel = 'low' | 'medium' | 'high';
 
 /** Elenco delle insegne di dc (kind: negozio o marchio). */
 export const volantiniRetailers = pgTable('volantini_retailers', {
@@ -152,22 +156,27 @@ export const volantiniCatalogState = pgTable('volantini_catalog_state', {
   lastError: text('last_error'),
 });
 
-export const volantiniFlyers = pgTable(
-  'volantini_flyers',
-  {
-    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
-    url: text('url').notNull().unique(),
-    retailerSlug: text('retailer_slug'),
-    retailerName: text('retailer_name').notNull(),
-    title: text('title'),
-    imageUrl: text('image_url').notNull(),
-    categorySlug: text('category_slug').notNull(),
-    validUntil: text('valid_until'),
-    readAt: timestamp('read_at', { withTimezone: true }).notNull().defaultNow(),
-    lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('volantini_flyers_last_used_at_idx').on(t.lastUsedAt)],
-);
+/** Un volantino di dc, uguale per tutte le località che lo mostrano (unico per dc_flyer_id). */
+export const volantiniFlyers = pgTable('volantini_flyers', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  dcFlyerId: text('dc_flyer_id').notNull().unique(),
+  url: text('url').notNull(),
+  retailerSlug: text('retailer_slug'),
+  retailerName: text('retailer_name').notNull(),
+  title: text('title'),
+  imageUrl: text('image_url').notNull(),
+  categorySlug: text('category_slug').notNull(),
+  validity: text('validity'),
+  expiresOn: date('expires_on', { mode: 'string' }),
+  publicationId: text('publication_id'),
+  status: text('status').$type<FlyerStatus>().notNull().default('idle'),
+  error: text('error'),
+  pagesTotal: integer('pages_total'),
+  pagesRead: integer('pages_read').notNull().default(0),
+  queuedAt: timestamp('queued_at', { withTimezone: true }),
+  downloadedAt: timestamp('downloaded_at', { withTimezone: true }),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const volantiniFlyerProducts = pgTable(
   'volantini_flyer_products',
@@ -176,13 +185,35 @@ export const volantiniFlyerProducts = pgTable(
     flyerId: uuid('flyer_id')
       .notNull()
       .references(() => volantiniFlyers.id, { onDelete: 'cascade' }),
+    page: integer('page').notNull(),
     position: integer('position').notNull(),
     name: text('name').notNull(),
     price: doublePrecision('price'),
-    imageUrl: text('image_url'),
   },
-  (t) => [index('volantini_flyer_products_flyer_id_idx').on(t.flyerId)],
+  (t) => [
+    unique('volantini_flyer_products_flyer_page_position_unique').on(t.flyerId, t.page, t.position),
+  ],
 );
+
+/** Quali volantini ha visto una località (place_key: coordinate a ~100 m). */
+export const volantiniPlaceFlyers = pgTable(
+  'volantini_place_flyers',
+  {
+    placeKey: text('place_key').notNull(),
+    flyerId: uuid('flyer_id')
+      .notNull()
+      .references(() => volantiniFlyers.id, { onDelete: 'cascade' }),
+    distance: text('distance'),
+    seenAt: timestamp('seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.placeKey, t.flyerId] })],
+);
+
+/** Riga singola (id = 1): il livello di risorse dei download. */
+export const volantiniDownloadSettings = pgTable('volantini_download_settings', {
+  id: smallint('id').primaryKey().default(1),
+  level: text('level').$type<DownloadLevel>().notNull().default('medium'),
+});
 
 export const volantiniPresets = pgTable(
   'volantini_presets',
@@ -216,6 +247,7 @@ export const volantiniShoppingItems = pgTable(
     retailerSlug: text('retailer_slug'),
     flyerTitle: text('flyer_title'),
     flyerImage: text('flyer_image'),
+    page: integer('page'),
     query: text('query'),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
     purchased: boolean('purchased').notNull().default(false),
@@ -239,6 +271,8 @@ export type VolantiniFlyer = typeof volantiniFlyers.$inferSelect;
 export type NewVolantiniFlyer = typeof volantiniFlyers.$inferInsert;
 export type VolantiniFlyerProduct = typeof volantiniFlyerProducts.$inferSelect;
 export type NewVolantiniFlyerProduct = typeof volantiniFlyerProducts.$inferInsert;
+export type VolantiniPlaceFlyer = typeof volantiniPlaceFlyers.$inferSelect;
+export type NewVolantiniPlaceFlyer = typeof volantiniPlaceFlyers.$inferInsert;
 export type VolantiniPreset = typeof volantiniPresets.$inferSelect;
 export type NewVolantiniPreset = typeof volantiniPresets.$inferInsert;
 export type VolantiniShoppingItem = typeof volantiniShoppingItems.$inferSelect;

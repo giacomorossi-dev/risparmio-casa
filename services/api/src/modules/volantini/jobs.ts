@@ -7,13 +7,13 @@ export const JOBS_INTERVAL = 6 * 60 * 60 * 1000;
 export function startVolantiniJobs(opts: {
   env: Record<string, string | undefined>;
   catalog: Pick<CatalogStore, 'startAutoUpdate'>;
-  flyers: Pick<FlyerStore, 'deleteUnused'>;
+  flyers: Pick<FlyerStore, 'deleteExpired'>;
 }): (() => void) | null {
   if (opts.env.VOLANTINI_JOBS === 'off') return null;
 
   const stopCatalog = opts.catalog.startAutoUpdate();
   const cleanup = () => {
-    opts.flyers.deleteUnused().catch((err: unknown) => {
+    opts.flyers.deleteExpired().catch((err: unknown) => {
       console.error('Volantini: pulizia dei volantini non usati fallita', err);
     });
   };
