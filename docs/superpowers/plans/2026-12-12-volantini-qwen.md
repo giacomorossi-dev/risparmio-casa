@@ -22,7 +22,8 @@
   - modello `qwen3-vl:4b-instruct`;
   - immagine dentro 1024×1024, mai ingrandita, JPEG qualità 70;
   - `/api/chat` con `stream: false`, `keep_alive: "10m"`, `options: { temperature: 0, num_ctx: 4096, num_predict: 1200 }`;
-  - memoria minima **8 GB** disponibili;
+  - livelli di risorse (`DOWNLOAD_LEVELS`): Basso = pausa pari alla durata della pagina, **12 GB** liberi richiesti, modello liberato a coda vuota; Medio (predefinito) = pausa metà, **8 GB**; Alto = nessuna pausa, **8 GB**;
+  - Ollama sempre con `nice -n 10`;
   - pulizia **7 giorni** dopo la scadenza, oppure dopo l'ultima scansione se la scadenza manca;
   - `OLLAMA_URL` predefinito `http://127.0.0.1:11434`;
   - Ollama **0.40.4**.
@@ -91,9 +92,16 @@ export interface SavedFlyer {
 }
 export type QueueState =
   | { state: 'active' }
-  | { state: 'paused'; availableGb: number }
+  | { state: 'paused'; availableGb: number; neededGb: number }
   | { state: 'stopped'; reason: string };
-export interface PlaceFlyers { scannedAt: string | null; flyers: SavedFlyer[]; queue: QueueState }
+export type DownloadLevel = 'low' | 'medium' | 'high';
+export interface LevelRules { label: string; rest: number; minFreeGb: number; unloadWhenIdle: boolean }
+export const DOWNLOAD_LEVELS: Record<DownloadLevel, LevelRules>;
+// low: { label: 'Basso', rest: 1, minFreeGb: 12, unloadWhenIdle: true }
+// medium: { label: 'Medio', rest: 0.5, minFreeGb: 8, unloadWhenIdle: false }
+// high: { label: 'Alto', rest: 0, minFreeGb: 8, unloadWhenIdle: false }
+export const DEFAULT_LEVEL: DownloadLevel; // 'medium'
+export interface PlaceFlyers { scannedAt: string | null; flyers: SavedFlyer[]; queue: QueueState; level: DownloadLevel }
 export interface ScanResult extends PlaceFlyers { errors: string[] }
 export interface SearchResult { flyers: Flyer[]; notDownloaded: number }
 export const placeKey: (p: Pick<Place, 'lat' | 'lng'>) => string; // "44.063,12.565"
@@ -139,6 +147,7 @@ it('flyerPageUrl cambia o aggiunge flyerPage')
 it("romeDay usa l'ora italiana") // new Date('2026-12-15T23:30:00Z') → '2026-12-16'
 it('isPastExpiry: il giorno di scadenza vale ancora')
 // ('2026-12-16', new Date('2026-12-16T22:59:00Z')) → false; ('2026-12-16', new Date('2026-12-16T23:00:00Z')) → true; (null, …) → false
+it('DOWNLOAD_LEVELS come nella spec; predefinito medio') // i tre oggetti del commento qui sopra; DEFAULT_LEVEL === 'medium'
 ```
 `scrape.test.ts`:
 ```ts
@@ -234,6 +243,8 @@ export function readPage(
   jpeg: Uint8Array,
   opts: { url: string; signal?: AbortSignal | undefined; fetch?: typeof fetch },
 ): Promise<ReadProduct[]>;
+/** Toglie il modello dalla memoria: POST ${url}/api/generate { model: MODEL, keep_alive: 0 }. Un errore si registra e basta. */
+export function unloadModel(opts: { url: string; fetch?: typeof fetch }): Promise<void>;
 ```
 `PAGE_PROMPT`, alla lettera, con le righe unite da `\n` e senza `\n` finale:
 ```
@@ -300,6 +311,7 @@ it('Ollama spento → OllamaUnavailable "Ollama non è avviato: lancia `bun run 
 it('modello mancante → "Modello non trovato: lancia `bun run dev:bootstrap`"')         // 404 { error: "model 'qwen3-vl:4b-instruct' not found" }
 it('modello chiuso o risposta senza tempi → OllamaUnavailable')                        // 500 { error: 'model runner has unexpectedly stopped' }; 200 senza total_duration
 it('annullato → rilancia il motivo, non OllamaUnavailable')
+it('unloadModel chiede keep_alive 0; con Ollama spento non rifiuta') // '…/api/generate', corpo { model, keep_alive: 0 }
 ```
 - [ ] **Step 2:** `bun install`; `cd packages/reader && bunx vitest run` → FAIL.
 - [ ] **Step 3:** implementa i tre file e un `index.ts` che li esporta.
@@ -322,8 +334,9 @@ Tabelle (snake_case, timestamp `withTimezone`):
 | `volantini_flyer_products` | `id` uuid PK; `flyer_id` uuid FK → flyers **cascade**; `page` integer not null; `position` integer not null; `name` text not null; `price` doublePrecision null; **unique** (`flyer_id`, `page`, `position`) |
 | `volantini_place_flyers` | `place_key` text; `flyer_id` uuid FK → flyers **cascade**; `distance` text null; `seen_at` timestamptz not null default now; PK (`place_key`, `flyer_id`) |
 | `volantini_shopping_items` | in più `page` integer null |
+| `volantini_download_settings` | `id` smallint PK default 1; `level` text `$type<DownloadLevel>()` not null default `'medium'` (una riga sola, come `volantini_catalog_state`) |
 
-`FlyerStatus` in `schema.ts` è un tipo locale identico a quello del model, perché `@rc/db` non dipende da `@rc/dc`. Tipi esportati: `VolantiniFlyer`, `NewVolantiniFlyer`, `VolantiniFlyerProduct`, `NewVolantiniFlyerProduct`, `VolantiniPlaceFlyer`, `NewVolantiniPlaceFlyer`.
+`FlyerStatus` e `DownloadLevel` in `schema.ts` sono tipi locali identici a quelli del model, perché `@rc/db` non dipende da `@rc/dc`. Tipi esportati: `VolantiniFlyer`, `NewVolantiniFlyer`, `VolantiniFlyerProduct`, `NewVolantiniFlyerProduct`, `VolantiniPlaceFlyer`, `NewVolantiniPlaceFlyer`.
 
 **Interfaces:**
 - Consumes: `FoundFlyers`, `flyerIdOf`, `normalize`, `placeKey`, `romeDay`, `isPastExpiry`, `SavedFlyer` (Task 1).
@@ -358,7 +371,7 @@ Restituisce quanti ne ha cancellati; prodotti e collegamenti vanno via in cascat
 - [ ] **Step 1: migrazioni.**
   1. `bun run db:backup`.
   2. Togli da `schema.ts` le due tabelle di oggi e genera `cd packages/db && DATABASE_URL=postgres://rc:rc@localhost:5433/risparmiocasa bunx drizzle-kit generate --name volantini_flyers_drop`.
-  3. Aggiungi le tabelle nuove e `page`, poi genera `--name volantini_qwen`.
+  3. Aggiungi le tabelle nuove (anche `volantini_download_settings`) e `page`, poi genera `--name volantini_qwen`.
   4. Controlla che `0004` contenga solo `DROP TABLE` e `0005` solo `CREATE` e `ADD COLUMN`.
   5. `bun run db:test`.
 
@@ -396,7 +409,7 @@ it("pulizia: senza scadenza, 7 giorni dopo l'ultima scansione") // last_seen_at 
 
 **Interfaces:**
 - Consumes:
-  - `FlyerMeta`, `PageImage`, `romeDay`, `QueueState`, `HttpError` (Task 1–2);
+  - `FlyerMeta`, `PageImage`, `romeDay`, `QueueState`, `DownloadLevel`, `DOWNLOAD_LEVELS`, `DEFAULT_LEVEL`, `HttpError` (Task 1–2);
   - `ReadProduct`, `OllamaUnavailable` (Task 3);
   - le tabelle del Task 4.
 - Produces:
@@ -424,11 +437,13 @@ export interface DownloadStore {
   finish(id: string): Promise<void>;
   /** downloading → error col messaggio. Niente se non è più downloading. */
   fail(id: string, message: string): Promise<void>;
+  /** Il livello salvato; senza riga, DEFAULT_LEVEL. */
+  level(): Promise<DownloadLevel>;
+  setLevel(level: DownloadLevel): Promise<void>;
 }
 export function createDownloadStore(db: Database, now?: () => Date): DownloadStore;
 
 // download-queue.ts
-export const MIN_FREE_MEMORY = 8 * 1024 ** 3;
 export const MEMORY_RECHECK = 15_000;
 export interface ReaderDeps {
   meta(url: string, signal: AbortSignal): Promise<FlyerMeta>;
@@ -438,6 +453,9 @@ export interface ReaderDeps {
   read(jpeg: Uint8Array, signal: AbortSignal): Promise<ReadProduct[]>;
   availableMemory(): Promise<number>; // byte
   wait(ms: number, signal: AbortSignal): Promise<void>;
+  /** Toglie il modello dalla memoria (livello Basso, a coda vuota). */
+  unload(): Promise<void>;
+  now(): number; // ms, per misurare quanto dura una pagina
 }
 export interface DownloadQueue {
   /** Mette in coda, toglie lo stop e fa girare la coda. */
@@ -449,6 +467,9 @@ export interface DownloadQueue {
   /** Fa girare la coda: è il lavoro all'avvio. */
   start(): void;
   state(): QueueState;
+  level(): Promise<DownloadLevel>;
+  /** Vale dalla pagina successiva. */
+  setLevel(level: DownloadLevel): Promise<void>;
   /** Si risolve quando la coda non ha più niente da fare (per i test). */
   settled(): Promise<void>;
 }
@@ -465,6 +486,8 @@ giro:   la prima volta nel processo: store.requeueInterrupted()
         finché pending e stato ≠ ferma:
           pending = false
           finché (f = store.next()) e stato ≠ ferma: scarica(f), con un AbortController suo
+        lastPageMs = 0
+        stato ≠ ferma e DOWNLOAD_LEVELS[store.level()].unloadWhenIdle → deps.unload()
 scarica(f):
   manca publicationId → deps.meta(url) → saveMeta
     manca ancora → fail('Codice della pubblicazione non trovato nella pagina di dc')
@@ -472,10 +495,12 @@ scarica(f):
     vuota → fail('Il visualizzatore non ha pagine per questo volantino')
   setPagesTotal(pages.length)
   per i da f.pagesRead a pages.length − 1:
-    memoria: finché availableMemory() < MIN_FREE_MEMORY
-               → stato { paused, availableGb: floor(GB) }, wait(MEMORY_RECHECK)
+    livello = DOWNLOAD_LEVELS[store.level()]          (riletto a ogni pagina)
+    pausa: lastPageMs > 0 e livello.rest > 0 → wait(livello.rest × lastPageMs)
+    memoria: finché availableMemory() < livello.minFreeGb GB
+               → stato { paused, availableGb: floor(GB), neededGb: livello.minFreeGb }, wait(MEMORY_RECHECK)
              poi stato attiva
-    products = read(fit(image(pages[i].imageUrl)))
+    inizio = now(); products = read(fit(image(pages[i].imageUrl))); lastPageMs = now() − inizio
     savePage(f.id, pages[i].page, i + 1, products) falso → fine: annullato o cancellato
   finish(f.id)
 errori:
@@ -484,14 +509,16 @@ errori:
   HttpError 404 sulla pagina di dc → fail('Il volantino non è più su dc')
   altro → fail(f.id, err.message), e si passa al successivo
 ```
-`pending` serve per uno Scarica che arriva mentre il giro sta finendo: senza, resterebbe in coda.
+`pending` serve per uno Scarica che arriva mentre il giro sta finendo: senza, resterebbe in coda. `lastPageMs` passa da un volantino al successivo (la pausa vale anche fra volantini) e si azzera a coda vuota.
 
 Preparazione dei test (`describeWithTestDb`):
 - lo store è vero, sul DB di test; i volantini si inseriscono direttamente;
 - i `deps` sono finti:
   - `read` restituisce prodotti diversi per pagina e si può trattenere con una promessa;
   - `wait` registra le chiamate e si risolve subito;
-  - `availableMemory` vale 16 GB, salvo dove detto.
+  - `availableMemory` vale 16 GB, salvo dove detto;
+  - `now` avanza di 20 s a ogni `read`;
+  - livello Alto, salvo dove detto (così i test di prima non vedono pause).
 
 - [ ] **Step 1: test** (`download-queue.test.ts`):
 ```ts
@@ -511,10 +538,17 @@ it('Ollama spento: errore sul volantino, coda ferma, gli altri restano in coda; 
 it('un errore del singolo volantino non ferma la coda') // pages rifiuta HttpError 500 per A → A 'error'; B 'downloaded'; state 'active'
 it('nessuna pagina dal visualizzatore → errore')
 it('memoria sotto 8 GB: in pausa senza leggere, poi riprende da sola')
-// availableMemory 5 GB poi 9 GB → durante wait state() = { state: 'paused', availableGb: 5 }; poi read; alla fine 'active'
+// availableMemory 5 GB poi 9 GB → durante wait state() = { state: 'paused', availableGb: 5, neededGb: 8 }; poi read; alla fine 'active'
 it('un volantino scaduto non entra in coda') // expires_on ieri → enqueue → resta 'idle'
 it('un volantino cancellato durante la lettura: la coda passa al successivo')
 // la riga di A si cancella mentre read è trattenuta → B 'downloaded', nessun errore non gestito
+it('Medio: prima di ogni pagina successiva riposa metà della precedente, anche fra volantini')
+// A di 2 pagine, B di 1: wait(10_000) prima di A/p2 e prima di B/p1; nessuna pausa dopo l'ultima pagina
+it('Basso: riposa quanto la pagina e chiede 12 GB liberi')
+// wait(20_000) fra le pagine; availableMemory 10 GB → { state: 'paused', availableGb: 10, neededGb: 12 }
+it('Basso: a coda vuota libera il modello; Medio e Alto no') // unload chiamata una volta, solo a Basso
+it('il livello cambiato vale dalla pagina successiva') // a Medio, setLevel('high') durante la read di pag. 1 → nessuna pausa prima di pag. 2
+it('livello salvato: senza riga è medio; setLevel lo cambia') // store.level() === 'medium'; setLevel('low') → 'low'
 ```
 - [ ] **Step 2:** `cd services/api && TEST_DATABASE_URL=… bunx vitest run src/modules/volantini/download-queue.test.ts` → FAIL.
 - [ ] **Step 3:** implementa `download-store.ts` e `download-queue.ts`.
@@ -577,7 +611,7 @@ it('gli scaduti scaricati entrano; i non scaricati si contano senza gli scaduti'
 - Consumes:
   - `FlyerStore` (Task 4 e 6), `DownloadQueue`, `availableMemory`, `wait` (Task 5);
   - `findFlyers`, `placeKey`, `getNearbyFlyers`, `fetchFlyerMeta`, `listPages`, `fetchImage` (Task 1–2);
-  - `fitForModel`, `readPage`, `OLLAMA_DEFAULT_URL` (Task 3).
+  - `fitForModel`, `readPage`, `unloadModel`, `OLLAMA_DEFAULT_URL` (Task 3).
 - Produces:
 
 ```ts
@@ -600,6 +634,8 @@ queue = createDownloadQueue(createDownloadStore(db), {
   read: (jpeg, signal) => readPage(jpeg, { url: process.env.OLLAMA_URL ?? OLLAMA_DEFAULT_URL, signal }),
   availableMemory,
   wait,
+  unload: () => unloadModel({ url: process.env.OLLAMA_URL ?? OLLAMA_DEFAULT_URL }),
+  now: Date.now,
 });
 ```
 
@@ -608,10 +644,11 @@ Le route sono tutte JSON tipizzate con zod-openapi. `place` e `retailers` usano 
 | Route | Corpo | Risposta |
 |---|---|---|
 | `POST /scan` | `{ place, retailers }` | 200 `ScanResult`: `findFlyers` → `saveScan` → `listForPlace` + `queue.state()` + `errors` |
-| `POST /flyers` | `{ place, retailers }` | 200 `PlaceFlyers` |
+| `POST /flyers` | `{ place, retailers }` | 200 `PlaceFlyers` (con `level: await queue.level()`) |
 | `POST /flyers/download` | `{ ids: uuid[] (almeno 1) }` | 204 (`queue.enqueue`) |
 | `POST /flyers/cancel` | `{ id: uuid }` | 204 (`queue.cancel`) |
 | `POST /queue/resume` | — | 204 |
+| `PUT /queue/level` | `{ level: 'low' \| 'medium' \| 'high' }` | 204 (`queue.setLevel`) |
 | `POST /search` | `{ place, retailers, products }` | 200 `SearchResult` |
 
 Schemi nuovi in `schemas.ts`:
@@ -619,7 +656,7 @@ Schemi nuovi in `schemas.ts`:
 - `VolantiniSearchBodySchema`, ora con `retailers` e senza `searchId`;
 - `VolantiniSavedFlyerSchema`, `VolantiniQueueStateSchema` (unione su `state`), `VolantiniPlaceFlyersSchema`, `VolantiniScanResultSchema`;
 - `VolantiniSearchResultSchema`, con `page` nei prodotti;
-- `VolantiniDownloadBodySchema`, `VolantiniCancelBodySchema`.
+- `VolantiniDownloadBodySchema`, `VolantiniCancelBodySchema`, `VolantiniLevelBodySchema`.
 
 `VolantiniShoppingItemSchema` ha in più `page: z.number().int().positive().optional()`. `user-data.ts` lo salva e lo rilegge dalla colonna `page`: `null` nel DB ↔ campo assente.
 
@@ -634,14 +671,15 @@ Spariscono:
 ```ts
 it('POST /scan legge le categorie, salva e risponde con elenco, coda ed errori')
 // nearbyFlyers finto; flyers.saveScan registra { placeKey: '44.063,12.565', retailers, found }; risposta { scannedAt, flyers, queue, errors }
-it('POST /flyers risponde con i volantini della località e lo stato della coda')
+it('POST /flyers risponde con i volantini della località, lo stato della coda e il livello')
 it('POST /flyers/download mette in coda gli id → 204')
 it('POST /flyers/download con id non uuid o lista vuota → 400')
 it('POST /flyers/cancel → 204 e annulla quel volantino')
 it('POST /queue/resume → 204')
+it('PUT /queue/level salva il livello → 204; un livello sconosciuto → 400')
 it('POST /search risponde JSON con i volantini e i non scaricati')
 it('JSON malformato → 400 con un messaggio corto, senza stack')
-it('/scan, /flyers/download e /search mandati da un altro sito → 403')
+it('/scan, /flyers/download, /queue/level e /search mandati da un altro sito → 403')
 it('/search/cancel non esiste più → 404')
 ```
 `user-data.test.ts`:
@@ -705,7 +743,7 @@ export function hasModel(): boolean; // esiste MODELS/manifests/registry.ollama.
 `serve.ts`, lanciato da `bun run dev`:
 - se `BIN` manca, stampa "Ollama non preparato: lancia `bun run dev:bootstrap`" ed esce con 0;
 - se `${OLLAMA_URL ?? OLLAMA_DEFAULT_URL}/api/version` risponde, stampa "Ollama già avviato su …" ed esce con 0;
-- altrimenti avvia `systemd-run --user --scope --collect -q env <serveEnv> BIN serve` con `stdio: 'inherit'`, oppure direttamente `BIN serve` se `systemd-run` non c'è, ed esce col suo codice.
+- altrimenti avvia `systemd-run --user --scope --collect -q env <serveEnv> nice -n 10 BIN serve` con `stdio: 'inherit'`, oppure direttamente `nice -n 10 BIN serve` se `systemd-run` non c'è, ed esce col suo codice.
 
 Nessun `--unit` fisso: un'unità rimasta da un'uscita brusca bloccherebbe il riavvio.
 
@@ -738,7 +776,7 @@ it('una pulizia che fallisce viene registrata, non diventa un errore non gestito
 - Modify: `apps/web/e2e/volantini-mock.ts`, `apps/web/e2e/volantini.spec.ts`
 
 **Interfaces:**
-- Consumes: `SavedFlyer`, `PlaceFlyers`, `ScanResult` e `QueueState` (`@rc/dc/model`); le route del Task 7 col client tipizzato (`client.POST('/api/volantini/flyers', …)` e le altre).
+- Consumes: `SavedFlyer`, `PlaceFlyers`, `ScanResult`, `QueueState`, `DownloadLevel` e `DOWNLOAD_LEVELS` (`@rc/dc/model`); le route del Task 7 col client tipizzato (`client.POST('/api/volantini/flyers', …)` e le altre).
 - Produces:
 
 ```ts
@@ -754,7 +792,7 @@ export function panelSummary(data: PlaceFlyers, now: Date): string;
 // '5 trovati, 1 scaricato · scansione di oggi 10:32' | '… di ieri 18:05' | '… del 10/12 09:00'
 // scannedAt null → 'Nessuna scansione per questa località'
 export function queueNotice(queue: QueueState): string | null;
-// paused → `In pausa: servono 8 GB di memoria libera, ora ${availableGb}`; stopped → reason; active → null
+// paused → `In pausa: servono ${neededGb} GB di memoria libera, ora ${availableGb}`; stopped → reason; active → null
 
 // lib/useFlyers.ts
 export interface FlyersState {
@@ -766,6 +804,7 @@ export interface FlyersState {
   download(ids: string[]): void;
   cancel(id: string): void;
   resume(): void;
+  setLevel(level: DownloadLevel): void;
 }
 export function useFlyers(client: ApiClient, request: { place: Place; retailers: Flyer[] } | null): FlyersState;
 ```
@@ -779,6 +818,7 @@ export function useFlyers(client: ApiClient, request: { place: Place; retailers:
 
 **`FlyersPanel`**, come lo schizzo della spec:
 - intestazione `Volantini vicini · ${panelSummary}` con **Scansiona** e **Scarica tutti**, spento se `toDownload` è vuoto;
+- la scelta **Risorse** (Basso, Medio, Alto, etichette da `DOWNLOAD_LEVELS`), sul `level` di `data`; cambiarla manda `PUT /queue/level` e rilegge;
 - per ogni volantino:
   - copertina piccola, insegna, nome proprio, distanza e `statusText`;
   - in scaricamento, una barra con `role="progressbar"` e `aria-label="Pagine lette di ${insegna}"`;
@@ -794,6 +834,7 @@ export function useFlyers(client: ApiClient, request: { place: Place; retailers:
 - route nuove:
   - `POST /scan` risponde `scan`, oppure il primo `flyers` con `errors: []`;
   - `POST /flyers/download`, `/flyers/cancel` e `/queue/resume` rispondono 204 e si registrano in `mock.posts`;
+  - `PUT /queue/level` risponde 204 e si registra in `mock.puts`;
 - dato predefinito `FLYERS`, cioè i cinque volantini dello schizzo:
   - Lidl scaricato;
   - Coop in scaricamento, 12/40;
@@ -821,6 +862,7 @@ test('Annulla un volantino in scaricamento')                                 // 
 test('coda ferma: mostra il motivo e Riprendi')
 // queue { stopped, reason: 'Ollama non è avviato: lancia `bun run dev`' } → Riprendi → POST /queue/resume
 test('in pausa per la memoria lo dice')                                      // 'In pausa: servono 8 GB di memoria libera, ora 5'
+test('Risorse: scegliere Basso lo salva')                                    // parte da Medio → PUT /queue/level { level: 'low' }
 ```
 - [ ] **Step 5:** `cd apps/web && bun run build && bunx playwright test e2e/volantini.spec.ts` → FAIL (i nuovi).
 - [ ] **Step 6:** implementa `useFlyers`, `FlyersPanel`, provider, `PresetSummary`, `ResultsView` e il mock → PASS, anche i test di prima.
@@ -914,7 +956,7 @@ test('aggiunge un prodotto alla lista della spesa') // come oggi; in più il PUT
 - Modify: `README.md` e `CLAUDE.md`. Cosa scrivere:
   - Volantini: Scansiona → Scarica → Cerca;
   - Ollama sta in `.ollama/`, lo prepara `dev:bootstrap` e lo avvia `bun run dev`; c'è `OLLAMA_URL`;
-  - servono 8 GB di memoria libera, altrimenti la coda si mette in pausa;
+  - i livelli di risorse Basso, Medio e Alto e cosa cambiano; sotto la soglia di memoria del livello la coda si mette in pausa;
   - una pagina richiede circa 20 s;
   - `VOLANTINI_JOBS=off` spegne anche la ripresa della coda all'avvio.
 

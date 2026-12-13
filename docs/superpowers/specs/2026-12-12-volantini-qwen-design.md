@@ -1,6 +1,6 @@
 # Volantini con Qwen — design
 
-Data: 2026-12-12 · Stato: proposto
+Data: 2026-12-12, aggiornata il 2026-12-13 · Stato: approvato
 
 ## Obiettivo
 
@@ -73,6 +73,8 @@ risultati subito.
    - All'avvio dell'API, un volantino rimasto "in scaricamento", perché l'API è
      stata chiusa a metà, torna "in coda" e la coda riparte dalla sua prima
      pagina non letta.
+   - **Risorse**: Basso, Medio o Alto (vedi "Risorse" più sotto), scelto nel
+     pannello. Vale dalla pagina successiva e resta salvato.
 5. **Cerca**: si cerca nei volantini scaricati della località, per le insegne
    del preset, coi prodotti del preset.
    - È una richiesta normale con risposta immediata, senza flusso NDJSON né
@@ -105,7 +107,7 @@ della riga di copertine `FlyerStrip`):
 Sei qui: Rimini - 47921
 [Preset: Spesa settimanale ▾]  Modifica
 Volantini vicini · 5 trovati, 2 scaricati · scansione di oggi 10:32
-                                             [Scansiona] [Scarica tutti]
+                      Risorse [Medio ▾]      [Scansiona] [Scarica tutti]
  Lidl ✓ scaricato [✓ nei risultati]   Coop ▓▓▓░░ 12/40 [Annulla]
  Conad · in coda [Annulla]   Eurospin [Scarica]   MD ⚠ errore [Riprova]
 [Cerca]  → cerca nei 2 volantini scaricati
@@ -144,7 +146,11 @@ Tutto quello che segue è stato verificato a ottobre (prova su 23 pagine) o il
 3. **Per ogni pagina**, in ordine di `pageNumber`, dalla prima non ancora letta:
    1. si scarica l'immagine (`https://<resourcePath>`);
    2. si riduce in modo che stia in **1024×1024** (mai ingrandita), in JPEG di
-      qualità 70;
+      qualità 70. Più piccola non conviene (misura del 13/12 sulle stesse 23
+      pagine di ottobre): sotto 1024 px Ollama riporta l'immagine allo stesso
+      numero di token prima di leggerla, quindi il tempo non cambia (768 px:
+      465 s in tutto contro 467) e si perde dettaglio (768 px: 98% dei prodotti
+      contro 99%; 512 px: 89%);
    3. si manda a Ollama: `POST /api/chat` con modello `qwen3-vl:4b-instruct`,
       `stream: false`, `keep_alive: "10m"`, opzioni `temperature: 0`,
       `num_ctx: 4096`, `num_predict: 1200`, e un solo messaggio utente con
@@ -176,7 +182,7 @@ Tutto quello che segue è stato verificato a ottobre (prova su 23 pagine) o il
 (che contiene già `flyerId=<id>`) con `flyerPage=<N>`. N parte da 1 e segue lo stesso ordine di
 `pageNumber` (verificato a ottobre: la pagina 5 apriva "4/5 di 8").
 
-**Tempi**: circa 20 secondi a pagina di mediana su questo portatile (iGPU
+**Tempi**: circa 18–20 secondi a pagina di mediana su questo portatile (iGPU
 Intel Lunar Lake con Vulkan); le pagine fitte arrivano a 60–80 secondi. Un
 volantino da 70 pagine richiede 25–40 minuti.
 
@@ -192,11 +198,31 @@ volantino da 70 pagine richiede 25–40 minuti.
 - Le richieste al visualizzatore e alle immagini usano gli stessi tentativi con
   attesa di `fetchWithRetry`.
 
-**Memoria**: prima di ogni pagina, se la memoria disponibile è sotto **8 GB**,
-la coda si mette **in pausa** e lo dice ("In pausa: servono 8 GB di memoria
-libera, ora 5"). Riprende da sola quando la memoria torna. Motivo: a ottobre,
-con Chrome aperto, il modello è stato chiuso due volte per mancanza di memoria,
-e la memoria della iGPU non si può limitare a un processo.
+**Memoria**: prima di ogni pagina, se la memoria disponibile è sotto la soglia
+del livello (**8 GB**, o 12 a livello Basso), la coda si mette **in pausa** e
+lo dice ("In pausa: servono 8 GB di memoria libera, ora 5"). Riprende da sola
+quando la memoria torna. Motivo: a ottobre, con Chrome aperto, il modello è
+stato chiuso due volte per mancanza di memoria, e la memoria della iGPU non si
+può limitare a un processo.
+
+## Risorse: basso, medio, alto
+
+La memoria che usa il modello non si può limitare: ogni volta che legge una
+pagina occupa 6–8 GB, a qualunque livello. Il livello regola quanto la lettura
+lavora di fila e quanto spazio lascia al resto del computer.
+
+| Livello | Pausa dopo ogni pagina | Memoria libera richiesta prima di una pagina | Modello liberato a coda vuota | 70 pagine |
+|---|---|---|---|---|
+| Basso | quanto è durata la pagina | 12 GB | subito | ~50–80 min |
+| **Medio** (predefinito) | metà della durata | 8 GB | dopo 10 minuti | ~40–60 min |
+| Alto | nessuna | 8 GB | dopo 10 minuti | ~25–40 min |
+
+- La pausa viene dopo una pagina e prima della successiva, anche se è di un
+  altro volantino; a coda vuota non c'è pausa. Annulla la interrompe.
+- "Liberato subito" vuol dire che, quando la coda si svuota, si chiede a Ollama
+  di togliere il modello dalla memoria (`keep_alive: 0`).
+- A tutti i livelli Ollama gira con priorità bassa per il processore (`nice`):
+  cede il passo alle altre app solo quando servono.
 
 ## Dati
 
@@ -221,6 +247,7 @@ della spesa ed elenco insegne non si toccano.
   100 m), come la cache di `nearby.ts`. Si cancella col volantino.
 - **Lista della spesa**: un prodotto aggiunto tiene in più il numero di pagina,
   facoltativo (i prodotti già in lista non lo hanno).
+- **Impostazioni della coda**: il livello delle risorse, una riga sola.
 
 ## Ollama
 
@@ -231,7 +258,8 @@ della spesa ed elenco insegne non si toccano.
   La preparazione è un passo di `dev:bootstrap`.
 - `bun run dev` avvia Ollama insieme a sito e API, in un processo isolato
   (`systemd-run --user --scope`), così se finisce la memoria viene chiuso solo
-  lui e non il terminale. Variabili come a ottobre:
+  lui e non il terminale, con priorità bassa (`nice -n 10`). Variabili come a
+  ottobre:
   - `OLLAMA_VULKAN=1`, `OLLAMA_IGPU_ENABLE=1`;
   - `OLLAMA_HOST=127.0.0.1:11434`;
   - `OLLAMA_KEEP_ALIVE=10m`: il modello libera la memoria dopo 10 minuti di
@@ -288,6 +316,11 @@ Del proprietario:
   - le tabelle descritte sopra.
 - Approvati con "proviamo" (12/12): lettura dentro l'API, Ollama nel progetto
   avviato da `bun run dev`, disposizione della pagina Risultati.
+- Livelli di risorse Basso, Medio e Alto come nella tabella sopra (13/12: "i
+  livelli vanno bene").
+- Pagine a 1024 px: il proprietario ha chiesto se un'immagine più piccola fa
+  risparmiare tempo; misurato il 13/12, non lo fa (vedi "Lettura di un
+  volantino").
 
 Dell'implementatore (scelte qui):
 
