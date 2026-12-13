@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { CATEGORIES, type Category } from '../model/categories.ts';
 import type { Flyer, ScrapeMessage } from '../model/types.ts';
-import { type ScrapeDeps, scrapeFlyersStream } from './scrape.ts';
+import { findFlyers, type ScrapeDeps, scrapeFlyersStream } from './scrape.ts';
 
 const [iper, discount] = CATEGORIES as [Category, Category];
 const flyer = (name: string, slug: string, category = iper): Flyer => ({
@@ -132,5 +132,33 @@ describe('scrapeFlyersStream', () => {
     }
     expect(afterTotal(out)).toHaveLength(1);
     expect(d.read).toHaveLength(1);
+  });
+});
+
+const withoutSlug = ({ slug: _slug, ...rest }: Flyer): Flyer => rest;
+
+describe('findFlyers', () => {
+  test('findFlyers: solo le insegne scelte, per slug o nome esatto', async () => {
+    const found = await findFlyers(
+      place,
+      [flyer('Lidl', 'lidl'), withoutSlug(flyer('Conad', ''))],
+      async () => [flyer('Lidl', 'lidl'), flyer('Conad City', 'conad-city'), flyer('Conad', 'x')],
+    );
+    expect(found.flyers.map((f) => f.name)).toEqual(['Lidl', 'Conad']);
+    expect(found.errors).toEqual([]);
+  });
+
+  test('findFlyers: una categoria non letta è un errore e non entra in readCategories', async () => {
+    const found = await findFlyers(
+      place,
+      [flyer('Conad', 'conad'), flyer('Eurospin', 'eurospin', discount)],
+      async (_place, category) => {
+        if (category === discount) throw new Error('boom');
+        return [flyer('Conad', 'conad')];
+      },
+    );
+    expect(found.errors).toHaveLength(1);
+    expect(found.errors[0]).toContain(`Categoria ${discount.name} non letta:`);
+    expect(found.readCategories).toEqual(['iper-e-super']);
   });
 });

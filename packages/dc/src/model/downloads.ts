@@ -1,0 +1,84 @@
+// What the flyer downloads share between the API and the page.
+import type { Flyer, Place } from './types.ts';
+
+export type FlyerStatus = 'idle' | 'queued' | 'downloading' | 'downloaded' | 'error';
+
+/** A flyer saved (or being saved) for a place. */
+export interface SavedFlyer {
+  id: string;
+  url: string;
+  retailerSlug: string | null;
+  retailerName: string;
+  title: string | null;
+  imageUrl: string;
+  validity: string | null;
+  /** "YYYY-MM-DD". */
+  expiresOn: string | null;
+  distance: string | null;
+  status: FlyerStatus;
+  error: string | null;
+  pagesRead: number;
+  pagesTotal: number | null;
+  expired: boolean;
+}
+
+export type QueueState =
+  | { state: 'active' }
+  | { state: 'paused'; availableGb: number; neededGb: number }
+  | { state: 'stopped'; reason: string };
+
+export type DownloadLevel = 'low' | 'medium' | 'high';
+
+export interface LevelRules {
+  label: string;
+  /** Pause after each page, as a multiple of how long the page took. */
+  rest: number;
+  /** Free memory needed to read a page. */
+  minFreeGb: number;
+  unloadWhenIdle: boolean;
+}
+
+export const DOWNLOAD_LEVELS: Record<DownloadLevel, LevelRules> = {
+  low: { label: 'Basso', rest: 1, minFreeGb: 12, unloadWhenIdle: true },
+  medium: { label: 'Medio', rest: 0.5, minFreeGb: 8, unloadWhenIdle: false },
+  high: { label: 'Alto', rest: 0, minFreeGb: 8, unloadWhenIdle: false },
+};
+
+export const DEFAULT_LEVEL: DownloadLevel = 'medium';
+
+/** The flyers saved for a place. */
+export interface PlaceFlyers {
+  scannedAt: string | null;
+  flyers: SavedFlyer[];
+  queue: QueueState;
+  level: DownloadLevel;
+}
+
+export interface ScanResult extends PlaceFlyers {
+  errors: string[];
+}
+
+export interface SearchResult {
+  flyers: Flyer[];
+  notDownloaded: number;
+}
+
+/** ~100 m: nearby places share sessions, pages and saved flyers. */
+export const placeKey = (p: Pick<Place, 'lat' | 'lng'>): string =>
+  `${p.lat.toFixed(3)},${p.lng.toFixed(3)}`;
+
+/** The same flyer URL opened at another page. */
+export function flyerPageUrl(url: string, page: number): string {
+  const u = new URL(url);
+  u.searchParams.set('flyerPage', String(page));
+  return u.toString();
+}
+
+const romeFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' });
+
+/** The calendar day in Italy, "YYYY-MM-DD". */
+export const romeDay = (now: Date): string => romeFormat.format(now);
+
+/** A flyer is over the day after its expiry day (Italian time). */
+export const isPastExpiry = (expiresOn: string | null, now: Date): boolean =>
+  expiresOn !== null && expiresOn < romeDay(now);

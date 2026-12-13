@@ -6,9 +6,11 @@ import { describe, expect, test } from 'vitest';
 import { BASE_URL, CATEGORIES, type Category } from '../model/categories.ts';
 import {
   filterProducts,
+  flyerIdOf,
   type NormalizedQuery,
   normalizeQueries,
   parseFlyerCards,
+  parseFlyerMeta,
   parseFlyerPage,
 } from './flyers.ts';
 
@@ -187,5 +189,42 @@ describe('normalizeQueries', () => {
       { name: 'burro di montagna', label: 'Burro DI montagna', maxPrice: 4 },
       { name: 'latte', label: 'Latte', maxPrice: undefined },
     ]);
+  });
+});
+
+describe('flyer identity and meta', () => {
+  const card = (href: string) =>
+    `<div class="flyersGrid__item"><a class="flyerCard__body" href="${href}"></a></div>`;
+
+  test("l'indirizzo di una scheda perde sp e tiene flyerId e flyerPage", () => {
+    const [flyer] = parseFlyerCards(
+      card('/iper-e-super/lidl/volantino/x?flyerId=1771000&flyerPage=1&sp=5'),
+      category,
+    );
+    expect(flyer?.url).toBe(
+      'https://www.doveconviene.it/iper-e-super/lidl/volantino/x?flyerId=1771000&flyerPage=1',
+    );
+  });
+
+  test('flyerIdOf legge flyerId; senza, null', () => {
+    expect(
+      flyerIdOf(
+        'https://www.doveconviene.it/iper-e-super/lidl/volantino/x?flyerId=1771000&flyerPage=1',
+      ),
+    ).toBe('1771000');
+    expect(flyerIdOf('https://www.doveconviene.it/iper-e-super/lidl/volantino/x')).toBeNull();
+  });
+
+  test('parseFlyerMeta legge codice della pubblicazione e scadenza', () => {
+    expect(parseFlyerMeta(fixture('flyer.html'))).toEqual({
+      publicationId: 'it_it_938259',
+      expiresOn: '2026-10-18',
+    });
+  });
+
+  test('parseFlyerMeta: scadenza con ora → solo il giorno; pagina vuota → null e null', () => {
+    const html = `<script type="application/ld+json">{"@type": "Article", "expires": "2026-12-16T23:59:59+01:00"}</script>`;
+    expect(parseFlyerMeta(html).expiresOn).toBe('2026-12-16');
+    expect(parseFlyerMeta('<html></html>')).toEqual({ publicationId: null, expiresOn: null });
   });
 });

@@ -2,6 +2,7 @@
 // Cached with the dc session for an hour, so searching again (other products,
 // same place) costs no extra category pages.
 import { BASE_URL, type Category, categorySlug } from '../model/categories.ts';
+import { placeKey } from '../model/downloads.ts';
 import type { Flyer, Place } from '../model/types.ts';
 import { parseFlyerCards } from './flyers.ts';
 import { openPlaceSession, type PlaceSession } from './session.ts';
@@ -10,9 +11,6 @@ import { ttlCache } from './ttl-cache.ts';
 const TTL = 60 * 60 * 1000;
 const sessions = ttlCache<PlaceSession>(TTL);
 const pages = ttlCache<Flyer[]>(TTL);
-
-/** ~100 m: nearby places share sessions and pages. */
-const placeKey = (p: Place) => `${p.lat.toFixed(3)},${p.lng.toFixed(3)}`;
 
 /** The flyers of one category near a place. */
 export function getNearbyFlyers(place: Place, category: Category): Promise<Flyer[]> {

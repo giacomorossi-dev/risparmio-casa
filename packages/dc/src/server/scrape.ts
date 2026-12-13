@@ -12,7 +12,7 @@ import { normalize } from './http.ts';
 
 /** Where the search reads from; the API passes its DB-backed readers, tests fakes. */
 export interface ScrapeDeps {
-  nearbyFlyers: (place: Place, category: Category) => Promise<Flyer[]>;
+  nearbyFlyers: NearbyFlyers;
   /** The whole page of a flyer (the API takes it from the DB or from dc). */
   flyerPage: (flyer: Flyer, signal?: AbortSignal) => Promise<FlyerPage>;
 }
@@ -29,8 +29,9 @@ export async function* scrapeFlyersStream(
   signal?: AbortSignal,
 ): AsyncGenerator<ScrapeMessage> {
   const queries = normalizeQueries(products);
-  const matched = yield* matchingFlyers(place, retailers, deps, signal);
+  const { flyers: matched, errors } = await findFlyers(place, retailers, deps.nearbyFlyers);
   if (signal?.aborted) return;
+  for (const error of errors) yield { error };
   yield { total: matched.length };
 
   for (const flyer of matched) {
@@ -41,16 +42,24 @@ export async function* scrapeFlyersStream(
   }
 }
 
+export type NearbyFlyers = (place: Place, category: Category) => Promise<Flyer[]>;
+
+export interface FoundFlyers {
+  flyers: Flyer[];
+  /** Slugs of the categories that were read. */
+  readCategories: string[];
+  errors: string[];
+}
+
 /**
  * The selected retailers' flyers near the place. A category that can't be
- * read becomes an error message; the others still count.
+ * read becomes an error; the others still count.
  */
-async function* matchingFlyers(
+export async function findFlyers(
   place: Place,
   retailers: Flyer[],
-  deps: ScrapeDeps,
-  signal?: AbortSignal,
-): AsyncGenerator<ScrapeMessage, Flyer[]> {
+  nearbyFlyers: NearbyFlyers,
+): Promise<FoundFlyers> {
   // Retailers are matched exactly by slug ("Conad" no longer pulls in Conad
   // City); presets saved before slugs existed fall back to the exact name.
   const slugs = new Set(retailers.flatMap((r) => (r.slug ? [r.slug] : [])));
@@ -60,21 +69,20 @@ async function* matchingFlyers(
   const categories = new Set(
     retailers.flatMap((r) => categoryBySlug(categorySlug(r.category)) ?? []),
   );
-  const matched: Flyer[] = [];
+  const found: FoundFlyers = { flyers: [], readCategories: [], errors: [] };
   for (const category of categories) {
-    if (signal?.aborted) break;
     try {
-      const flyers = await deps.nearbyFlyers(place, category);
-      matched.push(
+      const flyers = await nearbyFlyers(place, category);
+      found.flyers.push(
         ...flyers.filter((f) => (f.slug && slugs.has(f.slug)) || names.has(normalize(f.name))),
       );
+      found.readCategories.push(categorySlug(category));
     } catch (err) {
-      if (signal?.aborted) break;
       console.warn(`Categoria ${category.name} non letta:`, err);
-      yield { error: `Categoria ${category.name} non letta: ${String(err)}` };
+      found.errors.push(`Categoria ${category.name} non letta: ${String(err)}`);
     }
   }
-  return matched;
+  return found;
 }
 
 /** A flyer with the products matching the queries, or why it couldn't be read; null once cancelled. */

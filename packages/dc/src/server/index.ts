@@ -19,12 +19,16 @@ export {
   toRetailers,
 } from './catalog-rules.ts';
 export {
+  type FlyerMeta,
   type FlyerPage,
+  fetchFlyerMeta,
   fetchFlyerPage,
   filterProducts,
+  flyerIdOf,
   type NormalizedQuery,
   normalizeQueries,
   parseFlyerCards,
+  parseFlyerMeta,
   parseFlyerPage,
   untilAborted,
 } from './flyers.ts';
@@ -41,6 +45,12 @@ export {
 } from './http.ts';
 export { getNearbyFlyers } from './nearby.ts';
 export { reversePlace, searchPlaces } from './places.ts';
-export { type ScrapeDeps, scrapeFlyersStream } from './scrape.ts';
+export {
+  type FoundFlyers,
+  findFlyers,
+  type NearbyFlyers,
+  type ScrapeDeps,
+  scrapeFlyersStream,
+} from './scrape.ts';
 export { openPlaceSession, type PlaceSession } from './session.ts';
 export { ttlCache } from './ttl-cache.ts';
