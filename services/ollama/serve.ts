@@ -4,6 +4,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { OLLAMA_DEFAULT_URL } from '@rc/reader';
+import { exitCodeOf } from './exit-code.ts';
 import { BIN, serveEnv } from './paths.ts';
 
 if (!existsSync(BIN)) {
@@ -36,5 +37,15 @@ const child = hasSystemd
     });
 
 // Ctrl+C / stop di turbo: il segnale arriva al figlio, che nella scope muore con essa.
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => child.kill(signal));
-child.on('exit', (code) => process.exit(code ?? 0));
+let stopping = false;
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, () => {
+    stopping = true;
+    child.kill(signal);
+  });
+}
+child.on('error', (err) => {
+  console.error('Ollama non parte:', err.message);
+  process.exit(1);
+});
+child.on('exit', (code, signal) => process.exit(exitCodeOf(code, signal, stopping)));

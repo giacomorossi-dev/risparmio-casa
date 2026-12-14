@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "bun run serve.ts",
     "setup": "bun run setup.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@rc/reader": "workspace:*"
@@ -14,6 +15,7 @@
   "devDependencies": {
     "@rc/config": "workspace:*",
     "@types/node": "^26.6.12",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }
