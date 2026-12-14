@@ -37,6 +37,7 @@ export const fakeDeps = (overrides: Partial<VolantiniDeps> = {}): VolantiniDeps 
     cancel: unused,
     resume: unused,
     start: unused,
+    hold: unused,
     state: unused,
     level: unused,
     setLevel: unused,

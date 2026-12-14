@@ -47,6 +47,7 @@ const fakeQueue = (calls: unknown[] = []): DownloadQueue => ({
   cancel: async (x) => void calls.push(['cancel', x]),
   resume: () => void calls.push(['resume']),
   start: () => void calls.push(['start']),
+  hold: async (reason) => void calls.push(['hold', reason]),
   state: () => ({ state: 'active' }),
   level: async () => 'medium',
   setLevel: async (level) => void calls.push(['setLevel', level]),

@@ -45,6 +45,12 @@ export interface DownloadQueue {
   resume(): void;
   /** Fa girare la coda: è il lavoro all'avvio. */
   start(): void;
+  /**
+   * Al posto di start() quando i lavori all'avvio sono spenti: il volantino
+   * rimasto in scaricamento torna in coda e, se c'è qualcosa in coda, la coda è
+   * ferma col motivo finché non arriva Riprendi o Scarica.
+   */
+  hold(reason: string): Promise<void>;
   state(): QueueState;
   level(): Promise<DownloadLevel>;
   /** Vale dalla pagina successiva. */
@@ -244,6 +250,12 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
 
     start() {
       run();
+    },
+
+    async hold(reason) {
+      await store.requeueInterrupted();
+      requeued = true;
+      if (await store.hasQueued()) current = { state: 'stopped', reason };
     },
 
     state: () => current,

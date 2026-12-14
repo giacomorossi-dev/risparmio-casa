@@ -24,6 +24,7 @@ const { volantiniFlyers, volantiniFlyerProducts, volantiniDownloadSettings } = s
 
 const T0 = Date.parse('2026-12-13T10:00:00Z');
 const OLLAMA_OFF = 'Ollama non è avviato: lancia `bun run dev`';
+const HOLD_REASON = "Coda non ripartita all'avvio (VOLANTINI_JOBS=off): premi Riprendi";
 
 const flyerUrl = (key: string) => `https://dc.test/volantino/${key}`;
 const pageUrl = (key: string, page: number) => `https://img.test/${key}/${page}.jpg`;
@@ -390,6 +391,41 @@ describeWithTestDb('volantini: coda di scaricamento', () => {
     expect(fake.log).not.toContain('meta A');
     expect(await flyerRow(a)).toMatchObject({ status: 'downloaded', pagesRead: 3 });
     expect(await savedProducts(a)).toEqual(expectedProducts('A', [1, 2, 3]));
+  });
+
+  it("lavori spenti all'avvio: hold rimette in coda il volantino interrotto e ferma la coda; Riprendi lo scarica", async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 2);
+    const a = await insertFlyer('A', {
+      status: 'downloading',
+      publicationId: 'it_it_A',
+      pagesTotal: 2,
+      pagesRead: 1,
+      queuedAt: new Date(T0),
+    });
+
+    await queue.hold(HOLD_REASON);
+    await queue.settled();
+
+    expect(await flyerRow(a)).toMatchObject({ status: 'queued', pagesRead: 1 });
+    expect(queue.state()).toEqual({ state: 'stopped', reason: HOLD_REASON });
+    expect(fake.log).toEqual([]);
+
+    queue.resume();
+    await queue.settled();
+    expect(fake.images).toEqual([pageUrl('A', 2)]);
+    expect(await flyerRow(a)).toMatchObject({ status: 'downloaded', pagesRead: 2 });
+    expect(queue.state()).toEqual({ state: 'active' });
+  });
+
+  it('hold senza volantini in coda: la coda resta attiva', async () => {
+    const { fake, queue } = setup();
+    await insertFlyer('A');
+
+    await queue.hold(HOLD_REASON);
+
+    expect(queue.state()).toEqual({ state: 'active' });
+    expect(fake.log).toEqual([]);
   });
 
   it('Ollama spento: errore sul volantino, coda ferma, gli altri restano in coda; Riprendi riparte', async () => {
