@@ -47,11 +47,12 @@ describeWithTestDb('volantini: flyer store', () => {
   const links = () => db().select().from(schema.volantiniPlaceFlyers);
 
   it('una scansione salva i volantini e li collega alla località con la distanza', async () => {
-    await store.saveScan({
+    const scannedAt = await store.saveScan({
       placeKey: 'a',
       retailers: [lidl],
       found: found([flyer('lidl', 1)]),
     });
+    expect(scannedAt).toBe(T.replace('Z', '.000Z'));
     const list = await store.listForPlace('a', [lidl]);
     expect(list.scannedAt).toBe(T.replace('Z', '.000Z'));
     expect(list.flyers).toMatchObject([

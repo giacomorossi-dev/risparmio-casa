@@ -59,7 +59,10 @@ describe('route dei volantini', () => {
     const saves: unknown[] = [];
     const flyers: FlyerStore = {
       ...fakeDeps().flyers,
-      saveScan: async (scan) => void saves.push(scan),
+      saveScan: async (scan) => {
+        saves.push(scan);
+        return '2026-12-12T10:00:00.000Z';
+      },
       listForPlace: async () => ({ scannedAt: '2026-12-12T10:00:00.000Z', flyers: [saved] }),
     };
     const app = testApp(
@@ -89,6 +92,23 @@ describe('route dei volantini', () => {
         },
       },
     ]);
+  });
+
+  it("POST /scan senza volantini delle insegne del preset: scannedAt è comunque l'ora della scansione", async () => {
+    const app = testApp(
+      fakeDeps({
+        flyers: {
+          ...fakeDeps().flyers,
+          saveScan: async () => '2026-12-14T09:00:00.000Z',
+          listForPlace: async () => ({ scannedAt: null, flyers: [] }),
+        },
+        queue: fakeQueue(),
+        nearbyFlyers: async () => [],
+      }),
+    );
+    const res = await post(app, '/scan', { place, retailers: [conad] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ scannedAt: '2026-12-14T09:00:00.000Z', flyers: [] });
   });
 
   it('POST /flyers risponde con i volantini della località, lo stato della coda e il livello', async () => {

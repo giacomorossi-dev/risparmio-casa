@@ -367,8 +367,9 @@ export const volantiniRouter = (
     const chosen = retailers as unknown as Flyer[];
     const deps = getDeps();
     const found = await findFlyers(place as unknown as Place, chosen, deps.nearbyFlyers);
-    await deps.flyers.saveScan({ placeKey: key, retailers: chosen, found });
-    const { scannedAt, flyers } = await deps.flyers.listForPlace(key, chosen);
+    // L'ora di questa scansione, anche se non ha trovato volantini delle insegne scelte.
+    const scannedAt = await deps.flyers.saveScan({ placeKey: key, retailers: chosen, found });
+    const { flyers } = await deps.flyers.listForPlace(key, chosen);
     return c.json(
       {
         scannedAt,

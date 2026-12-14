@@ -38,8 +38,11 @@ export function chosenRetailer(
 }
 
 export interface FlyerStore {
-  /** Salva i volantini trovati e aggiorna i collegamenti della località per le categorie lette. */
-  saveScan(scan: { placeKey: string; retailers: Flyer[]; found: FoundFlyers }): Promise<void>;
+  /**
+   * Salva i volantini trovati e aggiorna i collegamenti della località per le
+   * categorie lette. Ritorna l'ora della scansione (ISO).
+   */
+  saveScan(scan: { placeKey: string; retailers: Flyer[]; found: FoundFlyers }): Promise<string>;
   /** I volantini della località, delle insegne scelte, con l'ultima scansione. */
   listForPlace(
     placeKey: string,
@@ -160,6 +163,7 @@ export function createFlyerStore(db: Database, now: () => Date = () => new Date(
             set: { distance: sql`excluded.distance`, seenAt: sql`excluded.seen_at` },
           });
       });
+      return at.toISOString();
     },
 
     async listForPlace(placeKey, retailers) {
