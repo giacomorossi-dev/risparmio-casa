@@ -9,6 +9,9 @@ const reply = (status: number, body: unknown) =>
 
 const okBody = { message: { content: 'Latte | 1,19' }, total_duration: 123 };
 
+/** An error like Node's socket errors: a message and a `code`. */
+const netError = (message: string, code: string) => Object.assign(new Error(message), { code });
+
 afterEach(() => vi.restoreAllMocks());
 
 describe('readPage', () => {
@@ -36,13 +39,25 @@ describe('readPage', () => {
     ]);
   });
 
-  it('Ollama spento → OllamaUnavailable "Ollama non è avviato: lancia `bun run dev`"', async () => {
+  it('Ollama spento (ECONNREFUSED) → OllamaUnavailable "Ollama non è avviato: lancia `bun run dev`"', async () => {
+    const refused = netError('connect ECONNREFUSED 127.0.0.1:11434', 'ECONNREFUSED');
+    for (const cause of [refused, new Error('connessione', { cause: refused })]) {
+      const fetchMock = (async () => {
+        throw new TypeError('fetch failed', { cause });
+      }) as unknown as typeof fetch;
+      const err = await readPage(jpeg, { url: URL_, fetch: fetchMock }).catch((e) => e);
+      expect(err).toBeInstanceOf(OllamaUnavailable);
+      expect(err.message).toBe('Ollama non è avviato: lancia `bun run dev`');
+    }
+  });
+
+  it('altro errore di rete (ECONNRESET) → "Ollama si è fermato (memoria?): …" col messaggio della causa', async () => {
     const fetchMock = (async () => {
-      throw new TypeError('fetch failed');
+      throw new TypeError('fetch failed', { cause: netError('read ECONNRESET', 'ECONNRESET') });
     }) as unknown as typeof fetch;
     const err = await readPage(jpeg, { url: URL_, fetch: fetchMock }).catch((e) => e);
     expect(err).toBeInstanceOf(OllamaUnavailable);
-    expect(err.message).toBe('Ollama non è avviato: lancia `bun run dev`');
+    expect(err.message).toBe('Ollama si è fermato (memoria?): read ECONNRESET');
   });
 
   it('modello mancante → "Modello non trovato: lancia `bun run dev:bootstrap`"', async () => {

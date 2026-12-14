@@ -1,3 +1,5 @@
+import { Agent } from 'undici';
+
 import { parseLines, type ReadProduct } from './lines.ts';
 
 export const OLLAMA_DEFAULT_URL = 'http://127.0.0.1:11434';
@@ -15,6 +17,44 @@ export const PAGE_PROMPT = [
 
 export class OllamaUnavailable extends Error {}
 
+const NOT_STARTED = 'Ollama non è avviato: lancia `bun run dev`';
+
+/**
+ * Without a streamed reply `/api/chat` sends its headers only at the end: a page
+ * can take longer than undici's default 300 s, so no headers or body timeout.
+ * Created on first use (Bun, which runs services/ollama, never reads a page).
+ */
+let patientAgent: Agent | undefined;
+const noTimeouts = () => {
+  patientAgent ??= new Agent({ headersTimeout: 0, bodyTimeout: 0 });
+  // Same undici major as Node's own fetch; only the type copies (undici, undici-types) differ.
+  return patientAgent as unknown as NonNullable<RequestInit['dispatcher']>;
+};
+
+/** The chain of causes of a network error, the error itself first. */
+function causes(error: unknown): unknown[] {
+  const chain: unknown[] = [];
+  for (let e = error; e !== undefined && e !== null && !chain.includes(e); ) {
+    chain.push(e);
+    e = (e as { cause?: unknown }).cause;
+  }
+  return chain;
+}
+
+/** Nothing listens on the port: Ollama is not running. Any other network error means it stopped. */
+function networkFailure(error: unknown): OllamaUnavailable {
+  const chain = causes(error);
+  if (chain.some((e) => (e as { code?: unknown }).code === 'ECONNREFUSED')) {
+    return new OllamaUnavailable(NOT_STARTED, { cause: error });
+  }
+  // The deepest cause says the most ("read ECONNRESET", "other side closed").
+  const message = chain
+    .map((e) => (e instanceof Error ? e.message : String(e)))
+    .filter(Boolean)
+    .at(-1);
+  return new OllamaUnavailable(`Ollama si è fermato (memoria?): ${message}`, { cause: error });
+}
+
 interface ChatReply {
   message?: { content?: string };
   total_duration?: unknown;
@@ -26,10 +66,9 @@ export async function readPage(
   jpeg: Uint8Array,
   opts: { url: string; signal?: AbortSignal | undefined; fetch?: typeof fetch },
 ): Promise<ReadProduct[]> {
-  const doFetch = opts.fetch ?? fetch;
   let response: Response;
   try {
-    response = await doFetch(`${opts.url}/api/chat`, {
+    const init: RequestInit = {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       signal: opts.signal ?? null,
@@ -42,11 +81,15 @@ export async function readPage(
           { role: 'user', content: PAGE_PROMPT, images: [Buffer.from(jpeg).toString('base64')] },
         ],
       }),
-    });
+    };
+    const url = `${opts.url}/api/chat`;
+    response = opts.fetch
+      ? await opts.fetch(url, init)
+      : await fetch(url, { ...init, dispatcher: noTimeouts() });
   } catch (error) {
-    // A cancelled search is not an Ollama failure: rethrow the signal's reason.
+    // A cancelled read is not an Ollama failure: rethrow the signal's reason.
     if (opts.signal?.aborted) throw opts.signal.reason;
-    throw new OllamaUnavailable('Ollama non è avviato: lancia `bun run dev`', { cause: error });
+    throw networkFailure(error);
   }
 
   const body = (await response.json().catch(() => ({}))) as ChatReply;
