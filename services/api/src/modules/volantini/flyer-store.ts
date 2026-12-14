@@ -2,11 +2,27 @@
 // e li collega alla località (volantini_place_flyers); quelli scaduti da più di
 // FLYER_KEEP_DAYS giorni si cancellano, con prodotti e collegamenti.
 import { type Database, schema } from '@rc/db';
-import { categorySlug, type Flyer, isPastExpiry, romeDay, type SavedFlyer } from '@rc/dc/model';
-import { type FoundFlyers, flyerIdOf, normalize } from '@rc/dc/server';
+import {
+  BASE_URL,
+  categoryBySlug,
+  categorySlug,
+  type Flyer,
+  isPastExpiry,
+  type ProductQuery,
+  romeDay,
+  type SavedFlyer,
+  type SearchResult,
+} from '@rc/dc/model';
+import {
+  type FoundFlyers,
+  filterProducts,
+  flyerIdOf,
+  normalize,
+  normalizeQueries,
+} from '@rc/dc/server';
 import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 
-const { volantiniFlyers, volantiniPlaceFlyers } = schema;
+const { volantiniFlyers, volantiniFlyerProducts, volantiniPlaceFlyers } = schema;
 
 export const FLYER_KEEP_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
@@ -29,6 +45,8 @@ export interface FlyerStore {
     placeKey: string,
     retailers: Flyer[],
   ): Promise<{ scannedAt: string | null; flyers: SavedFlyer[] }>;
+  /** Cerca i prodotti solo nei volantini già scaricati della località, senza rete né AI. */
+  search(placeKey: string, retailers: Flyer[], products: ProductQuery[]): Promise<SearchResult>;
   /** Cancella i volantini scaduti da più di FLYER_KEEP_DAYS giorni; ritorna quanti. */
   deleteExpired(): Promise<number>;
 }
@@ -107,6 +125,25 @@ async function unlinkStale(
     );
 }
 
+/** I volantini collegati alla località, delle insegne scelte, per insegna e titolo. */
+async function linkedFlyers(
+  db: Database,
+  placeKey: string,
+  isChosen: ReturnType<typeof chosenRetailer>,
+) {
+  const rows = await db
+    .select({
+      flyer: volantiniFlyers,
+      distance: volantiniPlaceFlyers.distance,
+      seenAt: volantiniPlaceFlyers.seenAt,
+    })
+    .from(volantiniPlaceFlyers)
+    .innerJoin(volantiniFlyers, eq(volantiniFlyers.id, volantiniPlaceFlyers.flyerId))
+    .where(eq(volantiniPlaceFlyers.placeKey, placeKey))
+    .orderBy(asc(volantiniFlyers.retailerName), asc(volantiniFlyers.title));
+  return rows.filter((r) => isChosen(r.flyer));
+}
+
 export function createFlyerStore(db: Database, now: () => Date = () => new Date()): FlyerStore {
   return {
     async saveScan({ placeKey, retailers, found }) {
@@ -128,18 +165,7 @@ export function createFlyerStore(db: Database, now: () => Date = () => new Date(
     async listForPlace(placeKey, retailers) {
       const at = now();
       const isChosen = chosenRetailer(retailers);
-      const rows = (
-        await db
-          .select({
-            flyer: volantiniFlyers,
-            distance: volantiniPlaceFlyers.distance,
-            seenAt: volantiniPlaceFlyers.seenAt,
-          })
-          .from(volantiniPlaceFlyers)
-          .innerJoin(volantiniFlyers, eq(volantiniFlyers.id, volantiniPlaceFlyers.flyerId))
-          .where(eq(volantiniPlaceFlyers.placeKey, placeKey))
-          .orderBy(asc(volantiniFlyers.retailerName), asc(volantiniFlyers.title))
-      ).filter((r) => isChosen(r.flyer));
+      const rows = await linkedFlyers(db, placeKey, isChosen);
       const latest = rows.reduce<Date | null>(
         (best, r) => (best === null || r.seenAt > best ? r.seenAt : best),
         null,
@@ -163,6 +189,58 @@ export function createFlyerStore(db: Database, now: () => Date = () => new Date(
           expired: isPastExpiry(flyer.expiresOn, at),
         })),
       };
+    },
+
+    async search(placeKey, retailers, products) {
+      const at = now();
+      const linked = await linkedFlyers(db, placeKey, chosenRetailer(retailers));
+      const downloaded = linked.filter((r) => r.flyer.status === 'downloaded');
+      const notDownloaded = linked.filter(
+        (r) => r.flyer.status !== 'downloaded' && !isPastExpiry(r.flyer.expiresOn, at),
+      ).length;
+      if (downloaded.length === 0) return { flyers: [], notDownloaded };
+
+      const stored = await db
+        .select()
+        .from(volantiniFlyerProducts)
+        .where(
+          inArray(
+            volantiniFlyerProducts.flyerId,
+            downloaded.map((r) => r.flyer.id),
+          ),
+        )
+        .orderBy(asc(volantiniFlyerProducts.page), asc(volantiniFlyerProducts.position));
+      const byFlyer = new Map<string, typeof stored>();
+      for (const p of stored) byFlyer.set(p.flyerId, [...(byFlyer.get(p.flyerId) ?? []), p]);
+      const queries = normalizeQueries(products);
+
+      const flyers = downloaded.map(({ flyer, distance }): Flyer => {
+        const page = {
+          validUntil: flyer.expiresOn,
+          products: (byFlyer.get(flyer.id) ?? []).map((p) => ({
+            name: p.name,
+            imageUrl: null,
+            price: p.price,
+            page: p.page,
+          })),
+        };
+        return {
+          name: flyer.retailerName,
+          ...(flyer.retailerSlug && { slug: flyer.retailerSlug }),
+          url: flyer.url,
+          imageUrl: flyer.imageUrl,
+          category: categoryBySlug(flyer.categorySlug) ?? {
+            name: flyer.categorySlug,
+            url: `${BASE_URL}/${flyer.categorySlug}`,
+          },
+          ...(flyer.title && { title: flyer.title }),
+          ...(flyer.validity && { validity: flyer.validity }),
+          ...(distance && { distance }),
+          ...(flyer.expiresOn && { validUntil: flyer.expiresOn }),
+          products: filterProducts(page, queries).products,
+        };
+      });
+      return { flyers, notDownloaded };
     },
 
     async deleteExpired() {

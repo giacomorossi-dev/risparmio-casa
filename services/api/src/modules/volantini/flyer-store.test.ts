@@ -225,4 +225,140 @@ describeWithTestDb('volantini: flyer store', () => {
     expect(await store.deleteExpired()).toBe(1);
     expect((await rows()).map((r) => r.dcFlyerId)).toEqual(['2']);
   });
+
+  /** Segna un volantino (per dcFlyerId) come scaricato e gli mette i prodotti [nome, prezzo]. */
+  const download = async (
+    dcFlyerId: string,
+    products: [string, number | null][],
+    set: Partial<typeof schema.volantiniFlyers.$inferInsert> = { status: 'downloaded' },
+  ) => {
+    const [row] = await db()
+      .update(schema.volantiniFlyers)
+      .set(set)
+      .where(eq(schema.volantiniFlyers.dcFlyerId, dcFlyerId))
+      .returning({ id: schema.volantiniFlyers.id });
+    if (products.length === 0) return;
+    await db()
+      .insert(schema.volantiniFlyerProducts)
+      .values(
+        products.map(([name, price], i) => ({
+          flyerId: row?.id as string,
+          page: i + 1,
+          position: 0,
+          name,
+          price,
+        })),
+      );
+  };
+  const names = (r: { flyers: Flyer[] }) =>
+    r.flyers.map((f) => [f.title, (f.products ?? []).map((p) => p.name)]);
+
+  it('cerca solo nei volantini scaricati della località e delle insegne del preset', async () => {
+    await store.saveScan({
+      placeKey: 'a',
+      retailers: [lidl, coop],
+      found: found([flyer('lidl', 1), flyer('coop', 3), flyer('lidl', 4)]),
+    });
+    await store.saveScan({ placeKey: 'b', retailers: [lidl], found: found([flyer('lidl', 2)]) });
+    await download('1', [['Latte intero', 1]]);
+    await download('2', [['Latte intero', 1]]);
+    await download('3', [['Latte intero', 1]]);
+    await download('4', [['Latte intero', 1]], { status: 'idle', pagesRead: 2 });
+
+    const result = await store.search('a', [lidl], [{ name: 'latte' }]);
+    expect(names(result)).toEqual([['Titolo 1', ['Latte intero']]]);
+    expect(result.notDownloaded).toBe(1);
+  });
+
+  it('tutte le parole in qualunque ordine, senza maiuscole e accenti; prezzo massimo sul prezzo finale', async () => {
+    await store.saveScan({ placeKey: 'a', retailers: [lidl], found: found([flyer('lidl', 1)]) });
+    await download('1', [
+      ['Pizza Buitoni Margherita', 1.29],
+      ['Pizza Margherita Surgelata', 0.99],
+      ['Pizza Margherita Senza Prezzo', null],
+      ['Pizza Diavola', 0.5],
+      ['Caffè Qualità', 2],
+    ]);
+
+    const all = await store.search('a', [lidl], [{ name: 'MARGHERITA pizza' }]);
+    expect(names(all)).toEqual([
+      [
+        'Titolo 1',
+        ['Pizza Buitoni Margherita', 'Pizza Margherita Surgelata', 'Pizza Margherita Senza Prezzo'],
+      ],
+    ]);
+    const cheap = await store.search('a', [lidl], [{ name: 'pizza margherita', maxPrice: 1 }]);
+    expect(names(cheap)).toEqual([['Titolo 1', ['Pizza Margherita Surgelata']]]);
+    const accent = await store.search('a', [lidl], [{ name: 'qualita caffe' }]);
+    expect(names(accent)).toEqual([['Titolo 1', ['Caffè Qualità']]]);
+  });
+
+  it('ogni prodotto ha la sua pagina e la query; validUntil è la scadenza', async () => {
+    await store.saveScan({ placeKey: 'a', retailers: [lidl], found: found([flyer('lidl', 1)]) });
+    await download(
+      '1',
+      [
+        ['Pasta', 1],
+        ['Latte', 1],
+        ['Pasta integrale', 2],
+      ],
+      {
+        status: 'downloaded',
+        expiresOn: '2026-12-20',
+      },
+    );
+
+    const [first] = (await store.search('a', [lidl], [{ name: 'Pasta' }, { name: 'latte' }]))
+      .flyers;
+    expect(first).toMatchObject({
+      name: 'Lidl',
+      slug: 'lidl',
+      title: 'Titolo 1',
+      validity: 'Scade domenica',
+      distance: '300 m',
+      imageUrl: 'https://img.test/1.jpg',
+      validUntil: '2026-12-20',
+      category: { name: iper.name },
+    });
+    expect(first?.url).toContain('flyerId=1');
+    expect(first?.products).toEqual([
+      { name: 'Pasta', imageUrl: null, price: 1, page: 1, query: 'Pasta' },
+      { name: 'Latte', imageUrl: null, price: 1, page: 2, query: 'latte' },
+      { name: 'Pasta integrale', imageUrl: null, price: 2, page: 3, query: 'Pasta' },
+    ]);
+  });
+
+  it('un volantino senza risultati resta nella lista', async () => {
+    await store.saveScan({ placeKey: 'a', retailers: [lidl], found: found([flyer('lidl', 1)]) });
+    await download('1', [['Latte', 1]]);
+    const result = await store.search('a', [lidl], [{ name: 'tonno' }]);
+    expect(names(result)).toEqual([['Titolo 1', []]]);
+  });
+
+  it('gli scaduti scaricati entrano; i non scaricati si contano senza gli scaduti', async () => {
+    await store.saveScan({
+      placeKey: 'a',
+      retailers: [lidl],
+      found: found([1, 2, 3, 4, 5, 6, 7].map((i) => flyer('lidl', i))),
+    });
+    const past = '2026-12-12';
+    await download('1', [['Latte', 1]], { status: 'downloaded', expiresOn: past });
+    await download('2', [], { status: 'idle' });
+    await download('3', [], { status: 'queued' });
+    await download('4', [], { status: 'error', error: 'boom' });
+    await download('5', [], { status: 'idle', expiresOn: past });
+    await download('6', [], { status: 'queued', expiresOn: past });
+    await download('7', [], { status: 'error', expiresOn: past });
+
+    const result = await store.search('a', [lidl], [{ name: 'latte' }]);
+    expect(names(result)).toEqual([['Titolo 1', ['Latte']]]);
+    expect(result.notDownloaded).toBe(3);
+  });
+
+  it('senza volantini scaricati: nessun risultato', async () => {
+    expect(await store.search('a', [lidl], [{ name: 'latte' }])).toEqual({
+      flyers: [],
+      notDownloaded: 0,
+    });
+  });
 });
