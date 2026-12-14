@@ -90,22 +90,3 @@ export interface ProductQuery {
   name: string;
   maxPrice?: number;
 }
-
-/** Body of POST /api/scraper. */
-export interface ScrapeRequest {
-  place: Place;
-  flyers: Flyer[];
-  products: ProductQuery[];
-  /** Lets the page cancel the search (POST /api/scraper/cancel). */
-  searchId?: string;
-}
-
-/** One NDJSON line streamed back by POST /api/scraper. */
-export type ScrapeMessage =
-  /** How many flyers will be read: sent once, before the first one. */
-  | { total: number }
-  | { flyer: Flyer }
-  /** A flyer that couldn't be read: the search goes on with the others. */
-  | { flyerError: { name: string; url: string; error: string } }
-  /** A problem not tied to one flyer, e.g. a category page dc didn't give. */
-  | { error: string };

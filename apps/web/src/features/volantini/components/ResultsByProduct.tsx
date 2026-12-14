@@ -24,6 +24,7 @@ import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import type { ProductGroup, ResultFilter } from '../lib/results.ts';
 import { CartButton } from './CartButton.tsx';
+import { PageLink } from './PageLink.tsx';
 
 interface Props {
   groups: ProductGroup[];
@@ -128,6 +129,7 @@ function Group({ group, id, running, isInCart, onToggleCart }: GroupProps) {
                       <Badge className="bg-emerald-600 text-white">Prezzo più basso</Badge>
                     )}
                     <FlyerLink r={r} />
+                    <PageLink flyerUrl={r.flyerUrl} page={r.page} />
                     <span>scade {r.validUntil ? formatDate(r.validUntil) : '—'}</span>
                   </ItemDescription>
                 </ItemContent>

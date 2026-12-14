@@ -65,3 +65,7 @@ export function queueNotice(queue: QueueState): string | null {
   }
   return queue.state === 'stopped' ? queue.reason : null;
 }
+
+/** The ids of the downloaded flyers; null until the flyers are known. */
+export const downloadedIds = (data: PlaceFlyers | null): string[] | null =>
+  data ? data.flyers.filter((f) => f.status === 'downloaded').map((f) => f.id) : null;

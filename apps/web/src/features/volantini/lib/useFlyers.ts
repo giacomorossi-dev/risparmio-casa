@@ -13,6 +13,8 @@ import { isBusy } from './flyers.ts';
 export interface FlyersState {
   /** null until the first read for this place and retailers arrives. */
   data: PlaceFlyers | null;
+  /** False while there is nothing to look for: the preset has no retailer the catalog knows. */
+  canScan: boolean;
   scanning: boolean;
   /** The server could not be reached. */
   error: string | null;
@@ -139,6 +141,7 @@ export function useFlyers(client: ApiClient, request: Request | null): FlyersSta
 
   return {
     data,
+    canScan: request !== null,
     scanning,
     error,
     scanErrors,

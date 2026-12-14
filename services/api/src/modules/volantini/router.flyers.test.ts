@@ -215,6 +215,6 @@ describe('route dei volantini', () => {
 
   it('/search/cancel non esiste più → 404', async () => {
     const app = testApp(fakeDeps());
-    expect((await post(app, '/search/cancel', { searchId: 's' })).status).toBe(404);
+    expect((await post(app, '/search/cancel', {})).status).toBe(404);
   });
 });

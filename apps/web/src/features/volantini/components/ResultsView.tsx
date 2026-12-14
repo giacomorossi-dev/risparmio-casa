@@ -17,7 +17,7 @@ import { Link } from '@tanstack/react-router';
 import { ListChecks, Plus, TriangleAlert } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { onlyFlyers, type ResultFilter, resultGroups } from '../lib/results.ts';
-import { progress, type SearchState } from '../lib/search.ts';
+import type { SearchState } from '../lib/search.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { FlyersPanel } from './FlyersPanel.tsx';
 import { PresetSummary } from './PresetSummary.tsx';
@@ -35,87 +35,49 @@ function jumpTo(id: string) {
   title.focus({ preventScroll: true });
 }
 
-const flyers = (n: number) => `${n} volantin${n === 1 ? 'o' : 'i'}`;
-const read = (n: number) => `${flyers(n)} lett${n === 1 ? 'o' : 'i'}`;
+const flyersOf = (n: number) => `${n} volantin${n === 1 ? 'o' : 'i'}`;
 
-/** One line on how the search went: running, empty, cancelled, failed. */
+/** One line on how the search went: idle, running, failed, or what it found. */
 function SearchStatus({ search, rows }: { search: SearchState; rows: number }) {
-  const { phase, flyersRead } = search;
+  const { phase, flyers } = search;
+  const n = flyers.length;
   if (phase === 'idle')
     return (
       <p className="text-muted-foreground text-sm">
-        Premi Cerca per leggere i volantini delle insegne del preset.
+        Premi Cerca per cercare nei volantini scaricati.
       </p>
     );
-  if (phase === 'running') {
-    const { done, total } = progress(search);
-    if (total === null)
-      return (
-        <p className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Spinner /> Ricerca in corso: cerco i volantini vicini…
-        </p>
-      );
+  if (phase === 'running')
     return (
-      <div className="grid gap-1.5">
-        <p className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Spinner /> Ricerca in corso… {done} di {flyers(total)}
-        </p>
-        <div
-          role="progressbar"
-          aria-label="Volantini letti"
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={done}
-          className="bg-muted h-1.5 overflow-hidden rounded-full"
-        >
-          <div
-            className="bg-primary h-full transition-[width] duration-300"
-            style={{ width: `${total ? (100 * done) / total : 0}%` }}
-          />
-        </div>
-      </div>
+      <p className="text-muted-foreground flex items-center gap-2 text-sm">
+        <Spinner /> Ricerca in corso…
+      </p>
     );
-  }
   if (phase === 'failed')
     return (
       <p className="text-destructive flex items-center gap-2 text-sm">
         <TriangleAlert className="size-4 shrink-0" />
-        La ricerca non è riuscita: {search.errors.at(-1)}
+        La ricerca non è riuscita: {search.error}
       </p>
     );
-  if (phase === 'cancelled')
-    return <p className="text-muted-foreground text-sm">Ricerca annullata: {read(flyersRead)}.</p>;
   return (
     <p className="text-muted-foreground text-sm">
       {rows > 0
-        ? `${read(flyersRead)}.`
-        : flyersRead > 0
-          ? `Nessun prodotto trovato in ${flyers(flyersRead)}.`
-          : 'Nessun volantino di queste insegne vicino alla località scelta.'}
+        ? `Cercato in ${flyersOf(n)} scaricat${n === 1 ? 'o' : 'i'}.`
+        : n > 0
+          ? `Nessun prodotto trovato in ${flyersOf(n)}.`
+          : 'Nessun volantino scaricato di queste insegne vicino alla località scelta.'}
     </p>
   );
 }
 
-/** Flyers dc didn't give and other problems: the search went on anyway. */
-function SearchWarnings({ search }: { search: SearchState }) {
-  const { unread, errors, phase } = search;
-  // A failed search already shows its last error.
-  const shown = phase === 'failed' ? errors.slice(0, -1) : errors;
-  if (unread.length === 0 && shown.length === 0) return null;
-  const one = unread.length === 1;
+/** Flyers of the chosen retailers still to download: the search went on without them. */
+function NotDownloaded({ count }: { count: number }) {
+  if (count === 0) return null;
   return (
-    <div className="grid gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-      {unread.length > 0 && (
-        <p>
-          {unread.length} {one ? 'volantino non letto' : 'volantini non letti'} (dc non{' '}
-          {one ? "l'ha dato" : 'li ha dati'}): {unread.join(', ')}.
-        </p>
-      )}
-      {shown.map((e, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: an append-only list of messages that may repeat
-        <p key={i}>{e}</p>
-      ))}
-    </div>
+    <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+      {flyersOf(count)} non ancora scaricat{count === 1 ? 'o' : 'i'}.
+    </p>
   );
 }
 
@@ -130,13 +92,14 @@ export const ResultsView = () => {
     editor,
     selectPreset,
     searchBlocker,
+    downloaded,
     startSearch,
   } = useVolantini();
   const bySlug = catalog.bySlug;
   const catalogReady = catalog.retailers.length > 0;
   const rows = useMemo<RowData[]>(
     () =>
-      search.results.flatMap((flyer) =>
+      search.flyers.flatMap((flyer) =>
         (flyer.products ?? []).map((p) => ({
           productName: p.name,
           productImage: p.imageUrl,
@@ -148,9 +111,10 @@ export const ResultsView = () => {
           ...(flyer.title && { flyerTitle: flyer.title }),
           ...(flyer.imageUrl && { flyerImage: flyer.imageUrl }),
           ...(p.query !== undefined && { query: p.query }),
+          ...(p.page !== undefined && { page: p.page }),
         })),
       ),
-    [search.results],
+    [search.flyers],
   );
 
   // Flyers left out of the results and the text filter: each new search
@@ -214,8 +178,8 @@ export const ResultsView = () => {
         onEdit={() => editor.openEdit(preset.id)}
         running={running}
         blocker={searchBlocker}
+        downloaded={downloaded}
         onSearch={startSearch}
-        onCancel={search.cancel}
       >
         <FlyersPanel
           flyers={flyers}
@@ -232,7 +196,7 @@ export const ResultsView = () => {
           <div aria-live="polite">
             <SearchStatus search={search} rows={rows.length} />
           </div>
-          <SearchWarnings search={search} />
+          <NotDownloaded count={search.notDownloaded} />
           {shownRows.length > 0 && (
             <ResultsSummary
               groups={groups}

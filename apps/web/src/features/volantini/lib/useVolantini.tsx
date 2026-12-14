@@ -33,6 +33,7 @@ import {
 } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
+import { downloadedIds } from './flyers.ts';
 import { knownRetailers, toSelection } from './retailers.ts';
 import { createSaver, type SaveState } from './saver.ts';
 import { searchBlocker } from './searchBlocker.ts';
@@ -69,6 +70,8 @@ export type Volantini = {
   flyers: FlyersState;
   search: ReturnType<typeof useSearch>;
   searchBlocker: string | null;
+  /** Downloaded flyers near the place; null until they are known. */
+  downloaded: number | null;
   startSearch(): void;
   /** Rilegge lo stato dal server (dopo un'importazione), senza salvare nulla. */
   reload(): Promise<void>;
@@ -165,7 +168,7 @@ const initialActiveId = (presets: readonly Preset[], stored: string | null): str
 
 function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: PresetDialogs } {
   const catalog = useCatalog(client);
-  const search = useSearch();
+  const search = useSearch(client);
   const { savers, save } = useSavers(client);
   const [stored, changePresets, loadPresets, disarmPresets] = useSavedState<Preset[]>(
     [],
@@ -316,16 +319,38 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
 
   // ---- search ----
 
-  const blocker = searchBlocker(active, catalog);
+  const downloadedFlyers = downloadedIds(flyers.data);
+  const downloaded = downloadedFlyers?.length ?? null;
+  const blocker = searchBlocker(active, catalog, downloaded);
+
+  const searchRequest = () =>
+    active && !blocker
+      ? {
+          place,
+          retailers: knownRetailers(active.retailers, catalog.bySlug).map(toSelection),
+          products: active.products,
+        }
+      : null;
 
   const startSearch = () => {
-    if (!active || blocker) return;
-    void search.start({
-      place,
-      flyers: knownRetailers(active.retailers, catalog.bySlug).map(toSelection),
-      products: active.products,
-    });
+    const request = searchRequest();
+    if (request) void search.start(request);
   };
+
+  // A flyer that finishes downloading (or goes away) changes what a search
+  // finds: a search already on screen repeats by itself, keeping its filters.
+  // Not on the first read of the flyers, and not while a search is running.
+  const downloadedKey = downloadedFlyers ? [...downloadedFlyers].sort().join(',') : null;
+  const lastKey = useRef<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of the downloaded flyers repeats the search; it reads the latest request
+  useEffect(() => {
+    const before = lastKey.current;
+    lastKey.current = downloadedKey;
+    if (before === null || downloadedKey === null || before === downloadedKey) return;
+    if (search.phase !== 'done') return;
+    const request = searchRequest();
+    if (request) void search.start(request, { repeat: true });
+  }, [downloadedKey]);
 
   return {
     volantini: {
@@ -346,6 +371,7 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
       flyers,
       search,
       searchBlocker: blocker,
+      downloaded,
       startSearch,
       reload,
       editor,

@@ -6,7 +6,7 @@ import type {
   Retailer,
   SavedFlyer,
   ScanResult,
-  ScrapeMessage,
+  SearchResult,
 } from '@rc/dc/model';
 
 // L'API di Volantini simulata nel browser: gli e2e non hanno bisogno di API,
@@ -124,31 +124,32 @@ const STATE: VolantiniState = {
 /** Tra una settimana: i prodotti non risultano scaduti. */
 const validUntil = new Date(NOW + 7 * 86_400_000).toISOString().slice(0, 10);
 
-const SEARCH: ScrapeMessage[] = [
-  { total: 2 },
-  {
-    flyer: {
+/** Two downloaded flyers, each with one product: Conad's latte is on page 12. */
+export const SEARCH: SearchResult = {
+  flyers: [
+    {
       name: 'Conad',
       slug: 'conad',
       imageUrl: 'https://img.test/conad-cover.png',
       category: CATEGORIES.superstore,
       url: 'https://www.doveconviene.it/volantino/conad',
       validUntil,
-      products: [{ name: 'Latte intero 1 l', imageUrl: null, price: 1.19, query: 'latte' }],
+      products: [
+        { name: 'Latte intero 1 l', imageUrl: null, price: 1.19, query: 'latte', page: 12 },
+      ],
     },
-  },
-  {
-    flyer: {
+    {
       name: 'Lidl',
       slug: 'lidl',
       imageUrl: 'https://img.test/lidl-cover.png',
       category: CATEGORIES.discount,
       url: 'https://www.doveconviene.it/volantino/lidl',
       validUntil,
-      products: [{ name: 'Pasta penne', imageUrl: null, price: 0.89, query: 'pasta' }],
+      products: [{ name: 'Pasta penne', imageUrl: null, price: 0.89, query: 'pasta', page: 3 }],
     },
-  },
-];
+  ],
+  notDownloaded: 0,
+};
 
 const IMPORT_SUMMARY: ImportSummary = {
   presets: [],
@@ -181,7 +182,8 @@ export async function mockVolantiniApi(
   page: Page,
   opts: {
     state?: Partial<VolantiniState>;
-    search?: ScrapeMessage[];
+    /** The answer of Cerca; with a list, each search gives the next and the last repeats. */
+    search?: SearchResult | SearchResult[];
     importSummary?: ImportSummary;
     /** I PUT rispondono 500 (API in errore). */
     failPuts?: boolean;
@@ -195,7 +197,8 @@ export async function mockVolantiniApi(
 ): Promise<Mock> {
   const mock: Mock = { puts: [], posts: [] };
   const state: VolantiniState = { ...STATE, ...opts.state };
-  const search = opts.search ?? SEARCH;
+  const searches = Array.isArray(opts.search) ? opts.search : [opts.search ?? SEARCH];
+  let searched = 0;
   const flyerReads = Array.isArray(opts.flyers) ? opts.flyers : [opts.flyers ?? FLYERS];
   let reads = 0;
   const retailers = opts.catalog?.retailers ?? RETAILERS;
@@ -230,16 +233,13 @@ export async function mockVolantiniApi(
     };
   };
 
-  /** The search and flyers routes: the search stream, flyer reads, scan and the 204 actions. */
+  /** The search and flyers routes: the search answer, flyer reads, scan and the 204 actions. */
   const searchPost = (path: string) => {
     if (path === '/api/volantini/search') {
-      return {
-        status: 200,
-        headers: { ...CORS, 'content-type': 'application/x-ndjson' },
-        body: `${search.map((m) => JSON.stringify(m)).join('\n')}\n`,
-      };
+      const next = searches[Math.min(searched, searches.length - 1)];
+      searched += 1;
+      return json(next);
     }
-    if (path === '/api/volantini/search/cancel') return empty(204);
     if (path === '/api/volantini/flyers') {
       const next = flyerReads[Math.min(reads, flyerReads.length - 1)];
       reads += 1;

@@ -56,6 +56,7 @@ import { Link } from '@tanstack/react-router';
 import { ExternalLink, ShoppingCart, X } from 'lucide-react';
 import { useState } from 'react';
 import { retailerInitials } from '../lib/retailers.ts';
+import { PageLink } from './PageLink.tsx';
 
 interface Props {
   items: ShoppingItem[];
@@ -227,8 +228,11 @@ export const ShoppingListView = ({
                           <ItemTitle className={cn(it.purchased && 'line-through')}>
                             {it.productName}
                           </ItemTitle>
-                          {it.price !== null && (
-                            <ItemDescription>{formatPrice(it.price)}</ItemDescription>
+                          {(it.price !== null || it.page) && (
+                            <ItemDescription className="flex flex-wrap items-center gap-x-2">
+                              {it.price !== null && <span>{formatPrice(it.price)}</span>}
+                              <PageLink flyerUrl={it.flyerUrl} page={it.page} />
+                            </ItemDescription>
                           )}
                         </ItemContent>
                       </label>

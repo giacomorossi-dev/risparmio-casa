@@ -76,7 +76,7 @@ function FlyerRow({ flyer: f, flyers, excluded, onToggle }: RowProps) {
         <label className="flex items-center gap-1.5 text-xs">
           <Checkbox
             checked={included}
-            aria-label={`Includi ${label}`}
+            aria-label={`nei risultati: ${label}`}
             onCheckedChange={(checked) => onToggle(f.url, checked)}
           />
           nei risultati
@@ -117,7 +117,7 @@ function FlyerRow({ flyer: f, flyers, excluded, onToggle }: RowProps) {
 }
 
 export const FlyersPanel = ({ flyers, excluded, onToggle, onAll }: Props) => {
-  const { data, scanning, error, scanErrors } = flyers;
+  const { data, scanning, error, scanErrors, canScan } = flyers;
   const notice = data ? queueNotice(data.queue) : null;
   const pending = data ? toDownload(data.flyers) : [];
   const summary = data ? panelSummary(data, new Date()) : null;
@@ -132,7 +132,7 @@ export const FlyersPanel = ({ flyers, excluded, onToggle, onAll }: Props) => {
             </Button>
           )}
           {scanning && <Spinner />}
-          <Button variant="outline" size="sm" onClick={flyers.scan} disabled={scanning}>
+          <Button variant="outline" size="sm" onClick={flyers.scan} disabled={scanning || !canScan}>
             Scansiona
           </Button>
           <Button
@@ -144,6 +144,11 @@ export const FlyersPanel = ({ flyers, excluded, onToggle, onAll }: Props) => {
           </Button>
         </div>
       </div>
+      {!canScan && (
+        <p className="text-muted-foreground text-sm">
+          Scegli almeno un'insegna nel preset per cercare i volantini vicini.
+        </p>
+      )}
       {error && <p className="text-destructive text-sm">{error}</p>}
       {data && (
         <fieldset aria-label="Risorse" className="flex flex-wrap items-center gap-2 text-sm">

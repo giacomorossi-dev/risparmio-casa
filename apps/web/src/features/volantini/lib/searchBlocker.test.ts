@@ -30,29 +30,42 @@ const empty = { retailers: [], bySlug: new Map() };
 
 describe('searchBlocker', () => {
   it('senza preset attivo chiede di sceglierne uno', () => {
-    expect(searchBlocker(null, catalog())).toBe('Scegli un preset');
+    expect(searchBlocker(null, catalog(), null)).toBe('Scegli un preset');
   });
 
   it("dice perché l'elenco delle insegne manca", () => {
-    expect(searchBlocker(preset(), catalog({ error: 'giù' }))).toBe(
+    expect(searchBlocker(preset(), catalog({ error: 'giù' }), null)).toBe(
       'Elenco delle insegne non disponibile',
     );
-    expect(searchBlocker(preset(), catalog({ ...empty, status: building }))).toBe(
+    expect(searchBlocker(preset(), catalog({ ...empty, status: building }), null)).toBe(
       'Elenco delle insegne in preparazione',
     );
-    expect(searchBlocker(preset(), catalog(empty))).toBe(
+    expect(searchBlocker(preset(), catalog(empty), null)).toBe(
       'Elenco delle insegne non ancora caricato',
     );
   });
 
   it('un preset senza insegne in elenco o senza prodotti non si cerca', () => {
-    expect(searchBlocker(preset({ retailers: ['sparita'] }), catalog())).toBe(
+    expect(searchBlocker(preset({ retailers: ['sparita'] }), catalog(), null)).toBe(
       'Il preset non ha insegne',
     );
-    expect(searchBlocker(preset({ products: [] }), catalog())).toBe('Il preset non ha prodotti');
+    expect(searchBlocker(preset({ products: [] }), catalog(), null)).toBe(
+      'Il preset non ha prodotti',
+    );
   });
 
   it('null quando la ricerca può partire', () => {
-    expect(searchBlocker(preset(), catalog())).toBeNull();
+    expect(searchBlocker(preset(), catalog(), 3)).toBeNull();
+  });
+
+  it('senza volantini scaricati lo dice; con il numero ancora ignoto non blocca', () => {
+    expect(searchBlocker(preset(), catalog(), 0)).toBe(
+      'Nessun volantino scaricato: premi Scansiona, poi Scarica',
+    );
+    expect(searchBlocker(preset(), catalog(), null)).toBeNull();
+  });
+
+  it('gli altri motivi vengono prima dei volantini', () => {
+    expect(searchBlocker(preset({ products: [] }), catalog(), 0)).toBe('Il preset non ha prodotti');
   });
 });

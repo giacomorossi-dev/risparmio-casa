@@ -1,108 +1,65 @@
-import type { ScrapeRequest } from '@rc/dc/model';
-import { useEffect, useRef, useState } from 'react';
+import type { ApiClient } from '@rc/api-client';
+import type { Flyer, Place, ProductQuery } from '@rc/dc/model';
+import { useRef, useState } from 'react';
 
-import { cancelSearch, searchUrl } from './api.ts';
-import { applyLine, IDLE, lineSplitter, type SearchState, started } from './search.ts';
+import { failed, finished, IDLE, type SearchState, started } from './search.ts';
 
-const newId = () =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-/** Hands over the NDJSON lines as they arrive; returns what's left at the end. */
-async function readLines(
-  body: ReadableStream<Uint8Array>,
-  onLines: (lines: string[]) => void,
-): Promise<string[]> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  const lines = lineSplitter();
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) return lines.end();
-    const read = lines.push(decoder.decode(value, { stream: true }));
-    if (read.length) onLines(read);
-  }
+export interface SearchRequest {
+  place: Place;
+  retailers: Flyer[];
+  products: ProductQuery[];
 }
 
+const UNREACHABLE = 'la connessione con il server si è interrotta: è ancora acceso?';
+
 /**
- * One search at a time, streamed from POST /api/volantini/search. A new
- * search, a reset or leaving the page cancels the previous one: its late lines
- * are ignored and the server stops reading flyers from dc.
+ * One search at a time over the downloaded flyers (POST /api/volantini/search).
+ * Only the latest request may change the state: a new search or a reset makes
+ * an older answer, arriving late, count for nothing.
  */
-export function useSearch() {
+export function useSearch(client: ApiClient) {
   const [state, setState] = useState<SearchState>(IDLE);
-  /** Changes with every new search or reset: views key their filters on it. */
+  /** Changes with every new search and every reset, not when a search repeats by itself. */
   const [id, setId] = useState(0);
-  const current = useRef<{ controller: AbortController; id: string } | null>(null);
+  const sequence = useRef(0);
+  // The state of the latest search, for a repeat to keep it on screen.
+  const latest = useRef<SearchState>(IDLE);
 
-  const stop = () => {
-    if (!current.current) return;
-    current.current.controller.abort();
-    cancelSearch(current.current.id);
-    current.current = null;
+  const set = (next: SearchState) => {
+    latest.current = next;
+    setState(next);
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: stop only reads the ref, so one listener for the hook's lifetime
-  useEffect(() => {
-    window.addEventListener('pagehide', stop);
-    return () => {
-      window.removeEventListener('pagehide', stop);
-      stop();
+  const start = async (request: SearchRequest, opts: { repeat?: boolean } = {}) => {
+    const repeat = opts.repeat ?? false;
+    const mine = ++sequence.current;
+    set(started(latest.current, repeat));
+    if (!repeat) setId((n) => n + 1);
+    // The typed client takes plain objects.
+    const body = {
+      place: { ...request.place },
+      retailers: request.retailers.map((r) => ({ ...r })),
+      products: request.products.map((p) => ({ ...p })),
     };
-  }, []);
-
-  const start = async (request: ScrapeRequest) => {
-    stop();
-    const mine = { controller: new AbortController(), id: newId() };
-    current.current = mine;
-    // Only the latest search may change the state.
-    const update = (next: (s: SearchState) => SearchState) => {
-      if (current.current === mine) setState(next);
-    };
-    setState(started());
-    setId((n) => n + 1);
+    let next: SearchState;
     try {
-      const res = await fetch(searchUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...request, searchId: mine.id }),
-        signal: mine.controller.signal,
-      });
-      if (!res.ok || !res.body) {
-        update((s) => ({
-          ...s,
-          phase: 'failed',
-          errors: [...s.errors, `il server ha risposto ${res.status}`],
-        }));
-        return;
-      }
-      const rest = await readLines(res.body, (read) => update((s) => read.reduce(applyLine, s)));
-      update((s) => ({ ...rest.reduce(applyLine, s), phase: 'done' }));
+      const { data, response } = await client.POST('/api/volantini/search', { body });
+      next =
+        response.ok && data
+          ? finished(data)
+          : failed(latest.current, `il server ha risposto ${response.status}`);
     } catch {
-      if (mine.controller.signal.aborted) return;
-      update((s) => ({
-        ...s,
-        phase: 'failed',
-        errors: [...s.errors, 'la connessione con il server si è interrotta: è ancora acceso?'],
-      }));
-    } finally {
-      if (current.current === mine) current.current = null;
+      next = failed(latest.current, UNREACHABLE);
     }
-  };
-
-  /** Stops the running search, keeping what it found so far. */
-  const cancel = () => {
-    stop();
-    setState((s) => (s.phase === 'running' ? { ...s, phase: 'cancelled' } : s));
+    if (mine === sequence.current) set(next);
   };
 
   /** Forgets the search, e.g. when the preset or the place changes. */
   const reset = () => {
-    stop();
-    setState(IDLE);
+    sequence.current += 1;
+    set(IDLE);
     setId((n) => n + 1);
   };
 
-  return { ...state, id, start, cancel, reset };
+  return { ...state, id, start, reset };
 }

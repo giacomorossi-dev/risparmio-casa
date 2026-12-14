@@ -31,9 +31,10 @@ interface Props {
   running: boolean;
   /** Why Cerca is disabled; null when the preset can be searched. */
   blocker: string | null;
+  /** Downloaded flyers the search reads; null until they are known. */
+  downloaded: number | null;
   onSearch: () => void;
-  onCancel: () => void;
-  /** Shown under the preset, before the Cerca area ends (the flyers panel). */
+  /** Renders below the preset, in the card body (the flyers panel). */
   children?: ReactNode;
 }
 
@@ -46,8 +47,8 @@ export const PresetSummary = ({
   onEdit,
   running,
   blocker,
+  downloaded,
   onSearch,
-  onCancel,
   children,
 }: Props) => {
   const retailers = knownRetailers(preset.retailers, bySlug);
@@ -64,29 +65,30 @@ export const PresetSummary = ({
           />
         </CardTitle>
         <CardDescription>{countsLabel(retailerCount, preset.products.length)}</CardDescription>
-        <CardAction className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onEdit} aria-label="Modifica il preset">
-            <Pencil />
-            <span className="hidden sm:inline">Modifica</span>
-          </Button>
-          {running ? (
-            <>
-              {/* Beside the button: inside it, its "Loading" label would
-                  become part of the button's name. */}
-              <Spinner />
-              <Button variant="outline" onClick={onCancel}>
-                Annulla
-              </Button>
-            </>
-          ) : (
-            <Button onClick={onSearch} disabled={blocker !== null}>
+        <CardAction className="grid justify-items-end gap-1">
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={onEdit} aria-label="Modifica il preset">
+              <Pencil />
+              <span className="hidden sm:inline">Modifica</span>
+            </Button>
+            {/* Beside the button: inside it, its "Loading" label would
+                become part of the button's name. */}
+            {running && <Spinner />}
+            <Button onClick={onSearch} disabled={blocker !== null || running}>
               Cerca
             </Button>
+          </div>
+          {downloaded !== null && downloaded > 0 && (
+            <p className="text-muted-foreground text-xs">
+              {downloaded === 1
+                ? 'cerca in 1 volantino scaricato'
+                : `cerca nei ${downloaded} volantini scaricati`}
+            </p>
           )}
         </CardAction>
       </CardHeader>
       <CardContent className="grid gap-3">
-        {blocker && !running && <p className="text-muted-foreground text-sm">{blocker}</p>}
+        {blocker && <p className="text-muted-foreground text-sm">{blocker}</p>}
         {retailers.length > 0 ? (
           <RetailerLogos retailers={retailers} max={8} />
         ) : (

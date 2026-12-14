@@ -1,7 +1,15 @@
 import type { PlaceFlyers, QueueState, SavedFlyer } from '@rc/dc/model';
 import { describe, expect, test } from 'vitest';
 
-import { actionFor, isBusy, panelSummary, queueNotice, statusText, toDownload } from './flyers.ts';
+import {
+  actionFor,
+  downloadedIds,
+  isBusy,
+  panelSummary,
+  queueNotice,
+  statusText,
+  toDownload,
+} from './flyers.ts';
 
 const flyer = (over: Partial<SavedFlyer> = {}): SavedFlyer => ({
   id: 'f1',
@@ -146,5 +154,23 @@ describe('queueNotice', () => {
 
   test('active: nothing', () => {
     expect(queueNotice({ state: 'active' })).toBeNull();
+  });
+});
+
+describe('downloadedIds', () => {
+  test('null until the flyers are known', () => {
+    expect(downloadedIds(null)).toBeNull();
+  });
+
+  test('only the downloaded flyers', () => {
+    const data = place({
+      flyers: [
+        flyer({ id: 'a', status: 'downloaded' }),
+        flyer({ id: 'b', status: 'downloading' }),
+        flyer({ id: 'c', status: 'idle' }),
+      ],
+    });
+    expect(downloadedIds(data)).toEqual(['a']);
+    expect(downloadedIds(place())).toEqual([]);
   });
 });
