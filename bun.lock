@@ -158,6 +158,7 @@
         "@rc/config": "workspace:*",
         "@rc/db": "workspace:*",
         "@rc/dc": "workspace:*",
+        "@rc/reader": "workspace:*",
         "drizzle-orm": "^0.45.4",
         "hono": "^4.13.24",
         "zod": "^4.6.7",
