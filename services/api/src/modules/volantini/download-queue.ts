@@ -21,6 +21,8 @@ export interface ReaderDeps {
   fit(image: Uint8Array): Promise<Uint8Array>;
   read(jpeg: Uint8Array, signal: AbortSignal): Promise<ReadProduct[]>;
   availableMemory(): Promise<number>; // byte
+  /** Byte del nostro modello se Ollama l'ha già caricato: MemAvailable non li conta. */
+  loadedModelBytes(): Promise<number>;
   wait(ms: number, signal: AbortSignal): Promise<void>;
   /** Toglie il modello dalla memoria (livello Basso, a coda vuota). */
   unload(): Promise<void>;
@@ -75,20 +77,29 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
   }
 
   /**
+   * La memoria per la pagina: quella libera più quella del modello se è già
+   * caricato (sulla iGPU i suoi buffer non tornano liberi, ma la pagina li riusa).
+   */
+  async function memoryForPage(): Promise<number> {
+    const [free, loaded] = await Promise.all([deps.availableMemory(), deps.loadedModelBytes()]);
+    return free + loaded;
+  }
+
+  /**
    * Prima di una pagina: la pausa dopo la precedente, poi, finché la memoria
-   * libera non basta, la coda è in pausa. Il livello si rilegge qui a ogni
+   * non basta, la coda è in pausa. Il livello si rilegge qui a ogni
    * pagina (un livello cambiato vale dalla pagina successiva) e a ogni controllo
    * della memoria: passare a un livello più leggero sblocca la pausa.
    */
   async function beforePage(signal: AbortSignal): Promise<void> {
     let level = DOWNLOAD_LEVELS[await store.level()];
     if (lastPageMs > 0 && level.rest > 0) await deps.wait(level.rest * lastPageMs, signal);
-    let bytes = await deps.availableMemory();
+    let bytes = await memoryForPage();
     while (bytes < level.minFreeGb * GB) {
       current = { state: 'paused', availableGb: Math.floor(bytes / GB), neededGb: level.minFreeGb };
       await deps.wait(MEMORY_RECHECK, signal);
       level = DOWNLOAD_LEVELS[await store.level()];
-      bytes = await deps.availableMemory();
+      bytes = await memoryForPage();
     }
     current = { state: 'active' };
   }

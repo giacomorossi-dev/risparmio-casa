@@ -67,6 +67,8 @@ function fakeReader() {
     readError: null as Error | null,
     /** GB liberi a ogni controllo; l'ultimo valore resta. */
     memoryGb: [16],
+    /** GB del nostro modello già caricato in Ollama (non contati da MemAvailable). */
+    loadedGb: 0,
     /** Quello che succede, in ordine: "meta A", "pages A", "read A/1", "wait 10000", "unload". */
     log: [] as string[],
     images: [] as string[],
@@ -143,6 +145,9 @@ function fakeReader() {
     async availableMemory() {
       const gb = (fake.memoryGb.length > 1 ? fake.memoryGb.shift() : fake.memoryGb[0]) ?? 0;
       return gb * GB;
+    },
+    async loadedModelBytes() {
+      return fake.loadedGb * GB;
     },
     async wait(ms, signal) {
       fake.log.push(`wait ${ms}`);
@@ -491,6 +496,39 @@ describeWithTestDb('volantini: coda di scaricamento', () => {
     expect(fake.reads).toBe(1);
     expect((await flyerRow(a))?.status).toBe('downloaded');
     expect(queue.state()).toEqual({ state: 'active' });
+  });
+
+  it('la memoria del modello già caricato conta come libera: 6 GB caricati + 3 liberi bastano a Medio', async () => {
+    await store.setLevel('medium');
+    const { fake, queue } = setup();
+    fake.pages.set('A', 1);
+    fake.memoryGb = [3];
+    fake.loadedGb = 6;
+    const a = await insertFlyer('A');
+    // Una pausa durerebbe per sempre: si annulla, così il test fallisce senza restare appeso.
+    fake.onWait = () => queue.cancel(a);
+
+    await queue.enqueue([a]);
+    await queue.settled();
+
+    expect(fake.waits).toEqual([]);
+    expect((await flyerRow(a))?.status).toBe('downloaded');
+  });
+
+  it('senza modello caricato 3 GB liberi a Medio non bastano: pausa con 3 GB', async () => {
+    await store.setLevel('medium');
+    const { fake, queue } = setup();
+    fake.pages.set('A', 1);
+    fake.memoryGb = [3, 9];
+    const a = await insertFlyer('A');
+
+    await queue.enqueue([a]);
+    await queue.settled();
+
+    expect(fake.waits).toEqual([
+      { ms: MEMORY_RECHECK, state: { state: 'paused', availableGb: 3, neededGb: 8 }, reads: 0 },
+    ]);
+    expect((await flyerRow(a))?.status).toBe('downloaded');
   });
 
   it('Annulla durante la pausa per la memoria: la coda non resta in pausa', async () => {

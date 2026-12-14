@@ -115,3 +115,28 @@ export async function unloadModel(opts: { url: string; fetch?: typeof fetch }): 
     console.warn(`Ollama: modello non scaricato dalla memoria (${String(error)})`);
   }
 }
+
+/**
+ * Bytes taken by our model if Ollama has it loaded (`/api/ps`): memory the next
+ * page can reuse. Any failure counts as nothing loaded.
+ */
+export async function loadedModelBytes(opts: {
+  url: string;
+  fetch?: typeof fetch;
+}): Promise<number> {
+  try {
+    const response = await (opts.fetch ?? fetch)(`${opts.url}/api/ps`);
+    if (!response.ok) return 0;
+    const body = (await response.json()) as { models?: unknown };
+    if (!Array.isArray(body.models)) return 0;
+    let bytes = 0;
+    for (const m of body.models as { name?: unknown; model?: unknown; size?: unknown }[]) {
+      if ((m.name === MODEL || m.model === MODEL) && Number.isFinite(m.size)) {
+        bytes += m.size as number;
+      }
+    }
+    return bytes;
+  } catch {
+    return 0;
+  }
+}

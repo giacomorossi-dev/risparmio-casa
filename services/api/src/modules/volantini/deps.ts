@@ -8,7 +8,13 @@ import {
   reversePlace,
   searchPlaces,
 } from '@rc/dc/server';
-import { fitForModel, OLLAMA_DEFAULT_URL, readPage, unloadModel } from '@rc/reader';
+import {
+  fitForModel,
+  loadedModelBytes,
+  OLLAMA_DEFAULT_URL,
+  readPage,
+  unloadModel,
+} from '@rc/reader';
 
 import { getDb } from '../../lib/request.ts';
 import { type CatalogStore, createCatalogStore } from './catalog-store.ts';
@@ -47,6 +53,7 @@ export const defaultVolantiniDeps = (): VolantiniDeps => {
         fit: fitForModel,
         read: (jpeg, signal) => readPage(jpeg, { url: ollamaUrl(), signal }),
         availableMemory,
+        loadedModelBytes: () => loadedModelBytes({ url: ollamaUrl() }),
         wait,
         unload: () => unloadModel({ url: ollamaUrl() }),
         now: Date.now,

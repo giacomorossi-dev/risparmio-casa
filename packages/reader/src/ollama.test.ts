@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MODEL, OllamaUnavailable, PAGE_PROMPT, readPage, unloadModel } from './ollama';
+import {
+  loadedModelBytes,
+  MODEL,
+  OllamaUnavailable,
+  PAGE_PROMPT,
+  readPage,
+  unloadModel,
+} from './ollama';
 
 const URL_ = 'http://ollama.test';
 const jpeg = new Uint8Array([1, 2, 3, 250]);
@@ -122,5 +129,40 @@ describe('unloadModel', () => {
     }) as unknown as typeof fetch;
     await expect(unloadModel({ url: URL_, fetch: down })).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('loadedModelBytes', () => {
+  it('somma la memoria del nostro modello fra quelli caricati (/api/ps)', async () => {
+    const fetchMock = vi.fn(async (_u: unknown, _i?: unknown) =>
+      reply(200, {
+        models: [
+          { name: MODEL, model: MODEL, size: 6_000_000_000 },
+          { name: 'altro:1b', model: 'altro:1b', size: 1_000_000_000 },
+          { name: 'copia', model: MODEL, size: 500 },
+        ],
+      }),
+    );
+    expect(await loadedModelBytes({ url: URL_, fetch: fetchMock as unknown as typeof fetch })).toBe(
+      6_000_000_500,
+    );
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${URL_}/api/ps`);
+  });
+
+  it('nessun modello caricato o qualunque errore → 0', async () => {
+    const answers = [
+      async () => reply(200, { models: [] }),
+      async () => reply(500, { error: 'boh' }),
+      async () => new Response('non json', { status: 200 }),
+      async () => reply(200, { models: [{ name: MODEL, size: 'tanto' }] }),
+      async () => {
+        throw new TypeError('fetch failed');
+      },
+    ];
+    for (const answer of answers) {
+      expect(await loadedModelBytes({ url: URL_, fetch: answer as unknown as typeof fetch })).toBe(
+        0,
+      );
+    }
   });
 });
