@@ -93,6 +93,16 @@ describeWithTestDb('volantini: dati dell’utente', () => {
     });
   });
 
+  it('il numero di pagina di un prodotto in lista si salva e si rilegge; senza, resta senza', async () => {
+    const user = await newTestUser(testDb());
+    const items = [{ ...item(1, false), page: 7 }, item(2, false)];
+    await call(user, 'PUT', '/shopping-list', { items });
+    const { shoppingList } = (await state(user)) as { shoppingList: ShoppingItem[] };
+    expect(shoppingList).toEqual(items);
+    expect(shoppingList[0]?.page).toBe(7);
+    expect('page' in (shoppingList[1] ?? {})).toBe(false);
+  });
+
   it("l'ordine della lista resta quello salvato", async () => {
     const user = await newTestUser(testDb());
     const items = [item(3, true), item(1, true), item(2, true)];

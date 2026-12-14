@@ -1,0 +1,220 @@
+// Le route JSON dei volantini: scansione, scaricamento, livello e ricerca locale (dipendenze finte).
+import type { Flyer, SavedFlyer } from '@rc/dc/model';
+import { CATEGORIES } from '@rc/dc/model';
+import { describe, expect, it } from 'vitest';
+
+import type { DownloadQueue } from './download-queue.ts';
+import type { FlyerStore } from './flyer-store.ts';
+import { fakeDeps, testApp } from './test-app.ts';
+
+const place = { name: 'Rimini', zip: null, lat: 44.0631, lng: 12.5649 };
+const category = CATEGORIES[0] as (typeof CATEGORIES)[number];
+const conad: Flyer = { name: 'Conad', slug: 'conad', imageUrl: '', category };
+const id = '6f1c2f0e-8a0b-4b53-9c34-2f3f6f4f9a10';
+
+const saved: SavedFlyer = {
+  id,
+  url: 'https://www.doveconviene.it/x/conad/volantino/y?flyerId=1',
+  retailerSlug: 'conad',
+  retailerName: 'Conad',
+  title: null,
+  imageUrl: '',
+  validity: null,
+  expiresOn: null,
+  distance: null,
+  status: 'idle',
+  error: null,
+  pagesRead: 0,
+  pagesTotal: null,
+  expired: false,
+};
+
+const post = (
+  app: ReturnType<typeof testApp>,
+  path: string,
+  body: unknown,
+  headers = {},
+  method = 'POST',
+) =>
+  app.request(path, {
+    method,
+    headers: { 'content-type': 'application/json', ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+
+const fakeQueue = (calls: unknown[] = []): DownloadQueue => ({
+  enqueue: async (ids) => void calls.push(['enqueue', ids]),
+  cancel: async (x) => void calls.push(['cancel', x]),
+  resume: () => void calls.push(['resume']),
+  start: () => void calls.push(['start']),
+  state: () => ({ state: 'active' }),
+  level: async () => 'medium',
+  setLevel: async (level) => void calls.push(['setLevel', level]),
+  settled: async () => {},
+});
+
+describe('route dei volantini', () => {
+  it('POST /scan legge le categorie, salva e risponde con elenco, coda ed errori', async () => {
+    const saves: unknown[] = [];
+    const flyers: FlyerStore = {
+      ...fakeDeps().flyers,
+      saveScan: async (scan) => void saves.push(scan),
+      listForPlace: async () => ({ scannedAt: '2026-12-12T10:00:00.000Z', flyers: [saved] }),
+    };
+    const app = testApp(
+      fakeDeps({
+        flyers,
+        queue: fakeQueue(),
+        nearbyFlyers: async () => [{ ...conad, url: saved.url }],
+      }),
+    );
+    const res = await post(app, '/scan', { place, retailers: [conad] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      scannedAt: '2026-12-12T10:00:00.000Z',
+      flyers: [saved],
+      queue: { state: 'active' },
+      level: 'medium',
+      errors: [],
+    });
+    expect(saves).toEqual([
+      {
+        placeKey: '44.063,12.565',
+        retailers: [conad],
+        found: {
+          flyers: [{ ...conad, url: saved.url }],
+          readCategories: [expect.any(String)],
+          errors: [],
+        },
+      },
+    ]);
+  });
+
+  it('POST /flyers risponde con i volantini della località, lo stato della coda e il livello', async () => {
+    const asked: unknown[] = [];
+    const app = testApp(
+      fakeDeps({
+        flyers: {
+          ...fakeDeps().flyers,
+          listForPlace: async (key, retailers) => {
+            asked.push([key, retailers]);
+            return { scannedAt: null, flyers: [saved] };
+          },
+        },
+        queue: {
+          ...fakeQueue(),
+          state: () => ({ state: 'stopped', reason: 'Ollama spento' }),
+          level: async () => 'low',
+        },
+      }),
+    );
+    const res = await post(app, '/flyers', { place, retailers: [conad] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      scannedAt: null,
+      flyers: [saved],
+      queue: { state: 'stopped', reason: 'Ollama spento' },
+      level: 'low',
+    });
+    expect(asked).toEqual([['44.063,12.565', [conad]]]);
+  });
+
+  it('POST /flyers/download mette in coda gli id → 204', async () => {
+    const calls: unknown[] = [];
+    const app = testApp(fakeDeps({ queue: fakeQueue(calls) }));
+    const res = await post(app, '/flyers/download', { ids: [id] });
+    expect(res.status).toBe(204);
+    expect(calls).toEqual([['enqueue', [id]]]);
+  });
+
+  it('POST /flyers/download con id non uuid o lista vuota → 400', async () => {
+    const calls: unknown[] = [];
+    const app = testApp(fakeDeps({ queue: fakeQueue(calls) }));
+    expect((await post(app, '/flyers/download', { ids: ['x'] })).status).toBe(400);
+    expect((await post(app, '/flyers/download', { ids: [] })).status).toBe(400);
+    expect(calls).toEqual([]);
+  });
+
+  it('POST /flyers/cancel → 204 e annulla quel volantino', async () => {
+    const calls: unknown[] = [];
+    const app = testApp(fakeDeps({ queue: fakeQueue(calls) }));
+    const res = await post(app, '/flyers/cancel', { id });
+    expect(res.status).toBe(204);
+    expect(calls).toEqual([['cancel', id]]);
+  });
+
+  it('POST /queue/resume → 204', async () => {
+    const calls: unknown[] = [];
+    const app = testApp(fakeDeps({ queue: fakeQueue(calls) }));
+    const res = await post(app, '/queue/resume', '');
+    expect(res.status).toBe(204);
+    expect(calls).toEqual([['resume']]);
+  });
+
+  it('PUT /queue/level salva il livello → 204; un livello sconosciuto → 400', async () => {
+    const calls: unknown[] = [];
+    const app = testApp(fakeDeps({ queue: fakeQueue(calls) }));
+    expect((await post(app, '/queue/level', { level: 'high' }, {}, 'PUT')).status).toBe(204);
+    expect((await post(app, '/queue/level', { level: 'turbo' }, {}, 'PUT')).status).toBe(400);
+    expect(calls).toEqual([['setLevel', 'high']]);
+  });
+
+  it('POST /search risponde JSON con i volantini e i non scaricati', async () => {
+    const asked: unknown[] = [];
+    const result = {
+      flyers: [
+        {
+          ...conad,
+          products: [{ name: 'Latte', imageUrl: null, price: 1.2, query: 'latte', page: 3 }],
+        },
+      ],
+      notDownloaded: 2,
+    };
+    const app = testApp(
+      fakeDeps({
+        flyers: {
+          ...fakeDeps().flyers,
+          search: async (key, retailers, products) => {
+            asked.push([key, retailers, products]);
+            return result;
+          },
+        },
+      }),
+    );
+    const res = await post(app, '/search', {
+      place,
+      retailers: [conad],
+      products: [{ name: 'latte' }],
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(result);
+    expect(asked).toEqual([['44.063,12.565', [conad], [{ name: 'latte' }]]]);
+  });
+
+  it('JSON malformato → 400 con un messaggio corto, senza stack', async () => {
+    const app = testApp(fakeDeps());
+    for (const path of ['/scan', '/flyers', '/search']) {
+      const res = await post(app, path, '{oops');
+      expect(res.status).toBe(400);
+      const text = await res.text();
+      expect(JSON.parse(text)).toHaveProperty('message');
+      expect(text).not.toContain(' at ');
+    }
+  });
+
+  it('/scan, /flyers/download, /queue/level e /search mandati da un altro sito → 403', async () => {
+    const app = testApp(fakeDeps({ queue: fakeQueue() }));
+    const cross = { 'sec-fetch-site': 'cross-site' };
+    expect((await post(app, '/scan', { place, retailers: [] }, cross)).status).toBe(403);
+    expect((await post(app, '/flyers/download', { ids: [id] }, cross)).status).toBe(403);
+    expect((await post(app, '/queue/level', { level: 'low' }, cross, 'PUT')).status).toBe(403);
+    expect((await post(app, '/search', { place, retailers: [], products: [] }, cross)).status).toBe(
+      403,
+    );
+  });
+
+  it('/search/cancel non esiste più → 404', async () => {
+    const app = testApp(fakeDeps());
+    expect((await post(app, '/search/cancel', { searchId: 's' })).status).toBe(404);
+  });
+});

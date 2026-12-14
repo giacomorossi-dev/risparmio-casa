@@ -1346,6 +1346,369 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/volantini/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        place: {
+                            lat: number;
+                            lng: number;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        retailers: ({
+                            name: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                    };
+                };
+            };
+            responses: {
+                /** @description I volantini trovati vicino alla località, salvati, con lo stato della coda */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniScanResult"];
+                    };
+                };
+                /** @description Corpo non valido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/volantini/flyers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        place: {
+                            lat: number;
+                            lng: number;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        retailers: ({
+                            name: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                    };
+                };
+            };
+            responses: {
+                /** @description I volantini salvati della località */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniPlaceFlyers"];
+                    };
+                };
+                /** @description Corpo non valido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/volantini/flyers/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Volantini messi in coda */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Corpo non valido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/volantini/flyers/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Volantino annullato */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Corpo non valido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/volantini/queue/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Coda ripresa */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/volantini/queue/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        level: "low" | "medium" | "high";
+                    };
+                };
+            };
+            responses: {
+                /** @description Livello di risorse salvato */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Corpo non valido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/volantini/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        place: {
+                            lat: number;
+                            lng: number;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        retailers: ({
+                            name: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        products: {
+                            name: string;
+                            maxPrice?: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description I prodotti trovati nei volantini già scaricati, e quanti volantini mancano */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniSearchResult"];
+                    };
+                };
+                /** @description Corpo non valido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1512,6 +1875,7 @@ export interface components {
             flyerTitle?: string;
             flyerImage?: string;
             query?: string;
+            page?: number;
             addedAt: number;
             purchased: boolean;
         };
@@ -1534,6 +1898,75 @@ export interface components {
             }[];
             canImport: boolean;
             reason: string | null;
+        };
+        VolantiniScanResult: {
+            scannedAt: string | null;
+            flyers: components["schemas"]["VolantiniSavedFlyer"][];
+            queue: components["schemas"]["VolantiniQueueState"];
+            /** @enum {string} */
+            level: "low" | "medium" | "high";
+            errors: string[];
+        };
+        VolantiniSavedFlyer: {
+            id: string;
+            url: string;
+            retailerSlug: string | null;
+            retailerName: string;
+            title: string | null;
+            imageUrl: string;
+            validity: string | null;
+            expiresOn: string | null;
+            distance: string | null;
+            /** @enum {string} */
+            status: "idle" | "queued" | "downloading" | "downloaded" | "error";
+            error: string | null;
+            pagesRead: number;
+            pagesTotal: number | null;
+            expired: boolean;
+        };
+        VolantiniQueueState: {
+            /** @enum {string} */
+            state: "active";
+        } | {
+            /** @enum {string} */
+            state: "paused";
+            availableGb: number;
+            neededGb: number;
+        } | {
+            /** @enum {string} */
+            state: "stopped";
+            reason: string;
+        };
+        VolantiniPlaceFlyers: {
+            scannedAt: string | null;
+            flyers: components["schemas"]["VolantiniSavedFlyer"][];
+            queue: components["schemas"]["VolantiniQueueState"];
+            /** @enum {string} */
+            level: "low" | "medium" | "high";
+        };
+        VolantiniSearchResult: {
+            flyers: {
+                name: string;
+                imageUrl: string;
+                category: {
+                    name: string;
+                    url: string;
+                };
+                slug?: string;
+                url?: string;
+                validUntil?: string;
+                title?: string;
+                validity?: string;
+                distance?: string;
+                products?: {
+                    name: string;
+                    imageUrl: string | null;
+                    price: number | null;
+                    query?: string;
+                    page?: number;
+                }[];
+            }[];
+            notDownloaded: number;
         };
     };
     responses: never;

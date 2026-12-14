@@ -6,29 +6,36 @@ import {
   type Place,
   type Preset,
   type ProductQuery,
+  placeKey,
   placeLabel,
   readDoveConvieneExport,
-  type ScrapeMessage,
   type ShoppingItem,
 } from '@rc/dc/model';
+import { findFlyers } from '@rc/dc/server';
 import { HTTPException } from 'hono/http-exception';
-import { stream } from 'hono/streaming';
 
 import { getDb } from '../../lib/request.ts';
 import type { UserContext } from '../../lib/user.ts';
 import { defaultVolantiniDeps, type VolantiniDeps } from './deps.ts';
 import {
+  VolantiniCancelBodySchema,
   VolantiniCatalogStatusSchema,
+  VolantiniDownloadBodySchema,
   VolantiniErrorSchema,
   VolantiniImportBodySchema,
   VolantiniImportSummarySchema,
+  VolantiniLevelBodySchema,
+  VolantiniPlaceFlyersSchema,
+  VolantiniPlaceRetailersSchema,
   VolantiniPlaceSchema,
   VolantiniPlaceSuggestionSchema,
   VolantiniPlacesQuerySchema,
   VolantiniPresetsBodySchema,
   VolantiniRetailerSchema,
   VolantiniReverseQuerySchema,
+  VolantiniScanResultSchema,
   VolantiniSearchBodySchema,
+  VolantiniSearchResultSchema,
   VolantiniSettingsSchema,
   VolantiniShoppingListBodySchema,
   VolantiniStateSchema,
@@ -198,58 +205,85 @@ const summarize = (data: DoveConvieneData, empty: boolean) => ({
   reason: !empty ? NOT_EMPTY_REASON : data.needsCatalog ? NEEDS_CATALOG_REASON : null,
 });
 
-/** Legge e controlla il corpo di POST /search; errori brevi in JSON, mai uno stack. */
-const readSearchBody = async (text: string) => {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    throw new HTTPException(400, { message: 'JSON non valido' });
-  }
-  const parsed = VolantiniSearchBodySchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new HTTPException(400, {
-      message: 'place con lat/lng, flyers e products come liste sono obbligatori',
-    });
-  }
-  return {
-    searchId: parsed.data.searchId,
-    place: parsed.data.place as unknown as Place,
-    retailers: parsed.data.flyers as unknown as Flyer[],
-    products: parsed.data.products as ProductQuery[],
-  };
-};
+const scanRoute = createRoute({
+  method: 'post',
+  path: '/scan',
+  request: { body: body(VolantiniPlaceRetailersSchema) },
+  responses: {
+    200: json(
+      VolantiniScanResultSchema,
+      'I volantini trovati vicino alla località, salvati, con lo stato della coda',
+    ),
+    400: errorResponse('Corpo non valido'),
+  },
+});
 
-/** Scrive le righe NDJSON; un errore del generatore diventa l'ultima riga `{ error }`. */
-const writeLines = async (
-  out: { write: (line: string) => Promise<unknown> },
-  messages: AsyncGenerator<ScrapeMessage>,
-  signal: AbortSignal,
-) => {
-  try {
-    for await (const msg of messages) {
-      if (signal.aborted) break;
-      await out.write(`${JSON.stringify(msg)}\n`);
-    }
-  } catch (err) {
-    if (!signal.aborted) {
-      console.error('volantini: ricerca fallita', err);
-      await out.write(`${JSON.stringify({ error: String(err) })}\n`);
-    }
-  }
-};
+const flyersRoute = createRoute({
+  method: 'post',
+  path: '/flyers',
+  request: { body: body(VolantiniPlaceRetailersSchema) },
+  responses: {
+    200: json(VolantiniPlaceFlyersSchema, 'I volantini salvati della località'),
+    400: errorResponse('Corpo non valido'),
+  },
+});
+
+const downloadRoute = createRoute({
+  method: 'post',
+  path: '/flyers/download',
+  request: { body: body(VolantiniDownloadBodySchema) },
+  responses: {
+    204: { description: 'Volantini messi in coda' },
+    400: errorResponse('Corpo non valido'),
+  },
+});
+
+const cancelRoute = createRoute({
+  method: 'post',
+  path: '/flyers/cancel',
+  request: { body: body(VolantiniCancelBodySchema) },
+  responses: {
+    204: { description: 'Volantino annullato' },
+    400: errorResponse('Corpo non valido'),
+  },
+});
+
+const resumeRoute = createRoute({
+  method: 'post',
+  path: '/queue/resume',
+  responses: { 204: { description: 'Coda ripresa' } },
+});
+
+const levelRoute = createRoute({
+  method: 'put',
+  path: '/queue/level',
+  request: { body: body(VolantiniLevelBodySchema) },
+  responses: {
+    204: { description: 'Livello di risorse salvato' },
+    400: errorResponse('Corpo non valido'),
+  },
+});
+
+const searchRoute = createRoute({
+  method: 'post',
+  path: '/search',
+  request: { body: body(VolantiniSearchBodySchema) },
+  responses: {
+    200: json(
+      VolantiniSearchResultSchema,
+      'I prodotti trovati nei volantini già scaricati, e quanti volantini mancano',
+    ),
+    400: errorResponse('Corpo non valido'),
+  },
+});
 
 export const volantiniRouter = (
   getDeps: () => VolantiniDeps = defaultVolantiniDeps,
   getDatabase: () => Database = getDb,
 ) => {
   const router = new OpenAPIHono<UserContext>();
-  // Ricerche in corso, per l'id che la pagina ha dato loro. Chi chiude la
-  // pagina o preme Annulla ferma il generatore, così dc non viene letto per nulla.
-  const running = new Map<string, AbortController>();
-
   // Scritture solo da questa app: un'altra pagina web potrebbe altrimenti
-  // far partire da questo computer un giro di un'ora su dc.
+  // far partire da questo computer letture di dc o dell'AI.
   router.use('*', async (c, next) => {
     if (c.req.method !== 'GET' && c.req.header('sec-fetch-site') === 'cross-site') {
       return c.json(reply(403, 'Richiesta da un altro sito'), 403);
@@ -326,46 +360,64 @@ export const volantiniRouter = (
     return c.json(summary, 201);
   });
 
-  // La ricerca: una riga NDJSON per volantino letto. Fuori da OpenAPI (è uno stream).
-  router.post('/search', async (c) => {
-    const { searchId, ...request } = await readSearchBody(await c.req.text());
-    const search = getDeps().search;
-
-    const stop = new AbortController();
-    if (searchId) {
-      running.get(searchId)?.abort();
-      running.set(searchId, stop);
-    }
-    // Node segnala il client che se n'è andato (e lo stream onAbort lo conferma).
-    c.req.raw.signal.addEventListener('abort', () => stop.abort());
-
-    c.header('content-type', 'application/x-ndjson');
-    c.header('cache-control', 'no-cache');
-    c.header('x-accel-buffering', 'no');
-    return stream(c, async (s) => {
-      s.onAbort(() => stop.abort());
-      try {
-        await writeLines(s, search(request, stop.signal), stop.signal);
-      } finally {
-        if (searchId && running.get(searchId) === stop) running.delete(searchId);
-      }
-    });
+  // Volantini: la scansione legge dc, il resto lavora sul DB e sulla coda.
+  router.openapi(scanRoute, async (c) => {
+    const { place, retailers } = c.req.valid('json');
+    const key = placeKey(place);
+    const chosen = retailers as unknown as Flyer[];
+    const deps = getDeps();
+    const found = await findFlyers(place as unknown as Place, chosen, deps.nearbyFlyers);
+    await deps.flyers.saveScan({ placeKey: key, retailers: chosen, found });
+    const { scannedAt, flyers } = await deps.flyers.listForPlace(key, chosen);
+    return c.json(
+      {
+        scannedAt,
+        flyers,
+        queue: deps.queue.state(),
+        level: await deps.queue.level(),
+        errors: found.errors,
+      },
+      200,
+    );
   });
-
-  // Ferma una ricerca in corso: la sua pagina non la vuole più. Il corpo arriva
-  // come testo (sendBeacon manda text/plain, senza preflight CORS).
-  router.post('/search/cancel', async (c) => {
-    try {
-      const body: unknown = JSON.parse(await c.req.text());
-      const searchId =
-        typeof body === 'object' && body !== null
-          ? (body as { searchId?: unknown }).searchId
-          : null;
-      if (typeof searchId === 'string') running.get(searchId)?.abort();
-    } catch {
-      // corpo illeggibile: niente da annullare
-    }
+  router.openapi(flyersRoute, async (c) => {
+    const { place, retailers } = c.req.valid('json');
+    const deps = getDeps();
+    const { scannedAt, flyers } = await deps.flyers.listForPlace(
+      placeKey(place),
+      retailers as unknown as Flyer[],
+    );
+    return c.json(
+      { scannedAt, flyers, queue: deps.queue.state(), level: await deps.queue.level() },
+      200,
+    );
+  });
+  router.openapi(downloadRoute, async (c) => {
+    await getDeps().queue.enqueue(c.req.valid('json').ids);
     return c.body(null, 204);
+  });
+  router.openapi(cancelRoute, async (c) => {
+    await getDeps().queue.cancel(c.req.valid('json').id);
+    return c.body(null, 204);
+  });
+  router.openapi(resumeRoute, (c) => {
+    getDeps().queue.resume();
+    return c.body(null, 204);
+  });
+  router.openapi(levelRoute, async (c) => {
+    await getDeps().queue.setLevel(c.req.valid('json').level);
+    return c.body(null, 204);
+  });
+  router.openapi(searchRoute, async (c) => {
+    const { place, retailers, products } = c.req.valid('json');
+    return c.json(
+      await getDeps().flyers.search(
+        placeKey(place),
+        retailers as unknown as Flyer[],
+        products as ProductQuery[],
+      ),
+      200,
+    );
   });
 
   return router;

@@ -1,27 +1,33 @@
-import type { Flyer, Place, PlaceSuggestion, ProductQuery, ScrapeMessage } from '@rc/dc/model';
+import type { Place, PlaceSuggestion } from '@rc/dc/model';
 import {
-  fetchFlyerPage,
+  fetchFlyerMeta,
+  fetchImage,
   getNearbyFlyers,
+  listPages,
+  type NearbyFlyers,
   reversePlace,
-  scrapeFlyersStream,
   searchPlaces,
-  untilAborted,
 } from '@rc/dc/server';
+import { fitForModel, OLLAMA_DEFAULT_URL, readPage, unloadModel } from '@rc/reader';
 
 import { getDb } from '../../lib/request.ts';
 import { type CatalogStore, createCatalogStore } from './catalog-store.ts';
+import {
+  availableMemory,
+  createDownloadQueue,
+  type DownloadQueue,
+  wait,
+} from './download-queue.ts';
+import { createDownloadStore } from './download-store.ts';
 import { createFlyerStore, type FlyerStore } from './flyer-store.ts';
 
 export interface VolantiniDeps {
   catalog: CatalogStore;
   flyers: FlyerStore;
+  queue: DownloadQueue;
   searchPlaces: (q: string) => Promise<PlaceSuggestion[]>;
   reversePlace: (lat: number, lng: number) => Promise<Place | null>;
-  /** Lo stream di ricerca; di default scrapeFlyersStream con getNearbyFlyers e la pagina letta da dc (fino al Task 7). */
-  search: (
-    req: { place: Place; retailers: Flyer[]; products: ProductQuery[] },
-    signal: AbortSignal,
-  ) => AsyncGenerator<ScrapeMessage>;
+  nearbyFlyers: NearbyFlyers;
 }
 
 let instance: VolantiniDeps | undefined;
@@ -30,24 +36,24 @@ let instance: VolantiniDeps | undefined;
 export const defaultVolantiniDeps = (): VolantiniDeps => {
   if (!instance) {
     const db = getDb();
-    const catalog = createCatalogStore(db);
-    const flyers = createFlyerStore(db);
+    const ollamaUrl = () => process.env.OLLAMA_URL ?? OLLAMA_DEFAULT_URL;
     instance = {
-      catalog,
-      flyers,
+      catalog: createCatalogStore(db),
+      flyers: createFlyerStore(db),
+      queue: createDownloadQueue(createDownloadStore(db), {
+        meta: fetchFlyerMeta,
+        pages: listPages,
+        image: fetchImage,
+        fit: fitForModel,
+        read: (jpeg, signal) => readPage(jpeg, { url: ollamaUrl(), signal }),
+        availableMemory,
+        wait,
+        unload: () => unloadModel({ url: ollamaUrl() }),
+        now: Date.now,
+      }),
       searchPlaces,
       reversePlace,
-      search: ({ place, retailers, products }, signal) =>
-        scrapeFlyersStream(
-          place,
-          retailers,
-          products,
-          {
-            nearbyFlyers: getNearbyFlyers,
-            flyerPage: (f, s) => untilAborted(fetchFlyerPage(f.url ?? ''), s),
-          },
-          signal,
-        ),
+      nearbyFlyers: getNearbyFlyers,
     };
   }
   return instance;

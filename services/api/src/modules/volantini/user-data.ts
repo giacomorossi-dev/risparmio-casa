@@ -75,6 +75,7 @@ export async function loadState(db: Database, userId: string): Promise<Volantini
     ...(r.flyerTitle !== null && { flyerTitle: r.flyerTitle }),
     ...(r.flyerImage !== null && { flyerImage: r.flyerImage }),
     ...(r.query !== null && { query: r.query }),
+    ...(r.page !== null && { page: r.page }),
     addedAt: r.addedAt.getTime(),
     purchased: r.purchased,
   }));
@@ -160,6 +161,7 @@ async function replaceShoppingList(tx: Tx, userId: string, items: ShoppingItem[]
       flyerTitle: i.flyerTitle ?? null,
       flyerImage: i.flyerImage ?? null,
       query: i.query ?? null,
+      page: i.page ?? null,
       addedAt: new Date(i.addedAt),
       purchased: i.purchased,
     })),

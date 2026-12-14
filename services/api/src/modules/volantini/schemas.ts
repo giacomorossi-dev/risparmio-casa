@@ -54,13 +54,99 @@ export const VolantiniReverseQuerySchema = z.object({
 
 export const VolantiniPlacesQuerySchema = z.object({ q: z.string().optional() });
 
-/** Corpo di POST /search (validato a mano: la route sta fuori da OpenAPI). */
-export const VolantiniSearchBodySchema = z.object({
+const productQuerySchema = z.object({ name: z.string(), maxPrice: z.number().finite().optional() });
+
+/** Località e insegne scelte: il corpo di /scan e /flyers. */
+export const VolantiniPlaceRetailersSchema = z.object({
   place: z.looseObject({ lat: z.number().finite(), lng: z.number().finite() }),
-  flyers: z.array(z.looseObject({ name: z.string() })),
-  products: z.array(z.object({ name: z.string(), maxPrice: z.number().finite().optional() })),
-  searchId: z.string().optional(),
+  retailers: z.array(z.looseObject({ name: z.string() })),
 });
+
+export const VolantiniSearchBodySchema = VolantiniPlaceRetailersSchema.extend({
+  products: z.array(productQuerySchema),
+});
+
+export const VolantiniSavedFlyerSchema = z
+  .object({
+    id: z.string(),
+    url: z.string(),
+    retailerSlug: z.string().nullable(),
+    retailerName: z.string(),
+    title: z.string().nullable(),
+    imageUrl: z.string(),
+    validity: z.string().nullable(),
+    expiresOn: z.string().nullable(),
+    distance: z.string().nullable(),
+    status: z.enum(['idle', 'queued', 'downloading', 'downloaded', 'error']),
+    error: z.string().nullable(),
+    pagesRead: z.number().int(),
+    pagesTotal: z.number().int().nullable(),
+    expired: z.boolean(),
+  })
+  .openapi('VolantiniSavedFlyer');
+
+const downloadLevelSchema = z.enum(['low', 'medium', 'high']);
+
+export const VolantiniQueueStateSchema = z
+  .discriminatedUnion('state', [
+    z.object({ state: z.literal('active') }),
+    z.object({ state: z.literal('paused'), availableGb: z.number(), neededGb: z.number() }),
+    z.object({ state: z.literal('stopped'), reason: z.string() }),
+  ])
+  .openapi('VolantiniQueueState');
+
+export const VolantiniPlaceFlyersSchema = z
+  .object({
+    scannedAt: z.string().nullable(),
+    flyers: z.array(VolantiniSavedFlyerSchema),
+    queue: VolantiniQueueStateSchema,
+    level: downloadLevelSchema,
+  })
+  .openapi('VolantiniPlaceFlyers');
+
+export const VolantiniScanResultSchema = z
+  .object({
+    scannedAt: z.string().nullable(),
+    flyers: z.array(VolantiniSavedFlyerSchema),
+    queue: VolantiniQueueStateSchema,
+    level: downloadLevelSchema,
+    errors: z.array(z.string()),
+  })
+  .openapi('VolantiniScanResult');
+
+export const VolantiniSearchResultSchema = z
+  .object({
+    flyers: z.array(
+      z.object({
+        name: z.string(),
+        imageUrl: z.string(),
+        category: z.object({ name: z.string(), url: z.string() }),
+        slug: z.string().optional(),
+        url: z.string().optional(),
+        validUntil: z.string().optional(),
+        title: z.string().optional(),
+        validity: z.string().optional(),
+        distance: z.string().optional(),
+        products: z
+          .array(
+            z.object({
+              name: z.string(),
+              imageUrl: z.string().nullable(),
+              price: z.number().nullable(),
+              query: z.string().optional(),
+              page: z.number().int().optional(),
+            }),
+          )
+          .optional(),
+      }),
+    ),
+    notDownloaded: z.number().int(),
+  })
+  .openapi('VolantiniSearchResult');
+
+export const VolantiniDownloadBodySchema = z.object({ ids: z.array(z.uuid()).min(1) });
+export const VolantiniCancelBodySchema = z.object({ id: z.uuid() });
+export const VolantiniLevelBodySchema = z.object({ level: downloadLevelSchema });
 
 export const VolantiniPresetSchema = z
   .object({
@@ -85,6 +171,7 @@ export const VolantiniShoppingItemSchema = z
     flyerTitle: z.string().optional(),
     flyerImage: z.string().optional(),
     query: z.string().optional(),
+    page: z.number().int().positive().optional(),
     addedAt: z.number().finite(),
     purchased: z.boolean(),
   })
