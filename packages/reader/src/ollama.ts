@@ -103,6 +103,20 @@ export async function readPage(
   return parseLines(body.message?.content ?? '');
 }
 
+/** null when Ollama answers, otherwise why the queue cannot read pages now. */
+export async function ollamaReady(opts: {
+  url: string;
+  fetch?: typeof fetch;
+}): Promise<string | null> {
+  let response: Response;
+  try {
+    response = await (opts.fetch ?? fetch)(`${opts.url}/api/version`);
+  } catch {
+    return NOT_STARTED;
+  }
+  return response.ok ? null : `Ollama non risponde (${response.status})`;
+}
+
 /** Frees the model from memory. Never rejects: a failure is only logged. */
 export async function unloadModel(opts: { url: string; fetch?: typeof fetch }): Promise<void> {
   try {

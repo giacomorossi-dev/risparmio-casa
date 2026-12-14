@@ -13,6 +13,11 @@ import type { DownloadStore, QueuedFlyer } from './download-store.ts';
 export const MEMORY_RECHECK = 15_000;
 /** Il GB delle soglie di memoria: 2^30 byte. */
 export const GB = 1024 ** 3;
+/** All'avvio Ollama parte insieme all'API: lo si richiama ogni READY_RETRY ms, per al massimo READY_TIMEOUT. */
+export const READY_RETRY = 2_000;
+export const READY_TIMEOUT = 30_000;
+/** Le attese che niente interrompe. */
+const NEVER_ABORTED = new AbortController().signal;
 
 export interface ReaderDeps {
   meta(url: string, signal: AbortSignal): Promise<FlyerMeta>;
@@ -20,6 +25,8 @@ export interface ReaderDeps {
   image(url: string, signal: AbortSignal): Promise<Uint8Array>;
   fit(image: Uint8Array): Promise<Uint8Array>;
   read(jpeg: Uint8Array, signal: AbortSignal): Promise<ReadProduct[]>;
+  /** null se Ollama risponde, altrimenti il motivo per cui la coda si ferma. */
+  ready(): Promise<string | null>;
   availableMemory(): Promise<number>; // byte
   /** Byte del nostro modello se Ollama l'ha già caricato: MemAvailable non li conta. */
   loadedModelBytes(): Promise<number>;
@@ -58,6 +65,8 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
   let loop: Promise<void> | null = null;
   /** I volantini rimasti in lettura dal processo precedente sono già tornati in coda. */
   let requeued = false;
+  /** Il primo giro del processo non c'è ancora stato: Ollama può essere in avvio. */
+  let startup = true;
   /** Quanto è durata l'ultima pagina, anche di un altro volantino; 0 a coda vuota. */
   let lastPageMs = 0;
   /** Il volantino in lettura, col controller che lo interrompe. */
@@ -145,22 +154,51 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
     }
   }
 
+  /** null se Ollama risponde; `patient`: all'avvio gli si lascia READY_TIMEOUT per partire. */
+  async function notReady(patient: boolean): Promise<string | null> {
+    let reason = await deps.ready();
+    for (let waited = 0; patient && reason !== null && waited < READY_TIMEOUT; ) {
+      await deps.wait(READY_RETRY, NEVER_ABORTED);
+      waited += READY_RETRY;
+      reason = await deps.ready();
+    }
+    return reason;
+  }
+
+  /**
+   * I volantini in coda, uno alla volta, finché ce ne sono e la coda non si
+   * ferma; true se ne ha preso almeno uno. Lo stop si guarda prima di next(),
+   * che passa il volantino a "in scaricamento".
+   */
+  async function takeQueued(patient: boolean): Promise<boolean> {
+    let took = false;
+    while (!stopped() && (await store.hasQueued())) {
+      // Ollama spento: ci si ferma senza prendere il volantino, che resta in coda.
+      const reason = await notReady(patient && !took);
+      if (reason !== null) {
+        current = { state: 'stopped', reason };
+        break;
+      }
+      const f = await store.next();
+      if (!f) break;
+      took = true;
+      await download(f);
+    }
+    return took;
+  }
+
   async function cycle(): Promise<void> {
     if (!requeued) {
       await store.requeueInterrupted();
       requeued = true;
     }
+    const patient = startup;
+    startup = false;
     /** Il giro ha preso almeno un volantino: solo allora c'è un modello da liberare. */
     let took = false;
     while (pending && !stopped()) {
       pending = false;
-      // Lo stop si guarda prima di next(), che passa il volantino a "in scaricamento".
-      while (!stopped()) {
-        const f = await store.next();
-        if (!f) break;
-        took = true;
-        await download(f);
-      }
+      took = (await takeQueued(patient && !took)) || took;
     }
     lastPageMs = 0;
     if (took && !stopped() && DOWNLOAD_LEVELS[await store.level()].unloadWhenIdle) {

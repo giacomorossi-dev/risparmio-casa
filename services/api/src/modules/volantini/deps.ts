@@ -12,6 +12,7 @@ import {
   fitForModel,
   loadedModelBytes,
   OLLAMA_DEFAULT_URL,
+  ollamaReady,
   readPage,
   unloadModel,
 } from '@rc/reader';
@@ -52,6 +53,7 @@ export const defaultVolantiniDeps = (): VolantiniDeps => {
         image: fetchImage,
         fit: fitForModel,
         read: (jpeg, signal) => readPage(jpeg, { url: ollamaUrl(), signal }),
+        ready: () => ollamaReady({ url: ollamaUrl() }),
         availableMemory,
         loadedModelBytes: () => loadedModelBytes({ url: ollamaUrl() }),
         wait,

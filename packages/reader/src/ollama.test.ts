@@ -3,6 +3,7 @@ import {
   loadedModelBytes,
   MODEL,
   OllamaUnavailable,
+  ollamaReady,
   PAGE_PROMPT,
   readPage,
   unloadModel,
@@ -164,5 +165,23 @@ describe('loadedModelBytes', () => {
         0,
       );
     }
+  });
+});
+
+describe('ollamaReady', () => {
+  it('Ollama risponde → null; rifiutato → "non è avviato"; altro stato → "non risponde"', async () => {
+    const up = vi.fn(async (_u: unknown, _i?: unknown) => reply(200, { version: '0.40.4' }));
+    expect(await ollamaReady({ url: URL_, fetch: up as unknown as typeof fetch })).toBeNull();
+    expect(up.mock.calls[0]?.[0]).toBe(`${URL_}/api/version`);
+
+    const down = (async () => {
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch;
+    expect(await ollamaReady({ url: URL_, fetch: down })).toBe(
+      'Ollama non è avviato: lancia `bun run dev`',
+    );
+
+    const busy = (async () => reply(503, {})) as unknown as typeof fetch;
+    expect(await ollamaReady({ url: URL_, fetch: busy })).toBe('Ollama non risponde (503)');
   });
 });

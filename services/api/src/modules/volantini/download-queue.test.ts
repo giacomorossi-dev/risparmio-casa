@@ -14,6 +14,7 @@ import {
   createDownloadQueue,
   GB,
   MEMORY_RECHECK,
+  READY_RETRY,
   type ReaderDeps,
   wait,
 } from './download-queue.ts';
@@ -69,7 +70,9 @@ function fakeReader() {
     memoryGb: [16],
     /** GB del nostro modello già caricato in Ollama (non contati da MemAvailable). */
     loadedGb: 0,
-    /** Quello che succede, in ordine: "meta A", "pages A", "read A/1", "wait 10000", "unload". */
+    /** Risposta di ready() a ogni controllo (null = Ollama pronto); l'ultimo valore resta. */
+    notReady: [null] as (string | null)[],
+    /** Quello che succede, in ordine: "ollama?", "meta A", "pages A", "read A/1", "wait 10000", "unload". */
     log: [] as string[],
     images: [] as string[],
     /** Il segnale ricevuto da ogni lettura. */
@@ -148,6 +151,10 @@ function fakeReader() {
     },
     async loadedModelBytes() {
       return fake.loadedGb * GB;
+    },
+    async ready() {
+      fake.log.push('ollama?');
+      return (fake.notReady.length > 1 ? fake.notReady.shift() : fake.notReady[0]) ?? null;
     },
     async wait(ms, signal) {
       fake.log.push(`wait ${ms}`);
@@ -427,6 +434,70 @@ describeWithTestDb('volantini: coda di scaricamento', () => {
     await queue.enqueue([c]);
     await queue.settled();
     expect((await flyerRow(c))?.status).toBe('downloaded');
+    expect(queue.state()).toEqual({ state: 'active' });
+  });
+
+  it('Ollama spento: la coda si ferma senza prendere volantini; Riprendi non li tocca finché non risponde', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 1);
+    const a = await insertFlyer('A');
+    fake.notReady = [OLLAMA_OFF];
+
+    // Primo giro del processo: Ollama può essere in avvio, lo si aspetta 30 s.
+    await queue.enqueue([a]);
+    await queue.settled();
+    expect(fake.waits.map((w) => w.ms)).toEqual(Array(15).fill(READY_RETRY));
+    expect(queue.state()).toEqual({ state: 'stopped', reason: OLLAMA_OFF });
+    expect(await flyerRow(a)).toMatchObject({ status: 'queued', error: null });
+
+    // Riprendi con Ollama ancora spento: subito ferma, il volantino resta in coda.
+    queue.resume();
+    await queue.settled();
+    expect(fake.waits).toHaveLength(15);
+    expect(queue.state()).toEqual({ state: 'stopped', reason: OLLAMA_OFF });
+    expect(await flyerRow(a)).toMatchObject({ status: 'queued', error: null });
+    expect(fake.log.filter((l) => l !== 'ollama?' && !l.startsWith('wait'))).toEqual([]);
+
+    // Anche Scarica.
+    await queue.enqueue([a]);
+    await queue.settled();
+    expect(await flyerRow(a)).toMatchObject({ status: 'queued', error: null });
+
+    fake.notReady = [null];
+    queue.resume();
+    await queue.settled();
+    expect((await flyerRow(a))?.status).toBe('downloaded');
+    expect(queue.state()).toEqual({ state: 'active' });
+  });
+
+  it("all'avvio Ollama che parte dopo qualche secondo: la coda lo aspetta e scarica", async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 1);
+    const a = await insertFlyer('A', { status: 'queued', queuedAt: new Date(T0) });
+    fake.notReady = [OLLAMA_OFF, OLLAMA_OFF, null];
+
+    queue.start();
+    await queue.settled();
+
+    expect(fake.log.slice(0, 6)).toEqual([
+      'ollama?',
+      `wait ${READY_RETRY}`,
+      'ollama?',
+      `wait ${READY_RETRY}`,
+      'ollama?',
+      'meta A',
+    ]);
+    expect((await flyerRow(a))?.status).toBe('downloaded');
+  });
+
+  it('a coda vuota non si chiede niente a Ollama', async () => {
+    const { fake, queue } = setup();
+    fake.notReady = [OLLAMA_OFF];
+
+    queue.start();
+    await queue.settled();
+
+    expect(fake.log).toEqual([]);
     expect(queue.state()).toEqual({ state: 'active' });
   });
 

@@ -26,6 +26,8 @@ export interface DownloadStore {
   cancel(id: string): Promise<void>;
   /** downloading → queued: in un processo nuovo nessun volantino è in lettura. */
   requeueInterrupted(): Promise<void>;
+  /** C'è almeno un volantino in coda. */
+  hasQueued(): Promise<boolean>;
   /** Il queued più vecchio (queued_at, poi id), passato a downloading in una sola istruzione SQL; null se non ce n'è. */
   next(): Promise<QueuedFlyer | null>;
   saveMeta(id: string, meta: FlyerMeta): Promise<void>;
@@ -90,6 +92,15 @@ export function createDownloadStore(
         .update(volantiniFlyers)
         .set({ status: 'queued' })
         .where(eq(volantiniFlyers.status, 'downloading'));
+    },
+
+    async hasQueued() {
+      const rows = await db
+        .select({ id: volantiniFlyers.id })
+        .from(volantiniFlyers)
+        .where(eq(volantiniFlyers.status, 'queued'))
+        .limit(1);
+      return rows.length > 0;
     },
 
     async next() {
