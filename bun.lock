@@ -169,6 +169,18 @@
         "vitest": "^5.1.2",
       },
     },
+    "services/ollama": {
+      "name": "@rc/ollama",
+      "version": "0.0.0",
+      "dependencies": {
+        "@rc/reader": "workspace:*",
+      },
+      "devDependencies": {
+        "@rc/config": "workspace:*",
+        "@types/node": "^26.6.12",
+        "typescript": "^7.0.2",
+      },
+    },
   },
   "overrides": {
     "js-yaml": "^4.3.3",
@@ -441,6 +453,8 @@
     "@rc/dc": ["@rc/dc@workspace:packages/dc"],
 
     "@rc/i18n": ["@rc/i18n@workspace:packages/i18n"],
+
+    "@rc/ollama": ["@rc/ollama@workspace:services/ollama"],
 
     "@rc/reader": ["@rc/reader@workspace:packages/reader"],
 

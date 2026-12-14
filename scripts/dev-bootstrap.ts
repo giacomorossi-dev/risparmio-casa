@@ -28,6 +28,9 @@ await getOrCreateLocalUser(createDb(databaseUrl));
 console.log('→ Database di test');
 run('bun', ['run', 'scripts/test-db.ts']);
 
+console.log('→ Ollama e il modello (in .ollama/)');
+run('bun', ['run', 'setup'], 'services/ollama');
+
 // Il Chromium della versione di Playwright in uso (già scaricato: non fa nulla).
 console.log('→ Browser per gli e2e (Playwright)');
 run('bun', ['run', 'e2e:browser'], 'apps/web');
