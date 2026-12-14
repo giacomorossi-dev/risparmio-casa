@@ -73,6 +73,8 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
   let requeued = false;
   /** Il primo giro del processo non c'è ancora stato: Ollama può essere in avvio. */
   let startup = true;
+  /** La prossima domanda a Ollama gli lascia READY_TIMEOUT per partire (solo la prima del primo giro). */
+  let patient = false;
   /** Quanto è durata l'ultima pagina, anche di un altro volantino; 0 a coda vuota. */
   let lastPageMs = 0;
   /** Il volantino in lettura, col controller che lo interrompe. */
@@ -173,14 +175,15 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
     }
   }
 
-  /** null se Ollama risponde; `patient`: all'avvio gli si lascia READY_TIMEOUT per partire. */
-  async function notReady(patient: boolean): Promise<string | null> {
+  /** null se Ollama risponde, altrimenti il motivo. */
+  async function notReady(): Promise<string | null> {
     let reason = await deps.ready();
     for (let waited = 0; patient && reason !== null && waited < READY_TIMEOUT; ) {
       await deps.wait(READY_RETRY, NEVER_ABORTED);
       waited += READY_RETRY;
       reason = await deps.ready();
     }
+    patient = false;
     return reason;
   }
 
@@ -189,11 +192,11 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
    * ferma; true se ne ha preso almeno uno. Lo stop si guarda prima di next(),
    * che passa il volantino a "in scaricamento".
    */
-  async function takeQueued(patient: boolean): Promise<boolean> {
+  async function takeQueued(): Promise<boolean> {
     let took = false;
     while (!stopped() && (await store.hasQueued())) {
       // Ollama spento: ci si ferma senza prendere il volantino, che resta in coda.
-      const reason = await notReady(patient && !took);
+      const reason = await notReady();
       if (reason !== null) {
         current = { state: 'stopped', reason };
         break;
@@ -211,13 +214,13 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
       await store.requeueInterrupted();
       requeued = true;
     }
-    const patient = startup;
+    patient = startup;
     startup = false;
     /** Il giro ha preso almeno un volantino: solo allora c'è un modello da liberare. */
     let took = false;
     while (pending && !stopped()) {
       pending = false;
-      took = (await takeQueued(patient && !took)) || took;
+      if (await takeQueued()) took = true;
     }
     lastPageMs = 0;
     if (took && !stopped() && DOWNLOAD_LEVELS[await store.level()].unloadWhenIdle) {
