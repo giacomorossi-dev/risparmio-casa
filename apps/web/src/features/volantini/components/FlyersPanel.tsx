@@ -9,6 +9,7 @@ import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
 import { actionFor, panelSummary, queueNotice, statusText, toDownload } from '../lib/flyers.ts';
 import type { FlyersState } from '../lib/useFlyers.ts';
+import { ServerText } from './ServerText.tsx';
 
 interface Props {
   flyers: FlyersState;
@@ -68,7 +69,9 @@ function FlyerRow({ flyer: f, flyers, excluded, onToggle }: RowProps) {
         </p>
         {f.status === 'downloading' && <Progress flyer={f} />}
         {f.status === 'error' && !f.expired && f.error && (
-          <p className="text-destructive text-xs">{f.error}</p>
+          <p className="text-destructive text-xs">
+            <ServerText text={f.error} />
+          </p>
         )}
       </div>
       {f.status === 'downloaded' && (
@@ -168,7 +171,9 @@ export const FlyersPanel = ({ flyers, excluded, onToggle, onAll }: Props) => {
       )}
       {notice && (
         <div className={cn(AMBER, 'flex flex-wrap items-center justify-between gap-2')}>
-          <p>{notice}</p>
+          <p>
+            <ServerText text={notice} />
+          </p>
           {data?.queue.state === 'stopped' && (
             <Button variant="outline" size="sm" onClick={flyers.resume}>
               Riprendi

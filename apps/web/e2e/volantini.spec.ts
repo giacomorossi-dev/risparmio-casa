@@ -8,6 +8,7 @@ import {
   EUROSPIN,
   FLYERS,
   LIDL,
+  MD,
   mockVolantiniApi,
   SEARCH,
 } from './volantini-mock.ts';
@@ -519,11 +520,29 @@ test.describe('volantini', () => {
     });
     await page.goto('/volantini');
 
-    await expect(page.getByText('Ollama non è avviato: lancia `bun run dev`')).toBeVisible();
+    // Il testo fra backtick è codice, senza i backtick.
+    const reason = page.getByText('Ollama non è avviato: lancia bun run dev');
+    await expect(reason).toBeVisible();
+    await expect(reason.locator('code')).toHaveText('bun run dev');
     await page.getByRole('button', { name: 'Riprendi' }).click();
     await expect
       .poll(() => mock.posts.some((p) => p.path === '/api/volantini/queue/resume'))
       .toBe(true);
+  });
+
+  test("l'errore di un volantino mostra come codice il testo fra backtick", async ({ page }) => {
+    await mockVolantiniApi(page, {
+      flyers: {
+        ...FLYERS,
+        flyers: [{ ...MD, error: 'Modello non trovato: lancia `bun run dev:bootstrap`' }],
+      },
+    });
+    await page.goto('/volantini');
+
+    const md = flyerItem(page, 'MD');
+    await expect(md.locator('code')).toHaveText('bun run dev:bootstrap');
+    await expect(md).toContainText('Modello non trovato: lancia bun run dev:bootstrap');
+    await expect(md).not.toContainText('`');
   });
 
   test('in pausa per la memoria lo dice', async ({ page }) => {
