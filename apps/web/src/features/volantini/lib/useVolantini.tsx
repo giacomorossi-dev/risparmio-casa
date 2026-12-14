@@ -36,6 +36,7 @@ import { makeApiClient } from '../../../lib/api.ts';
 import { downloadedIds } from './flyers.ts';
 import { knownRetailers, toSelection } from './retailers.ts';
 import { createSaver, type SaveState } from './saver.ts';
+import { shouldRepeat } from './search.ts';
 import { searchBlocker } from './searchBlocker.ts';
 import { type CatalogState, useCatalog } from './useCatalog.ts';
 import { type FlyersState, useFlyers } from './useFlyers.ts';
@@ -332,25 +333,24 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
         }
       : null;
 
-  const startSearch = () => {
+  const downloadedKey = downloadedFlyers ? [...downloadedFlyers].sort().join(',') : null;
+  // The downloaded flyers each search started with, to tell when it went stale.
+  const keyAtStart = useRef<string | null>(null);
+  const run = (repeat: boolean) => {
     const request = searchRequest();
-    if (request) void search.start(request);
+    if (!request) return;
+    keyAtStart.current = downloadedKey;
+    void search.start(request, { repeat });
   };
+  const startSearch = () => run(false);
 
   // A flyer that finishes downloading (or goes away) changes what a search
-  // finds: a search already on screen repeats by itself, keeping its filters.
-  // Not on the first read of the flyers, and not while a search is running.
-  const downloadedKey = downloadedFlyers ? [...downloadedFlyers].sort().join(',') : null;
-  const lastKey = useRef<string | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of the downloaded flyers repeats the search; it reads the latest request
+  // finds, even while it runs: once the search is done it repeats by itself,
+  // keeping the filters.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the flyers or the phase can call for a repeat; run reads the latest request
   useEffect(() => {
-    const before = lastKey.current;
-    lastKey.current = downloadedKey;
-    if (before === null || downloadedKey === null || before === downloadedKey) return;
-    if (search.phase !== 'done') return;
-    const request = searchRequest();
-    if (request) void search.start(request, { repeat: true });
-  }, [downloadedKey]);
+    if (shouldRepeat(search.phase, keyAtStart.current, downloadedKey)) run(true);
+  }, [downloadedKey, search.phase]);
 
   return {
     volantini: {

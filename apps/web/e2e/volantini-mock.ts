@@ -189,6 +189,8 @@ export async function mockVolantiniApi(
     failPuts?: boolean;
     /** I volantini della località; con una lista, ogni lettura dà la successiva e l'ultima si ripete. */
     flyers?: PlaceFlyers | PlaceFlyers[];
+    /** Le letture dei volantini oltre la prima arrivano solo dopo la prima risposta di Cerca. */
+    holdFlyersUntilSearched?: boolean;
     /** La risposta di Scansiona (default: i primi volantini, senza errori). */
     scan?: ScanResult;
     /** L'elenco insegne: stato e insegne (default: Conad e Lidl, aggiornato). */
@@ -233,6 +235,14 @@ export async function mockVolantiniApi(
     };
   };
 
+  /** The next flyers read; with `holdFlyersUntilSearched`, the first until Cerca has been answered. */
+  const nextFlyers = () => {
+    if (opts.holdFlyersUntilSearched && searched === 0) return flyerReads[0];
+    const next = flyerReads[Math.min(reads, flyerReads.length - 1)];
+    reads += 1;
+    return next;
+  };
+
   /** The search and flyers routes: the search answer, flyer reads, scan and the 204 actions. */
   const searchPost = (path: string) => {
     if (path === '/api/volantini/search') {
@@ -241,8 +251,7 @@ export async function mockVolantiniApi(
       return json(next);
     }
     if (path === '/api/volantini/flyers') {
-      const next = flyerReads[Math.min(reads, flyerReads.length - 1)];
-      reads += 1;
+      const next = nextFlyers();
       return json(next);
     }
     if (path === '/api/volantini/scan') return json(opts.scan ?? { ...flyerReads[0], errors: [] });

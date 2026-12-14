@@ -17,8 +17,9 @@ export interface SearchState {
 export const IDLE: SearchState = { phase: 'idle', flyers: [], notDownloaded: 0, error: null };
 
 /**
- * A search begins. One that repeats by itself keeps what is on screen until
- * the new answer replaces it.
+ * A search begins. One that repeats by itself keeps the previous flyers (so
+ * the rows stay on screen) but is 'running' like any other: the page shows the
+ * spinner and Cerca is disabled until the new answer replaces them.
  */
 export const started = (prev: SearchState, repeat: boolean): SearchState =>
   repeat ? { ...prev, phase: 'running', error: null } : { ...IDLE, phase: 'running' };
@@ -36,3 +37,15 @@ export const failed = (prev: SearchState, error: string): SearchState => ({
   phase: 'failed',
   error,
 });
+
+/**
+ * Whether a finished search must run again: the downloaded flyers changed
+ * since it started (also while it was running). First loads, unchanged flyers
+ * and failed searches never repeat.
+ */
+export const shouldRepeat = (
+  phase: SearchPhase,
+  keyAtStart: string | null,
+  currentKey: string | null,
+): boolean =>
+  phase === 'done' && keyAtStart !== null && currentKey !== null && keyAtStart !== currentKey;

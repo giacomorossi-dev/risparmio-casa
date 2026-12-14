@@ -125,6 +125,7 @@ test.describe('volantini', () => {
         { ...FLYERS, flyers: [LIDL, COOP] },
         { ...FLYERS, flyers: [LIDL, downloaded] },
       ],
+      holdFlyersUntilSearched: true,
       search: [{ flyers: [lidl], notDownloaded: 1 }, SEARCH],
     });
     await page.goto('/volantini');
