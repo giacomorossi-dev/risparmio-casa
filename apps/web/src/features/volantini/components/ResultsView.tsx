@@ -1,7 +1,7 @@
 // The results page: the active preset, then what the search found and how
 // the search is going.
 
-import type { RowData } from '@rc/dc/model';
+import { placeKey, type RowData } from '@rc/dc/model';
 import { Button, buttonVariants } from '@rc/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@rc/ui/components/card';
 import {
@@ -94,6 +94,7 @@ export const ResultsView = () => {
     searchBlocker,
     downloaded,
     startSearch,
+    place,
   } = useVolantini();
   const bySlug = catalog.bySlug;
   const catalogReady = catalog.retailers.length > 0;
@@ -117,14 +118,20 @@ export const ResultsView = () => {
     [search.flyers],
   );
 
-  // Flyers left out of the results and the text filter: each new search
-  // starts with all flyers and no filter.
+  // Flyers left out of the results: they stay out across searches, until the
+  // place or the active preset changes (other flyers).
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  const flyersFor = `${preset?.id ?? ''}|${placeKey(place)}`;
+  const [excludedFor, setExcludedFor] = useState(flyersFor);
+  if (excludedFor !== flyersFor) {
+    setExcludedFor(flyersFor);
+    setExcluded(new Set());
+  }
+  // The text filter: each new search starts without one.
   const [filter, setFilter] = useState(NO_FILTER);
   const [shownFor, setShownFor] = useState(search.id);
   if (shownFor !== search.id) {
     setShownFor(search.id);
-    setExcluded(new Set());
     setFilter(NO_FILTER);
   }
   const shownRows = useMemo(() => onlyFlyers(rows, excluded), [rows, excluded]);

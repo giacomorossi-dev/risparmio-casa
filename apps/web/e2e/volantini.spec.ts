@@ -580,4 +580,25 @@ test.describe('volantini', () => {
     await flyersPanel(page).getByRole('button', { name: 'Tutti', exact: true }).click();
     await expect(lidl.getByRole('checkbox', { name: 'nei risultati: Lidl' })).toBeChecked();
   });
+
+  test('un volantino tolto dai risultati resta tolto dopo Cerca; cambiare località lo rimette', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const included = flyerItem(page, 'Lidl').getByRole('checkbox', {
+      name: 'nei risultati: Lidl',
+    });
+    await included.click();
+    await expect(included).not.toBeChecked();
+
+    await page.getByRole('button', { name: 'Cerca' }).click();
+    await expect(page.getByText('Cercato in 2 volantini scaricati.')).toBeVisible();
+    await expect(included).not.toBeChecked();
+
+    await page.getByRole('button', { name: /Sei qui/ }).click();
+    await page.getByRole('combobox', { name: 'Città o CAP' }).fill('bolo');
+    await page.getByRole('option', { name: /Bologna/ }).click();
+    await expect(included).toBeChecked();
+  });
 });
