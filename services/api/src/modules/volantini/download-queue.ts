@@ -3,7 +3,7 @@
 // qui restano lo stato della coda (attiva, in pausa, ferma) e il volantino in lettura.
 import { readFile } from 'node:fs/promises';
 import { freemem } from 'node:os';
-import { DOWNLOAD_LEVELS, type DownloadLevel, type QueueState } from '@rc/dc/model';
+import { DOWNLOAD_LEVELS, type DownloadLevel, isPastExpiry, type QueueState } from '@rc/dc/model';
 import { type FlyerMeta, HttpError, type PageImage } from '@rc/dc/server';
 import { OllamaUnavailable, type ReadProduct } from '@rc/reader';
 
@@ -33,7 +33,7 @@ export interface ReaderDeps {
   wait(ms: number, signal: AbortSignal): Promise<void>;
   /** Toglie il modello dalla memoria (livello Basso, a coda vuota). */
   unload(): Promise<void>;
-  now(): number; // ms, per misurare quanto dura una pagina
+  now(): number; // ms: quanto dura una pagina, e se un volantino è scaduto
 }
 
 export interface DownloadQueue {
@@ -80,13 +80,20 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
 
   const stopped = () => current.state === 'stopped';
 
-  /** Il codice della pubblicazione: dal DB o, se manca, dalla pagina di dc (che dà anche la scadenza). */
-  async function publicationOf(f: QueuedFlyer, signal: AbortSignal): Promise<string> {
+  const expired = (expiresOn: string | null) => isPastExpiry(expiresOn, new Date(deps.now()));
+
+  /**
+   * Il codice della pubblicazione: dal DB o, se manca, dalla pagina di dc (che
+   * dà anche la scadenza). null se il volantino è scaduto.
+   */
+  async function publicationOf(f: QueuedFlyer, signal: AbortSignal): Promise<string | null> {
+    if (expired(f.expiresOn)) return null;
     if (f.publicationId) return f.publicationId;
     const meta = await deps.meta(f.url, signal).catch((error: unknown) => {
       throw error instanceof HttpError && error.status === 404 ? new Error(GONE_FROM_DC) : error;
     });
     await store.saveMeta(f.id, meta);
+    if (expired(meta.expiresOn)) return null;
     if (!meta.publicationId) throw new Error(NO_PUBLICATION);
     return meta.publicationId;
   }
@@ -121,7 +128,13 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
 
   /** Legge le pagine non ancora lette, ognuna salvata coi suoi prodotti; poi il volantino è scaricato. */
   async function readFlyer(f: QueuedFlyer, signal: AbortSignal): Promise<void> {
-    const pages = await deps.pages(await publicationOf(f, signal), signal);
+    const publicationId = await publicationOf(f, signal);
+    // Scaduto: torna da scaricare, come un Annulla, senza errore.
+    if (publicationId === null) {
+      await store.cancel(f.id);
+      return;
+    }
+    const pages = await deps.pages(publicationId, signal);
     if (pages.length === 0) throw new Error(NO_PAGES);
     await store.setPagesTotal(f.id, pages.length);
 

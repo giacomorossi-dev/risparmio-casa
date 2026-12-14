@@ -66,6 +66,8 @@ function fakeReader() {
     pagesErrors: new Map<string, Error>(),
     /** Volantini la cui pagina di dc non ha il codice della pubblicazione. */
     noPublication: new Set<string>(),
+    /** Scadenza letta dalla pagina di dc; senza voce, 2026-12-20. */
+    expiresOn: new Map<string, string>(),
     readError: null as Error | null,
     /** GB liberi a ogni controllo; l'ultimo valore resta. */
     memoryGb: [16],
@@ -83,7 +85,8 @@ function fakeReader() {
     readingNow: 0,
     maxReading: 0,
     unloads: 0,
-    clock: 0,
+    /** L'ora della coda (ms): misura le pagine e dice se un volantino è scaduto. */
+    clock: T0,
     queueState: (): QueueState => ({ state: 'active' }),
     /** Lavoro da fare dentro wait e unload, prima che finiscano. */
     onWait: null as ((signal: AbortSignal) => Promise<void>) | null,
@@ -104,7 +107,7 @@ function fakeReader() {
       if (error) throw error;
       return {
         publicationId: fake.noPublication.has(key) ? null : `it_it_${key}`,
-        expiresOn: '2026-12-20',
+        expiresOn: fake.expiresOn.get(key) ?? '2026-12-20',
       };
     },
     async pages(publicationId) {
@@ -692,6 +695,48 @@ describeWithTestDb('volantini: coda di scaricamento', () => {
     expect(await flyerRow(a)).toMatchObject({ status: 'idle', queuedAt: null });
     expect(fake.log).not.toContain('meta A');
     expect((await flyerRow(b))?.status).toBe('downloaded');
+  });
+
+  it('una scadenza scoperta allo scaricamento: torna da scaricare, senza errore, e la coda passa al successivo', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 2);
+    fake.pages.set('B', 1);
+    // Il giorno prima di T0 (ora italiana).
+    fake.expiresOn.set('A', '2026-12-12');
+    const a = await insertFlyer('A');
+    const b = await insertFlyer('B');
+
+    await queue.enqueue([a, b]);
+    await queue.settled();
+
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'idle',
+      error: null,
+      expiresOn: '2026-12-12',
+      pagesRead: 0,
+    });
+    expect(fake.log).not.toContain('pages A');
+    expect(fake.images).toEqual([pageUrl('B', 1)]);
+    expect((await flyerRow(b))?.status).toBe('downloaded');
+    expect(queue.state()).toEqual({ state: 'active' });
+  });
+
+  it('un volantino in coda scaduto nel frattempo non si scarica: torna da scaricare', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 2);
+    const a = await insertFlyer('A', {
+      status: 'queued',
+      queuedAt: new Date(T0),
+      publicationId: 'it_it_A',
+      expiresOn: '2026-12-12',
+    });
+
+    queue.start();
+    await queue.settled();
+
+    expect(await flyerRow(a)).toMatchObject({ status: 'idle', error: null });
+    expect(fake.log.filter((l) => l !== 'ollama?')).toEqual([]);
+    expect(fake.images).toEqual([]);
   });
 
   it('un volantino cancellato durante la lettura: la coda passa al successivo', async () => {

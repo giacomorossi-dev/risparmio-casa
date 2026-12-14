@@ -13,6 +13,7 @@ export interface QueuedFlyer {
   id: string;
   url: string;
   publicationId: string | null;
+  expiresOn: string | null;
   pagesRead: number;
 }
 
@@ -119,6 +120,7 @@ export function createDownloadStore(
           id: volantiniFlyers.id,
           url: volantiniFlyers.url,
           publicationId: volantiniFlyers.publicationId,
+          expiresOn: volantiniFlyers.expiresOn,
           pagesRead: volantiniFlyers.pagesRead,
         });
       return row ?? null;
