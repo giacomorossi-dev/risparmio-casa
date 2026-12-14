@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import type { ShoppingItem } from '@rc/dc/model';
 
-import { BOLOGNA, CORS, mockVolantiniApi } from './volantini-mock.ts';
+import { BOLOGNA, COOP, CORS, EUROSPIN, FLYERS, mockVolantiniApi } from './volantini-mock.ts';
 
 // L'API di Volantini è tutta simulata nel browser (volantini-mock.ts): niente
 // API, DB né dc, quindi questi e2e non sono opt-in.
@@ -37,6 +37,10 @@ const PASTA = item({
   validUntil: day(-1),
 });
 const LISTA = [LATTE, PANE, PASTA];
+
+const flyersPanel = (page: Page) => page.getByRole('region', { name: 'Volantini vicini' });
+const flyerItem = (page: Page, name: string) =>
+  flyersPanel(page).getByRole('listitem').filter({ hasText: name });
 
 test.describe('volantini', () => {
   test('apre Volantini senza salvare nulla', async ({ page }) => {
@@ -346,5 +350,121 @@ test.describe('volantini', () => {
 
     await expect(page.getByText('Volantini ha già dei dati')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Importa' })).toHaveCount(0);
+  });
+  test('mostra i volantini trovati con il loro stato', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+
+    await expect(flyersPanel(page)).toContainText('5 trovati, 1 scaricato');
+    await expect(flyerItem(page, 'Lidl')).toContainText('scaricato');
+    const coop = flyerItem(page, 'Coop');
+    await expect(coop).toContainText('in scaricamento 12/40');
+    const bar = coop.getByRole('progressbar', { name: 'Pagine lette di Coop' });
+    await expect(bar).toHaveAttribute('aria-valuenow', '12');
+    await expect(bar).toHaveAttribute('aria-valuemax', '40');
+    await expect(coop.getByRole('button', { name: 'Annulla' })).toBeVisible();
+    await expect(flyerItem(page, 'Conad')).toContainText('in coda');
+    await expect(
+      flyerItem(page, 'Eurospin').getByRole('button', { name: 'Scarica' }),
+    ).toBeVisible();
+    await expect(flyerItem(page, 'MD').getByRole('button', { name: 'Riprova' })).toBeVisible();
+  });
+
+  test('Scansiona chiede una nuova scansione e mostra le categorie non lette', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      scan: { ...FLYERS, errors: ['Categoria «Discount» non letta: dc non risponde'] },
+    });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Scansiona' }).click();
+
+    await expect(page.getByText('Categoria «Discount» non letta: dc non risponde')).toBeVisible();
+    expect(mock.posts.some((p) => p.path === '/api/volantini/scan')).toBe(true);
+  });
+
+  test('Scarica tutti mette in coda quelli da scaricare', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Scarica tutti' }).click();
+
+    await expect
+      .poll(() => mock.posts.find((p) => p.path === '/api/volantini/flyers/download')?.body)
+      .toEqual({ ids: [EUROSPIN.id] });
+  });
+
+  test('segue lo scaricamento fino a scaricato', async ({ page }) => {
+    const base = { ...FLYERS, flyers: [{ ...COOP, pagesTotal: 3 }] };
+    await mockVolantiniApi(page, {
+      flyers: [
+        { ...base, flyers: [{ ...COOP, pagesRead: 1, pagesTotal: 3 }] },
+        { ...base, flyers: [{ ...COOP, status: 'downloaded', pagesRead: 3, pagesTotal: 3 }] },
+      ],
+    });
+    await page.goto('/volantini');
+
+    await expect(flyerItem(page, 'Coop')).toContainText('in scaricamento 1/3');
+    await expect(flyerItem(page, 'Coop')).toContainText('scaricato', { timeout: 10_000 });
+    await expect(flyerItem(page, 'Coop')).not.toContainText('in scaricamento');
+  });
+
+  test('Annulla un volantino in scaricamento', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await flyerItem(page, 'Coop').getByRole('button', { name: 'Annulla' }).click();
+
+    await expect
+      .poll(() => mock.posts.find((p) => p.path === '/api/volantini/flyers/cancel')?.body)
+      .toEqual({ id: COOP.id });
+  });
+
+  test('coda ferma: mostra il motivo e Riprendi', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      flyers: {
+        ...FLYERS,
+        queue: { state: 'stopped', reason: 'Ollama non è avviato: lancia `bun run dev`' },
+      },
+    });
+    await page.goto('/volantini');
+
+    await expect(page.getByText('Ollama non è avviato: lancia `bun run dev`')).toBeVisible();
+    await page.getByRole('button', { name: 'Riprendi' }).click();
+    await expect
+      .poll(() => mock.posts.some((p) => p.path === '/api/volantini/queue/resume'))
+      .toBe(true);
+  });
+
+  test('in pausa per la memoria lo dice', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      flyers: { ...FLYERS, queue: { state: 'paused', availableGb: 5, neededGb: 8 } },
+    });
+    await page.goto('/volantini');
+
+    await expect(page.getByText('In pausa: servono 8 GB di memoria libera, ora 5')).toBeVisible();
+  });
+
+  test('Risorse: scegliere Basso lo salva', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+
+    await expect(page.getByRole('button', { name: 'Medio' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.getByRole('button', { name: 'Basso' }).click();
+    await expect
+      .poll(() => mock.puts.find((p) => p.path === '/api/volantini/queue/level')?.body)
+      .toEqual({ level: 'low' });
+  });
+
+  test('i volantini scaricati si possono togliere dai risultati', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+
+    const lidl = flyerItem(page, 'Lidl');
+    await expect(lidl.getByRole('checkbox', { name: 'Includi Lidl' })).toBeChecked();
+    await expect(flyerItem(page, 'Coop').getByRole('checkbox')).toHaveCount(0);
+    await lidl.getByRole('checkbox', { name: 'Includi Lidl' }).click();
+    await expect(lidl.getByRole('checkbox', { name: 'Includi Lidl' })).not.toBeChecked();
+    await flyersPanel(page).getByRole('button', { name: 'Tutti', exact: true }).click();
+    await expect(lidl.getByRole('checkbox', { name: 'Includi Lidl' })).toBeChecked();
   });
 });

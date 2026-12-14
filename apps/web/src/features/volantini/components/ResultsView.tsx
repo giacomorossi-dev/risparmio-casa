@@ -19,7 +19,7 @@ import { useId, useMemo, useState } from 'react';
 import { onlyFlyers, type ResultFilter, resultGroups } from '../lib/results.ts';
 import { progress, type SearchState } from '../lib/search.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
-import { FlyerStrip } from './FlyerStrip.tsx';
+import { FlyersPanel } from './FlyersPanel.tsx';
 import { PresetSummary } from './PresetSummary.tsx';
 import { ResultsByProduct } from './ResultsByProduct.tsx';
 import { ResultsSummary } from './ResultsSummary.tsx';
@@ -125,6 +125,7 @@ export const ResultsView = () => {
     presets,
     catalog,
     search,
+    flyers,
     shopping,
     editor,
     selectPreset,
@@ -215,7 +216,14 @@ export const ResultsView = () => {
         blocker={searchBlocker}
         onSearch={startSearch}
         onCancel={search.cancel}
-      />
+      >
+        <FlyersPanel
+          flyers={flyers}
+          excluded={excluded}
+          onToggle={toggleFlyer}
+          onAll={() => setExcluded(new Set())}
+        />
+      </PresetSummary>
       <Card>
         <CardHeader>
           <CardTitle>Risultati</CardTitle>
@@ -231,14 +239,6 @@ export const ResultsView = () => {
               bySlug={bySlug}
               running={running}
               onJump={(i) => jumpTo(groupId(i))}
-            />
-          )}
-          {search.results.length > 0 && (
-            <FlyerStrip
-              flyers={search.results}
-              excluded={excluded}
-              onToggle={toggleFlyer}
-              onAll={() => setExcluded(new Set())}
             />
           )}
           {/* A new search starts with every group showing its first offers. */}

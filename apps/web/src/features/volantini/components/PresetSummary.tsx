@@ -15,6 +15,7 @@ import {
 } from '@rc/ui/components/card';
 import { Spinner } from '@rc/ui/components/spinner';
 import { Pencil } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { knownRetailers } from '../lib/retailers.ts';
 import { PresetSelect } from './PresetSelect.tsx';
 import { RetailerLogos } from './RetailerLogos.tsx';
@@ -32,6 +33,8 @@ interface Props {
   blocker: string | null;
   onSearch: () => void;
   onCancel: () => void;
+  /** Shown under the preset, before the Cerca area ends (the flyers panel). */
+  children?: ReactNode;
 }
 
 export const PresetSummary = ({
@@ -45,6 +48,7 @@ export const PresetSummary = ({
   blocker,
   onSearch,
   onCancel,
+  children,
 }: Props) => {
   const retailers = knownRetailers(preset.retailers, bySlug);
   const retailerCount = catalogReady ? retailers.length : preset.retailers.length;
@@ -103,6 +107,7 @@ export const PresetSummary = ({
         ) : (
           <p className="text-muted-foreground text-sm">Nessun prodotto.</p>
         )}
+        {children}
       </CardContent>
     </Card>
   );

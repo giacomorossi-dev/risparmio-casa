@@ -37,6 +37,7 @@ import { knownRetailers, toSelection } from './retailers.ts';
 import { createSaver, type SaveState } from './saver.ts';
 import { searchBlocker } from './searchBlocker.ts';
 import { type CatalogState, useCatalog } from './useCatalog.ts';
+import { type FlyersState, useFlyers } from './useFlyers.ts';
 import { type EditorOpeners, type PresetDialogs, usePresetEditor } from './usePresetEditor.ts';
 import { useSearch } from './useSearch.ts';
 
@@ -64,6 +65,8 @@ export type Volantini = {
   };
   place: Place;
   setPlace(p: Place): void;
+  /** The flyers found for the active preset's place and retailers. */
+  flyers: FlyersState;
   search: ReturnType<typeof useSearch>;
   searchBlocker: string | null;
   startSearch(): void;
@@ -302,6 +305,15 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
     search.reset();
   };
 
+  // ---- flyers ----
+
+  // Nothing to read until the preset's retailers are known to the catalog.
+  const flyerRetailers = active ? knownRetailers(active.retailers, catalog.bySlug) : [];
+  const flyers = useFlyers(
+    client,
+    flyerRetailers.length > 0 ? { place, retailers: flyerRetailers.map(toSelection) } : null,
+  );
+
   // ---- search ----
 
   const blocker = searchBlocker(active, catalog);
@@ -331,6 +343,7 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
       shopping,
       place,
       setPlace,
+      flyers,
       search,
       searchBlocker: blocker,
       startSearch,
