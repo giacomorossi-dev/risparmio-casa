@@ -1,4 +1,4 @@
-import { parseLines, type ReadProduct } from './lines';
+import { parseLines, type ReadProduct } from './lines.ts';
 
 export const OLLAMA_DEFAULT_URL = 'http://127.0.0.1:11434';
 export const MODEL = 'qwen3-vl:4b-instruct';
