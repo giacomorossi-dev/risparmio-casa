@@ -77,18 +77,18 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
   /**
    * Prima di una pagina: la pausa dopo la precedente, poi, finché la memoria
    * libera non basta, la coda è in pausa. Il livello si rilegge qui a ogni
-   * pagina: un livello cambiato vale dalla pagina successiva.
+   * pagina (un livello cambiato vale dalla pagina successiva) e a ogni controllo
+   * della memoria: passare a un livello più leggero sblocca la pausa.
    */
   async function beforePage(signal: AbortSignal): Promise<void> {
-    const level = DOWNLOAD_LEVELS[await store.level()];
+    let level = DOWNLOAD_LEVELS[await store.level()];
     if (lastPageMs > 0 && level.rest > 0) await deps.wait(level.rest * lastPageMs, signal);
-    for (
-      let bytes = await deps.availableMemory();
-      bytes < level.minFreeGb * GB;
-      bytes = await deps.availableMemory()
-    ) {
+    let bytes = await deps.availableMemory();
+    while (bytes < level.minFreeGb * GB) {
       current = { state: 'paused', availableGb: Math.floor(bytes / GB), neededGb: level.minFreeGb };
       await deps.wait(MEMORY_RECHECK, signal);
+      level = DOWNLOAD_LEVELS[await store.level()];
+      bytes = await deps.availableMemory();
     }
     current = { state: 'active' };
   }
@@ -139,17 +139,22 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
       await store.requeueInterrupted();
       requeued = true;
     }
+    /** Il giro ha preso almeno un volantino: solo allora c'è un modello da liberare. */
+    let took = false;
     while (pending && !stopped()) {
       pending = false;
       // Lo stop si guarda prima di next(), che passa il volantino a "in scaricamento".
       while (!stopped()) {
         const f = await store.next();
         if (!f) break;
+        took = true;
         await download(f);
       }
     }
     lastPageMs = 0;
-    if (!stopped() && DOWNLOAD_LEVELS[await store.level()].unloadWhenIdle) await deps.unload();
+    if (took && !stopped() && DOWNLOAD_LEVELS[await store.level()].unloadWhenIdle) {
+      await deps.unload();
+    }
   }
 
   function run(): void {
@@ -157,8 +162,10 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
     if (loop) return;
     loop = cycle()
       .catch((error: unknown) => {
-        // Errore fuori da un volantino (il DB): il giro si ferma, il prossimo Scarica riparte.
+        // Errore fuori da un volantino (il DB): il giro si ferma, il prossimo Scarica
+        // riparte e rimette in coda il volantino rimasto "in scaricamento".
         pending = false;
+        requeued = false;
         console.error('Volantini: la coda di scaricamento si è interrotta', error);
       })
       .finally(() => {

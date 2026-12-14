@@ -17,7 +17,10 @@ export interface QueuedFlyer {
 }
 
 export interface DownloadStore {
-  /** idle o error, non scaduti → queued (queued_at = ora, error = null). */
+  /**
+   * idle o error, non scaduti → queued (queued_at = ora, error = null). L'ordine
+   * dell'elenco resta: ogni id ha queued_at = ora + la sua posizione in ms.
+   */
   enqueue(ids: string[]): Promise<void>;
   /** queued o downloading → idle; le pagine lette restano. */
   cancel(id: string): Promise<void>;
@@ -55,9 +58,11 @@ export function createDownloadStore(
     async enqueue(ids) {
       if (ids.length === 0) return;
       const at = now();
+      // array_position parte da 1: il primo id ha queued_at = at.
+      const queuedAt = sql<Date>`${at}::timestamptz + (array_position(${sql.param(ids)}::uuid[], ${volantiniFlyers.id}) - 1) * interval '1 millisecond'`;
       await db
         .update(volantiniFlyers)
-        .set({ status: 'queued', queuedAt: at, error: null })
+        .set({ status: 'queued', queuedAt, error: null })
         .where(
           and(
             inArray(volantiniFlyers.id, ids),

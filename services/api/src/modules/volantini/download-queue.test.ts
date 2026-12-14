@@ -70,6 +70,8 @@ function fakeReader() {
     /** Quello che succede, in ordine: "meta A", "pages A", "read A/1", "wait 10000", "unload". */
     log: [] as string[],
     images: [] as string[],
+    /** Il segnale ricevuto da ogni lettura. */
+    readSignals: [] as AbortSignal[],
     waits: [] as { ms: number; state: QueueState; reads: number }[],
     reads: 0,
     readingNow: 0,
@@ -78,7 +80,7 @@ function fakeReader() {
     clock: 0,
     queueState: (): QueueState => ({ state: 'active' }),
     /** Lavoro da fare dentro wait e unload, prima che finiscano. */
-    onWait: null as (() => Promise<void>) | null,
+    onWait: null as ((signal: AbortSignal) => Promise<void>) | null,
     onUnload: null as (() => Promise<void>) | null,
     /** Trattiene la lettura di una pagina: `reached` quando inizia, `release()` la lascia finire. */
     hold(key: string, page: number) {
@@ -116,7 +118,8 @@ function fakeReader() {
     async fit(image) {
       return image;
     },
-    async read(jpeg) {
+    async read(jpeg, signal) {
+      fake.readSignals.push(signal);
       const url = new TextDecoder().decode(jpeg);
       const [, key = '', page = ''] = /^https:\/\/img\.test\/(\w+)\/(\d+)\.jpg$/.exec(url) ?? [];
       fake.log.push(`read ${key}/${page}`);
@@ -144,7 +147,7 @@ function fakeReader() {
     async wait(ms, signal) {
       fake.log.push(`wait ${ms}`);
       fake.waits.push({ ms, state: fake.queueState(), reads: fake.reads });
-      await fake.onWait?.();
+      await fake.onWait?.(signal);
       signal.throwIfAborted();
     },
     async unload() {
@@ -261,6 +264,23 @@ describeWithTestDb('volantini: coda di scaricamento', () => {
     for (const id of [a, b, c]) expect((await flyerRow(id))?.status).toBe('downloaded');
   });
 
+  it("Scarica tutti: si legge nell'ordine dell'elenco", async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 1);
+    fake.pages.set('B', 1);
+    // Id in ordine inverso a quello dell'elenco.
+    const a = await insertFlyer('A', { id: uuid(1) });
+    const b = await insertFlyer('B', { id: uuid(2) });
+
+    await queue.enqueue([b, a]);
+    await queue.settled();
+
+    expect(fake.log.filter((l) => l.startsWith('meta'))).toEqual(['meta B', 'meta A']);
+    // queued_at = ora della richiesta + posizione nell'elenco in ms.
+    expect((await flyerRow(b))?.queuedAt).toEqual(new Date(T0 + 1000));
+    expect((await flyerRow(a))?.queuedAt).toEqual(new Date(T0 + 1001));
+  });
+
   it('Annulla durante la lettura: la pagina si scarta, torna da scaricare con le pagine lette', async () => {
     const { fake, queue } = setup();
     fake.pages.set('A', 3);
@@ -271,6 +291,8 @@ describeWithTestDb('volantini: coda di scaricamento', () => {
     await held.reached;
     await queue.cancel(a);
     expect(await flyerRow(a)).toMatchObject({ status: 'idle', pagesRead: 1 });
+    // La richiesta in corso al modello si interrompe.
+    expect(fake.readSignals.at(-1)?.aborted).toBe(true);
 
     held.release();
     await queue.settled();
@@ -285,6 +307,33 @@ describeWithTestDb('volantini: coda di scaricamento', () => {
     expect(fake.images).toEqual([pageUrl('A', 2), pageUrl('A', 3)]);
     expect(await flyerRow(a)).toMatchObject({ status: 'downloaded', pagesRead: 3 });
     expect(await savedProducts(a)).toEqual(expectedProducts('A', [1, 2, 3]));
+  });
+
+  it('Annulla durante la pausa di livello: la pausa finisce, non si legge altro', async () => {
+    await store.setLevel('medium');
+    const { fake, queue } = setup();
+    fake.pages.set('A', 2);
+    const a = await insertFlyer('A');
+    const inPause = deferred();
+    let pause: Promise<void> | undefined;
+    // La pausa finisce solo se il suo segnale si annulla.
+    fake.onWait = (signal) => {
+      inPause.resolve();
+      pause = new Promise<void>((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+      return pause;
+    };
+
+    await queue.enqueue([a]);
+    await inPause.promise;
+    await queue.cancel(a);
+    await queue.settled();
+
+    await expect(pause).rejects.toMatchObject({ name: 'AbortError' });
+    expect(await flyerRow(a)).toMatchObject({ status: 'idle', pagesRead: 1 });
+    expect(fake.log.filter((l) => l.startsWith('read'))).toEqual(['read A/1']);
+    expect(queue.state()).toEqual({ state: 'active' });
   });
 
   it('Annulla di un volantino in coda: torna da scaricare, non si legge', async () => {
@@ -460,6 +509,31 @@ describeWithTestDb('volantini: coda di scaricamento', () => {
     expect(queue.state()).toEqual({ state: 'active' });
   });
 
+  it('un livello cambiato durante la pausa per la memoria vale al controllo successivo', async () => {
+    await store.setLevel('low');
+    const { fake, queue } = setup();
+    fake.pages.set('A', 1);
+    // 10 GB per sempre: a Basso (12) non basta, a Medio (8) sì.
+    fake.memoryGb = [10];
+    const a = await insertFlyer('A');
+    fake.onWait = async () => {
+      // Se il livello nuovo non valesse, la pausa durerebbe per sempre: al secondo
+      // controllo si annulla, così il test fallisce senza restare appeso.
+      if (fake.waits.length > 1) await queue.cancel(a);
+      else await store.setLevel('medium');
+    };
+
+    await queue.enqueue([a]);
+    await queue.settled();
+
+    expect(fake.waits).toEqual([
+      { ms: MEMORY_RECHECK, state: { state: 'paused', availableGb: 10, neededGb: 12 }, reads: 0 },
+    ]);
+    expect(fake.reads).toBe(1);
+    expect((await flyerRow(a))?.status).toBe('downloaded');
+    expect(queue.state()).toEqual({ state: 'active' });
+  });
+
   it('un volantino scaduto non entra in coda', async () => {
     const { fake, queue } = setup();
     fake.pages.set('B', 1);
@@ -497,6 +571,40 @@ describeWithTestDb('volantini: coda di scaricamento', () => {
     expect(fake.images).not.toContain(pageUrl('A', 2));
     expect(error).not.toHaveBeenCalled();
     expect(queue.state()).toEqual({ state: 'active' });
+  });
+
+  it('un errore del DB ferma il giro; il giro dopo rimette in coda il volantino rimasto in lettura', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { fake, deps } = fakeReader();
+    // Il DB non risponde una volta, proprio mentre si segna l'errore di A.
+    let down = true;
+    const flaky: DownloadStore = {
+      ...store,
+      async fail(id, message) {
+        if (down) {
+          down = false;
+          throw new Error('DB non raggiungibile');
+        }
+        await store.fail(id, message);
+      },
+    };
+    const queue = createDownloadQueue(flaky, deps);
+    fake.pages.set('A', 1);
+    fake.pages.set('B', 1);
+    fake.pagesErrors.set('A', new HttpError('https://viewer.test/it_it_A', 500));
+    const a = await insertFlyer('A');
+    const b = await insertFlyer('B');
+
+    await queue.enqueue([a]);
+    await queue.settled();
+    expect(error).toHaveBeenCalledOnce();
+    expect((await flyerRow(a))?.status).toBe('downloading');
+
+    fake.pagesErrors.clear();
+    await queue.enqueue([b]);
+    await queue.settled();
+    expect((await flyerRow(a))?.status).toBe('downloaded');
+    expect((await flyerRow(b))?.status).toBe('downloaded');
   });
 
   it('Medio: prima di ogni pagina successiva riposa metà della precedente, anche fra volantini', async () => {
@@ -544,6 +652,13 @@ describeWithTestDb('volantini: coda di scaricamento', () => {
   });
 
   it('Basso: a coda vuota libera il modello; Medio e Alto no', async () => {
+    // Un giro che non ha preso nessun volantino non ha niente da liberare.
+    await store.setLevel('low');
+    const idle = setup();
+    idle.queue.start();
+    await idle.queue.settled();
+    expect(idle.fake.unloads).toBe(0);
+
     const unloads: Record<string, number> = {};
     for (const level of ['low', 'medium', 'high'] as const) {
       await store.setLevel(level);
