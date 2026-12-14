@@ -101,8 +101,16 @@ Il livello delle risorse (Basso, Medio, Alto) si sceglie nella pagina:
 | Medio (predefinito) | 0,5× | 8 GB | dopo 10 minuti |
 | Alto | nessuna | 8 GB | dopo 10 minuti |
 
-Sotto la soglia di memoria la coda si mette in pausa da sola e riprende quando
-la memoria torna.
+La memoria contata è quella libera più quella del modello, se Ollama l'ha già
+caricato (la pagina successiva la riusa). Sotto la soglia la coda si mette in
+pausa da sola e riprende quando la memoria torna.
+
+Se Ollama non risponde (non è avviato, o si è fermato) la coda si **ferma**: i
+volantini restano in coda, il pannello dice il motivo e **Riprendi** (o un
+nuovo Scarica) la fa ripartire. All'avvio l'API aspetta Ollama fino a 30
+secondi. Se Ollama si ferma da solo, `bun run dev` lo riavvia (dopo 2, 10, poi
+30 secondi); dopo 5 fermate di fila appena avviato smette, ma API e sito restano
+accesi.
 
 Altro:
 
@@ -110,7 +118,9 @@ Altro:
   di 7 giorni; i volantini scaduti vengono cancellati dopo 7 giorni dalla
   scadenza (senza scadenza, 7 giorni dopo l'ultima scansione).
 - `VOLANTINI_JOBS=off` spegne questi lavori in background, compresa la ripresa
-  della coda all'avvio (li accende solo `services/api/src/dev.ts`).
+  della coda all'avvio (li accende solo `services/api/src/dev.ts`): se c'era
+  qualcosa in coda, anche un volantino rimasto a metà da un riavvio, la coda
+  resta ferma finché non si preme Riprendi.
 - Non tenere acceso dove-conviene insieme all'API: sarebbero due code di
   richieste verso dc.
 - I test non toccano mai dc, Photon né Ollama.
