@@ -38,7 +38,7 @@ export const PresetSelect = ({ presets, activeId, bySlug, onSelect }: Props) => 
               key={p.id}
               type="button"
               className={cn(
-                'hover:bg-accent w-full rounded-sm px-2 py-2 text-left',
+                'hover:bg-accent focus-visible:ring-ring w-full rounded-sm px-2 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset',
                 p.id === activeId && 'bg-accent/60',
               )}
               onClick={() => {

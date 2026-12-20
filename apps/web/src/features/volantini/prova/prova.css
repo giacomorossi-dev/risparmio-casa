@@ -1,0 +1,93 @@
+/* Prototipo Volantini: il tema e i pochi oggetti disegnati a mano. */
+
+/* Rosso volantino al posto del corallo; vince su .theme-volantini anche sullo
+   stesso elemento (finestre e menu che vanno in fondo alla pagina). */
+.prova-tema.prova-tema {
+  --primary: oklch(0.575 0.205 28);
+  --primary-foreground: oklch(0.99 0.005 28);
+  --accent: oklch(0.955 0.025 28);
+  --accent-foreground: oklch(0.38 0.13 28);
+  --ring: oklch(0.575 0.205 28);
+  --prova-giallo: #fee252;
+  --prova-giallo-testo: #3b1d0e;
+}
+.dark .prova-tema.prova-tema {
+  --primary: oklch(0.68 0.18 28);
+  --primary-foreground: oklch(0.16 0.02 28);
+  --accent: oklch(0.3 0.06 28);
+  --accent-foreground: oklch(0.93 0.03 28);
+  --ring: oklch(0.68 0.18 28);
+}
+
+/* Il carattere dei titoli e dei prezzi, come nei volantini. */
+.prova-display {
+  font-family: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.005em;
+}
+
+/* Il ventaglio di copertine nell'intestazione. */
+.prova-ventaglio {
+  position: relative;
+  height: 6.5rem;
+}
+.prova-ventaglio img {
+  position: absolute;
+  bottom: 0;
+  width: 4.25rem;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 0.3rem;
+  border: 2px solid var(--background);
+  box-shadow: 0 6px 14px -6px oklch(0.2 0.02 28 / 0.45);
+  transform-origin: 50% 120%;
+  transform: translateX(calc(var(--i) * 2.1rem)) rotate(calc((var(--i) - var(--mezzo)) * 5deg));
+}
+
+/* Lo scontrino: carta col bordo seghettato in fondo. L'ombra sta sul
+   contenitore (la maschera taglierebbe un box-shadow). */
+.prova-scontrino-ombra {
+  filter: drop-shadow(0 1px 1px oklch(0.2 0.02 28 / 0.12))
+    drop-shadow(0 6px 12px oklch(0.2 0.02 28 / 0.08));
+}
+.dark .prova-scontrino-ombra {
+  filter: none;
+}
+.prova-scontrino {
+  background: var(--card);
+  padding-bottom: 1.75rem;
+  --dente: 0.55rem;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--dente)) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom /
+    calc(2 * var(--dente)) var(--dente) repeat-x;
+}
+.dark .prova-scontrino {
+  background: var(--muted);
+}
+
+/* I puntini fra il nome e il prezzo. */
+.prova-puntini {
+  flex: 1;
+  min-width: 1rem;
+  border-bottom: 2px dotted var(--border);
+  transform: translateY(-0.3em);
+}
+
+/* Il numero della lista salta quando si aggiunge qualcosa. */
+@keyframes prova-salto {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .prova-salto {
+    animation: prova-salto 360ms ease-out;
+  }
+}
