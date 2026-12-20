@@ -95,10 +95,29 @@ export async function loadState(db: Database, userId: string): Promise<Volantini
  * colonna e si perde nel salvataggio: dove-conviene lo scartava "al salvataggio
  * successivo" allo stesso modo, e l'importazione risolve i nomi prima di salvare.
  */
-export async function savePresets(db: Database, userId: string, presets: Preset[]): Promise<void> {
-  await db.transaction(async (tx) => {
+/**
+ * Salva i preset e dice quali insegne sono entrate o uscite dall'unione di tutti
+ * i preset (in ordine alfabetico): un'insegna tolta da un preset ma ancora in un
+ * altro non è né l'una né l'altra.
+ */
+export async function savePresets(
+  db: Database,
+  userId: string,
+  presets: Preset[],
+): Promise<{ added: string[]; removed: string[] }> {
+  return db.transaction(async (tx) => {
     await lockUserData(tx, userId);
+    const before = await tx
+      .select({ retailers: volantiniPresets.retailers })
+      .from(volantiniPresets)
+      .where(eq(volantiniPresets.userId, userId));
     await replacePresets(tx, userId, presets);
+    const was = new Set(before.flatMap((p) => p.retailers));
+    const now = new Set(presets.flatMap((p) => p.retailers));
+    return {
+      added: [...now].filter((s) => !was.has(s)).sort(),
+      removed: [...was].filter((s) => !now.has(s)).sort(),
+    };
   });
 }
 

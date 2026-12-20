@@ -1604,6 +1604,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/volantini/auto-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lo stato della ricerca automatica */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniAutoScan"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/volantini/flyers": {
         parameters: {
             query?: never;
@@ -2310,6 +2345,12 @@ export interface components {
             /** @enum {string} */
             state: "stopped";
             reason: string;
+        };
+        VolantiniAutoScan: {
+            enabled: boolean;
+            ranAt: string | null;
+            queued: number;
+            errors: string[];
         };
         VolantiniPlaceFlyers: {
             scannedAt: string | null;

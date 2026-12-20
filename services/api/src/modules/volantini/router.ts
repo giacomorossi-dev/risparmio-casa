@@ -12,14 +12,15 @@ import {
   readDoveConvieneExport,
   type ShoppingItem,
 } from '@rc/dc/model';
-import { findFlyers } from '@rc/dc/server';
 import { HTTPException } from 'hono/http-exception';
 
 import { getDb } from '../../lib/request.ts';
 import type { UserContext } from '../../lib/user.ts';
+import { scanAndQueue } from './auto-scan.ts';
 import { defaultVolantiniDeps, type VolantiniDeps } from './deps.ts';
 import { closeShopping, deletePurchase, listPurchases, updatePurchase } from './purchases-store.ts';
 import {
+  VolantiniAutoScanSchema,
   VolantiniCancelBodySchema,
   VolantiniCatalogStatusSchema,
   VolantiniCloseBodySchema,
@@ -267,6 +268,12 @@ const scanRoute = createRoute({
   },
 });
 
+const autoScanRoute = createRoute({
+  method: 'get',
+  path: '/auto-scan',
+  responses: { 200: json(VolantiniAutoScanSchema, 'Lo stato della ricerca automatica') },
+});
+
 const flyersRoute = createRoute({
   method: 'post',
   path: '/flyers',
@@ -409,7 +416,15 @@ export const volantiniRouter = (
   );
   router.openapi(presetsRoute, async (c) => {
     const { presets } = c.req.valid('json');
-    await savePresets(getDatabase(), c.get('userId'), presets as Preset[]);
+    const { added, removed } = await savePresets(
+      getDatabase(),
+      c.get('userId'),
+      presets as Preset[],
+    );
+    // Un'insegna che nessun preset usa più esce dalla coda; quelle nuove si
+    // cercano subito, senza far aspettare il salvataggio.
+    if (removed.length > 0) await getDeps().queue.dequeueRetailers(removed);
+    if (added.length > 0) void getDeps().autoScan.retailersAdded(added);
     return c.body(null, 204);
   });
   router.openapi(settingsRoute, async (c) => {
@@ -478,23 +493,20 @@ export const volantiniRouter = (
   // Volantini: la scansione legge dc, il resto lavora sul DB e sulla coda.
   router.openapi(scanRoute, async (c) => {
     const { place, retailers } = c.req.valid('json');
-    const key = placeKey(place);
     const chosen = retailers as unknown as Flyer[];
     const deps = getDeps();
-    const found = await findFlyers(place as unknown as Place, chosen, deps.nearbyFlyers);
-    // L'ora di questa scansione, anche se non ha trovato volantini delle insegne scelte.
-    const scannedAt = await deps.flyers.saveScan({ placeKey: key, retailers: chosen, found });
-    const { flyers } = await deps.flyers.listForPlace(key, chosen);
+    // Salva i volantini trovati e mette in coda quelli da leggere; scannedAt è
+    // l'ora di questa scansione anche se non ha trovato volantini delle insegne scelte.
+    const { scannedAt, errors } = await scanAndQueue(deps, place as unknown as Place, chosen);
+    const { flyers } = await deps.flyers.listForPlace(placeKey(place), chosen);
     return c.json(
-      {
-        scannedAt,
-        flyers,
-        queue: deps.queue.state(),
-        level: await deps.queue.level(),
-        errors: found.errors,
-      },
+      { scannedAt, flyers, queue: deps.queue.state(), level: await deps.queue.level(), errors },
       200,
     );
+  });
+  router.openapi(autoScanRoute, async (c) => {
+    const { enabled, ranAt, queued, errors } = await getDeps().autoScan.status();
+    return c.json({ enabled, ranAt, queued, errors }, 200);
   });
   router.openapi(flyersRoute, async (c) => {
     const { place, retailers } = c.req.valid('json');

@@ -120,6 +120,16 @@ export const VolantiniScanResultSchema = z
   })
   .openapi('VolantiniScanResult');
 
+export const VolantiniAutoScanSchema = z
+  .object({
+    /** Spenta con VOLANTINI_JOBS=off. */
+    enabled: z.boolean(),
+    ranAt: z.string().nullable(),
+    queued: z.number().int(),
+    errors: z.array(z.string()),
+  })
+  .openapi('VolantiniAutoScan');
+
 export const VolantiniSearchResultSchema = z
   .object({
     flyers: z.array(

@@ -1238,6 +1238,35 @@
           }
         ]
       },
+      "VolantiniAutoScan": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "ranAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "queued": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "ranAt",
+          "queued",
+          "errors"
+        ]
+      },
       "VolantiniPlaceFlyers": {
         "type": "object",
         "properties": {
@@ -2708,6 +2737,22 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/auto-scan": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Lo stato della ricerca automatica",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniAutoScan"
                 }
               }
             }

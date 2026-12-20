@@ -72,7 +72,12 @@ describeWithTestDb('volantini: importazione da dove-conviene', () => {
     app.route(
       '/',
       volantiniRouter(
-        () => fakeDeps(deps),
+        // Salvare preset con insegne nuove avvisa la ricerca automatica: qui non conta.
+        () =>
+          fakeDeps({
+            autoScan: { ...fakeDeps().autoScan, retailersAdded: async () => {} },
+            ...deps,
+          }),
         () => testDb(),
       ),
     );
