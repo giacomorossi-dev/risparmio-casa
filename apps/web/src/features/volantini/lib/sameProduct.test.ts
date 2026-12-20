@@ -1,6 +1,6 @@
 import type { RowData } from '@rc/dc/model';
 import { describe, expect, test } from 'vitest';
-import { calmTitle, sameProducts } from './sameProduct.ts';
+import { calmTitle, isSameProduct, sameProducts } from './sameProduct.ts';
 
 const row = (productName: string, flyerName: string, price: number | null): RowData => ({
   productName,
@@ -56,4 +56,13 @@ describe('sameProducts', () => {
 test('calmTitle softens all-caps titles only', () => {
   expect(calmTitle('BUONE FESTE')).toBe('Buone feste');
   expect(calmTitle('Buone Feste')).toBe('Buone Feste');
+});
+
+describe('isSameProduct', () => {
+  test('una lettera sbagliata e le maiuscole non contano', () => {
+    expect(isSameProduct('DETERSIGIVO Pril 16 capsule', 'Detersivo Pril 16 capsule')).toBe(true);
+  });
+  test('numeri diversi sono prodotti diversi', () => {
+    expect(isSameProduct('Italpizza 24x38', 'Italpizza 26x38')).toBe(false);
+  });
 });

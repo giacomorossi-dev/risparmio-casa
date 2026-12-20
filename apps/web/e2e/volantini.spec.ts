@@ -811,6 +811,24 @@ test.describe('volantini', () => {
     await expect(trips(page).first()).toContainText('Latte intero 1 l');
   });
 
+  test("un'offerta già comprata mostra l'ultimo prezzo pagato e la differenza", async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page, {
+      purchases: [
+        purchase({ id: 'p1', productName: 'Latte intero 1 l', paidPrice: 1, day: day(-3) }),
+      ],
+    });
+    await page.goto('/volantini');
+    const latte = offer(page, 'Latte intero 1 l');
+    await expect(latte).toBeVisible();
+    const when = `${day(-3).slice(8, 10)}/${day(-3).slice(5, 7)}`;
+    await expect(page.getByText(`Pagato 1,00 € il ${when} da Conad`)).toBeVisible();
+    await expect(latte).toContainText('+19%');
+    // La pasta non si è mai comprata: niente confronto.
+    await expect(offer(page, 'Pasta penne')).not.toContainText('%');
+  });
+
   test('importa i dati di dove-conviene', async ({ page }) => {
     const mock = await mockVolantiniApi(page, {
       state: { presets: [], activePresetId: null, place: null },

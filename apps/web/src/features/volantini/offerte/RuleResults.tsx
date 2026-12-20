@@ -1,7 +1,7 @@
 // I risultati di una regola. Lo stesso prodotto in più insegne è una voce sola,
 // con i prezzi insegna per insegna; nessun "migliore" fra prodotti diversi.
 
-import { isExpired, type RowData } from '@rc/dc/model';
+import { isExpired, type Purchase, priceChange, type RowData } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
 import { Check, Plus } from 'lucide-react';
@@ -11,6 +11,8 @@ import { PageLink } from '../components/PageLink.tsx';
 import { DISPLAY, Price, UnitPriceText } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { dayMonth } from '../lib/dates.ts';
+import { lastPurchaseLike } from '../lib/lastPurchase.ts';
+import { euro } from '../lib/price.ts';
 import { calmTitle, type SameProduct, sameProducts } from '../lib/sameProduct.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
@@ -44,7 +46,23 @@ function AddButton({ row }: { row: RowData }) {
 }
 
 /** Un'insegna: dove sta l'offerta, fino a quando, il prezzo, il pulsante. */
-function OfferRow({ row, lowest }: { row: RowData; lowest: boolean }) {
+/** Quanto costa l'offerta rispetto all'ultima volta che lo si è pagato. */
+function Change({ price, paid }: { price: number; paid: number }) {
+  const change = priceChange(price, paid);
+  const tone = change.startsWith('+')
+    ? 'text-destructive'
+    : change.startsWith('−')
+      ? 'text-emerald-700 dark:text-emerald-400'
+      : 'text-muted-foreground';
+  return (
+    <span className={cn('text-xs font-semibold tabular-nums', tone)}>
+      {change}
+      <span className="sr-only"> rispetto all'ultimo acquisto</span>
+    </span>
+  );
+}
+
+function OfferRow({ row, lowest, last }: { row: RowData; lowest: boolean; last: Purchase | null }) {
   const { catalog } = useVolantini();
   const retailer = row.retailerSlug ? catalog.bySlug.get(row.retailerSlug) : undefined;
   const until = dayMonth(row.validUntil);
@@ -64,7 +82,8 @@ function OfferRow({ row, lowest }: { row: RowData; lowest: boolean }) {
             <span>fino al {until}</span>
           ))}
       </span>
-      <span className="col-start-2 row-start-1 justify-self-end sm:col-start-3">
+      <span className="col-start-2 row-start-1 flex items-center gap-2 justify-self-end sm:col-start-3">
+        {last && row.price !== null && <Change price={row.price} paid={last.paidPrice} />}
         <Price value={row.price} lowest={lowest} />
       </span>
       <span className="col-start-3 row-start-1 sm:col-start-4">
@@ -75,7 +94,9 @@ function OfferRow({ row, lowest }: { row: RowData; lowest: boolean }) {
 }
 
 function ProductItem({ product }: { product: SameProduct }) {
+  const { purchases } = useVolantini();
   const [open, setOpen] = useState(false);
+  const last = lastPurchaseLike(product.name, purchases.list ?? []);
   const { offers } = product;
   const shown = open ? offers : offers.slice(0, FIRST_SHOPS);
   const hidden = offers.length - shown.length;
@@ -87,12 +108,18 @@ function ProductItem({ product }: { product: SameProduct }) {
         <span className="text-[1.05rem] font-medium">{product.name}</span>
         <UnitPriceText name={product.name} price={product.low} />
       </p>
+      {last && (
+        <p className="text-muted-foreground text-xs">
+          Pagato {euro(last.paidPrice)} il {dayMonth(last.day)} da {last.retailerName}
+        </p>
+      )}
       <ul>
         {shown.map((o) => (
           <OfferRow
             key={`${o.flyerName}|${o.flyerUrl}|${o.page}`}
             row={o}
             lowest={marks && o.price === product.low}
+            last={last}
           />
         ))}
       </ul>

@@ -59,7 +59,9 @@ export function VolantiniTabs({ tab, onChange }: { tab: Tab; onChange: (t: Tab) 
     ),
     lista: (
       <>
-        Lista della spesa
+        {/* Sul telefono quattro schede non ci stanno: il nome corto. */}
+        <span className="sm:hidden">Lista</span>
+        <span className="hidden sm:inline">Lista della spesa</span>
         <ListCount count={shopping.toBuy} />
       </>
     ),

@@ -56,15 +56,29 @@ function similarity(a: string, b: string): number {
 
 const SAME = 0.82;
 
+interface Parts {
+  numbers: string;
+  letters: string;
+}
+
+const partsOf = (name: string): Parts => ({
+  numbers: numbers(name).sort().join(' '),
+  letters: letters(name),
+});
+
+const sameParts = (a: Parts, b: Parts) =>
+  a.numbers === b.numbers && similarity(a.letters, b.letters) >= SAME;
+
+/** Stessi numeri e lettere quasi uguali: lo stesso prodotto letto in due volantini. */
+export const isSameProduct = (a: string, b: string): boolean => sameParts(partsOf(a), partsOf(b));
+
 /** Quanto è scritto piano un nome: la quota di minuscole fra le lettere. */
 const calm = (s: string) => {
   const l = s.replace(/[^\p{L}]/gu, '');
   return l.length === 0 ? 0 : l.replace(/\p{Lu}/gu, '').length / l.length;
 };
 
-interface Bucket {
-  numbers: string;
-  letters: string;
+interface Bucket extends Parts {
   names: string[];
   offers: RowData[];
 }
@@ -73,11 +87,10 @@ interface Bucket {
 export function sameProducts(rows: readonly RowData[]): SameProduct[] {
   const buckets: Bucket[] = [];
   for (const r of rows) {
-    const n = numbers(r.productName).sort().join(' ');
-    const l = letters(r.productName);
-    const b = buckets.find((x) => x.numbers === n && similarity(x.letters, l) >= SAME);
+    const parts = partsOf(r.productName);
+    const b = buckets.find((x) => sameParts(x, parts));
     if (!b) {
-      buckets.push({ numbers: n, letters: l, names: [r.productName], offers: [r] });
+      buckets.push({ ...parts, names: [r.productName], offers: [r] });
       continue;
     }
     b.names.push(r.productName);
