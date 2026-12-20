@@ -207,9 +207,11 @@ function usePurchases(
   const read = async () => {
     try {
       const { data, response } = await client.GET('/api/volantini/purchases');
-      if (response.ok && data) setList(data.purchases);
-    } catch {
+      if (!response.ok || !data) throw new Error(`il server ha risposto ${response.status}`);
+      setList(data.purchases);
+    } catch (err) {
       // Restano quelli di prima; la prossima chiusura li rilegge.
+      setError(`Acquisti non letti: ${failure(err)}`);
     }
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: si leggono una volta per client

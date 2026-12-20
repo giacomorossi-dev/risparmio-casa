@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import type { ShoppingItem } from '@rc/dc/model';
+import type { Purchase, ShoppingItem } from '@rc/dc/model';
 
 import {
   BOLOGNA,
@@ -59,6 +59,39 @@ const offer = (page: Page, name: string) =>
 /** La copertina di un volantino nella scheda Volantini, dal nome dell'insegna. */
 const flyerCard = (page: Page, name: string) =>
   page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: name });
+
+/** Un acquisto registrato, come lo restituisce GET /purchases. */
+const purchase = (
+  over: Partial<Purchase> & Pick<Purchase, 'id' | 'productName' | 'paidPrice'>,
+): Purchase => ({
+  day: day(-1),
+  retailerSlug: 'conad',
+  retailerName: 'Conad',
+  flyerTitle: 'Sottocosto',
+  flyerUrl: 'https://www.doveconviene.it/volantino/conad',
+  flyerImage: null,
+  page: 2,
+  productImage: null,
+  query: null,
+  flyerPrice: over.paidPrice,
+  quantity: 1,
+  validUntil: day(5),
+  recordedAt: new Date().toISOString(),
+  ...over,
+});
+const ACQUISTI = [
+  purchase({ id: 'p1', productName: 'Latte intero 1 l', paidPrice: 1.19, quantity: 2 }),
+  purchase({ id: 'p2', productName: 'Burro 250 g', paidPrice: 1.2, flyerPrice: 2.39 }),
+  purchase({
+    id: 'p3',
+    productName: 'Pasta penne',
+    paidPrice: 0.89,
+    day: day(-5),
+    retailerSlug: 'lidl',
+    retailerName: 'Lidl',
+  }),
+];
+const trips = (page: Page) => page.getByRole('region', { name: /^Spesa da / });
 
 test.describe('volantini', () => {
   test('apre Volantini senza salvare nulla', async ({ page }) => {
@@ -695,6 +728,87 @@ test.describe('volantini', () => {
       'Latte intero 1 l',
     );
     await expect(page.getByRole('region', { name: 'Lista Lidl' })).toHaveCount(0);
+  });
+
+  test('acquisti: una spesa per giorno e insegna, con il totale', async ({ page }) => {
+    await mockVolantiniApi(page, { purchases: ACQUISTI });
+    await page.goto('/volantini?scheda=acquisti');
+    await expect(tab(page, 'Acquisti')).toHaveAttribute('aria-selected', 'true');
+    await expect(trips(page)).toHaveCount(2);
+    const conad = trips(page).first();
+    await expect(conad).toHaveAccessibleName(/^Spesa da Conad/);
+    await expect(conad).toContainText('Latte intero 1 l');
+    await expect(conad).toContainText('Burro 250 g');
+    await expect(conad).toContainText(/Totale.*3,58 €/);
+    // Pagato meno del volantino: si vede anche il prezzo del volantino.
+    await expect(conad).toContainText('2,39 €');
+    await expect(trips(page).nth(1)).toHaveAccessibleName(/^Spesa da Lidl/);
+  });
+
+  test('correggere prezzo, quantità e data di un acquisto', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { purchases: ACQUISTI });
+    await page.goto('/volantini?scheda=acquisti');
+    const conad = trips(page).first();
+    await conad.getByRole('button', { name: 'Correggi Latte intero 1 l' }).click();
+    await expect(conad.getByLabel('Quantità')).toHaveValue('2');
+    await conad.getByLabel('Prezzo a pezzo').fill('0,99');
+    await conad.getByRole('button', { name: 'Salva' }).click();
+    await expect
+      .poll(() => mock.patches)
+      .toEqual([{ path: '/api/volantini/purchases/p1', body: { paidPrice: 0.99 } }]);
+    await expect(conad).toContainText(/Totale.*3,18 €/);
+    await expect(conad.getByLabel('Prezzo a pezzo')).toHaveCount(0);
+
+    // Spostato a un altro giorno, l'acquisto passa a un'altra spesa.
+    await conad.getByRole('button', { name: 'Correggi Burro 250 g' }).click();
+    await conad.getByLabel('Data').fill(day(-5));
+    await conad.getByRole('button', { name: 'Salva' }).click();
+    await expect.poll(() => mock.patches.at(-1)?.body).toEqual({ day: day(-5) });
+    await expect(trips(page)).toHaveCount(3);
+  });
+
+  test('una correzione sbagliata non si salva', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { purchases: ACQUISTI });
+    await page.goto('/volantini?scheda=acquisti');
+    const conad = trips(page).first();
+    await conad.getByRole('button', { name: 'Correggi Latte intero 1 l' }).click();
+    await conad.getByLabel('Quantità').fill('0');
+    await expect(conad.getByLabel('Quantità')).toHaveAttribute('aria-invalid', 'true');
+    await expect(conad.getByRole('button', { name: 'Salva' })).toBeDisabled();
+    await conad.getByRole('button', { name: 'Annulla' }).click();
+    await expect(conad.getByLabel('Quantità')).toHaveCount(0);
+    expect(mock.patches).toHaveLength(0);
+  });
+
+  test('cancellare un acquisto chiede conferma', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { purchases: ACQUISTI });
+    await page.goto('/volantini?scheda=acquisti');
+    const conad = trips(page).first();
+    await conad.getByRole('button', { name: 'Cancella Burro 250 g' }).click();
+    expect(mock.deletes).toHaveLength(0);
+    await conad.getByRole('button', { name: 'Sì, cancella' }).click();
+    await expect.poll(() => mock.deletes).toEqual(['/api/volantini/purchases/p2']);
+    await expect(conad).not.toContainText('Burro 250 g');
+    await expect(conad).toContainText(/Totale.*2,38 €/);
+  });
+
+  test('senza acquisti spiega da dove arrivano', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini?scheda=acquisti');
+    await expect(page.getByText(/Nessun acquisto ancora/)).toBeVisible();
+    await expect(page.getByText(/«Ho fatto la spesa»/)).toBeVisible();
+  });
+
+  test("dopo «Ho fatto la spesa» l'acquisto è negli Acquisti", async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [LATTE] } });
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
+    await expect(dialog).toBeHidden();
+    await tab(page, 'Acquisti').click();
+    await expect(trips(page).first()).toContainText('Latte intero 1 l');
   });
 
   test('importa i dati di dove-conviene', async ({ page }) => {

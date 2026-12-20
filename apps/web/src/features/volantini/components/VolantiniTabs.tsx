@@ -6,7 +6,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { DISPLAY } from './Price.tsx';
 
-export const TABS = ['offerte', 'volantini', 'lista'] as const;
+export const TABS = ['offerte', 'volantini', 'lista', 'acquisti'] as const;
 export type Tab = (typeof TABS)[number];
 export const isTab = (v: unknown): v is Tab => TABS.includes(v as Tab);
 
@@ -63,9 +63,17 @@ export function VolantiniTabs({ tab, onChange }: { tab: Tab; onChange: (t: Tab) 
         <ListCount count={shopping.toBuy} />
       </>
     ),
+    acquisti: 'Acquisti',
   };
   return (
-    <div role="tablist" aria-label="Volantini" className="flex gap-6 border-b" onKeyDown={onKey}>
+    <div
+      role="tablist"
+      aria-label="Volantini"
+      // Quattro schede non stanno in un telefono: scorrono. La riga sotto è un'ombra
+      // interna, perché un bordo verrebbe tagliato dallo scorrimento.
+      className="flex [scrollbar-width:none] gap-x-6 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]"
+      onKeyDown={onKey}
+    >
       {TABS.map((t) => (
         <button
           key={t}
@@ -78,7 +86,7 @@ export function VolantiniTabs({ tab, onChange }: { tab: Tab; onChange: (t: Tab) 
           onClick={() => onChange(t)}
           className={cn(
             DISPLAY,
-            'focus-visible:ring-ring -mb-px inline-flex items-center gap-2 rounded-t-sm border-b-[3px] pt-1 pb-2 text-xl font-semibold outline-none focus-visible:ring-2',
+            'focus-visible:ring-ring inline-flex shrink-0 items-center gap-2 rounded-t-sm border-b-[3px] pt-1 pb-2 text-xl font-semibold outline-none focus-visible:ring-2',
             t === tab
               ? 'border-primary text-foreground'
               : 'text-muted-foreground hover:text-foreground border-transparent',

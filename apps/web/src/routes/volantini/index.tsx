@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-
+import { PurchasesTab } from '../../features/volantini/acquisti/PurchasesTab.tsx';
 import { PresetEditor } from '../../features/volantini/components/PresetEditor.tsx';
 import {
   isTab,
@@ -44,8 +44,10 @@ function VolantiniPage() {
           />
         ) : tab === 'volantini' ? (
           <FlyersTab />
-        ) : (
+        ) : tab === 'lista' ? (
           <ShoppingTab onGoToOffers={() => show('offerte')} />
+        ) : (
+          <PurchasesTab />
         )}
       </div>
       <PresetEditor
