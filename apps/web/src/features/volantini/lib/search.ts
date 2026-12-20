@@ -1,74 +1,51 @@
-// The search's state, built from the lines streamed by POST /api/volantini/search.
-import type { Flyer, ScrapeMessage } from '@rc/dc/model';
+// The search's state: one JSON answer from POST /api/volantini/search over the
+// flyers already downloaded.
+import type { Flyer, SearchResult } from '@rc/dc/model';
 
-/** Splits text chunks into NDJSON lines; a line may span chunks. */
-export function lineSplitter() {
-  let buffer = '';
-  return {
-    push(chunk: string): string[] {
-      buffer += chunk;
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-      return lines.filter((l) => l.trim());
-    },
-    /** What's left once the stream ends. */
-    end(): string[] {
-      const rest = buffer.trim();
-      buffer = '';
-      return rest ? [rest] : [];
-    },
-  };
-}
-
-export type SearchPhase = 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
+export type SearchPhase = 'idle' | 'running' | 'done' | 'failed';
 
 export interface SearchState {
   phase: SearchPhase;
-  /** Flyers the search will read; null until the server says. */
-  total: number | null;
-  /** Flyers read, with the products they matched (possibly none). */
-  results: Flyer[];
-  /** Flyers read so far (the ones dc didn't give are in `unread`). */
-  flyersRead: number;
-  /** Retailers of the flyers dc didn't give. */
-  unread: string[];
-  /** Problems not tied to one flyer, or why the search failed. */
-  errors: string[];
+  /** The downloaded flyers searched, with the products they matched (possibly none). */
+  flyers: Flyer[];
+  /** Flyers of the chosen retailers that are not downloaded yet. */
+  notDownloaded: number;
+  /** Why the search failed. */
+  error: string | null;
 }
 
-export const IDLE: SearchState = {
-  phase: 'idle',
-  total: null,
-  results: [],
-  flyersRead: 0,
-  unread: [],
-  errors: [],
-};
+export const IDLE: SearchState = { phase: 'idle', flyers: [], notDownloaded: 0, error: null };
 
-export const started = (): SearchState => ({ ...IDLE, phase: 'running' });
+/**
+ * A search begins. One that repeats by itself keeps the previous flyers (so
+ * the rows stay on screen) but is 'running' like any other: the page shows the
+ * spinner and Cerca is disabled until the new answer replaces them.
+ */
+export const started = (prev: SearchState, repeat: boolean): SearchState =>
+  repeat ? { ...prev, phase: 'running', error: null } : { ...IDLE, phase: 'running' };
 
-/** The state after one line of the stream; malformed lines change nothing. */
-export function applyLine(state: SearchState, line: string): SearchState {
-  let msg: ScrapeMessage;
-  try {
-    msg = JSON.parse(line) as ScrapeMessage;
-  } catch {
-    return state;
-  }
-  if ('total' in msg) return { ...state, total: msg.total };
-  if ('flyer' in msg)
-    return {
-      ...state,
-      flyersRead: state.flyersRead + 1,
-      results: [...state.results, msg.flyer],
-    };
-  if ('flyerError' in msg) return { ...state, unread: [...state.unread, msg.flyerError.name] };
-  if ('error' in msg) return { ...state, errors: [...state.errors, msg.error] };
-  return state;
-}
-
-/** Flyers done (read or not given by dc) out of the total, once known. */
-export const progress = (state: SearchState) => ({
-  done: state.flyersRead + state.unread.length,
-  total: state.total,
+export const finished = ({ flyers, notDownloaded }: SearchResult): SearchState => ({
+  phase: 'done',
+  flyers,
+  notDownloaded,
+  error: null,
 });
+
+/** A failed repeat keeps the old results visible under the error. */
+export const failed = (prev: SearchState, error: string): SearchState => ({
+  ...prev,
+  phase: 'failed',
+  error,
+});
+
+/**
+ * Whether a finished search must run again: the downloaded flyers changed
+ * since it started (also while it was running). First loads, unchanged flyers
+ * and failed searches never repeat.
+ */
+export const shouldRepeat = (
+  phase: SearchPhase,
+  keyAtStart: string | null,
+  currentKey: string | null,
+): boolean =>
+  phase === 'done' && keyAtStart !== null && currentKey !== null && keyAtStart !== currentKey;

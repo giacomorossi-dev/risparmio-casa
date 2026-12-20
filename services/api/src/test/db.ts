@@ -40,4 +40,5 @@ export const resetCommonTables = async (database: Database): Promise<void> => {
   await database.delete(schema.volantiniRetailers);
   await database.delete(schema.volantiniCatalogState);
   await database.delete(schema.volantiniFlyers);
+  await database.delete(schema.volantiniDownloadSettings);
 };

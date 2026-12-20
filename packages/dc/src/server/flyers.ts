@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio';
 import type { Category } from '../model/categories.ts';
+import { BASE_URL } from '../model/categories.ts';
 import type { Flyer, Product, ProductQuery } from '../model/types.ts';
 import { absoluteUrl, collapseSpaces, fetchHtml, normalize } from './http.ts';
 
@@ -32,23 +33,16 @@ const matches = (name: string, query: NormalizedQuery): boolean => {
   return query.name.split(' ').every((word) => folded.includes(word));
 };
 
-/** "1.19", "1,19" or 1.19; anything else is no price. */
-const toPrice = (v: unknown): number | null => {
-  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(',', '.')) : NaN;
-  return Number.isFinite(n) ? n : null;
-};
-
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 const toItems = (data: unknown): unknown[] => (Array.isArray(data) ? data : [data]);
 
-const isJsonLdProduct = (v: unknown): v is Record<string, unknown> =>
-  isRecord(v) && v['@type'] === 'Product';
-
-const getStringArray = (v: unknown): string[] => {
-  if (typeof v === 'string') return [v];
-  if (Array.isArray(v) && v.every((x) => typeof x === 'string')) return v as string[];
-  return [];
+/** dc's tracking parameter `sp` is dropped; flyerId and flyerPage stay. */
+const cleanHref = (href: string): string => {
+  if (!href) return href;
+  const u = new URL(href, BASE_URL);
+  u.searchParams.delete('sp');
+  return href.startsWith('http') ? u.toString() : `${u.pathname}${u.search}`;
 };
 
 /** Parses the flyer cards of a category page. */
@@ -60,7 +54,7 @@ export function parseFlyerCards(html: string, category: Category): Flyer[] {
     .map((el) => {
       const $el = $(el);
       const name = collapseSpaces($el.find('.flyerCard__titleText').text());
-      const href = $el.find('a.flyerCard__body').attr('href') ?? '';
+      const href = cleanHref($el.find('a.flyerCard__body').attr('href') ?? '');
       const dataBg = $el.find('.flyerCard__blurredBackground').attr('data-bg');
       // /iper-e-super/conad-city/volantino/ultime-offerte-conad-city?flyerId=…
       const slug = href.match(
@@ -83,15 +77,45 @@ export function parseFlyerCards(html: string, category: Category): Flyer[] {
     });
 }
 
-/** A flyer page: all its products and the expiry date. */
+/** The flyer's id on dc, from its `flyerId` parameter. */
+export function flyerIdOf(url: string): string | null {
+  try {
+    return new URL(url).searchParams.get('flyerId');
+  } catch {
+    return null;
+  }
+}
+
+/** What a flyer page tells besides its products: the viewer's code and the expiry day. */
+export interface FlyerMeta {
+  publicationId: string | null;
+  /** "YYYY-MM-DD". */
+  expiresOn: string | null;
+}
+
+/** The publication code and the expiry day of a flyer page. */
+export function parseFlyerMeta(html: string): FlyerMeta {
+  const publicationId = html.match(/"publicationId"\s*:\s*"([a-z]{2}_[a-z]{2}_\d+)"/)?.[1] ?? null;
+  const $ = cheerio.load(html);
+  let expiresOn: string | null = null;
+  $('script[type="application/ld+json"]').each((_, el) => {
+    for (const item of readJsonLd($(el).contents().text().trim())) {
+      if (expiresOn !== null || !isRecord(item)) continue;
+      expiresOn = expiryOf(item)?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? null;
+    }
+  });
+  return { publicationId, expiresOn };
+}
+
+/** Downloads a flyer page and reads its meta. */
+export async function fetchFlyerMeta(url: string, signal?: AbortSignal): Promise<FlyerMeta> {
+  return parseFlyerMeta(await untilAborted(fetchHtml(url), signal));
+}
+
+/** The products of a flyer (read from its pages) and its expiry date. */
 export interface FlyerPage {
   products: Product[];
   validUntil: string | null;
-}
-
-/** Downloads and reads a flyer page (no cache: the API keeps it). */
-export async function fetchFlyerPage(url: string): Promise<FlyerPage> {
-  return parseFlyerPage(await fetchHtml(url));
 }
 
 /** `promise`, or a rejection as soon as `signal` aborts. */
@@ -141,38 +165,3 @@ const readJsonLd = (text: string): unknown[] => {
 /** The flyer's expiry date, from its Article block. */
 const expiryOf = (item: Record<string, unknown>): string | null =>
   item['@type'] === 'Article' && typeof item.expires === 'string' ? item.expires : null;
-
-/** A product of the flyer, from a Product block with a name. */
-const productOf = (item: Record<string, unknown>): Product | null => {
-  if (!isJsonLdProduct(item)) return null;
-  const name = item.name;
-  if (typeof name !== 'string' || !name) return null;
-  const imageUrl = getStringArray(item.image)[0] ?? null;
-  const offers = item.offers;
-  const price = isRecord(offers) ? toPrice(offers.price) : null;
-  return { name, imageUrl, price };
-};
-
-/** Every product (and the expiry date) in the JSON-LD blocks of a flyer page. */
-export function parseFlyerPage(html: string): FlyerPage {
-  const $ = cheerio.load(html);
-
-  const products: Product[] = [];
-  let validUntil: string | null = null;
-
-  $('script[type="application/ld+json"]').each((_, el) => {
-    for (const item of readJsonLd($(el).contents().text().trim())) {
-      if (!isRecord(item)) continue;
-      // The first Article gives the expiry date; it's not a product.
-      const expires = validUntil === null ? expiryOf(item) : null;
-      if (expires !== null) {
-        validUntil = expires;
-        continue;
-      }
-      const product = productOf(item);
-      if (product) products.push(product);
-    }
-  });
-
-  return { products, validUntil };
-}

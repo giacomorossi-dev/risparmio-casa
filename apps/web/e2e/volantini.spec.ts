@@ -1,7 +1,17 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import type { ShoppingItem } from '@rc/dc/model';
 
-import { BOLOGNA, CORS, mockVolantiniApi } from './volantini-mock.ts';
+import {
+  BOLOGNA,
+  COOP,
+  CORS,
+  EUROSPIN,
+  FLYERS,
+  LIDL,
+  MD,
+  mockVolantiniApi,
+  SEARCH,
+} from './volantini-mock.ts';
 
 // L'API di Volantini è tutta simulata nel browser (volantini-mock.ts): niente
 // API, DB né dc, quindi questi e2e non sono opt-in.
@@ -38,6 +48,10 @@ const PASTA = item({
 });
 const LISTA = [LATTE, PANE, PASTA];
 
+const flyersPanel = (page: Page) => page.getByRole('region', { name: 'Volantini vicini' });
+const flyerItem = (page: Page, name: string) =>
+  flyersPanel(page).getByRole('listitem').filter({ hasText: name });
+
 test.describe('volantini', () => {
   test('apre Volantini senza salvare nulla', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
@@ -57,7 +71,7 @@ test.describe('volantini', () => {
     await expect(active).not.toHaveClass(/text-muted-foreground/);
   });
 
-  test('cerca e mostra i risultati per prodotto', async ({ page }) => {
+  test('cerca nei volantini scaricati e mostra i risultati per prodotto', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
     await page.getByRole('button', { name: 'Cerca' }).click();
@@ -67,7 +81,88 @@ test.describe('volantini', () => {
     await expect(summary.getByRole('button', { name: /pasta.*€ 0,89/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: /^latte/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: /^pasta/ })).toBeVisible();
-    await expect(page.getByText('2 volantini letti.')).toBeVisible();
+    await expect(page.getByText('Cercato in 2 volantini scaricati.')).toBeVisible();
+    await expect(page.getByText('cerca in 1 volantino scaricato')).toBeVisible();
+  });
+
+  test('ogni prodotto ha "pag. N" che apre il volantino a quella pagina', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Cerca' }).click();
+
+    const row = page.getByRole('listitem').filter({ hasText: 'Latte intero 1 l' });
+    const link = row.getByRole('link', { name: 'pag. 12' });
+    await expect(link).toHaveAttribute('href', /flyerPage=12/);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  test('dice quanti volantini non sono ancora scaricati', async ({ page }) => {
+    await mockVolantiniApi(page, { search: { ...SEARCH, notDownloaded: 2 } });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Cerca' }).click();
+
+    await expect(page.getByText('2 volantini non ancora scaricati.')).toBeVisible();
+  });
+
+  test('senza volantini scaricati Cerca è spento e dice perché', async ({ page }) => {
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [COOP] } });
+    await page.goto('/volantini');
+
+    await expect(
+      page.getByText('Nessun volantino scaricato: premi Scansiona, poi Scarica'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cerca', exact: true })).toBeDisabled();
+  });
+
+  test('quando un volantino finisce di scaricarsi la ricerca si ripete da sola', async ({
+    page,
+  }) => {
+    const [conad, lidl] = SEARCH.flyers;
+    if (!conad || !lidl) throw new Error('il mock ha due volantini');
+    const downloaded = { ...COOP, status: 'downloaded' as const, pagesRead: 40 };
+    await mockVolantiniApi(page, {
+      flyers: [
+        { ...FLYERS, flyers: [LIDL, COOP] },
+        { ...FLYERS, flyers: [LIDL, downloaded] },
+      ],
+      holdFlyersUntilSearched: true,
+      search: [{ flyers: [lidl], notDownloaded: 1 }, SEARCH],
+    });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Cerca', exact: true }).click();
+    await expect(page.getByText('Cercato in 1 volantino scaricato.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^pasta/ })).toContainText('1 offerta');
+    await page.getByRole('textbox', { name: 'Filtra i risultati' }).fill('e');
+
+    await expect(page.getByText('Cercato in 2 volantini scaricati.')).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(page.getByRole('listitem').filter({ hasText: 'Latte intero 1 l' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Filtra i risultati' })).toHaveValue('e');
+  });
+
+  test('senza insegne note nel preset Scansiona è spento e lo dice', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      state: {
+        presets: [
+          {
+            id: 'spesa',
+            name: 'Spesa',
+            retailers: ['sparita'],
+            products: [{ name: 'latte' }],
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ],
+      },
+    });
+    await page.goto('/volantini');
+
+    await expect(
+      page.getByText("Scegli almeno un'insegna nel preset per cercare i volantini vicini."),
+    ).toBeVisible();
+    await expect(flyersPanel(page).getByRole('button', { name: 'Scansiona' })).toBeDisabled();
   });
 
   test('aggiunge un prodotto alla lista della spesa', async ({ page }) => {
@@ -86,6 +181,10 @@ test.describe('volantini', () => {
     const { items } = put.body as { items: { productName: string }[] };
     expect(items).toHaveLength(1);
     expect(items[0]?.productName).toBe('Latte intero 1 l');
+    expect(items[0]).toMatchObject({ page: 12 });
+
+    await page.getByRole('link', { name: /Lista della spesa/ }).click();
+    await expect(page.getByRole('link', { name: 'pag. 12' })).toBeVisible();
   });
 
   test('un salvataggio fallito si vede', async ({ page }) => {
@@ -103,13 +202,13 @@ test.describe('volantini', () => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini');
     await page.getByRole('button', { name: 'Cerca' }).click();
-    await expect(page.getByText('2 volantini letti.')).toBeVisible();
+    await expect(page.getByText('Cercato in 2 volantini scaricati.')).toBeVisible();
 
     await page.getByRole('button', { name: /Sei qui/ }).click();
     await page.getByRole('combobox', { name: 'Città o CAP' }).fill('bolo');
     await page.getByRole('option', { name: /Bologna/ }).click();
 
-    await expect(page.getByText('2 volantini letti.')).toBeHidden();
+    await expect(page.getByText('Cercato in 2 volantini scaricati.')).toBeHidden();
     await expect(page.getByText(/Premi Cerca/)).toBeVisible();
     await expect.poll(() => mock.puts.length).toBe(1);
     const [put] = mock.puts;
@@ -346,5 +445,174 @@ test.describe('volantini', () => {
 
     await expect(page.getByText('Volantini ha già dei dati')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Importa' })).toHaveCount(0);
+  });
+  test('mostra i volantini trovati con il loro stato', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+
+    await expect(flyersPanel(page)).toContainText('5 trovati, 1 scaricato');
+    await expect(flyerItem(page, 'Lidl')).toContainText('scaricato');
+    const coop = flyerItem(page, 'Coop');
+    await expect(coop).toContainText('in scaricamento 12/40');
+    const bar = coop.getByRole('progressbar', { name: 'Pagine lette di Coop' });
+    await expect(bar).toHaveAttribute('aria-valuenow', '12');
+    await expect(bar).toHaveAttribute('aria-valuemax', '40');
+    await expect(coop.getByRole('button', { name: 'Annulla' })).toBeVisible();
+    await expect(flyerItem(page, 'Conad')).toContainText('in coda');
+    await expect(
+      flyerItem(page, 'Eurospin').getByRole('button', { name: 'Scarica' }),
+    ).toBeVisible();
+    await expect(flyerItem(page, 'MD').getByRole('button', { name: 'Riprova' })).toBeVisible();
+  });
+
+  test('Scansiona chiede una nuova scansione e mostra le categorie non lette', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      scan: { ...FLYERS, errors: ['Categoria «Discount» non letta: dc non risponde'] },
+    });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Scansiona' }).click();
+
+    await expect(page.getByText('Categoria «Discount» non letta: dc non risponde')).toBeVisible();
+    expect(mock.posts.some((p) => p.path === '/api/volantini/scan')).toBe(true);
+  });
+
+  test('Scarica tutti mette in coda quelli da scaricare', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Scarica tutti' }).click();
+
+    await expect
+      .poll(() => mock.posts.find((p) => p.path === '/api/volantini/flyers/download')?.body)
+      .toEqual({ ids: [EUROSPIN.id] });
+  });
+
+  test('un volantino saltato mostra la pagina del salto e Leggi comunque lo rimette in coda', async ({
+    page,
+  }) => {
+    const skipped = { ...LIDL, title: 'Catalogo Giocattolo', skippedFromPage: 3 };
+    const mock = await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [skipped] } });
+    await page.goto('/volantini');
+
+    await expect(flyerItem(page, 'Lidl')).toContainText('saltato: non è spesa (da pag. 3)');
+    await page.getByRole('button', { name: 'Leggi comunque Lidl · Catalogo Giocattolo' }).click();
+    await expect
+      .poll(() => mock.posts.find((p) => p.path === '/api/volantini/flyers/read-all')?.body)
+      .toEqual({ id: LIDL.id });
+  });
+
+  test('segue lo scaricamento fino a scaricato', async ({ page }) => {
+    const base = { ...FLYERS, flyers: [{ ...COOP, pagesTotal: 3 }] };
+    await mockVolantiniApi(page, {
+      flyers: [
+        { ...base, flyers: [{ ...COOP, pagesRead: 1, pagesTotal: 3 }] },
+        { ...base, flyers: [{ ...COOP, status: 'downloaded', pagesRead: 3, pagesTotal: 3 }] },
+      ],
+    });
+    await page.goto('/volantini');
+
+    await expect(flyerItem(page, 'Coop')).toContainText('in scaricamento 1/3');
+    await expect(flyerItem(page, 'Coop')).toContainText('scaricato', { timeout: 10_000 });
+    await expect(flyerItem(page, 'Coop')).not.toContainText('in scaricamento');
+  });
+
+  test('Annulla un volantino in scaricamento', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await flyerItem(page, 'Coop').getByRole('button', { name: 'Annulla' }).click();
+
+    await expect
+      .poll(() => mock.posts.find((p) => p.path === '/api/volantini/flyers/cancel')?.body)
+      .toEqual({ id: COOP.id });
+  });
+
+  test('coda ferma: mostra il motivo e Riprendi', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      flyers: {
+        ...FLYERS,
+        queue: { state: 'stopped', reason: 'Ollama non è avviato: lancia `bun run dev`' },
+      },
+    });
+    await page.goto('/volantini');
+
+    // Il testo fra backtick è codice, senza i backtick.
+    const reason = page.getByText('Ollama non è avviato: lancia bun run dev');
+    await expect(reason).toBeVisible();
+    await expect(reason.locator('code')).toHaveText('bun run dev');
+    await page.getByRole('button', { name: 'Riprendi' }).click();
+    await expect
+      .poll(() => mock.posts.some((p) => p.path === '/api/volantini/queue/resume'))
+      .toBe(true);
+  });
+
+  test("l'errore di un volantino mostra come codice il testo fra backtick", async ({ page }) => {
+    await mockVolantiniApi(page, {
+      flyers: {
+        ...FLYERS,
+        flyers: [{ ...MD, error: 'Modello non trovato: lancia `bun run dev:bootstrap`' }],
+      },
+    });
+    await page.goto('/volantini');
+
+    const md = flyerItem(page, 'MD');
+    await expect(md.locator('code')).toHaveText('bun run dev:bootstrap');
+    await expect(md).toContainText('Modello non trovato: lancia bun run dev:bootstrap');
+    await expect(md).not.toContainText('`');
+  });
+
+  test('in pausa per la memoria lo dice', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      flyers: { ...FLYERS, queue: { state: 'paused', availableGb: 5, neededGb: 8 } },
+    });
+    await page.goto('/volantini');
+
+    await expect(page.getByText('In pausa: servono 8 GB di memoria libera, ora 5')).toBeVisible();
+  });
+
+  test('Risorse: scegliere Basso lo salva', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+
+    await expect(page.getByRole('button', { name: 'Medio' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.getByRole('button', { name: 'Basso' }).click();
+    await expect
+      .poll(() => mock.puts.find((p) => p.path === '/api/volantini/queue/level')?.body)
+      .toEqual({ level: 'low' });
+  });
+
+  test('i volantini scaricati si possono togliere dai risultati', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+
+    const lidl = flyerItem(page, 'Lidl');
+    await expect(lidl.getByRole('checkbox', { name: 'nei risultati: Lidl' })).toBeChecked();
+    await expect(flyerItem(page, 'Coop').getByRole('checkbox')).toHaveCount(0);
+    await lidl.getByRole('checkbox', { name: 'nei risultati: Lidl' }).click();
+    await expect(lidl.getByRole('checkbox', { name: 'nei risultati: Lidl' })).not.toBeChecked();
+    await flyersPanel(page).getByRole('button', { name: 'Tutti', exact: true }).click();
+    await expect(lidl.getByRole('checkbox', { name: 'nei risultati: Lidl' })).toBeChecked();
+  });
+
+  test('un volantino tolto dai risultati resta tolto dopo Cerca; cambiare località lo rimette', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const included = flyerItem(page, 'Lidl').getByRole('checkbox', {
+      name: 'nei risultati: Lidl',
+    });
+    await included.click();
+    await expect(included).not.toBeChecked();
+
+    await page.getByRole('button', { name: 'Cerca' }).click();
+    await expect(page.getByText('Cercato in 2 volantini scaricati.')).toBeVisible();
+    await expect(included).not.toBeChecked();
+
+    await page.getByRole('button', { name: /Sei qui/ }).click();
+    await page.getByRole('combobox', { name: 'Città o CAP' }).fill('bolo');
+    await page.getByRole('option', { name: /Bologna/ }).click();
+    await expect(included).toBeChecked();
   });
 });

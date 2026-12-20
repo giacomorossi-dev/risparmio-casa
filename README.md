@@ -70,10 +70,10 @@ con `bun dev` fermo. Avvia l'API sul DB di test.
 ## Volantini
 
 Ricerca dei prodotti nei volantini di doveconviene.it ("dc"), su `/volantini`
-(pagine Risultati, Preset, Lista, Importa). Insegne, volantini e prodotti letti
-da dc, più preset, lista e località dell'utente, stanno nel Postgres locale
-(tabelle `volantini_*`). Tutte le richieste a dc passano da un'unica coda, una
-alla volta, con pause e retry.
+(pagine Risultati, Preset, Lista, Importa). Insegne e volantini letti da dc, i
+prodotti letti dalle pagine da un modello locale, più preset, lista e località
+dell'utente, stanno nel Postgres locale (tabelle `volantini_*`). Tutte le
+richieste a dc passano da un'unica coda, una alla volta, con pause e retry.
 
 Prima dell'uso:
 
@@ -82,12 +82,53 @@ Prima dell'uso:
    `bun run volantini:insegne <cartella di dove-conviene>/data/retailers.json`
 2. Importa preset, lista e località da `/volantini/importa`.
 
-Poi:
+Flusso: **Scansiona** (elenca i volantini della zona, senza prodotti) →
+**Scarica** o **Scarica tutti** (un volantino alla volta: le pagine vengono
+lette da Qwen3-VL 4B tramite Ollama, circa 18–20 secondi a pagina; Annulla
+ferma e riparte dalla pagina giusta) → **Cerca**, in locale e senza IA: i
+prodotti hanno "pag. N" e il link apre su dc quella pagina.
+
+Con **Leggi solo i volantini della spesa** (in **Impostazioni**, l'ingranaggio
+in alto; accesa di partenza) il modello scrive prima di tutto se la pagina è
+spesa (cibo, bevande, casa e igiene, animali): le pagine che non lo sono si
+saltano senza leggerne i prodotti, e se le prime 2 pagine con prodotti non
+sono spesa si salta il resto del volantino (i cataloghi di giocattoli,
+addobbi, regali). Il pannello mostra "saltato: non è spesa (da pag. N)" e
+**Leggi comunque** lo rilegge tutto.
+
+Ollama sta nel progetto, in `.ollama/` (fuori da git): lo prepara
+`dev:bootstrap` (copia da `~/.cache/dvc-extraction-test` se c'è, altrimenti
+scarica) e lo avvia `bun run dev` con priorità bassa. L'API lo cerca su
+`OLLAMA_URL` (predefinito `http://127.0.0.1:4102`, non la 11434 standard di Ollama).
+
+Il livello delle risorse (Basso, Medio, Alto) si sceglie nella pagina:
+
+| Livello | Pausa dopo ogni pagina | Memoria libera richiesta | A coda vuota |
+|---|---|---|---|
+| Basso | 1× la durata della pagina | 12 GB | modello liberato subito |
+| Medio (predefinito) | 0,5× | 8 GB | dopo 10 minuti |
+| Alto | nessuna | 8 GB | dopo 10 minuti |
+
+La memoria contata è quella libera più quella del modello, se Ollama l'ha già
+caricato (la pagina successiva la riusa). Sotto la soglia la coda si mette in
+pausa da sola e riprende quando la memoria torna.
+
+Se Ollama non risponde (non è avviato, o si è fermato) la coda si **ferma**: i
+volantini restano in coda, il pannello dice il motivo e **Riprendi** (o un
+nuovo Scarica) la fa ripartire. All'avvio l'API aspetta Ollama fino a 30
+secondi. Se Ollama si ferma da solo, `bun run dev` lo riavvia (dopo 2, 10, poi
+30 secondi); dopo 5 fermate di fila appena avviato smette, ma API e sito restano
+accesi.
+
+Altro:
 
 - Con `bun dev` acceso l'elenco delle insegne si aggiorna da solo quando ha più
-  di 7 giorni; i volantini non usati da 7 giorni vengono cancellati.
-- `VOLANTINI_JOBS=off` spegne questi lavori in background (li accende solo
-  `services/api/src/dev.ts`).
+  di 7 giorni; i volantini scaduti vengono cancellati dopo 7 giorni dalla
+  scadenza (senza scadenza, 7 giorni dopo l'ultima scansione).
+- `VOLANTINI_JOBS=off` spegne questi lavori in background, compresa la ripresa
+  della coda all'avvio (li accende solo `services/api/src/dev.ts`): se c'era
+  qualcosa in coda, anche un volantino rimasto a metà da un riavvio, la coda
+  resta ferma finché non si preme Riprendi.
 - Non tenere acceso dove-conviene insieme all'API: sarebbero due code di
   richieste verso dc.
-- I test non toccano mai dc né Photon.
+- I test non toccano mai dc, Photon né Ollama.

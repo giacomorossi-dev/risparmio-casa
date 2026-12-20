@@ -1,4 +1,3 @@
-import { type ServerType, serve } from '@hono/node-server';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Place, PlaceSuggestion } from '@rc/dc/model';
 import { HTTPException } from 'hono/http-exception';
@@ -32,10 +31,24 @@ export const fakeDeps = (overrides: Partial<VolantiniDeps> = {}): VolantiniDeps 
     startAutoUpdate: unused,
     importList: unused,
   },
-  flyers: { flyerPage: unused, deleteUnused: unused },
+  flyers: { saveScan: unused, listForPlace: unused, search: unused, deleteExpired: unused },
+  queue: {
+    enqueue: unused,
+    cancel: unused,
+    resume: unused,
+    start: unused,
+    hold: unused,
+    state: unused,
+    level: unused,
+    setLevel: unused,
+    readAll: unused,
+    onlyGroceries: unused,
+    setOnlyGroceries: unused,
+    settled: unused,
+  },
   searchPlaces: async (): Promise<PlaceSuggestion[]> => [],
   reversePlace: async (): Promise<Place | null> => null,
-  search: async function* () {},
+  nearbyFlyers: unused,
   ...overrides,
 });
 
@@ -56,22 +69,4 @@ export const testApp = (deps: VolantiniDeps) => {
     volantiniRouter(() => deps),
   );
   return app;
-};
-
-/** Un server vero su una porta libera, per provare disconnessioni e stream. */
-export const listen = async (app: { fetch: (req: Request) => Response | Promise<Response> }) => {
-  let server!: ServerType;
-  const port = await new Promise<number>((resolve) => {
-    server = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' }, (info) =>
-      resolve(info.port),
-    );
-  });
-  return {
-    base: `http://127.0.0.1:${port}`,
-    close: () =>
-      new Promise<void>((resolve) => {
-        server.close(() => resolve());
-        (server as { closeAllConnections?: () => void }).closeAllConnections?.();
-      }),
-  };
 };

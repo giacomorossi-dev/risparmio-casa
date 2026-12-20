@@ -19,6 +19,8 @@ export interface RowData {
   flyerImage?: string;
   /** The searched product it was found for, as typed in the preset. */
   query?: string;
+  /** The flyer page it was read from. */
+  page?: number;
 }
 
 export interface ShoppingItem extends RowData {

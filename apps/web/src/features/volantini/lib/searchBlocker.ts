@@ -8,6 +8,8 @@ import type { CatalogState } from './useCatalog.ts';
 export function searchBlocker(
   active: Preset | null,
   catalog: Pick<CatalogState, 'status' | 'retailers' | 'bySlug' | 'error'>,
+  /** Downloaded flyers near the place; null while they are not known yet. */
+  downloaded: number | null,
 ): string | null {
   if (!active) return 'Scegli un preset';
   if (catalog.error) return 'Elenco delle insegne non disponibile';
@@ -20,5 +22,6 @@ export function searchBlocker(
     return 'Il preset non ha insegne';
   }
   if (active.products.length === 0) return 'Il preset non ha prodotti';
+  if (downloaded === 0) return 'Nessun volantino scaricato: premi Scansiona, poi Scarica';
   return null;
 }

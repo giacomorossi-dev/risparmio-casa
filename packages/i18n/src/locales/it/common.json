@@ -5,7 +5,17 @@
   },
   "nav": {
     "home": "Home",
-    "apps": "App"
+    "apps": "App",
+    "settings": "Impostazioni"
+  },
+  "settings": {
+    "title": "Impostazioni",
+    "unreachable": "Non riesco a leggere le impostazioni dal server: è acceso?",
+    "volantini": {
+      "title": "Volantini",
+      "onlyGroceries": "Leggi solo i volantini della spesa",
+      "onlyGroceriesHint": "Cibo, bevande, casa e igiene, animali. Le altre pagine si saltano, e se le prime pagine non sono spesa si salta il resto del volantino."
+    }
   },
   "home": {
     "heroTitle": "Risparmia ogni giorno, senza fatica",

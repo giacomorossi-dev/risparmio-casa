@@ -35,3 +35,6 @@ bun.lockb
 /research_notes/
 /reports/
 /Prodotti casa - *.csv
+
+# Ollama e modelli (scaricati da dev:bootstrap)
+.ollama/

@@ -13,4 +13,13 @@ serve({ fetch: createApp().fetch, port, hostname }, (info) => {
 });
 
 // I lavori in background partono solo da qui, mai da createApp() (test, OpenAPI).
-startVolantiniJobs({ env: process.env, ...defaultVolantiniDeps() });
+const volantini = defaultVolantiniDeps();
+if (!startVolantiniJobs({ env: process.env, ...volantini })) {
+  // Lavori spenti: un volantino rimasto "in scaricamento" da un riavvio torna in
+  // coda, e la coda resta ferma finché non si preme Riprendi.
+  volantini.queue
+    .hold("Coda non ripartita all'avvio (VOLANTINI_JOBS=off): premi Riprendi")
+    .catch((err: unknown) => {
+      console.error('Volantini: coda non rimessa in ordine all’avvio', err);
+    });
+}

@@ -675,6 +675,10 @@
           "query": {
             "type": "string"
           },
+          "page": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
           "addedAt": {
             "type": "number"
           },
@@ -797,6 +801,346 @@
           "unresolved",
           "canImport",
           "reason"
+        ]
+      },
+      "VolantiniScanResult": {
+        "type": "object",
+        "properties": {
+          "scannedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flyers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VolantiniSavedFlyer"
+            }
+          },
+          "queue": {
+            "$ref": "#/components/schemas/VolantiniQueueState"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "scannedAt",
+          "flyers",
+          "queue",
+          "level",
+          "errors"
+        ]
+      },
+      "VolantiniSavedFlyer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "retailerSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "retailerName": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "validity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distance": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "queued",
+              "downloading",
+              "downloaded",
+              "error"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pagesRead": {
+            "type": "integer"
+          },
+          "pagesTotal": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "expired": {
+            "type": "boolean"
+          },
+          "skippedFromPage": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "retailerSlug",
+          "retailerName",
+          "title",
+          "imageUrl",
+          "validity",
+          "expiresOn",
+          "distance",
+          "status",
+          "error",
+          "pagesRead",
+          "pagesTotal",
+          "expired",
+          "skippedFromPage"
+        ]
+      },
+      "VolantiniQueueState": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "active"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "paused"
+                ]
+              },
+              "availableGb": {
+                "type": "number"
+              },
+              "neededGb": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "state",
+              "availableGb",
+              "neededGb"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "stopped"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "VolantiniPlaceFlyers": {
+        "type": "object",
+        "properties": {
+          "scannedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flyers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VolantiniSavedFlyer"
+            }
+          },
+          "queue": {
+            "$ref": "#/components/schemas/VolantiniQueueState"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        },
+        "required": [
+          "scannedAt",
+          "flyers",
+          "queue",
+          "level"
+        ]
+      },
+      "VolantiniGroceries": {
+        "type": "object",
+        "properties": {
+          "onlyGroceries": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "onlyGroceries"
+        ]
+      },
+      "VolantiniSearchResult": {
+        "type": "object",
+        "properties": {
+          "flyers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "imageUrl": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "url"
+                  ]
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "validUntil": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "validity": {
+                  "type": "string"
+                },
+                "distance": {
+                  "type": "string"
+                },
+                "products": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "imageUrl": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "price": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "query": {
+                        "type": "string"
+                      },
+                      "page": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "imageUrl",
+                      "price"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "imageUrl",
+                "category"
+              ]
+            }
+          },
+          "notDownloaded": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flyers",
+          "notDownloaded"
         ]
       }
     },
@@ -1852,6 +2196,455 @@
           },
           "409": {
             "description": "Non si può importare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/scan": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lng": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "retailers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  }
+                },
+                "required": [
+                  "place",
+                  "retailers"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "I volantini trovati vicino alla località, salvati, con lo stato della coda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniScanResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/flyers": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lng": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "retailers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  }
+                },
+                "required": [
+                  "place",
+                  "retailers"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "I volantini salvati della località",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniPlaceFlyers"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/flyers/download": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Volantini messi in coda"
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/flyers/cancel": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Volantino annullato"
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/flyers/read-all": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Volantino saltato rimesso in coda, da leggere tutto"
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/queue/resume": {
+      "post": {
+        "responses": {
+          "204": {
+            "description": "Coda ripresa"
+          }
+        }
+      }
+    },
+    "/api/volantini/queue/level": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  }
+                },
+                "required": [
+                  "level"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Livello di risorse salvato"
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/queue/groceries": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "La spunta \"Leggi solo i volantini della spesa\"",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniGroceries"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VolantiniGroceries"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Spunta salvata"
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/search": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lng": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "retailers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "products": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "maxPrice": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "place",
+                  "retailers",
+                  "products"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "I prodotti trovati nei volantini già scaricati, e quanti volantini mancano",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo non valido",
             "content": {
               "application/json": {
                 "schema": {

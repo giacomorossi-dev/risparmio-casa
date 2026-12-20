@@ -1,12 +1,70 @@
 import type { Page } from '@playwright/test';
 import type { Schemas } from '@rc/api-client';
-import type { CatalogStatus, Retailer, ScrapeMessage } from '@rc/dc/model';
+import type {
+  CatalogStatus,
+  PlaceFlyers,
+  Retailer,
+  SavedFlyer,
+  ScanResult,
+  SearchResult,
+} from '@rc/dc/model';
 
 // L'API di Volantini simulata nel browser: gli e2e non hanno bisogno di API,
 // database né dc. Ogni richiesta a **/api/volantini/** riceve dati fissi.
 
 type VolantiniState = Schemas['VolantiniState'];
 type ImportSummary = Schemas['VolantiniImportSummary'];
+
+/** A saved flyer with the fields a test doesn't care about filled in. */
+export const savedFlyer = (
+  over: Partial<SavedFlyer> & Pick<SavedFlyer, 'id' | 'retailerName'>,
+): SavedFlyer => ({
+  url: `https://www.doveconviene.it/volantino/${over.id}`,
+  retailerSlug: over.id,
+  title: null,
+  imageUrl: `https://img.test/${over.id}-cover.png`,
+  validity: null,
+  expiresOn: null,
+  distance: '1,2 km',
+  status: 'idle',
+  error: null,
+  pagesRead: 0,
+  pagesTotal: null,
+  expired: false,
+  skippedFromPage: null,
+  ...over,
+});
+
+export const LIDL = savedFlyer({
+  id: 'lidl',
+  retailerName: 'Lidl',
+  status: 'downloaded',
+  pagesRead: 24,
+  pagesTotal: 24,
+});
+export const COOP = savedFlyer({
+  id: 'coop',
+  retailerName: 'Coop',
+  status: 'downloading',
+  pagesRead: 12,
+  pagesTotal: 40,
+});
+export const CONAD = savedFlyer({ id: 'conad', retailerName: 'Conad', status: 'queued' });
+export const EUROSPIN = savedFlyer({ id: 'eurospin', retailerName: 'Eurospin' });
+export const MD = savedFlyer({
+  id: 'md',
+  retailerName: 'MD',
+  status: 'error',
+  error: 'pagina illeggibile',
+});
+
+/** The five flyers of the sketch: downloaded, downloading, queued, idle, failed. */
+export const FLYERS: PlaceFlyers = {
+  scannedAt: new Date().toISOString(),
+  flyers: [LIDL, COOP, CONAD, EUROSPIN, MD],
+  queue: { state: 'active' },
+  level: 'medium',
+};
 
 export type Mock = {
   puts: { path: string; body: unknown }[];
@@ -67,31 +125,32 @@ const STATE: VolantiniState = {
 /** Tra una settimana: i prodotti non risultano scaduti. */
 const validUntil = new Date(NOW + 7 * 86_400_000).toISOString().slice(0, 10);
 
-const SEARCH: ScrapeMessage[] = [
-  { total: 2 },
-  {
-    flyer: {
+/** Two downloaded flyers, each with one product: Conad's latte is on page 12. */
+export const SEARCH: SearchResult = {
+  flyers: [
+    {
       name: 'Conad',
       slug: 'conad',
       imageUrl: 'https://img.test/conad-cover.png',
       category: CATEGORIES.superstore,
       url: 'https://www.doveconviene.it/volantino/conad',
       validUntil,
-      products: [{ name: 'Latte intero 1 l', imageUrl: null, price: 1.19, query: 'latte' }],
+      products: [
+        { name: 'Latte intero 1 l', imageUrl: null, price: 1.19, query: 'latte', page: 12 },
+      ],
     },
-  },
-  {
-    flyer: {
+    {
       name: 'Lidl',
       slug: 'lidl',
       imageUrl: 'https://img.test/lidl-cover.png',
       category: CATEGORIES.discount,
       url: 'https://www.doveconviene.it/volantino/lidl',
       validUntil,
-      products: [{ name: 'Pasta penne', imageUrl: null, price: 0.89, query: 'pasta' }],
+      products: [{ name: 'Pasta penne', imageUrl: null, price: 0.89, query: 'pasta', page: 3 }],
     },
-  },
-];
+  ],
+  notDownloaded: 0,
+};
 
 const IMPORT_SUMMARY: ImportSummary = {
   presets: [],
@@ -124,17 +183,27 @@ export async function mockVolantiniApi(
   page: Page,
   opts: {
     state?: Partial<VolantiniState>;
-    search?: ScrapeMessage[];
+    /** The answer of Cerca; with a list, each search gives the next and the last repeats. */
+    search?: SearchResult | SearchResult[];
     importSummary?: ImportSummary;
     /** I PUT rispondono 500 (API in errore). */
     failPuts?: boolean;
+    /** I volantini della località; con una lista, ogni lettura dà la successiva e l'ultima si ripete. */
+    flyers?: PlaceFlyers | PlaceFlyers[];
+    /** Le letture dei volantini oltre la prima arrivano solo dopo la prima risposta di Cerca. */
+    holdFlyersUntilSearched?: boolean;
+    /** La risposta di Scansiona (default: i primi volantini, senza errori). */
+    scan?: ScanResult;
     /** L'elenco insegne: stato e insegne (default: Conad e Lidl, aggiornato). */
     catalog?: { status?: Partial<CatalogStatus>; retailers?: Retailer[] };
   } = {},
 ): Promise<Mock> {
   const mock: Mock = { puts: [], posts: [] };
   const state: VolantiniState = { ...STATE, ...opts.state };
-  const search = opts.search ?? SEARCH;
+  const searches = Array.isArray(opts.search) ? opts.search : [opts.search ?? SEARCH];
+  let searched = 0;
+  const flyerReads = Array.isArray(opts.flyers) ? opts.flyers : [opts.flyers ?? FLYERS];
+  let reads = 0;
   const retailers = opts.catalog?.retailers ?? RETAILERS;
   const catalogStatus: CatalogStatus = { ...STATUS, ...opts.catalog?.status };
 
@@ -158,6 +227,7 @@ export async function mockVolantiniApi(
 
   const put = (path: string, body: unknown) => {
     mock.puts.push({ path, body });
+    if (path === '/api/volantini/queue/level') return empty(204);
     if (!opts.failPuts) return empty(204);
     return {
       status: 500,
@@ -166,16 +236,34 @@ export async function mockVolantiniApi(
     };
   };
 
+  /** The next flyers read; with `holdFlyersUntilSearched`, the first until Cerca has been answered. */
+  const nextFlyers = () => {
+    if (opts.holdFlyersUntilSearched && searched === 0) return flyerReads[0];
+    const next = flyerReads[Math.min(reads, flyerReads.length - 1)];
+    reads += 1;
+    return next;
+  };
+
+  /** The search and flyers routes: the search answer, flyer reads, scan and the 204 actions. */
+  const searchPost = (path: string) => {
+    if (path === '/api/volantini/search') {
+      const next = searches[Math.min(searched, searches.length - 1)];
+      searched += 1;
+      return json(next);
+    }
+    if (path === '/api/volantini/flyers') {
+      const next = nextFlyers();
+      return json(next);
+    }
+    if (path === '/api/volantini/scan') return json(opts.scan ?? { ...flyerReads[0], errors: [] });
+    const actions = ['/flyers/download', '/flyers/cancel', '/flyers/read-all', '/queue/resume'];
+    return actions.some((a) => path === `/api/volantini${a}`) ? empty(204) : null;
+  };
+
   const post = (path: string, body: unknown) => {
     mock.posts.push({ path, body });
-    if (path === '/api/volantini/search') {
-      return {
-        status: 200,
-        headers: { ...CORS, 'content-type': 'application/x-ndjson' },
-        body: `${search.map((m) => JSON.stringify(m)).join('\n')}\n`,
-      };
-    }
-    if (path === '/api/volantini/search/cancel') return empty(204);
+    const answer = searchPost(path);
+    if (answer) return answer;
     if (path === '/api/volantini/import/preview') return json(opts.importSummary ?? IMPORT_SUMMARY);
     if (path === '/api/volantini/import') {
       const summary = opts.importSummary ?? IMPORT_SUMMARY;

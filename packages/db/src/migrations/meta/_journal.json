@@ -29,6 +29,27 @@
       "when": 1796846767948,
       "tag": "0003_volantini",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797168840444,
+      "tag": "0004_volantini_flyers_drop",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797168852531,
+      "tag": "0005_volantini_qwen",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797754740665,
+      "tag": "0006_volantini_solo_spesa",
+      "breakpoints": true
     }
   ]
 }
