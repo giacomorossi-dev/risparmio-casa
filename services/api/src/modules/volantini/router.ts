@@ -22,6 +22,7 @@ import {
   VolantiniCatalogStatusSchema,
   VolantiniDownloadBodySchema,
   VolantiniErrorSchema,
+  VolantiniGroceriesSchema,
   VolantiniImportBodySchema,
   VolantiniImportSummarySchema,
   VolantiniLevelBodySchema,
@@ -31,6 +32,7 @@ import {
   VolantiniPlaceSuggestionSchema,
   VolantiniPlacesQuerySchema,
   VolantiniPresetsBodySchema,
+  VolantiniReadAllBodySchema,
   VolantiniRetailerSchema,
   VolantiniReverseQuerySchema,
   VolantiniScanResultSchema,
@@ -248,6 +250,16 @@ const cancelRoute = createRoute({
   },
 });
 
+const readAllRoute = createRoute({
+  method: 'post',
+  path: '/flyers/read-all',
+  request: { body: body(VolantiniReadAllBodySchema) },
+  responses: {
+    204: { description: 'Volantino saltato rimesso in coda, da leggere tutto' },
+    400: errorResponse('Corpo non valido'),
+  },
+});
+
 const resumeRoute = createRoute({
   method: 'post',
   path: '/queue/resume',
@@ -260,6 +272,24 @@ const levelRoute = createRoute({
   request: { body: body(VolantiniLevelBodySchema) },
   responses: {
     204: { description: 'Livello di risorse salvato' },
+    400: errorResponse('Corpo non valido'),
+  },
+});
+
+const groceriesRoute = createRoute({
+  method: 'get',
+  path: '/queue/groceries',
+  responses: {
+    200: json(VolantiniGroceriesSchema, 'La spunta "Leggi solo i volantini della spesa"'),
+  },
+});
+
+const setGroceriesRoute = createRoute({
+  method: 'put',
+  path: '/queue/groceries',
+  request: { body: body(VolantiniGroceriesSchema) },
+  responses: {
+    204: { description: 'Spunta salvata' },
     400: errorResponse('Corpo non valido'),
   },
 });
@@ -401,12 +431,23 @@ export const volantiniRouter = (
     await getDeps().queue.cancel(c.req.valid('json').id);
     return c.body(null, 204);
   });
+  router.openapi(readAllRoute, async (c) => {
+    await getDeps().queue.readAll(c.req.valid('json').id);
+    return c.body(null, 204);
+  });
   router.openapi(resumeRoute, (c) => {
     getDeps().queue.resume();
     return c.body(null, 204);
   });
   router.openapi(levelRoute, async (c) => {
     await getDeps().queue.setLevel(c.req.valid('json').level);
+    return c.body(null, 204);
+  });
+  router.openapi(groceriesRoute, async (c) =>
+    c.json({ onlyGroceries: await getDeps().queue.onlyGroceries() }, 200),
+  );
+  router.openapi(setGroceriesRoute, async (c) => {
+    await getDeps().queue.setOnlyGroceries(c.req.valid('json').onlyGroceries);
     return c.body(null, 204);
   });
   router.openapi(searchRoute, async (c) => {

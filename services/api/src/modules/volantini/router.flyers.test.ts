@@ -27,6 +27,7 @@ const saved: SavedFlyer = {
   pagesRead: 0,
   pagesTotal: null,
   expired: false,
+  skippedFromPage: null,
 };
 
 const post = (
@@ -224,6 +225,45 @@ describe('route dei volantini', () => {
       expect(JSON.parse(text)).toHaveProperty('message');
       expect(text).not.toContain(' at ');
     }
+  });
+
+  it('GET /queue/groceries risponde con la spunta', async () => {
+    const app = testApp(fakeDeps({ queue: { ...fakeQueue(), onlyGroceries: async () => false } }));
+    const res = await app.request('/queue/groceries');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ onlyGroceries: false });
+  });
+
+  it('PUT /queue/groceries salva la spunta → 204; un corpo non valido → 400', async () => {
+    const calls: unknown[] = [];
+    const app = testApp(fakeDeps({ queue: fakeQueue(calls) }));
+    expect((await post(app, '/queue/groceries', { onlyGroceries: false }, {}, 'PUT')).status).toBe(
+      204,
+    );
+    expect((await post(app, '/queue/groceries', { onlyGroceries: 'no' }, {}, 'PUT')).status).toBe(
+      400,
+    );
+    expect((await post(app, '/queue/groceries', {}, {}, 'PUT')).status).toBe(400);
+    expect(calls).toEqual([['setOnlyGroceries', false]]);
+  });
+
+  it('POST /flyers/read-all → 204 e chiama readAll con quell id', async () => {
+    const calls: unknown[] = [];
+    const app = testApp(fakeDeps({ queue: fakeQueue(calls) }));
+    expect((await post(app, '/flyers/read-all', { id })).status).toBe(204);
+    expect((await post(app, '/flyers/read-all', { id: 'x' })).status).toBe(400);
+    expect(calls).toEqual([['readAll', id]]);
+  });
+
+  it('PUT /queue/groceries e POST /flyers/read-all mandati da un altro sito → 403', async () => {
+    const calls: unknown[] = [];
+    const app = testApp(fakeDeps({ queue: fakeQueue(calls) }));
+    const cross = { 'sec-fetch-site': 'cross-site' };
+    expect(
+      (await post(app, '/queue/groceries', { onlyGroceries: false }, cross, 'PUT')).status,
+    ).toBe(403);
+    expect((await post(app, '/flyers/read-all', { id }, cross)).status).toBe(403);
+    expect(calls).toEqual([]);
   });
 
   it('/scan, /flyers/download, /queue/level e /search mandati da un altro sito → 403', async () => {

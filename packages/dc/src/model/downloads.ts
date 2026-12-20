@@ -20,6 +20,8 @@ export interface SavedFlyer {
   pagesRead: number;
   pagesTotal: number | null;
   expired: boolean;
+  /** Saltato perché non è spesa, da questa pagina; null se non saltato. */
+  skippedFromPage: number | null;
 }
 
 export type QueueState =

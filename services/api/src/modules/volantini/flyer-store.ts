@@ -191,6 +191,7 @@ export function createFlyerStore(db: Database, now: () => Date = () => new Date(
           pagesRead: flyer.pagesRead,
           pagesTotal: flyer.pagesTotal,
           expired: isPastExpiry(flyer.expiresOn, at),
+          skippedFromPage: flyer.skippedFromPage,
         })),
       };
     },

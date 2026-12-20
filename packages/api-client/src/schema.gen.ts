@@ -1563,6 +1563,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/volantini/flyers/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Volantino saltato rimesso in coda, da leggere tutto */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Corpo non valido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/volantini/queue/resume": {
         parameters: {
             query?: never;
@@ -1621,6 +1670,71 @@ export interface paths {
             };
             responses: {
                 /** @description Livello di risorse salvato */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Corpo non valido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/volantini/queue/groceries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description La spunta "Leggi solo i volantini della spesa" */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniGroceries"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VolantiniGroceries"];
+                };
+            };
+            responses: {
+                /** @description Spunta salvata */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -1923,6 +2037,7 @@ export interface components {
             pagesRead: number;
             pagesTotal: number | null;
             expired: boolean;
+            skippedFromPage: number | null;
         };
         VolantiniQueueState: {
             /** @enum {string} */
@@ -1943,6 +2058,9 @@ export interface components {
             queue: components["schemas"]["VolantiniQueueState"];
             /** @enum {string} */
             level: "low" | "medium" | "high";
+        };
+        VolantiniGroceries: {
+            onlyGroceries: boolean;
         };
         VolantiniSearchResult: {
             flyers: {

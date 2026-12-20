@@ -916,6 +916,12 @@
           },
           "expired": {
             "type": "boolean"
+          },
+          "skippedFromPage": {
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -932,7 +938,8 @@
           "error",
           "pagesRead",
           "pagesTotal",
-          "expired"
+          "expired",
+          "skippedFromPage"
         ]
       },
       "VolantiniQueueState": {
@@ -1025,6 +1032,17 @@
           "flyers",
           "queue",
           "level"
+        ]
+      },
+      "VolantiniGroceries": {
+        "type": "object",
+        "properties": {
+          "onlyGroceries": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "onlyGroceries"
         ]
       },
       "VolantiniSearchResult": {
@@ -2415,6 +2433,44 @@
         }
       }
     },
+    "/api/volantini/flyers/read-all": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Volantino saltato rimesso in coda, da leggere tutto"
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/volantini/queue/resume": {
       "post": {
         "responses": {
@@ -2452,6 +2508,49 @@
         "responses": {
           "204": {
             "description": "Livello di risorse salvato"
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/queue/groceries": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "La spunta \"Leggi solo i volantini della spesa\"",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniGroceries"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VolantiniGroceries"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Spunta salvata"
           },
           "400": {
             "description": "Corpo non valido",

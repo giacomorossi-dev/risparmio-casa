@@ -185,6 +185,23 @@ describeWithTestDb('volantini: flyer store', () => {
     ]);
   });
 
+  it('listForPlace espone skippedFromPage', async () => {
+    await store.saveScan({
+      placeKey: 'a',
+      retailers: [lidl],
+      found: found([flyer('lidl', 1), flyer('lidl', 2)]),
+    });
+    await db()
+      .update(schema.volantiniFlyers)
+      .set({ status: 'downloaded', skippedFromPage: 3 })
+      .where(eq(schema.volantiniFlyers.dcFlyerId, '1'));
+    const list = await store.listForPlace('a', [lidl]);
+    expect(Object.fromEntries(list.flyers.map((f) => [f.title, f.skippedFromPage]))).toEqual({
+      'Titolo 1': 3,
+      'Titolo 2': null,
+    });
+  });
+
   it('pulizia: 7 giorni dopo la scadenza, con prodotti e collegamenti', async () => {
     await store.saveScan({ placeKey: 'a', retailers: [lidl], found: found([flyer('lidl', 1)]) });
     const [row] = await rows();

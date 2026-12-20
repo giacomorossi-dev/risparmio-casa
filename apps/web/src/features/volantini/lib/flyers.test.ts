@@ -26,6 +26,7 @@ const flyer = (over: Partial<SavedFlyer> = {}): SavedFlyer => ({
   pagesRead: 0,
   pagesTotal: null,
   expired: false,
+  skippedFromPage: null,
   ...over,
 });
 

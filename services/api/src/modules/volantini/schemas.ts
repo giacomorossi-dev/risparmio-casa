@@ -82,6 +82,7 @@ export const VolantiniSavedFlyerSchema = z
     pagesRead: z.number().int(),
     pagesTotal: z.number().int().nullable(),
     expired: z.boolean(),
+    skippedFromPage: z.number().int().nullable(),
   })
   .openapi('VolantiniSavedFlyer');
 
@@ -147,6 +148,10 @@ export const VolantiniSearchResultSchema = z
 export const VolantiniDownloadBodySchema = z.object({ ids: z.array(z.uuid()).min(1) });
 export const VolantiniCancelBodySchema = z.object({ id: z.uuid() });
 export const VolantiniLevelBodySchema = z.object({ level: downloadLevelSchema });
+export const VolantiniGroceriesSchema = z
+  .object({ onlyGroceries: z.boolean() })
+  .openapi('VolantiniGroceries');
+export const VolantiniReadAllBodySchema = z.object({ id: z.uuid() });
 
 export const VolantiniPresetSchema = z
   .object({
