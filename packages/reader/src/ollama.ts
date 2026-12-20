@@ -1,6 +1,6 @@
 import { Agent } from 'undici';
 
-import { parseLines, type ReadProduct } from './lines.ts';
+import { type PageReading, parseContext, parseReply } from './lines.ts';
 
 /** Not Ollama's usual 11434: another Ollama on this machine would collide (dev ports: 41xx). */
 export const OLLAMA_DEFAULT_URL = 'http://127.0.0.1:4102';
@@ -21,9 +21,10 @@ export class OllamaUnavailable extends Error {}
 const NOT_STARTED = 'Ollama non è avviato: lancia `bun run dev`';
 
 /**
- * Without a streamed reply `/api/chat` sends its headers only at the end: a page
- * can take longer than undici's default 300 s, so no headers or body timeout.
- * Created on first use (Bun, which runs services/ollama, never reads a page).
+ * Before the first piece of the answer Ollama loads the model and reads the
+ * image: with little free memory that can take longer than undici's default
+ * 300 s, so no headers or body timeout. Created on first use (Bun, which runs
+ * services/ollama, never reads a page).
  */
 let patientAgent: Agent | undefined;
 const noTimeouts = () => {
@@ -56,52 +57,132 @@ function networkFailure(error: unknown): OllamaUnavailable {
   return new OllamaUnavailable(`Ollama si è fermato (memoria?): ${message}`, { cause: error });
 }
 
-interface ChatReply {
+interface ChatChunk {
   message?: { content?: string };
+  done?: boolean;
   total_duration?: unknown;
   error?: string;
 }
 
-/** Reads the products of one flyer page (a JPEG) with the local model. */
+const stopped = (detail: unknown) =>
+  new OllamaUnavailable(`Ollama si è fermato (memoria?): ${detail}`);
+
+/** The answer's lines, one JSON object each, as they arrive. */
+async function* chunks(body: ReadableStream<Uint8Array>): AsyncGenerator<ChatChunk> {
+  const decoder = new TextDecoder();
+  let pending = '';
+  for await (const bytes of body) {
+    pending += decoder.decode(bytes, { stream: true });
+    const lines = pending.split('\n');
+    pending = lines.pop() ?? '';
+    for (const line of lines) if (line.trim()) yield JSON.parse(line) as ChatChunk;
+  }
+  pending += decoder.decode();
+  if (pending.trim()) yield JSON.parse(pending) as ChatChunk;
+}
+
+/** Whether the first non-empty line says ALTRO; null while that line is still arriving. */
+const saysOther = (content: string): boolean | null => {
+  const text = content.trimStart();
+  const end = text.indexOf('\n');
+  return end === -1 ? null : parseContext(text.slice(0, end)) === 'other';
+};
+
+/**
+ * Reads one flyer page (a JPEG) with the local model: the page's context from
+ * the first line of the answer, then its products. The answer is read as it
+ * arrives; with `stopOnOther`, a page whose first line says ALTRO stops the
+ * request there, without its products.
+ */
 export async function readPage(
   jpeg: Uint8Array,
-  opts: { url: string; signal?: AbortSignal | undefined; fetch?: typeof fetch },
-): Promise<ReadProduct[]> {
-  let response: Response;
+  opts: {
+    url: string;
+    signal?: AbortSignal | undefined;
+    fetch?: typeof fetch;
+    stopOnOther?: boolean;
+  },
+): Promise<PageReading> {
+  // Our own controller, to drop the request on ALTRO; the caller's signal aborts it too.
+  const request = new AbortController();
+  const onAbort = () => request.abort(opts.signal?.reason);
+  if (opts.signal?.aborted) onAbort();
+  opts.signal?.addEventListener('abort', onAbort, { once: true });
   try {
-    const init: RequestInit = {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      signal: opts.signal ?? null,
-      body: JSON.stringify({
-        model: MODEL,
-        stream: false,
-        keep_alive: '10m',
-        options: { temperature: 0, num_ctx: 4096, num_predict: 1200 },
-        messages: [
-          { role: 'user', content: PAGE_PROMPT, images: [Buffer.from(jpeg).toString('base64')] },
-        ],
-      }),
-    };
-    const url = `${opts.url}/api/chat`;
-    response = opts.fetch
-      ? await opts.fetch(url, init)
-      : await fetch(url, { ...init, dispatcher: noTimeouts() });
+    return await read(jpeg, opts, request);
   } catch (error) {
     // A cancelled read is not an Ollama failure: rethrow the signal's reason.
     if (opts.signal?.aborted) throw opts.signal.reason;
-    throw networkFailure(error);
+    throw error instanceof OllamaUnavailable ? error : networkFailure(error);
+  } finally {
+    opts.signal?.removeEventListener('abort', onAbort);
   }
+}
 
-  const body = (await response.json().catch(() => ({}))) as ChatReply;
-  if (opts.signal?.aborted) throw opts.signal.reason;
+async function read(
+  jpeg: Uint8Array,
+  opts: { url: string; fetch?: typeof fetch; stopOnOther?: boolean },
+  request: AbortController,
+): Promise<PageReading> {
+  const body = await send(jpeg, opts, request.signal);
+  const reading = await readAnswer(body, opts.stopOnOther ?? false);
+  if (reading) return reading;
+  // readAnswer has let go of the answer: now the request can go, and Ollama stops writing.
+  request.abort();
+  return { context: 'other', products: [] };
+}
+
+/** Sends the page; the answer's body, or why Ollama cannot answer. */
+async function send(
+  jpeg: Uint8Array,
+  opts: { url: string; fetch?: typeof fetch },
+  signal: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
+  const init: RequestInit = {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    signal,
+    body: JSON.stringify({
+      model: MODEL,
+      stream: true,
+      keep_alive: '10m',
+      options: { temperature: 0, num_ctx: 4096, num_predict: 1200 },
+      messages: [
+        { role: 'user', content: PAGE_PROMPT, images: [Buffer.from(jpeg).toString('base64')] },
+      ],
+    }),
+  };
+  const url = `${opts.url}/api/chat`;
+  const response = opts.fetch
+    ? await opts.fetch(url, init)
+    : await fetch(url, { ...init, dispatcher: noTimeouts() });
+  if (response.ok && response.body) return response.body;
+  const body = (await response.json().catch(() => ({}))) as ChatChunk;
   if (response.status === 404 && body.error?.includes('not found')) {
     throw new OllamaUnavailable('Modello non trovato: lancia `bun run dev:bootstrap`');
   }
-  if (!response.ok || typeof body.total_duration !== 'number') {
-    throw new OllamaUnavailable(`Ollama si è fermato (memoria?): ${body.error ?? response.status}`);
+  throw stopped(body.error ?? response.status);
+}
+
+/** The page read from the answer; null, without reading on, when `stopOnOther` and the first line says ALTRO. */
+async function readAnswer(
+  body: ReadableStream<Uint8Array>,
+  stopOnOther: boolean,
+): Promise<PageReading | null> {
+  let content = '';
+  let checked = !stopOnOther;
+  for await (const chunk of chunks(body)) {
+    if (chunk.error) throw stopped(chunk.error);
+    content += chunk.message?.content ?? '';
+    const other = checked ? false : saysOther(content);
+    if (other) return null;
+    if (other === false) checked = true;
+    if (chunk.done) {
+      if (typeof chunk.total_duration !== 'number') throw stopped('risposta interrotta');
+      return parseReply(content);
+    }
   }
-  return parseLines(body.message?.content ?? '');
+  throw stopped('risposta interrotta');
 }
 
 /** null when Ollama answers, otherwise why the queue cannot read pages now. */
