@@ -52,7 +52,8 @@ export const defaultVolantiniDeps = (): VolantiniDeps => {
         pages: listPages,
         image: fetchImage,
         fit: fitForModel,
-        read: (jpeg, signal) => readPage(jpeg, { url: ollamaUrl(), signal }),
+        read: (jpeg, signal, { stopOnOther }) =>
+          readPage(jpeg, { url: ollamaUrl(), signal, stopOnOther }),
         ready: () => ollamaReady({ url: ollamaUrl() }),
         availableMemory,
         loadedModelBytes: () => loadedModelBytes({ url: ollamaUrl() }),

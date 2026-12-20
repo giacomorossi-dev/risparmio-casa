@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { type NewVolantiniFlyer, schema } from '@rc/db';
 import type { QueueState } from '@rc/dc/model';
 import { HttpError } from '@rc/dc/server';
-import { OllamaUnavailable, type ReadProduct } from '@rc/reader';
+import { OllamaUnavailable, type PageContext, type ReadProduct } from '@rc/reader';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -78,6 +78,10 @@ function fakeReader() {
     /** Quello che succede, in ordine: "ollama?", "meta A", "pages A", "read A/1", "wait 10000", "unload". */
     log: [] as string[],
     images: [] as string[],
+    /** Il contesto di una pagina ("A/2"); senza voce, spesa. */
+    contexts: new Map<string, PageContext>(),
+    /** stopOnOther ricevuto da ogni lettura, in ordine. */
+    stopOnOther: [] as boolean[],
     /** Il segnale ricevuto da ogni lettura. */
     readSignals: [] as AbortSignal[],
     waits: [] as { ms: number; state: QueueState; reads: number }[],
@@ -127,8 +131,9 @@ function fakeReader() {
     async fit(image) {
       return image;
     },
-    async read(jpeg, signal) {
+    async read(jpeg, signal, { stopOnOther }) {
       fake.readSignals.push(signal);
+      fake.stopOnOther.push(stopOnOther);
       const url = new TextDecoder().decode(jpeg);
       const [, key = '', page = ''] = /^https:\/\/img\.test\/(\w+)\/(\d+)\.jpg$/.exec(url) ?? [];
       fake.log.push(`read ${key}/${page}`);
@@ -144,7 +149,11 @@ function fakeReader() {
           await h.gate.promise;
         }
         if (fake.readError) throw fake.readError;
-        return pageProducts(key, Number(page));
+        // Come readPage: con ALTRO e stopOnOther la risposta si interrompe senza prodotti.
+        const context = fake.contexts.get(`${key}/${page}`) ?? 'groceries';
+        if (context === 'none') return { context, products: [] };
+        if (context === 'other' && stopOnOther) return { context, products: [] };
+        return { context, products: pageProducts(key, Number(page)) };
       } finally {
         fake.readingNow--;
       }
@@ -900,6 +909,253 @@ describeWithTestDb('volantini: coda di scaricamento', () => {
     expect(fake.waits).toEqual([]);
     expect(await queue.level()).toBe('high');
     expect((await flyerRow(a))?.status).toBe('downloaded');
+  });
+});
+
+describeWithTestDb('volantini: solo i volantini della spesa', () => {
+  const db = () => testDb();
+  let clock = T0;
+  let store: DownloadStore;
+
+  beforeEach(async () => {
+    await resetCommonTables(db());
+    clock = T0;
+    store = createDownloadStore(db(), () => {
+      clock += 1000;
+      return new Date(clock);
+    });
+    await store.setLevel('high');
+  });
+
+  const setup = () => {
+    const { fake, deps } = fakeReader();
+    const queue = createDownloadQueue(store, deps);
+    fake.queueState = () => queue.state();
+    return { fake, queue };
+  };
+
+  const insertFlyer = async (key: string, extra: Partial<NewVolantiniFlyer> = {}) => {
+    const [row] = await db()
+      .insert(volantiniFlyers)
+      .values({
+        dcFlyerId: key,
+        url: flyerUrl(key),
+        retailerName: `Insegna ${key}`,
+        imageUrl: `https://img.test/${key}/copertina.jpg`,
+        categorySlug: 'iper-e-super',
+        ...extra,
+      })
+      .returning({ id: volantiniFlyers.id });
+    if (!row) throw new Error('volantino di prova non inserito');
+    return row.id;
+  };
+
+  const flyerRow = async (id: string) => {
+    const [row] = await db().select().from(volantiniFlyers).where(eq(volantiniFlyers.id, id));
+    return row;
+  };
+
+  const savedPages = async (id: string) => [
+    ...new Set(
+      (
+        await db()
+          .select({ page: volantiniFlyerProducts.page })
+          .from(volantiniFlyerProducts)
+          .where(eq(volantiniFlyerProducts.flyerId, id))
+          .orderBy(asc(volantiniFlyerProducts.page))
+      ).map((r) => r.page),
+    ),
+  ];
+
+  /** Saltato da pag. 2 in una lettura di prima: letti 3 di 4 pagine, prodotti della 1. */
+  const insertSkipped = async (key: string, extra: Partial<NewVolantiniFlyer> = {}) => {
+    const id = await insertFlyer(key, {
+      status: 'downloaded',
+      publicationId: `it_it_${key}`,
+      expiresOn: '2026-12-20',
+      pagesTotal: 4,
+      pagesRead: 3,
+      skippedFromPage: 2,
+      ...extra,
+    });
+    await db()
+      .insert(volantiniFlyerProducts)
+      .values(expectedProducts(key, [1]).map((p) => ({ flyerId: id, ...p })));
+    return id;
+  };
+
+  it('il fake read riceve stopOnOther true quando la spunta è accesa', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 2);
+    const a = await insertFlyer('A');
+    await queue.enqueue([a]);
+    await queue.settled();
+    expect(fake.stopOnOther).toEqual([true, true]);
+    expect(await queue.onlyGroceries()).toBe(true);
+  });
+
+  it('spesa, altro, spesa: la pagina altro si salta senza prodotti e si prosegue', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 3);
+    fake.contexts.set('A/2', 'other');
+    const a = await insertFlyer('A');
+    await queue.enqueue([a]);
+    await queue.settled();
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'downloaded',
+      pagesRead: 3,
+      skippedFromPage: null,
+    });
+    expect(await savedPages(a)).toEqual([1, 3]);
+  });
+
+  it('due pagine altro di fila: volantino saltato dalla prima delle due, niente finish, le pagine di spesa lette restano', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 5);
+    fake.contexts.set('A/2', 'other');
+    fake.contexts.set('A/3', 'other');
+    const a = await insertFlyer('A');
+    await queue.enqueue([a]);
+    await queue.settled();
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'downloaded',
+      pagesRead: 3,
+      skippedFromPage: 2,
+      readAll: false,
+    });
+    expect(fake.log).not.toContain('read A/4');
+    expect(await savedPages(a)).toEqual([1]);
+  });
+
+  it('una pagina nessuno in mezzo non interrompe la serie: altro, nessuno, altro → saltato dalla prima', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 5);
+    fake.contexts.set('A/1', 'other');
+    fake.contexts.set('A/2', 'none');
+    fake.contexts.set('A/3', 'other');
+    const a = await insertFlyer('A');
+    await queue.enqueue([a]);
+    await queue.settled();
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'downloaded',
+      pagesRead: 3,
+      skippedFromPage: 1,
+    });
+  });
+
+  it('le ultime due pagine altro: nessun resto da saltare, finisce scaricato normale', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 3);
+    fake.contexts.set('A/2', 'other');
+    fake.contexts.set('A/3', 'other');
+    const a = await insertFlyer('A');
+    await queue.enqueue([a]);
+    await queue.settled();
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'downloaded',
+      pagesRead: 3,
+      skippedFromPage: null,
+    });
+    expect(await savedPages(a)).toEqual([1]);
+  });
+
+  it('spunta spenta: le pagine altro si leggono tutte, stopOnOther false', async () => {
+    await store.setOnlyGroceries(false);
+    const { fake, queue } = setup();
+    fake.pages.set('A', 3);
+    for (const page of [1, 2, 3]) fake.contexts.set(`A/${page}`, 'other');
+    const a = await insertFlyer('A');
+    await queue.enqueue([a]);
+    await queue.settled();
+    expect(fake.stopOnOther).toEqual([false, false, false]);
+    expect(await flyerRow(a)).toMatchObject({ status: 'downloaded', skippedFromPage: null });
+    expect(await savedPages(a)).toEqual([1, 2, 3]);
+  });
+
+  it('spunta spenta a metà: dalla pagina dopo si legge tutto e la serie si azzera', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 4);
+    for (const page of [1, 2, 3]) fake.contexts.set(`A/${page}`, 'other');
+    const a = await insertFlyer('A');
+    const first = fake.hold('A', 1);
+    const second = fake.hold('A', 2);
+
+    await queue.enqueue([a]);
+    await first.reached;
+    await queue.setOnlyGroceries(false);
+    first.release();
+    await second.reached;
+    await queue.setOnlyGroceries(true);
+    second.release();
+    await queue.settled();
+
+    // Pag. 1 altro (serie 1), pag. 2 letta tutta (serie azzerata), pag. 3 altro (serie 1), pag. 4 spesa.
+    expect(fake.stopOnOther).toEqual([true, false, true, true]);
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'downloaded',
+      pagesRead: 4,
+      skippedFromPage: null,
+    });
+    expect(await savedPages(a)).toEqual([2, 4]);
+  });
+
+  it('Leggi comunque: si rilegge dalla pagina 1 senza controllo e finisce scaricato normale', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 4);
+    fake.contexts.set('A/2', 'other');
+    fake.contexts.set('A/3', 'other');
+    const a = await insertSkipped('A');
+    await queue.readAll(a);
+    await queue.settled();
+    expect(fake.images).toEqual([1, 2, 3, 4].map((page) => pageUrl('A', page)));
+    expect(fake.stopOnOther).toEqual([false, false, false, false]);
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'downloaded',
+      pagesRead: 4,
+      skippedFromPage: null,
+      readAll: false,
+    });
+    expect(await savedPages(a)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('Annulla durante Leggi comunque: torna saltato, non da scaricare', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 4);
+    const a = await insertSkipped('A');
+    const held = fake.hold('A', 2);
+    await queue.readAll(a);
+    await held.reached;
+    await queue.cancel(a);
+    held.release();
+    await queue.settled();
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'downloaded',
+      skippedFromPage: 2,
+      readAll: false,
+    });
+    expect(await savedPages(a)).toEqual([1]);
+  });
+
+  it('riavvio durante Leggi comunque: riparte senza controllo', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 4);
+    fake.contexts.set('A/2', 'other');
+    fake.contexts.set('A/3', 'other');
+    const a = await insertSkipped('A', {
+      status: 'downloading',
+      readAll: true,
+      pagesRead: 1,
+      queuedAt: new Date(T0),
+    });
+    queue.start();
+    await queue.settled();
+    expect(fake.stopOnOther).toEqual([false, false, false]);
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'downloaded',
+      pagesRead: 4,
+      skippedFromPage: null,
+      readAll: false,
+    });
   });
 });
 

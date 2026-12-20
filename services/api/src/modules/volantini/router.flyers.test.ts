@@ -51,6 +51,9 @@ const fakeQueue = (calls: unknown[] = []): DownloadQueue => ({
   state: () => ({ state: 'active' }),
   level: async () => 'medium',
   setLevel: async (level) => void calls.push(['setLevel', level]),
+  readAll: async (id) => void calls.push(['readAll', id]),
+  onlyGroceries: async () => true,
+  setOnlyGroceries: async (value) => void calls.push(['setOnlyGroceries', value]),
   settled: async () => {},
 });
 

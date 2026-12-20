@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { freemem } from 'node:os';
 import { DOWNLOAD_LEVELS, type DownloadLevel, isPastExpiry, type QueueState } from '@rc/dc/model';
 import { type FlyerMeta, HttpError, type PageImage } from '@rc/dc/server';
-import { OllamaUnavailable, type ReadProduct } from '@rc/reader';
+import { OllamaUnavailable, type PageContext, type PageReading } from '@rc/reader';
 
 import type { DownloadStore, QueuedFlyer } from './download-store.ts';
 
@@ -18,13 +18,33 @@ export const READY_RETRY = 2_000;
 export const READY_TIMEOUT = 30_000;
 /** Le attese che niente interrompe. */
 const NEVER_ABORTED = new AbortController().signal;
+/** Dopo tante pagine non spesa di fila il resto del volantino non si legge. */
+export const SKIP_AFTER = 2;
+
+/** Le pagine non spesa di fila: dalla pagina `from`, quante. */
+interface OtherRun {
+  from: number;
+  pages: number;
+}
+const NO_RUN: OtherRun = { from: 0, pages: 0 };
+
+/**
+ * La serie dopo una pagina. Senza controllo non c'è serie; le pagine senza
+ * prodotti non la interrompono e non la allungano.
+ */
+function nextRun(run: OtherRun, page: number, context: PageContext, check: boolean): OtherRun {
+  if (!check || context === 'groceries') return NO_RUN;
+  if (context === 'none') return run;
+  return run.pages === 0 ? { from: page, pages: 1 } : { from: run.from, pages: run.pages + 1 };
+}
 
 export interface ReaderDeps {
   meta(url: string, signal: AbortSignal): Promise<FlyerMeta>;
   pages(publicationId: string, signal: AbortSignal): Promise<PageImage[]>;
   image(url: string, signal: AbortSignal): Promise<Uint8Array>;
   fit(image: Uint8Array): Promise<Uint8Array>;
-  read(jpeg: Uint8Array, signal: AbortSignal): Promise<ReadProduct[]>;
+  /** Con stopOnOther, una pagina ALTRO torna subito, senza prodotti. */
+  read(jpeg: Uint8Array, signal: AbortSignal, opts: { stopOnOther: boolean }): Promise<PageReading>;
   /** null se Ollama risponde, altrimenti il motivo per cui la coda si ferma. */
   ready(): Promise<string | null>;
   availableMemory(): Promise<number>; // byte
@@ -55,6 +75,12 @@ export interface DownloadQueue {
   level(): Promise<DownloadLevel>;
   /** Vale dalla pagina successiva. */
   setLevel(level: DownloadLevel): Promise<void>;
+  /** "Leggi comunque": un volantino saltato torna in coda, da leggere tutto; toglie lo stop e fa girare la coda. */
+  readAll(id: string): Promise<void>;
+  /** La spunta "Leggi solo i volantini della spesa". */
+  onlyGroceries(): Promise<boolean>;
+  /** Vale dalla pagina successiva. */
+  setOnlyGroceries(value: boolean): Promise<void>;
   /** Si risolve quando la coda non ha più niente da fare (per i test). */
   settled(): Promise<void>;
 }
@@ -128,7 +154,12 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
     current = { state: 'active' };
   }
 
-  /** Legge le pagine non ancora lette, ognuna salvata coi suoi prodotti; poi il volantino è scaricato. */
+  /**
+   * Legge le pagine non ancora lette, ognuna salvata coi suoi prodotti; poi il
+   * volantino è scaricato. Con la spunta "solo spesa" (e senza "Leggi comunque")
+   * una pagina non spesa si salva senza prodotti, e dopo SKIP_AFTER di fila, se
+   * resta qualcosa da leggere, il volantino è saltato dalla prima della serie.
+   */
   async function readFlyer(f: QueuedFlyer, signal: AbortSignal): Promise<void> {
     const publicationId = await publicationOf(f, signal);
     // Scaduto: torna da scaricare, come un Annulla, senza errore.
@@ -140,19 +171,59 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
     if (pages.length === 0) throw new Error(NO_PAGES);
     await store.setPagesTotal(f.id, pages.length);
 
+    let run: OtherRun | null = NO_RUN;
     for (const [i, page] of pages.slice(f.pagesRead).entries()) {
       if (signal.aborted) return;
-      await beforePage(signal);
-      const start = deps.now();
-      const image = await deps.fit(await deps.image(page.imageUrl, signal));
-      const products = await deps.read(image, signal);
-      lastPageMs = deps.now() - start;
-      // Annullato durante la lettura: la pagina si scarta.
-      if (signal.aborted) return;
-      // false: annullato o cancellato mentre si salvava.
-      if (!(await store.savePage(f.id, page.page, f.pagesRead + i + 1, products))) return;
+      run = await onePage(f, page, f.pagesRead + i + 1, pages.length, run, signal);
+      if (run === null) return;
     }
     await store.finish(f.id);
+  }
+
+  /**
+   * Una pagina letta e salvata (senza prodotti se il controllo la trova non
+   * spesa). La serie aggiornata, o null quando il volantino si ferma qui:
+   * annullato, cancellato o saltato.
+   */
+  async function onePage(
+    f: QueuedFlyer,
+    page: PageImage,
+    pagesRead: number,
+    total: number,
+    run: OtherRun,
+    signal: AbortSignal,
+  ): Promise<OtherRun | null> {
+    const read = await readOne(f, page, signal);
+    // Annullato durante la lettura: la pagina si scarta.
+    if (!read) return null;
+    const { check, context, products } = read;
+    const next = nextRun(run, page.page, context, check);
+    const kept = check && context === 'other' ? [] : products;
+    // false: annullato o cancellato mentre si salvava.
+    if (!(await store.savePage(f.id, page.page, pagesRead, kept))) return null;
+    // Senza pagine dopo la serie non c'è niente da saltare: il volantino finisce normale.
+    if (next.pages < SKIP_AFTER || pagesRead === total) return next;
+    await store.skip(f.id, next.from);
+    return null;
+  }
+
+  /**
+   * Una pagina: la pausa e la memoria, la spunta "solo spesa" riletta (come il
+   * livello, un cambio vale dalla pagina successiva), poi la lettura. null se
+   * annullato nel frattempo.
+   */
+  async function readOne(
+    f: QueuedFlyer,
+    page: PageImage,
+    signal: AbortSignal,
+  ): Promise<(PageReading & { check: boolean }) | null> {
+    await beforePage(signal);
+    const check = !f.readAll && (await store.onlyGroceries());
+    const start = deps.now();
+    const image = await deps.fit(await deps.image(page.imageUrl, signal));
+    const reading = await deps.read(image, signal, { stopOnOther: check });
+    lastPageMs = deps.now() - start;
+    return signal.aborted ? null : { ...reading, check };
   }
 
   /** Un volantino, con un AbortController suo. Gli errori finiscono sul volantino. */
@@ -274,9 +345,17 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
       if (await store.hasQueued()) current = { state: 'stopped', reason };
     },
 
+    async readAll(id) {
+      await store.readAll(id);
+      if (stopped()) current = { state: 'active' };
+      run();
+    },
+
     state: () => current,
     level: () => store.level(),
     setLevel: (level) => store.setLevel(level),
+    onlyGroceries: () => store.onlyGroceries(),
+    setOnlyGroceries: (value) => store.setOnlyGroceries(value),
 
     async settled() {
       while (loop) await loop;
