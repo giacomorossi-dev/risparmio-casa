@@ -2,6 +2,7 @@
 // volantini scaduti, le spese per giorno e insegna e il confronto dei prezzi.
 // Logica pura: la usano il browser (la finestra di chiusura) e l'API.
 
+import { parseDay } from './format.ts';
 import { isExpired, itemKey, type ShoppingItem } from './shopping.ts';
 
 /** Un acquisto: tutto quello che si sapeva della voce, più quanto e a che prezzo. */
@@ -80,7 +81,8 @@ export function closeShop(
   items: readonly ShoppingItem[],
   shop: string,
   lines: readonly CloseLine[],
-  opts: { day: string | null; now: Date; newId: () => string },
+  /** `newId` riceve la chiave della voce: lo stesso id per la stessa voce, a ogni tentativo. */
+  opts: { day: string | null; now: Date; newId: (key: string) => string },
 ): { purchases: NewPurchase[]; keep: ShoppingItem[] } {
   const byKey = new Map(lines.map((l) => [l.key, l]));
   const purchases: NewPurchase[] = [];
@@ -92,8 +94,10 @@ export function closeShop(
     }
     const line = byKey.get(itemKey(item));
     if (line?.taken) {
-      const day = opts.day ?? item.validUntil ?? localDay(opts.now);
-      purchases.push(purchaseOf(item, line, day, opts.newId()));
+      // La scadenza può avere anche l'ora: il giorno dell'acquisto è solo la data.
+      const end = item.validUntil ? parseDay(item.validUntil) : null;
+      const day = opts.day ?? localDay(end ?? opts.now);
+      purchases.push(purchaseOf(item, line, day, opts.newId(line.key)));
     } else if (!isExpired(item.validUntil, opts.now)) {
       keep.push(item);
     }

@@ -60,6 +60,15 @@ describeWithTestDb('volantini: acquisti', () => {
     expect(await listPurchases(db, user)).toHaveLength(1);
   });
 
+  it('rimandata con valori corretti, la stessa chiusura li aggiorna', async () => {
+    const db = testDb();
+    const user = await newTestUser(db);
+    await closeShopping(db, user, [purchase('a')], []);
+    await closeShopping(db, user, [purchase('a', { paidPrice: 0.75, quantity: 3 })], []);
+    const [saved] = await listPurchases(db, user);
+    expect(saved).toMatchObject({ id: 'a', paidPrice: 0.75, quantity: 3 });
+  });
+
   it('elenca dal giorno più recente', async () => {
     const db = testDb();
     const user = await newTestUser(db);

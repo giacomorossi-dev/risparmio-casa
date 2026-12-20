@@ -338,7 +338,7 @@ test.describe('volantini', () => {
     await expect(offer(page, 'Latte intero 1 l')).toBeVisible();
   });
 
-  test("un'offerta di un volantino scaduto è segnata", async ({ page }) => {
+  test("un'offerta di un volantino scaduto è segnata e non si aggiunge", async ({ page }) => {
     const [conad, lidl] = SEARCH.flyers;
     if (!conad || !lidl) throw new Error('fixture');
     await mockVolantiniApi(page, {
@@ -347,6 +347,13 @@ test.describe('volantini', () => {
     await page.goto('/volantini');
     await expect(offer(page, 'Latte intero 1 l')).toContainText(/scaduta il \d\d\/\d\d/);
     await expect(offer(page, 'Pasta penne')).not.toContainText('scaduta');
+    // Non si può più comprare: aggiungerla aprirebbe subito la chiusura d'obbligo.
+    await expect(
+      offer(page, 'Latte intero 1 l').getByRole('button', { name: /Aggiungi/ }),
+    ).toHaveCount(0);
+    await expect(offer(page, 'Pasta penne').getByRole('button', { name: /Aggiungi/ })).toHaveCount(
+      1,
+    );
   });
 
   test("rifinire una regola nell'editor del preset non chiude la finestra", async ({ page }) => {
@@ -675,6 +682,42 @@ test.describe('volantini', () => {
       .map((p) => (p.body as { purchases: { id: string }[] }).purchases.map((x) => x.id));
     expect(ids).toHaveLength(2);
     expect(ids[1]).toEqual(ids[0]);
+  });
+
+  test('riprovare con altre voci spuntate: ogni voce tiene il suo acquisto', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: { shoppingList: [LATTE, PANE] },
+      failCloses: 1,
+    });
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
+    await expect(dialog).toBeHidden();
+    const [first, second] = mock.posts
+      .filter((p) => p.path === '/api/volantini/purchases/close')
+      .map((p) => (p.body as { purchases: { id: string; productName: string }[] }).purchases);
+    const pane = (list: { id: string; productName: string }[] | undefined) =>
+      list?.find((x) => x.productName === 'Pane')?.id;
+    expect(second).toHaveLength(1);
+    expect(pane(second)).toBe(pane(first));
+  });
+
+  test('con il server spento la chiusura lo dice in italiano', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [LATTE] } });
+    await page.route('**/api/volantini/purchases/close', (route) => route.abort());
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Spesa non registrata: il server non risponde, è acceso?',
+    );
   });
 
   test('aprire Volantini con voci scadute non scrive niente finché non si conferma', async ({

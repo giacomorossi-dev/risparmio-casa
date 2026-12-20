@@ -186,13 +186,9 @@ function useSavers(client: ApiClient) {
   return { savers, save };
 }
 
-const failure = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
-/** Resolves on a 2xx answer; an error status or a network failure rejects. */
-async function ok(request: Promise<{ response: Response }>): Promise<void> {
-  const { response } = await request;
-  if (!response.ok) throw new Error(`il server ha risposto ${response.status}`);
-}
+/** Il motivo da mostrare: fetch rifiuta con un TypeError (in inglese) quando la rete è giù. */
+const failure = (err: unknown) =>
+  err instanceof TypeError ? UNREACHABLE : err instanceof Error ? err.message : String(err);
 
 /** Gli acquisti: letti all'apertura, scritti chiudendo una lista, corretti uno per uno. */
 function usePurchases(
@@ -223,14 +219,16 @@ function usePurchases(
     // Un salvataggio della lista ancora in corso arriverebbe dopo e rimetterebbe le voci comprate.
     await shoppingSaver.idle();
     const now = new Date();
-    let n = 0;
+    // L'id di un acquisto dipende dalla riga della finestra, non dall'ordine delle spunte:
+    // la stessa voce ha lo stesso id a ogni tentativo.
+    const row = new Map(lines.map((l, i) => [l.key, i]));
     const { purchases: made, keep } = closeShop(items, shop, lines, {
       day: forced ? null : localDay(now),
       now,
-      newId: () => `${closingId}-${++n}`,
+      newId: (key) => `${closingId}-${row.get(key) ?? key}`,
     });
     try {
-      await ok(
+      await put(
         client.POST('/api/volantini/purchases/close', {
           body: { purchases: made, shoppingList: keep },
         }),
@@ -264,7 +262,7 @@ function usePurchases(
 
   const remove = async (id: string) => {
     try {
-      await ok(client.DELETE('/api/volantini/purchases/{id}', { params: { path: { id } } }));
+      await put(client.DELETE('/api/volantini/purchases/{id}', { params: { path: { id } } }));
       setList((prev) => prev?.filter((p) => p.id !== id) ?? null);
       setError(null);
       return true;

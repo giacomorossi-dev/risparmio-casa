@@ -103,6 +103,18 @@ describe("closeShop, d'obbligo", () => {
   });
 });
 
+describe("closeShop, d'obbligo con una scadenza con l'ora", () => {
+  test("il giorno è la data della scadenza, senza l'ora (il server vuole AAAA-MM-GG)", () => {
+    const withTime = item({ productName: 'Burro', validUntil: '2026-12-16T23:59:59' });
+    const { purchases } = closeShop([withTime], 'Conad', [line(withTime)], {
+      day: null,
+      now: new Date(2026, 11, 20, 10),
+      newId: () => 'x',
+    });
+    expect(purchases[0]?.day).toBe('2026-12-16');
+  });
+});
+
 describe('forcedClosures', () => {
   test('solo le voci scadute, una lista per insegna, in ordine alfabetico', () => {
     const noDate = item({ productName: 'Uova', validUntil: null });

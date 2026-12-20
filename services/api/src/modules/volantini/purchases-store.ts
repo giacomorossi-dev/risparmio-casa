@@ -4,7 +4,7 @@
 
 import { type Database, schema } from '@rc/db';
 import type { NewPurchase, Purchase, PurchasePatch, ShoppingItem } from '@rc/dc/model';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
 import { lockUserData, replaceShoppingList } from './user-data.ts';
 
@@ -44,7 +44,16 @@ export async function closeShopping(
       await tx
         .insert(volantiniPurchases)
         .values(purchases.map((p) => ({ ...p, userId })))
-        .onConflictDoNothing();
+        // Lo stesso acquisto rimandato (un tentativo la cui risposta si era persa):
+        // vale l'ultimo, con quantità, prezzo e giorno magari corretti.
+        .onConflictDoUpdate({
+          target: [volantiniPurchases.userId, volantiniPurchases.id],
+          set: {
+            day: sql.raw(`excluded.${volantiniPurchases.day.name}`),
+            paidPrice: sql.raw(`excluded.${volantiniPurchases.paidPrice.name}`),
+            quantity: sql.raw(`excluded.${volantiniPurchases.quantity.name}`),
+          },
+        });
     }
     await replaceShoppingList(tx, userId, shoppingList);
   });

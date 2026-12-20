@@ -87,7 +87,8 @@ function OfferRow({ row, lowest, last }: { row: RowData; lowest: boolean; last: 
         <Price value={row.price} lowest={lowest} />
       </span>
       <span className="col-start-3 row-start-1 sm:col-start-4">
-        <AddButton row={row} />
+        {/* Un'offerta scaduta non si compra più: in lista aprirebbe subito la chiusura d'obbligo. */}
+        {!isExpired(row.validUntil) && <AddButton row={row} />}
       </span>
     </li>
   );
