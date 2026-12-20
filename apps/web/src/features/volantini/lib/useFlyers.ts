@@ -23,6 +23,8 @@ export interface FlyersState {
   scan(): void;
   download(ids: string[]): void;
   cancel(id: string): void;
+  /** "Leggi comunque": a skipped flyer goes back in the queue, to be read in full. */
+  readAll(id: string): void;
   resume(): void;
   setLevel(level: DownloadLevel): void;
 }
@@ -150,6 +152,8 @@ export function useFlyers(client: ApiClient, request: Request | null): FlyersSta
       act(() => succeeded(client.POST('/api/volantini/flyers/download', { body: { ids } }))),
     cancel: (id) =>
       act(() => succeeded(client.POST('/api/volantini/flyers/cancel', { body: { id } }))),
+    readAll: (id) =>
+      act(() => succeeded(client.POST('/api/volantini/flyers/read-all', { body: { id } }))),
     resume: () => act(() => succeeded(client.POST('/api/volantini/queue/resume'))),
     setLevel: (level) =>
       act(() => succeeded(client.PUT('/api/volantini/queue/level', { body: { level } }))),

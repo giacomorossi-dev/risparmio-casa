@@ -486,6 +486,20 @@ test.describe('volantini', () => {
       .toEqual({ ids: [EUROSPIN.id] });
   });
 
+  test('un volantino saltato mostra la pagina del salto e Leggi comunque lo rimette in coda', async ({
+    page,
+  }) => {
+    const skipped = { ...LIDL, title: 'Catalogo Giocattolo', skippedFromPage: 3 };
+    const mock = await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [skipped] } });
+    await page.goto('/volantini');
+
+    await expect(flyerItem(page, 'Lidl')).toContainText('saltato: non è spesa (da pag. 3)');
+    await page.getByRole('button', { name: 'Leggi comunque Lidl · Catalogo Giocattolo' }).click();
+    await expect
+      .poll(() => mock.posts.find((p) => p.path === '/api/volantini/flyers/read-all')?.body)
+      .toEqual({ id: LIDL.id });
+  });
+
   test('segue lo scaricamento fino a scaricato', async ({ page }) => {
     const base = { ...FLYERS, flyers: [{ ...COOP, pagesTotal: 3 }] };
     await mockVolantiniApi(page, {

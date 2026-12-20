@@ -256,7 +256,7 @@ export async function mockVolantiniApi(
       return json(next);
     }
     if (path === '/api/volantini/scan') return json(opts.scan ?? { ...flyerReads[0], errors: [] });
-    const actions = ['/flyers/download', '/flyers/cancel', '/queue/resume'];
+    const actions = ['/flyers/download', '/flyers/cancel', '/flyers/read-all', '/queue/resume'];
     return actions.some((a) => path === `/api/volantini${a}`) ? empty(204) : null;
   };
 

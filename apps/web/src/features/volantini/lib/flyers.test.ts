@@ -57,6 +57,12 @@ describe('statusText', () => {
     expect(statusText(flyer({ status: 'error', expired: true }))).toBe('scaduto');
     expect(statusText(flyer({ status: 'downloaded', expired: true }))).toBe('scaricato, scaduto');
   });
+
+  test('skipped: the page it was skipped from; "saltato, scaduto" once expired', () => {
+    const skipped = { status: 'downloaded', skippedFromPage: 3 } as const;
+    expect(statusText(flyer(skipped))).toBe('saltato: non è spesa (da pag. 3)');
+    expect(statusText(flyer({ ...skipped, expired: true }))).toBe('saltato, scaduto');
+  });
 });
 
 describe('actionFor', () => {
@@ -71,6 +77,12 @@ describe('actionFor', () => {
     expect(actionFor(flyer({ status: 'downloaded' }))).toBeNull();
     expect(actionFor(flyer({ status: 'idle', expired: true }))).toBeNull();
     expect(actionFor(flyer({ status: 'error', expired: true }))).toBeNull();
+  });
+
+  test('skipped flyers offer "Leggi comunque", unless expired', () => {
+    const skipped = { status: 'downloaded', skippedFromPage: 3 } as const;
+    expect(actionFor(flyer(skipped))).toBe('readAll');
+    expect(actionFor(flyer({ ...skipped, expired: true }))).toBeNull();
   });
 });
 

@@ -105,6 +105,16 @@ function FlyerRow({ flyer: f, flyers, excluded, onToggle }: RowProps) {
           Riprova
         </Button>
       )}
+      {action === 'readAll' && (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Leggi comunque ${label}`}
+          onClick={() => flyers.readAll(f.id)}
+        >
+          Leggi comunque
+        </Button>
+      )}
       {action === 'cancel' && (
         <Button
           variant="ghost"

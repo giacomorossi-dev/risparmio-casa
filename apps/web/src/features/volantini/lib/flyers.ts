@@ -5,6 +5,11 @@ import { type PlaceFlyers, type QueueState, romeDay, type SavedFlyer } from '@rc
 export function statusText(f: SavedFlyer): string {
   switch (f.status) {
     case 'downloaded':
+      if (f.skippedFromPage !== null) {
+        return f.expired
+          ? 'saltato, scaduto'
+          : `saltato: non è spesa (da pag. ${f.skippedFromPage})`;
+      }
       return f.expired ? 'scaricato, scaduto' : 'scaricato';
     case 'queued':
       return 'in coda';
@@ -17,11 +22,13 @@ export function statusText(f: SavedFlyer): string {
   }
 }
 
-export function actionFor(f: SavedFlyer): 'download' | 'cancel' | 'retry' | null {
+export function actionFor(f: SavedFlyer): 'download' | 'cancel' | 'retry' | 'readAll' | null {
   if (f.status === 'queued' || f.status === 'downloading') return 'cancel';
   if (f.expired) return null;
   if (f.status === 'idle') return 'download';
   if (f.status === 'error') return 'retry';
+  // Saltato perché non è spesa: "Leggi comunque" lo rilegge tutto.
+  if (f.skippedFromPage !== null) return 'readAll';
   return null;
 }
 
