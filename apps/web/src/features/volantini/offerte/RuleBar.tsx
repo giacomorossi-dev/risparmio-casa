@@ -91,8 +91,9 @@ export function RuleBar({
   const [text, setText] = useState('');
   const [taken, setTaken] = useState(false);
   const hintId = useId();
-  const add = () => {
-    const name = text.trim();
+  /** `typed` is the field as it is now: on a fast Enter the state may not have caught up yet. */
+  const add = (typed: string) => {
+    const name = typed.trim();
     if (!name) return;
     if (rules.some((r) => sameRuleName(r.name, name))) {
       setTaken(true);
@@ -128,7 +129,7 @@ export function RuleBar({
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return;
               e.preventDefault();
-              add();
+              add(e.currentTarget.value);
             }}
             className="bg-background h-8 max-w-sm rounded-full"
           />

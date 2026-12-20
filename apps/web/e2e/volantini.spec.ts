@@ -354,6 +354,7 @@ test.describe('volantini', () => {
     await expect(dialog.getByRole('button', { name: 'Togli Conad' })).toBeVisible();
     await dialog.getByRole('textbox', { name: 'Aggiungi un prodotto' }).fill('mele');
     await dialog.getByRole('textbox', { name: 'Aggiungi un prodotto' }).press('Enter');
+    await expect(dialog.getByRole('button', { name: 'Rifinisci mele' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Salva' }).click();
 
     await expect(dialog).toBeHidden();
