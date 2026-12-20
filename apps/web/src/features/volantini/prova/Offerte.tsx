@@ -29,9 +29,9 @@ import { PageLink } from '../components/PageLink.tsx';
 import { parseProduct } from '../lib/products.ts';
 import { resultGroups } from '../lib/results.ts';
 import { knownRetailers, retailerInitials } from '../lib/retailers.ts';
+import { calmTitle, type SameProduct, sameProducts } from '../lib/sameProduct.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { DISPLAY, Price, TEMA, UnitPriceText } from './Prezzo.tsx';
-import { calmTitle, type SameProduct, sameProducts, startsAWord } from './sameProduct.ts';
 
 const NO_FILTER = { text: '', hideExpired: false };
 const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -304,10 +304,7 @@ function ProductItem({ product }: { product: SameProduct }) {
 
 function QueryResults({ query, rows }: { query: string; rows: RowData[] }) {
   const [open, setOpen] = useState(false);
-  const products = useMemo(
-    () => sameProducts(rows.filter((r) => startsAWord(r.productName, query))),
-    [rows, query],
-  );
+  const products = useMemo(() => sameProducts(rows), [rows]);
   const shown = open ? products : products.slice(0, FIRST_PRODUCTS);
   const hidden = products.length - shown.length;
   return (

@@ -7,10 +7,10 @@ import { cn } from '@rc/ui/lib/utils';
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { actionFor, queueNotice, toDownload } from '../lib/flyers.ts';
+import { calmTitle } from '../lib/sameProduct.ts';
 import type { FlyersState } from '../lib/useFlyers.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { dayMonth, RetailerLogo } from './Offerte.tsx';
-import { calmTitle } from './sameProduct.ts';
 
 const ACTION_LABEL = {
   download: 'Leggi',

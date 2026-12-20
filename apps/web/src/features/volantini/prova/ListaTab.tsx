@@ -7,11 +7,11 @@ import { Checkbox } from '@rc/ui/components/checkbox';
 import { cn } from '@rc/ui/lib/utils';
 import { X } from 'lucide-react';
 import { PageLink } from '../components/PageLink.tsx';
+import { euro } from '../lib/price.ts';
+import { calmTitle } from '../lib/sameProduct.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { dayMonth, RetailerLogo } from './Offerte.tsx';
 import { DISPLAY, Price } from './Prezzo.tsx';
-import { euro } from './price.ts';
-import { calmTitle } from './sameProduct.ts';
 
 const toSpend = (items: ShoppingItem[]) =>
   items.reduce((sum, i) => sum + (i.purchased ? 0 : (i.price ?? 0)), 0);

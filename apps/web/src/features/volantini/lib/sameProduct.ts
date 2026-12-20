@@ -1,4 +1,4 @@
-// Prototipo: lo stesso prodotto in più negozi diventa una voce sola.
+// Lo stesso prodotto in più insegne diventa una voce sola.
 // Due nomi sono lo stesso prodotto se hanno gli stessi numeri (formato,
 // pezzi, grammi) e quasi le stesse lettere: il modello a volte sbaglia una
 // lettera ("DETERSIGIVO") o scrive in maiuscolo.
@@ -19,18 +19,6 @@ const fold = (s: string) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
-
-/**
- * La parola cercata è l'inizio di una parola del nome: "gelato" trova
- * "Gelato Carte d'Or" ma non "surgelato". Ogni parola cercata deve esserci.
- */
-export function startsAWord(name: string, query: string): boolean {
-  const words = fold(name).split(/[^a-z0-9]+/);
-  return fold(query)
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
-    .every((q) => words.some((w) => w.startsWith(q)));
-}
 
 /** "BUONE FESTE" diventa "Buone feste"; i titoli già scritti piano restano. */
 export function calmTitle(s: string): string {
@@ -82,7 +70,7 @@ interface Bucket {
 }
 
 /** Le offerte di una ricerca, raggruppate per prodotto e ordinate per prezzo. */
-export function sameProducts(rows: RowData[]): SameProduct[] {
+export function sameProducts(rows: readonly RowData[]): SameProduct[] {
   const buckets: Bucket[] = [];
   for (const r of rows) {
     const n = numbers(r.productName).sort().join(' ');

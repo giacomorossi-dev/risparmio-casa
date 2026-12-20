@@ -1,4 +1,4 @@
-// Prototipo: i prezzi come nei volantini (euro e centesimi separati) e il
+// I prezzi come nei volantini (euro e centesimi separati) e il
 // prezzo al chilo o al litro ricavato dal formato scritto nel nome.
 
 /** 2.99 → { units: '2', cents: '99' }. */

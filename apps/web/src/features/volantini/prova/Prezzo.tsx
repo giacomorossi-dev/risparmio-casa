@@ -1,7 +1,7 @@
 // Prototipo: i prezzi e il carattere "da volantino", stretto e grassetto.
 
 import { cn } from '@rc/ui/lib/utils';
-import { euro, unitPrice } from './price.ts';
+import { euro, unitPrice } from '../lib/price.ts';
 
 /** Il carattere dei titoli e dei prezzi: Barlow Condensed, come nei volantini. */
 export const DISPLAY = 'prova-display';

@@ -22,6 +22,6 @@ export function searchBlocker(
     return 'Il preset non ha insegne';
   }
   if (active.products.length === 0) return 'Il preset non ha prodotti';
-  if (downloaded === 0) return 'Nessun volantino scaricato: premi Scansiona, poi Scarica';
+  if (downloaded === 0) return 'Nessun volantino ancora letto per questi negozi';
   return null;
 }
