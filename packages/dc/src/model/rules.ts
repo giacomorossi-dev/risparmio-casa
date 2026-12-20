@@ -32,6 +32,29 @@ export const foldWords = (s: string): string[] =>
 
 const isSpace = (c: string | undefined) => c !== undefined && /\s/.test(c);
 
+/** Un pezzo dell'espressione: una parola, o una frase fra virgolette, forse col meno davanti. */
+interface Token {
+  text: string;
+  quoted: boolean;
+  excluded: boolean;
+  /** Dove riprendere a leggere. */
+  next: number;
+}
+
+function readToken(s: string, at: number): Token {
+  let i = at;
+  const excluded = s[i] === '-';
+  if (excluded) i++;
+  if (s[i] === '"') {
+    const end = s.indexOf('"', i + 1);
+    const stop = end === -1 ? s.length : end;
+    return { text: s.slice(i + 1, stop), quoted: true, excluded, next: stop + 1 };
+  }
+  const start = i;
+  while (i < s.length && !isSpace(s[i])) i++;
+  return { text: s.slice(start, i), quoted: false, excluded, next: i };
+}
+
 export function parseRule(expression: string): ParsedRule {
   const any: Term[][] = [];
   const none: Term[] = [];
@@ -40,34 +63,22 @@ export function parseRule(expression: string): ParsedRule {
     if (current.length > 0) any.push(current);
     current = [];
   };
-  const s = expression;
   let i = 0;
-  while (i < s.length) {
-    if (isSpace(s[i])) {
+  while (i < expression.length) {
+    if (isSpace(expression[i])) {
       i++;
       continue;
     }
-    const excluded = s[i] === '-';
-    if (excluded) i++;
-    let text: string;
-    const quoted = s[i] === '"';
-    if (quoted) {
-      const end = s.indexOf('"', i + 1);
-      text = s.slice(i + 1, end === -1 ? s.length : end);
-      i = end === -1 ? s.length : end + 1;
-    } else {
-      const start = i;
-      while (i < s.length && !isSpace(s[i])) i++;
-      text = s.slice(start, i);
-    }
-    if (!excluded && !quoted && text.toLowerCase() === 'or') {
+    const token = readToken(expression, i);
+    i = token.next;
+    if (!token.excluded && !token.quoted && token.text.toLowerCase() === 'or') {
       closeAlternative();
       continue;
     }
-    const words = foldWords(text);
+    const words = foldWords(token.text);
     if (words.length === 0) continue;
-    const term = { words, text: text.trim() };
-    if (excluded) none.push(term);
+    const term = { words, text: token.text.trim() };
+    if (token.excluded) none.push(term);
     else current.push(term);
   }
   closeAlternative();
