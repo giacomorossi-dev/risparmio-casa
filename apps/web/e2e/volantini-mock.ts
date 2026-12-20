@@ -185,6 +185,10 @@ export async function mockVolantiniApi(
     state?: Partial<VolantiniState>;
     /** The answer of Cerca; with a list, each search gives the next and the last repeats. */
     search?: SearchResult | SearchResult[];
+    /** Answers a search from its body (wins over `search` when it returns a result). */
+    searchFor?: (body: {
+      products: { name: string; expression?: string }[];
+    }) => SearchResult | null;
     importSummary?: ImportSummary;
     /** I PUT rispondono 500 (API in errore). */
     failPuts?: boolean;
@@ -221,6 +225,7 @@ export async function mockVolantiniApi(
       '/api/volantini/retailers/status': catalogStatus,
       '/api/volantini/places': [{ ...BOLOGNA, label: 'Bologna, Emilia-Romagna, Italia' }],
       '/api/volantini/places/reverse': RIMINI,
+      '/api/volantini/queue/level': { level: 'medium' },
     };
     return path in routes ? json(routes[path]) : empty(404);
   };
@@ -245,8 +250,10 @@ export async function mockVolantiniApi(
   };
 
   /** The search and flyers routes: the search answer, flyer reads, scan and the 204 actions. */
-  const searchPost = (path: string) => {
+  const searchPost = (path: string, body: unknown) => {
     if (path === '/api/volantini/search') {
+      const custom = opts.searchFor?.(body as { products: { name: string }[] });
+      if (custom) return json(custom);
       const next = searches[Math.min(searched, searches.length - 1)];
       searched += 1;
       return json(next);
@@ -262,7 +269,7 @@ export async function mockVolantiniApi(
 
   const post = (path: string, body: unknown) => {
     mock.posts.push({ path, body });
-    const answer = searchPost(path);
+    const answer = searchPost(path, body);
     if (answer) return answer;
     if (path === '/api/volantini/import/preview') return json(opts.importSummary ?? IMPORT_SUMMARY);
     if (path === '/api/volantini/import') {

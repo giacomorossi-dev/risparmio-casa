@@ -3,6 +3,7 @@ import type { ShoppingItem } from '@rc/dc/model';
 
 import {
   BOLOGNA,
+  CONAD,
   COOP,
   CORS,
   EUROSPIN,
@@ -50,6 +51,9 @@ const LISTA = [LATTE, PANE, PASTA];
 
 /** Una scheda della pagina, dal nome con cui comincia (il numero accanto non conta). */
 const tab = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp(`^${name}`) });
+/** Un prodotto dei risultati di Offerte, dal suo nome. */
+const offer = (page: Page, name: string) =>
+  page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: name }).first();
 const flyersPanel = (page: Page) => page.getByRole('region', { name: 'Volantini vicini' });
 const flyerItem = (page: Page, name: string) =>
   flyersPanel(page).getByRole('listitem').filter({ hasText: name });
@@ -92,149 +96,251 @@ test.describe('volantini', () => {
     await expect(tab(page, 'Volantini')).toHaveAttribute('aria-selected', 'true');
   });
 
-  test('cerca nei volantini scaricati e mostra i risultati per prodotto', async ({ page }) => {
+  test('cerca da solo e mostra una sezione per regola', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
-    await page.getByRole('button', { name: 'Cerca' }).click();
-
-    const summary = page.getByRole('region', { name: 'Riepilogo' });
-    await expect(summary.getByRole('button', { name: /latte.*€ 1,19/ })).toBeVisible();
-    await expect(summary.getByRole('button', { name: /pasta.*€ 0,89/ })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /^latte/ })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /^pasta/ })).toBeVisible();
-    await expect(page.getByText('Cercato in 2 volantini scaricati.')).toBeVisible();
-    await expect(page.getByText('cerca in 1 volantino scaricato')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'latte' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'pasta' })).toBeVisible();
+    await expect(offer(page, 'Latte intero 1 l')).toContainText('1,19 €');
+    await expect(offer(page, 'Pasta penne')).toContainText('0,89 €');
   });
 
-  test('ogni prodotto ha "pag. N" che apre il volantino a quella pagina', async ({ page }) => {
+  test('ogni offerta ha "pag. N" che apre il volantino a quella pagina', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
-    await page.getByRole('button', { name: 'Cerca' }).click();
-
-    const row = page.getByRole('listitem').filter({ hasText: 'Latte intero 1 l' });
-    const link = row.getByRole('link', { name: 'pag. 12' });
+    const link = offer(page, 'Latte intero 1 l').getByRole('link', { name: 'pag. 12' });
     await expect(link).toHaveAttribute('href', /flyerPage=12/);
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  test('dice quanti volantini non sono ancora scaricati', async ({ page }) => {
-    await mockVolantiniApi(page, { search: { ...SEARCH, notDownloaded: 2 } });
+  test('dice quanti volantini sono letti e quanti mancano', async ({ page }) => {
+    await mockVolantiniApi(page);
     await page.goto('/volantini');
-    await page.getByRole('button', { name: 'Cerca' }).click();
-
-    await expect(page.getByText('2 volantini non ancora scaricati.')).toBeVisible();
+    await expect(page.getByText('Offerte di 1 volantino della spesa già letto.')).toBeVisible();
+    await page.getByRole('button', { name: '1 ancora da leggere' }).click();
+    await expect(tab(page, 'Volantini')).toHaveAttribute('aria-selected', 'true');
   });
 
-  test('senza volantini scaricati Cerca è spento e dice perché', async ({ page }) => {
-    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [COOP] } });
+  test('senza volantini letti lo dice', async ({ page }) => {
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [CONAD] } });
     await page.goto('/volantini');
-
-    await expect(
-      page.getByText('Nessun volantino scaricato: premi Scansiona, poi Scarica'),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Cerca', exact: true })).toBeDisabled();
+    await expect(page.getByText('Nessun volantino ancora letto per questi negozi')).toBeVisible();
   });
 
-  test('quando un volantino finisce di scaricarsi la ricerca si ripete da sola', async ({
-    page,
-  }) => {
-    const [conad, lidl] = SEARCH.flyers;
-    if (!conad || !lidl) throw new Error('il mock ha due volantini');
-    const downloaded = { ...COOP, status: 'downloaded' as const, pagesRead: 40 };
+  test('con elenco insegne in preparazione la ricerca dice perché non parte', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      catalog: { status: { building: true, count: 0, updatedAt: null }, retailers: [] },
+    });
+    await page.goto('/volantini');
+    await expect(page.getByText('Elenco delle insegne in preparazione')).toBeVisible();
+  });
+
+  test('quando un volantino finisce di leggersi la ricerca si ripete da sola', async ({ page }) => {
+    const [, lidl] = SEARCH.flyers;
+    if (!lidl) throw new Error('il mock ha due volantini');
+    const read = { ...CONAD, status: 'downloaded' as const, pagesRead: 30, pagesTotal: 30 };
     await mockVolantiniApi(page, {
       flyers: [
-        { ...FLYERS, flyers: [LIDL, COOP] },
-        { ...FLYERS, flyers: [LIDL, downloaded] },
+        { ...FLYERS, flyers: [LIDL, CONAD] },
+        { ...FLYERS, flyers: [LIDL, read] },
       ],
       holdFlyersUntilSearched: true,
       search: [{ flyers: [lidl], notDownloaded: 1 }, SEARCH],
     });
     await page.goto('/volantini');
-    await page.getByRole('button', { name: 'Cerca', exact: true }).click();
-    await expect(page.getByText('Cercato in 1 volantino scaricato.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: /^pasta/ })).toContainText('1 offerta');
-    await page.getByRole('textbox', { name: 'Filtra i risultati' }).fill('e');
-
-    await expect(page.getByText('Cercato in 2 volantini scaricati.')).toBeVisible({
-      timeout: 10_000,
-    });
-    await expect(page.getByRole('listitem').filter({ hasText: 'Latte intero 1 l' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Filtra i risultati' })).toHaveValue('e');
+    await expect(offer(page, 'Pasta penne')).toBeVisible();
+    await expect(offer(page, 'Latte intero 1 l')).toBeVisible({ timeout: 10_000 });
   });
 
-  test('senza insegne note nel preset Scansiona è spento e lo dice', async ({ page }) => {
-    await mockVolantiniApi(page, {
-      state: {
-        presets: [
-          {
-            id: 'spesa',
-            name: 'Spesa',
-            retailers: ['sparita'],
-            products: [{ name: 'latte' }],
-            createdAt: 1,
-            updatedAt: 1,
-          },
-        ],
-      },
-    });
-    await page.goto('/volantini');
-
-    await expect(
-      page.getByText("Scegli almeno un'insegna nel preset per cercare i volantini vicini."),
-    ).toBeVisible();
-    await expect(flyersPanel(page).getByRole('button', { name: 'Scansiona' })).toBeDisabled();
-  });
-
-  test('aggiunge un prodotto alla lista della spesa', async ({ page }) => {
+  test("aggiunge un'offerta alla lista della spesa", async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini');
-    await page.getByRole('button', { name: 'Cerca' }).click();
+    await offer(page, 'Latte intero 1 l')
+      .getByRole('button', { name: /^Aggiungi Latte intero 1 l/ })
+      .click();
 
-    const row = page.getByRole('listitem').filter({ hasText: 'Latte intero 1 l' });
-    await row.getByRole('button', { name: 'Nella lista della spesa' }).click();
-
-    await expect(page.getByRole('link', { name: /Lista della spesa\s*1/ })).toBeVisible();
+    await expect(
+      offer(page, 'Latte intero 1 l').getByRole('button', { name: /^In lista/ }),
+    ).toBeVisible();
+    await expect(tab(page, 'Lista della spesa')).toContainText('1');
     await expect.poll(() => mock.puts.length).toBe(1);
     const [put] = mock.puts;
-    if (!put) throw new Error('manca il salvataggio della lista');
-    expect(put.path).toBe('/api/volantini/shopping-list');
-    const { items } = put.body as { items: { productName: string }[] };
-    expect(items).toHaveLength(1);
-    expect(items[0]?.productName).toBe('Latte intero 1 l');
-    expect(items[0]).toMatchObject({ page: 12 });
+    expect(put?.path).toBe('/api/volantini/shopping-list');
+    const { items } = (put?.body ?? { items: [] }) as {
+      items: { productName: string; page?: number }[];
+    };
+    expect(items).toMatchObject([{ productName: 'Latte intero 1 l', page: 12 }]);
+  });
 
-    await page.getByRole('link', { name: /Lista della spesa/ }).click();
-    await expect(page.getByRole('link', { name: 'pag. 12' })).toBeVisible();
+  test('una regola con esclusione: descrizione, anteprima, salvataggio e ricerca', async ({
+    page,
+  }) => {
+    const [, lidl] = SEARCH.flyers;
+    if (!lidl) throw new Error('il mock ha due volantini');
+    const three = {
+      flyers: [
+        {
+          ...lidl,
+          products: [1, 2, 3].map((n) => ({
+            name: `Pasta ${n}`,
+            imageUrl: null,
+            price: 1,
+            query: 'pasta',
+          })),
+        },
+      ],
+      notDownloaded: 0,
+    };
+    const mock = await mockVolantiniApi(page, {
+      searchFor: (body) => (body.products[0]?.expression === 'pasta -barilla' ? three : null),
+    });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Rifinisci pasta' }).click();
+    const editor = page.getByRole('dialog', { name: 'pasta' });
+    await editor.getByLabel('Cosa cercare').fill('pasta -barilla');
+    await expect(editor.getByText('trova pasta; esclude barilla')).toBeVisible();
+    await expect(editor.getByText('trova 3 offerte')).toBeVisible();
+    await editor.getByRole('button', { name: 'Salva' }).click();
+
+    await expect(editor).toBeHidden();
+    await expect.poll(() => mock.puts.some((p) => p.path === '/api/volantini/presets')).toBe(true);
+    const saved = mock.puts.find((p) => p.path === '/api/volantini/presets')?.body as {
+      presets: { products: unknown[] }[];
+    };
+    expect(saved.presets[0]?.products).toEqual([
+      { name: 'latte' },
+      { name: 'pasta', expression: 'pasta -barilla' },
+    ]);
+    await expect
+      .poll(() =>
+        mock.posts.some(
+          (p) =>
+            p.path === '/api/volantini/search' &&
+            JSON.stringify(p.body).includes('"expression":"pasta -barilla"') &&
+            JSON.stringify(p.body).includes('"name":"latte"'),
+        ),
+      )
+      .toBe(true);
+  });
+
+  test('una regola senza parole da cercare lo dice e non si salva', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Rifinisci pasta' }).click();
+    const editor = page.getByRole('dialog', { name: 'pasta' });
+    await editor.getByLabel('Cosa cercare').fill('-barilla');
+    await expect(
+      editor.getByText('non trova niente: scrivi almeno una parola da cercare'),
+    ).toBeVisible();
+    await expect(editor.getByRole('button', { name: 'Salva' })).toBeDisabled();
+  });
+
+  test('un prezzo massimo si scrive con la virgola', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'latte' });
+    await editor.getByLabel('Prezzo massimo').fill('1,5');
+    await editor.getByRole('button', { name: 'Salva' }).click();
+    await expect(page.getByRole('button', { name: 'Rifinisci latte' })).toContainText(
+      'fino a 1,50 €',
+    );
+    await expect.poll(() => mock.puts.some((p) => p.path === '/api/volantini/presets')).toBe(true);
+    const saved = mock.puts.find((p) => p.path === '/api/volantini/presets')?.body as {
+      presets: { products: unknown[] }[];
+    };
+    expect(saved.presets[0]?.products).toEqual([
+      { name: 'latte', maxPrice: 1.5 },
+      { name: 'pasta' },
+    ]);
+  });
+
+  test('un nome di prodotto già usato non si aggiunge', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const add = page.getByRole('textbox', { name: 'Aggiungi un prodotto' });
+    await add.fill('Làtte');
+    await add.press('Enter');
+    await expect(page.getByText("C'è già un prodotto con questo nome")).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(mock.puts).toHaveLength(0);
+  });
+
+  test('filtri: nome, negozi, scadenza', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await expect(offer(page, 'Latte intero 1 l')).toBeVisible();
+
+    await page.getByRole('textbox', { name: 'Filtra per nome' }).fill('penne');
+    await expect(offer(page, 'Latte intero 1 l')).toBeHidden();
+    await expect(offer(page, 'Pasta penne')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Filtra per nome' }).fill('');
+
+    await page.getByRole('button', { name: 'Conad', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Conad', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expect(offer(page, 'Latte intero 1 l')).toBeHidden();
+    await page.getByRole('button', { name: 'Conad', exact: true }).click();
+    await expect(offer(page, 'Latte intero 1 l')).toBeVisible();
+
+    await page.getByLabel('Valide almeno fino al').fill(day(8));
+    await expect(offer(page, 'Latte intero 1 l')).toBeHidden();
+    await expect(page.getByText('Nessuna offerta con questi filtri.').first()).toBeVisible();
   });
 
   test('un salvataggio fallito si vede', async ({ page }) => {
     await mockVolantiniApi(page, { failPuts: true });
     await page.goto('/volantini');
-    await page.getByRole('button', { name: 'Cerca' }).click();
-
-    const row = page.getByRole('listitem').filter({ hasText: 'Latte intero 1 l' });
-    await row.getByRole('button', { name: 'Nella lista della spesa' }).click();
-
+    await offer(page, 'Latte intero 1 l')
+      .getByRole('button', { name: /^Aggiungi Latte intero 1 l/ })
+      .click();
     await expect(page.getByText(/^Non salvato/)).toBeVisible();
   });
 
-  test('cambiare località azzera i risultati', async ({ page }) => {
+  test('cambiare località salva e rifà la ricerca', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini');
-    await page.getByRole('button', { name: 'Cerca' }).click();
-    await expect(page.getByText('Cercato in 2 volantini scaricati.')).toBeVisible();
+    await expect(offer(page, 'Latte intero 1 l')).toBeVisible();
 
     await page.getByRole('button', { name: /Sei qui/ }).click();
     await page.getByRole('combobox', { name: 'Città o CAP' }).fill('bolo');
     await page.getByRole('option', { name: /Bologna/ }).click();
 
-    await expect(page.getByText('Cercato in 2 volantini scaricati.')).toBeHidden();
-    await expect(page.getByText(/Premi Cerca/)).toBeVisible();
-    await expect.poll(() => mock.puts.length).toBe(1);
-    const [put] = mock.puts;
-    expect(put?.path).toBe('/api/volantini/settings');
-    expect(put?.body).toMatchObject({ place: BOLOGNA });
+    await expect.poll(() => mock.puts.map((p) => p.path)).toContain('/api/volantini/settings');
+    const settings = mock.puts.find((p) => p.path === '/api/volantini/settings');
+    expect(settings?.body).toMatchObject({ place: BOLOGNA });
+    await expect
+      .poll(() =>
+        mock.posts.some(
+          (p) =>
+            p.path === '/api/volantini/search' &&
+            (p.body as { place: { name: string } }).place.name === 'Bologna',
+        ),
+      )
+      .toBe(true);
+  });
+
+  test('senza preset propone di crearne uno o di importare', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { presets: [], activePresetId: null } });
+    await page.goto('/volantini');
+    await expect(page.getByRole('button', { name: 'Crea il primo preset' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Importa i dati di dove-conviene' }),
+    ).toHaveAttribute('href', '/volantini/importa');
+  });
+
+  test('il menu del preset ha il tema di Volantini', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('combobox', { name: 'Preset' }).click();
+    const list = page.getByRole('listbox');
+    await expect(list).toBeVisible();
+    const primary = await list.evaluate((el) => getComputedStyle(el).getPropertyValue('--primary'));
+    // Il rosso volantino, oklch(0.575 0.205 28): la build lo scrive anche come 57.5%.
+    expect(primary).toMatch(/\.205\s+28/);
   });
 
   test('crea un preset e lo rende attivo', async ({ page }) => {
@@ -296,14 +402,6 @@ test.describe('volantini', () => {
     await expect.poll(() => mock.puts.some((p) => p.path === '/api/volantini/presets')).toBe(true);
     const put = mock.puts.find((p) => p.path === '/api/volantini/presets');
     expect(put?.body).toEqual({ presets: [] });
-  });
-
-  test('con elenco insegne in preparazione la ricerca dice perché non parte', async ({ page }) => {
-    await mockVolantiniApi(page, {
-      catalog: { status: { building: true, count: 0, updatedAt: null }, retailers: [] },
-    });
-    await page.goto('/volantini');
-    await expect(page.getByText('Elenco delle insegne in preparazione')).toBeVisible();
   });
 
   test('raggruppa per volantino e segna gli acquistati', async ({ page }) => {

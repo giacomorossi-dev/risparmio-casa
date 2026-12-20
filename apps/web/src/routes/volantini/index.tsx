@@ -8,8 +8,8 @@ import {
   tabId,
   VolantiniTabs,
 } from '../../features/volantini/components/VolantiniTabs.tsx';
+import { OfferteTab } from '../../features/volantini/offerte/OfferteTab.tsx';
 import { ListaTab } from '../../features/volantini/prova/ListaTab.tsx';
-import { Offerte } from '../../features/volantini/prova/Offerte.tsx';
 import { PresetEditor } from '../../features/volantini/prova/PresetEditor.tsx';
 import { VolantiniTab } from '../../features/volantini/prova/VolantiniTab.tsx';
 
@@ -37,7 +37,7 @@ function VolantiniPage() {
       <VolantiniTabs tab={tab} onChange={show} />
       <div id={PANEL_ID} role="tabpanel" aria-labelledby={tabId(tab)}>
         {tab === 'offerte' ? (
-          <Offerte
+          <OfferteTab
             onEditPreset={(id) => setEditor({ open: true, presetId: id })}
             onNewPreset={() => setEditor({ open: true, presetId: null })}
             onGoToFlyers={() => show('volantini')}

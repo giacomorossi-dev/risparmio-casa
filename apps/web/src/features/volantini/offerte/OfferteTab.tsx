@@ -1,0 +1,161 @@
+// La scheda Offerte: "Cosa cerco" in alto; sotto, per ogni regola del preset
+// attivo, le offerte dei volantini già letti. La ricerca riparte da sola.
+
+import { type Flyer, placeKey, type RowData } from '@rc/dc/model';
+import { Button } from '@rc/ui/components/button';
+import { Spinner } from '@rc/ui/components/spinner';
+import { Link } from '@tanstack/react-router';
+import { Plus } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+import { filterOffers, NO_OFFER_FILTER, type OfferFilter, shopsOf } from '../lib/offerFilters.ts';
+import { groupByQuery } from '../lib/results.ts';
+import { useVolantini } from '../lib/useVolantini.tsx';
+import { OfferFilters } from './OfferFilters.tsx';
+import { RuleResults } from './RuleResults.tsx';
+import { SearchSetup } from './SearchSetup.tsx';
+
+const rowsOf = (flyers: readonly Flyer[]): RowData[] =>
+  flyers.flatMap((flyer) =>
+    (flyer.products ?? []).map((p) => ({
+      productName: p.name,
+      productImage: p.imageUrl,
+      price: p.price,
+      flyerName: flyer.name,
+      flyerUrl: flyer.url ?? '',
+      validUntil: flyer.validUntil ?? null,
+      ...(flyer.slug && { retailerSlug: flyer.slug }),
+      ...(flyer.title && { flyerTitle: flyer.title }),
+      ...(flyer.imageUrl && { flyerImage: flyer.imageUrl }),
+      ...(p.query !== undefined && { query: p.query }),
+      ...(p.page !== undefined && { page: p.page }),
+    })),
+  );
+
+/** I volantini della ricerca precedente restano a schermo finché arriva la nuova. */
+function useShownFlyers(presetId: string | null): { flyers: Flyer[]; running: boolean } {
+  const { search } = useVolantini();
+  const [last, setLast] = useState<{ presetId: string | null; flyers: Flyer[] }>({
+    presetId,
+    flyers: [],
+  });
+  if (search.phase === 'done' && last.flyers !== search.flyers)
+    setLast({ presetId, flyers: search.flyers });
+  const flyers =
+    search.phase === 'done' ? search.flyers : last.presetId === presetId ? last.flyers : [];
+  return { flyers, running: search.phase === 'running' };
+}
+
+/** La ricerca riparte da sola, 250 ms dopo l'ultima modifica. */
+function useLiveSearch(key: string | null, blocked: boolean, start: () => void) {
+  const startRef = useRef(start);
+  useEffect(() => {
+    startRef.current = start;
+  });
+  useEffect(() => {
+    if (key === null || blocked) return;
+    const timer = setTimeout(() => startRef.current(), 250);
+    return () => clearTimeout(timer);
+  }, [key, blocked]);
+}
+
+/** I filtri valgono per un preset: cambiandolo ripartono vuoti. */
+function useFilter(presetId: string | null) {
+  const [state, setState] = useState({ presetId, filter: NO_OFFER_FILTER });
+  const filter = state.presetId === presetId ? state.filter : NO_OFFER_FILTER;
+  return [filter, (f: OfferFilter) => setState({ presetId, filter: f })] as const;
+}
+
+/** In quanti volantini cerco, quanti mancano, o perché la ricerca non parte. */
+function SearchStatus({ running, onGoToFlyers }: { running: boolean; onGoToFlyers: () => void }) {
+  const { activeFlyers, searchBlocker } = useVolantini();
+  const read = activeFlyers.filter(
+    (f) => f.status === 'downloaded' && f.skippedFromPage === null,
+  ).length;
+  const toRead = activeFlyers.filter((f) => !f.expired && f.status !== 'downloaded').length;
+  return (
+    <p
+      aria-live="polite"
+      className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm"
+    >
+      {running && <Spinner />}
+      {searchBlocker ??
+        `Offerte di ${read} volantin${read === 1 ? 'o' : 'i'} della spesa già lett${read === 1 ? 'o' : 'i'}.`}
+      {toRead > 0 && (
+        <Button variant="link" size="sm" className="h-auto p-0" onClick={onGoToFlyers}>
+          {toRead} ancora da leggere
+        </Button>
+      )}
+    </p>
+  );
+}
+
+export function OfferteTab({
+  onEditPreset,
+  onNewPreset,
+  onGoToFlyers,
+}: {
+  onEditPreset: (id: string) => void;
+  onNewPreset: () => void;
+  onGoToFlyers: () => void;
+}) {
+  const v = useVolantini();
+  const { active, place, searchBlocker, downloaded } = v;
+  const key = active
+    ? JSON.stringify([active.id, active.retailers, active.products, placeKey(place), downloaded])
+    : null;
+  useLiveSearch(key, searchBlocker !== null, v.startSearch);
+  const { flyers, running } = useShownFlyers(active?.id ?? null);
+  const [filter, setFilter] = useFilter(active?.id ?? null);
+  const rows = useMemo(() => rowsOf(flyers), [flyers]);
+  const shops = useMemo(() => shopsOf(rows), [rows]);
+  const filtering =
+    filter.text.trim() !== '' || filter.hiddenShops.size > 0 || filter.validUntil !== null;
+  const names = useMemo(() => active?.products.map((p) => p.name) ?? [], [active]);
+  const groups = useMemo(
+    () => groupByQuery(filterOffers(rows, filter), names),
+    [rows, filter, names],
+  );
+
+  if (!active)
+    return (
+      <div className="grid max-w-prose justify-items-start gap-3">
+        <p>
+          Un preset è un elenco di negozi e di prodotti da cercare nei loro volantini: per esempio
+          «Spesa della settimana» o «Detersivi».
+        </p>
+        <div className="flex flex-wrap items-center gap-4">
+          <Button onClick={onNewPreset}>
+            <Plus /> Crea il primo preset
+          </Button>
+          <Link to="/volantini/importa" className="text-sm underline underline-offset-4">
+            Importa i dati di dove-conviene
+          </Link>
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="grid max-w-4xl gap-8">
+      <SearchSetup onEditPreset={onEditPreset} onNewPreset={onNewPreset} />
+      {active.products.length === 0 ? (
+        <p className="text-muted-foreground">
+          Aggiungi un prodotto qui sopra per vedere le offerte nei volantini.
+        </p>
+      ) : (
+        <div className="grid gap-10">
+          <div className="grid gap-4">
+            <SearchStatus running={running} onGoToFlyers={onGoToFlyers} />
+            {searchBlocker === null && rows.length > 0 && (
+              <OfferFilters shops={shops} filter={filter} onChange={setFilter} />
+            )}
+          </div>
+          {searchBlocker === null &&
+            groups.map((g) => (
+              <RuleResults key={g.query} query={g.query} rows={g.rows} filtering={filtering} />
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}

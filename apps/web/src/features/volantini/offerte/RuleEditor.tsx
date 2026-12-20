@@ -1,0 +1,166 @@
+// Il piccolo editor di una regola: nome, cosa cercare, prezzo massimo; sotto,
+// la regola in chiaro e quante offerte trova mentre si scrive.
+
+import {
+  describeRule,
+  type ProductQuery,
+  parseRule,
+  ruleExpression,
+  sameRuleName,
+} from '@rc/dc/model';
+import { Button } from '@rc/ui/components/button';
+import { Input } from '@rc/ui/components/input';
+import { Label } from '@rc/ui/components/label';
+import { useEffect, useId, useState } from 'react';
+
+import { useVolantini } from '../lib/useVolantini.tsx';
+
+export const NAME_TAKEN = "C'è già un prodotto con questo nome";
+
+/** "3,50" o "3.50" → 3.5; vuoto → undefined; altro → null (non valido). */
+export function parseMaxPrice(raw: string): number | undefined | null {
+  const text = raw
+    .trim()
+    .replace(/\s*€\s*/, '')
+    .replace(',', '.');
+  if (!text) return undefined;
+  const n = Number(text);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** La regola come si salva: l'espressione solo se dice altro dal nome. */
+export function ruleOf(
+  name: string,
+  expression: string,
+  maxPrice: number | undefined,
+): ProductQuery {
+  const n = name.trim();
+  const e = expression.trim();
+  return {
+    name: n,
+    ...(e && e !== n && { expression: e }),
+    ...(maxPrice !== undefined && { maxPrice }),
+  };
+}
+
+/** Quante offerte trova la regola, 250 ms dopo l'ultima modifica; null finché non si sa. */
+function usePreview(rule: ProductQuery, enabled: boolean): number | null | 'waiting' {
+  const { previewRule } = useVolantini();
+  const [count, setCount] = useState<number | null | 'waiting'>(null);
+  const key = JSON.stringify(rule);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: key è la regola; previewRule cambia a ogni render
+  useEffect(() => {
+    if (!enabled) {
+      setCount(null);
+      return;
+    }
+    let current = true;
+    setCount('waiting');
+    const timer = setTimeout(() => {
+      void previewRule(rule).then((n) => {
+        if (current) setCount(n);
+      });
+    }, 250);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [key, enabled]);
+  return count;
+}
+
+export function RuleEditor({
+  rule,
+  others,
+  onSave,
+  onRemove,
+  onCancel,
+}: {
+  rule: ProductQuery;
+  /** Le altre regole del preset: il nome non deve ripeterne uno. */
+  others: readonly ProductQuery[];
+  onSave: (next: ProductQuery) => void;
+  onRemove: () => void;
+  onCancel: () => void;
+}) {
+  const ids = { name: useId(), expression: useId(), price: useId(), hint: useId() };
+  const [name, setName] = useState(rule.name);
+  const [expression, setExpression] = useState(rule.expression ?? '');
+  const [price, setPrice] = useState(
+    rule.maxPrice === undefined ? '' : String(rule.maxPrice).replace('.', ','),
+  );
+  const maxPrice = parseMaxPrice(price);
+  const effective = ruleExpression({ name, expression });
+  const parsed = parseRule(effective);
+  const empty = parsed.any.length === 0;
+  const taken = others.some((o) => sameRuleName(o.name, name));
+  const valid = name.trim() !== '' && !taken && !empty && maxPrice !== null;
+  const preview = usePreview(
+    { name: name.trim(), expression: effective, ...(maxPrice != null && { maxPrice }) },
+    !empty && maxPrice !== null,
+  );
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) onSave(ruleOf(name, expression, maxPrice ?? undefined));
+      }}
+    >
+      <div className="grid gap-1.5">
+        <Label htmlFor={ids.name}>Nome</Label>
+        <Input id={ids.name} value={name} onChange={(e) => setName(e.target.value)} />
+        {taken && <p className="text-destructive text-xs">{NAME_TAKEN}</p>}
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={ids.expression}>Cosa cercare</Label>
+        <Input
+          id={ids.expression}
+          value={expression}
+          placeholder={name.trim() || 'pizza or italpizza -buitoni'}
+          aria-describedby={ids.hint}
+          onChange={(e) => setExpression(e.target.value)}
+        />
+        <p id={ids.hint} className="text-muted-foreground text-xs">
+          Parole a inizio parola; <code>or</code> per le alternative, <code>-parola</code> per
+          escludere, le virgolette per una frase.
+        </p>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={ids.price}>Prezzo massimo</Label>
+        <Input
+          id={ids.price}
+          value={price}
+          inputMode="decimal"
+          placeholder="nessuno"
+          className="max-w-32"
+          onChange={(e) => setPrice(e.target.value)}
+        />
+        {maxPrice === null && (
+          <p className="text-destructive text-xs">Scrivi un prezzo, per esempio 3,50</p>
+        )}
+      </div>
+      <div aria-live="polite" className="bg-muted grid gap-0.5 rounded-md px-3 py-2 text-sm">
+        <p className={empty ? 'text-destructive' : undefined}>{describeRule(parsed)}</p>
+        {typeof preview === 'number' && (
+          <p className="text-muted-foreground">
+            trova {preview} offert{preview === 1 ? 'a' : 'e'}
+          </p>
+        )}
+        {preview === 'waiting' && <p className="text-muted-foreground">…</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="ghost" className="text-destructive" onClick={onRemove}>
+          Togli
+        </Button>
+        <span className="flex-1" />
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Annulla
+        </Button>
+        <Button type="submit" disabled={!valid}>
+          Salva
+        </Button>
+      </div>
+    </form>
+  );
+}
