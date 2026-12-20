@@ -1021,6 +1021,28 @@ test.describe('volantini', () => {
     expect(mock.posts.some((p) => p.path === '/api/volantini/scan')).toBe(true);
   });
 
+  test('la scheda Volantini dice quando ha cercato da solo', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      autoScan: {
+        ranAt: new Date(Date.now() - 60_000).toISOString(),
+        queued: 2,
+        errors: ['Categoria «Discount» non letta: dc non risponde'],
+      },
+    });
+    await page.goto('/volantini?scheda=volantini');
+    await expect(
+      page.getByText(
+        /^Ultima ricerca automatica: (oggi|ieri) alle \d\d:\d\d, 2 volantini nuovi\.$/,
+      ),
+    ).toBeVisible();
+    // In rosso: dentro l'elenco degli errori.
+    await expect(
+      page
+        .locator('.text-destructive')
+        .getByText('Categoria «Discount» non letta: dc non risponde'),
+    ).toBeVisible();
+  });
+
   test('Leggi il nuovo mette in coda quelli da leggere', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=volantini');

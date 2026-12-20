@@ -207,6 +207,8 @@ export async function mockVolantiniApi(
     purchases?: Purchase[];
     /** Quante chiusure di una spesa, le prime, rispondono 500. */
     failCloses?: number;
+    /** Lo stato della ricerca automatica (default: accesa, mai girata). */
+    autoScan?: { enabled?: boolean; ranAt?: string | null; queued?: number; errors?: string[] };
   } = {},
 ): Promise<Mock> {
   const mock: Mock = { puts: [], posts: [], patches: [], deletes: [] };
@@ -236,6 +238,13 @@ export async function mockVolantiniApi(
       '/api/volantini/places/reverse': RIMINI,
       '/api/volantini/queue/level': { level: 'medium' },
       '/api/volantini/purchases': { purchases },
+      '/api/volantini/auto-scan': {
+        enabled: true,
+        ranAt: null,
+        queued: 0,
+        errors: [],
+        ...opts.autoScan,
+      },
     };
     return path in routes ? json(routes[path]) : empty(404);
   };

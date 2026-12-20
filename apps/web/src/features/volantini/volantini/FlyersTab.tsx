@@ -13,10 +13,12 @@ import {
 } from '@rc/ui/components/select';
 import { cn } from '@rc/ui/lib/utils';
 import { RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
+import { makeApiClient } from '../../../lib/api.ts';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { ServerText } from '../components/ServerText.tsx';
+import { autoScanText } from '../lib/autoScan.ts';
 import { dayMonth } from '../lib/dates.ts';
 import { actionFor, queueNotice, toDownload } from '../lib/flyers.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
@@ -234,6 +236,45 @@ function ShopFilter({
   );
 }
 
+interface AutoScanStatus {
+  enabled: boolean;
+  ranAt: string | null;
+  queued: number;
+  errors: string[];
+}
+
+/** Quando ha cercato da solo i volantini nuovi: si legge una volta, all'apertura della scheda. */
+function AutoScanLine() {
+  const client = useMemo(() => makeApiClient(), []);
+  const [status, setStatus] = useState<AutoScanStatus | null>(null);
+  useEffect(() => {
+    let live = true;
+    client
+      .GET('/api/volantini/auto-scan')
+      .then(({ data }) => {
+        if (live && data) setStatus(data);
+      })
+      // Senza risposta la riga non c'è: lo stato del server lo dicono già gli altri errori.
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [client]);
+  if (!status) return null;
+  return (
+    <div className="grid gap-1 text-sm">
+      <p className="text-muted-foreground">{autoScanText(status, new Date())}</p>
+      {status.errors.length > 0 && (
+        <ul className="text-destructive grid gap-1">
+          {status.errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function FlyersTab() {
   const { flyers } = useVolantini();
   const [filter, setFilter] = useState<Filter>('all');
@@ -287,6 +328,7 @@ export function FlyersTab() {
           )}
         </div>
       </div>
+      <AutoScanLine />
       {flyers.error && <p className="text-destructive text-sm">{flyers.error}</p>}
       {flyers.scanErrors.length > 0 && (
         <ul className="text-destructive grid gap-1 text-sm">
