@@ -25,3 +25,39 @@ export function parseLines(text: string): ReadProduct[] {
   }
   return products;
 }
+
+/** What a page is about, from the first line of the model's answer. */
+export type PageContext = 'groceries' | 'other' | 'none';
+
+export interface PageReading {
+  context: PageContext;
+  products: ReadProduct[];
+}
+
+const CONTEXT_WORDS: Record<string, PageContext> = {
+  spesa: 'groceries',
+  altro: 'other',
+  nessuno: 'none',
+};
+
+// The context word at the start of a line, with the markdown and punctuation the model may add.
+const CONTEXT_START = /^[\s*_#]*(spesa|altro|nessuno)\b[\s*_#:.,;!-]*/i;
+
+/** The context the line opens with; null when the line does not start with one. */
+export function parseContext(firstLine: string): PageContext | null {
+  const word = CONTEXT_START.exec(firstLine)?.[1];
+  return word ? (CONTEXT_WORDS[word.toLowerCase()] ?? null) : null;
+}
+
+/**
+ * The context from the first non-empty line, the products from the "name | price"
+ * lines. Without a readable context the page counts as groceries: a page read in
+ * full only costs time, a page skipped by mistake loses offers.
+ */
+export function parseReply(text: string): PageReading {
+  const lines = text.split('\n');
+  const first = lines.findIndex((line) => line.trim() !== '');
+  const context = first === -1 ? null : parseContext(lines[first] as string);
+  if (context !== null) lines[first] = (lines[first] as string).replace(CONTEXT_START, '');
+  return { context: context ?? 'groceries', products: parseLines(lines.join('\n')) };
+}

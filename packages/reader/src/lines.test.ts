@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLines } from './lines';
+import { parseContext, parseLines, parseReply } from './lines';
 
 describe('parseLines', () => {
   it('righe "nome | prezzo"; NESSUNO e righe senza | si ignorano', () => {
@@ -30,5 +30,45 @@ describe('parseLines', () => {
       { name: 'B', price: 2 },
       { name: 'C', price: null },
     ]);
+  });
+});
+
+describe('parseContext', () => {
+  it('SPESA / ALTRO / NESSUNO, maiuscole, punteggiatura e markdown', () => {
+    expect(parseContext('SPESA')).toBe('groceries');
+    expect(parseContext('  **Spesa:** ')).toBe('groceries');
+    expect(parseContext('ALTRO')).toBe('other');
+    expect(parseContext('altro.')).toBe('other');
+    expect(parseContext('NESSUNO')).toBe('none');
+    expect(parseContext('AIA Polpettine 320 g | 3,99')).toBeNull();
+    expect(parseContext('')).toBeNull();
+  });
+});
+
+describe('parseReply', () => {
+  it('contesto dalla prima riga non vuota, prodotti dalle righe con |', () => {
+    expect(parseReply('\nSPESA\nAIA Polpettine 320 g | 3,99\n')).toEqual({
+      context: 'groceries',
+      products: [{ name: 'AIA Polpettine 320 g', price: 3.99 }],
+    });
+    expect(parseReply('ALTRO\nLego City | 29,99')).toEqual({
+      context: 'other',
+      products: [{ name: 'Lego City', price: 29.99 }],
+    });
+    expect(parseReply('NESSUNO')).toEqual({ context: 'none', products: [] });
+  });
+
+  it('prima riga mancante o incomprensibile → spesa, nessun prodotto perso', () => {
+    expect(parseReply('AIA Polpettine 320 g | 3,99')).toEqual({
+      context: 'groceries',
+      products: [{ name: 'AIA Polpettine 320 g', price: 3.99 }],
+    });
+  });
+
+  it('"SPESA" e un prodotto sulla stessa riga → spesa, il prodotto resta', () => {
+    expect(parseReply('SPESA AIA Polpettine 320 g | 3,99')).toEqual({
+      context: 'groceries',
+      products: [{ name: 'AIA Polpettine 320 g', price: 3.99 }],
+    });
   });
 });
