@@ -1,3 +1,5 @@
+import '@fontsource-variable/inter';
+
 import { createI18n, I18nextProvider } from '@rc/i18n';
 import {
   createRootRoute,
@@ -56,6 +58,9 @@ function RootComponent() {
 const THEME_BOOTSTRAP = `(function(){try{var t=localStorage.getItem('rc:theme');var d;if(t==='dark'){d=true;}else if(t==='light'){d=false;}else{d=matchMedia('(prefers-color-scheme: dark)').matches;}if(d)document.documentElement.classList.add('dark');}catch(e){}})();`;
 
 function RootDocument({ children }: { children: ReactNode }) {
+  // Il tema anche sul body: finestre, menu e popup vanno in fondo al body, fuori
+  // dal div dell'app, e devono avere lo stesso accento.
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
     <html lang="it" suppressHydrationWarning>
       <head>
@@ -63,7 +68,9 @@ function RootDocument({ children }: { children: ReactNode }) {
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: theme bootstrap must run before hydration */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
-      <body className="bg-background text-foreground min-h-screen">
+      <body
+        className={`theme-${themeForPath(pathname)} bg-background text-foreground min-h-screen`}
+      >
         {children}
         <Scripts />
       </body>
