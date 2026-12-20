@@ -391,6 +391,18 @@ test.describe('volantini', () => {
     await expect(dialog.getByRole('button', { name: /Barilla/ })).toHaveCount(0);
   });
 
+  test("l'elenco delle insegne si aggiorna dall'editor del preset", async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Nuovo preset' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo preset' });
+    await expect(dialog.getByText(/^2 insegne, aggiornate il/)).toBeVisible();
+    await dialog.getByRole('button', { name: "Aggiorna l'elenco delle insegne" }).click();
+    await expect
+      .poll(() => mock.posts.some((p) => p.path === '/api/volantini/retailers/update'))
+      .toBe(true);
+  });
+
   test('duplica un preset come "Copia di Spesa"', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini');

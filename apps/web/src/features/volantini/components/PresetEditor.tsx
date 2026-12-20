@@ -12,9 +12,11 @@ import {
 } from '@rc/ui/components/dialog';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
+import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
-import { Plus, X } from 'lucide-react';
+import { Plus, RefreshCw, X } from 'lucide-react';
 import { useState } from 'react';
+import type { CatalogState } from '../lib/useCatalog.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { RuleBar } from '../offerte/RuleBar.tsx';
 import { DISPLAY } from './Price.tsx';
@@ -99,7 +101,45 @@ function RetailerPicker({
           ))}
         </ul>
       </div>
+      <CatalogInfo catalog={catalog} />
     </div>
+  );
+}
+
+/** "937 insegne, aggiornate il 14/12/2026" e Aggiorna; o l'aggiornamento in corso; o l'errore. */
+function CatalogInfo({ catalog }: { catalog: CatalogState }) {
+  const { status, error } = catalog;
+  if (error)
+    return (
+      <p className="text-destructive flex flex-wrap items-center gap-2 text-xs">
+        {error}
+        <Button type="button" variant="ghost" size="xs" onClick={catalog.retry}>
+          Riprova
+        </Button>
+      </p>
+    );
+  if (!status) return null;
+  if (status.building)
+    return (
+      <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+        <Spinner /> Aggiornamento dell'elenco delle insegne
+        {status.progress && ` ${status.progress.done}/${status.progress.total}`}
+      </p>
+    );
+  return (
+    <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+      {status.updatedAt &&
+        `${status.count} insegne, aggiornate il ${new Date(status.updatedAt).toLocaleDateString('it-IT')}`}
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        aria-label="Aggiorna l'elenco delle insegne"
+        onClick={catalog.update}
+      >
+        <RefreshCw /> Aggiorna
+      </Button>
+    </p>
   );
 }
 

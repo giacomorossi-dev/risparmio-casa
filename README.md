@@ -70,7 +70,7 @@ con `bun dev` fermo. Avvia l'API sul DB di test.
 ## Volantini
 
 Ricerca dei prodotti nei volantini di doveconviene.it ("dc"), su `/volantini`
-(pagine Risultati, Preset, Lista, Importa). Insegne e volantini letti da dc, i
+(schede Offerte, Volantini, Lista della spesa; più Importa). Insegne e volantini letti da dc, i
 prodotti letti dalle pagine da un modello locale, più preset, lista e località
 dell'utente, stanno nel Postgres locale (tabelle `volantini_*`). Tutte le
 richieste a dc passano da un'unica coda, una alla volta, con pause e retry.

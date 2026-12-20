@@ -41,7 +41,6 @@ import { shouldRepeat } from './search.ts';
 import { searchBlocker } from './searchBlocker.ts';
 import { type CatalogState, useCatalog } from './useCatalog.ts';
 import { type FlyersState, useFlyers } from './useFlyers.ts';
-import { type EditorOpeners, type PresetDialogs, usePresetEditor } from './usePresetEditor.ts';
 import { useSearch } from './useSearch.ts';
 
 export type Volantini = {
@@ -81,7 +80,6 @@ export type Volantini = {
   previewRule(rule: ProductQuery): Promise<number | null>;
   /** Rilegge lo stato dal server (dopo un'importazione), senza salvare nulla. */
   reload(): Promise<void>;
-  editor: EditorOpeners;
 };
 
 /** Preset attivo e località come si salvano: località null finché non se ne sceglie una. */
@@ -172,7 +170,7 @@ function useSavers(client: ApiClient) {
 const initialActiveId = (presets: readonly Preset[], stored: string | null): string | null =>
   presets.some((p) => p.id === stored) ? stored : (mostRecent(presets)?.id ?? null);
 
-function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: PresetDialogs } {
+function useVolantiniState(client: ApiClient): Volantini {
   const catalog = useCatalog(client);
   const search = useSearch(client);
   const { savers, save } = useSavers(client);
@@ -283,12 +281,6 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
     }
   };
 
-  const { editor, dialogs } = usePresetEditor(presets, {
-    create: createPreset,
-    update: updatePreset,
-    remove: removePreset,
-  });
-
   // ---- shopping list (useShoppingList) ----
 
   // Asked once per result row on every render: a set, not a scan.
@@ -382,38 +374,32 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
   }, [downloadedKey, search.phase]);
 
   return {
-    volantini: {
-      ready,
-      loadError,
-      save,
-      catalog,
-      presets,
-      active,
-      activeId,
-      selectPreset,
-      createPreset,
-      updatePreset,
-      removePreset,
-      shopping,
-      place,
-      setPlace,
-      flyers,
-      activeFlyers,
-      search,
-      searchBlocker: blocker,
-      downloaded,
-      startSearch,
-      previewRule,
-      reload,
-      editor,
-    },
-    dialogs,
+    ready,
+    loadError,
+    save,
+    catalog,
+    presets,
+    active,
+    activeId,
+    selectPreset,
+    createPreset,
+    updatePreset,
+    removePreset,
+    shopping,
+    place,
+    setPlace,
+    flyers,
+    activeFlyers,
+    search,
+    searchBlocker: blocker,
+    downloaded,
+    startSearch,
+    previewRule,
+    reload,
   };
 }
 
-const VolantiniContext = createContext<{ volantini: Volantini; dialogs: PresetDialogs } | null>(
-  null,
-);
+const VolantiniContext = createContext<Volantini | null>(null);
 
 /**
  * Monta il client API (una sola volta) e lo stato di Volantini. Sta nel layout:
@@ -425,17 +411,8 @@ export function VolantiniProvider({ children }: { children: ReactNode }) {
   return <VolantiniContext.Provider value={state}>{children}</VolantiniContext.Provider>;
 }
 
-const useVolantiniContext = () => {
+export function useVolantini(): Volantini {
   const ctx = useContext(VolantiniContext);
   if (!ctx) throw new Error('useVolantini fuori da VolantiniProvider');
   return ctx;
-};
-
-export function useVolantini(): Volantini {
-  return useVolantiniContext().volantini;
-}
-
-/** Lo stato dell'editor dei preset e della conferma di eliminazione, per il layout. */
-export function usePresetDialogs(): PresetDialogs {
-  return useVolantiniContext().dialogs;
 }

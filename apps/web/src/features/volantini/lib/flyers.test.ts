@@ -1,15 +1,7 @@
 import type { PlaceFlyers, QueueState, SavedFlyer } from '@rc/dc/model';
 import { describe, expect, test } from 'vitest';
 
-import {
-  actionFor,
-  downloadedIds,
-  isBusy,
-  panelSummary,
-  queueNotice,
-  statusText,
-  toDownload,
-} from './flyers.ts';
+import { actionFor, isBusy, queueNotice, toDownload } from './flyers.ts';
 
 const flyer = (over: Partial<SavedFlyer> = {}): SavedFlyer => ({
   id: 'f1',
@@ -36,33 +28,6 @@ const place = (over: Partial<PlaceFlyers> = {}): PlaceFlyers => ({
   queue: { state: 'active' },
   level: 'medium',
   ...over,
-});
-
-describe('statusText', () => {
-  test('one text per state', () => {
-    expect(statusText(flyer({ status: 'idle' }))).toBe('da scaricare');
-    expect(statusText(flyer({ status: 'queued' }))).toBe('in coda');
-    expect(statusText(flyer({ status: 'downloaded' }))).toBe('scaricato');
-    expect(statusText(flyer({ status: 'error' }))).toBe('errore');
-  });
-
-  test('downloading shows the pages read, "?" while the total is unknown', () => {
-    const base = { status: 'downloading', pagesRead: 12 } as const;
-    expect(statusText(flyer({ ...base, pagesTotal: 40 }))).toBe('in scaricamento 12/40');
-    expect(statusText(flyer({ ...base, pagesTotal: null }))).toBe('in scaricamento 12/?');
-  });
-
-  test('expired: "scaduto" if not downloaded, "scaricato, scaduto" if it was', () => {
-    expect(statusText(flyer({ status: 'idle', expired: true }))).toBe('scaduto');
-    expect(statusText(flyer({ status: 'error', expired: true }))).toBe('scaduto');
-    expect(statusText(flyer({ status: 'downloaded', expired: true }))).toBe('scaricato, scaduto');
-  });
-
-  test('skipped: the page it was skipped from; "saltato, scaduto" once expired', () => {
-    const skipped = { status: 'downloaded', skippedFromPage: 3 } as const;
-    expect(statusText(flyer(skipped))).toBe('saltato: non è spesa (da pag. 3)');
-    expect(statusText(flyer({ ...skipped, expired: true }))).toBe('saltato, scaduto');
-  });
 });
 
 describe('actionFor', () => {
@@ -125,33 +90,6 @@ describe('isBusy', () => {
   });
 });
 
-describe('panelSummary', () => {
-  const now = new Date('2026-12-12T12:00:00+01:00');
-  const found = (n: number, downloaded: number) =>
-    Array.from({ length: n }, (_, i) =>
-      flyer({ id: String(i), status: i < downloaded ? 'downloaded' : 'idle' }),
-    );
-
-  test('today', () => {
-    const data = place({ scannedAt: '2026-12-12T10:32:00+01:00', flyers: found(5, 1) });
-    expect(panelSummary(data, now)).toBe('5 trovati, 1 scaricato · scansione di oggi 10:32');
-  });
-
-  test('yesterday', () => {
-    const data = place({ scannedAt: '2026-12-11T18:05:00+01:00', flyers: found(5, 2) });
-    expect(panelSummary(data, now)).toBe('5 trovati, 2 scaricati · scansione di ieri 18:05');
-  });
-
-  test('another day', () => {
-    const data = place({ scannedAt: '2026-12-10T09:00:00+01:00', flyers: found(1, 0) });
-    expect(panelSummary(data, now)).toBe('1 trovato, 0 scaricati · scansione del 10/12 09:00');
-  });
-
-  test('no scan yet', () => {
-    expect(panelSummary(place(), now)).toBe('Nessuna scansione per questa località');
-  });
-});
-
 describe('queueNotice', () => {
   test('paused: the memory needed and available', () => {
     expect(queueNotice({ state: 'paused', availableGb: 5, neededGb: 8 })).toBe(
@@ -167,23 +105,5 @@ describe('queueNotice', () => {
 
   test('active: nothing', () => {
     expect(queueNotice({ state: 'active' })).toBeNull();
-  });
-});
-
-describe('downloadedIds', () => {
-  test('null until the flyers are known', () => {
-    expect(downloadedIds(null)).toBeNull();
-  });
-
-  test('only the downloaded flyers', () => {
-    const data = place({
-      flyers: [
-        flyer({ id: 'a', status: 'downloaded' }),
-        flyer({ id: 'b', status: 'downloading' }),
-        flyer({ id: 'c', status: 'idle' }),
-      ],
-    });
-    expect(downloadedIds(data)).toEqual(['a']);
-    expect(downloadedIds(place())).toEqual([]);
   });
 });

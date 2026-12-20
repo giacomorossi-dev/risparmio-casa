@@ -26,6 +26,25 @@ async function mockGroceries(page: Page, opts: { down?: boolean } = {}) {
   return puts;
 }
 
+/** The resource level route of the API, mocked: GET answers `level`, PUT bodies are kept. */
+async function mockLevel(page: Page, level: 'low' | 'medium' | 'high') {
+  const puts: unknown[] = [];
+  await page.route('**/api/volantini/queue/level', (route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    if (request.method() === 'PUT') {
+      puts.push(request.postDataJSON());
+      return route.fulfill({ status: 204, headers: CORS });
+    }
+    return route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'application/json' },
+      body: JSON.stringify({ level }),
+    });
+  });
+  return puts;
+}
+
 test.describe('Impostazioni', () => {
   test('la spunta si legge dal server e si salva', async ({ page }) => {
     const puts = await mockGroceries(page);
@@ -49,5 +68,35 @@ test.describe('Impostazioni', () => {
     await expect(
       page.getByRole('checkbox', { name: 'Leggi solo i volantini della spesa' }),
     ).toBeDisabled();
+  });
+
+  test('il livello di risorse si legge e si salva', async ({ page }) => {
+    await mockGroceries(page);
+    const puts = await mockLevel(page, 'low');
+    await page.goto('/impostazioni');
+    const levels = page.getByRole('group', { name: 'Risorse per leggere i volantini' });
+    await expect(levels.getByRole('button', { name: /^Basso/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(levels.getByRole('button', { name: /^Alto/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await levels.getByRole('button', { name: /^Alto/ }).click();
+    await expect.poll(() => puts).toEqual([{ level: 'high' }]);
+    await expect(levels.getByRole('button', { name: /^Alto/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  test('porta a importare i dati di dove-conviene', async ({ page }) => {
+    await mockGroceries(page);
+    await mockLevel(page, 'medium');
+    await page.goto('/impostazioni');
+    await expect(
+      page.getByRole('link', { name: 'Importa i dati di dove-conviene' }),
+    ).toHaveAttribute('href', '/volantini/importa');
   });
 });
