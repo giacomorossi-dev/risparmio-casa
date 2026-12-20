@@ -1,6 +1,6 @@
 # Volantini: solo i volantini della spesa — design
 
-Data: 2026-12-19, aggiornata il 2026-12-20 · Stato: da approvare
+Data: 2026-12-19, aggiornata il 2026-12-20 · Stato: approvato, implementato
 
 ## Obiettivo
 

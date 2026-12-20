@@ -88,6 +88,13 @@ lette da Qwen3-VL 4B tramite Ollama, circa 18–20 secondi a pagina; Annulla
 ferma e riparte dalla pagina giusta) → **Cerca**, in locale e senza IA: i
 prodotti hanno "pag. N" e il link apre su dc quella pagina.
 
+Con **Leggi solo i volantini della spesa** (in **Impostazioni**, l'ingranaggio
+in alto; accesa di partenza) il modello scrive prima di tutto se la pagina è
+spesa (cibo, bevande, casa e igiene, animali): le pagine che non lo sono si
+saltano senza leggerne i prodotti, e dopo 2 di fila si salta il resto del
+volantino. Il pannello mostra "saltato: non è spesa (da pag. N)" e
+**Leggi comunque** lo rilegge tutto.
+
 Ollama sta nel progetto, in `.ollama/` (fuori da git): lo prepara
 `dev:bootstrap` (copia da `~/.cache/dvc-extraction-test` se c'è, altrimenti
 scarica) e lo avvia `bun run dev` con priorità bassa. L'API lo cerca su
