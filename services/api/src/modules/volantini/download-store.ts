@@ -1,11 +1,11 @@
 // La coda di scaricamento nel DB: stato e pagine lette dei volantini
 // (volantini_flyers), prodotti letti (volantini_flyer_products) e livello delle
-// risorse (volantini_download_settings, una riga sola).
+// risorse con la spunta "solo spesa" (volantini_download_settings, una riga sola).
 import { type Database, schema } from '@rc/db';
 import { DEFAULT_LEVEL, type DownloadLevel, romeDay } from '@rc/dc/model';
 import type { FlyerMeta } from '@rc/dc/server';
 import type { ReadProduct } from '@rc/reader';
-import { and, asc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 
 const { volantiniFlyers, volantiniFlyerProducts, volantiniDownloadSettings } = schema;
 
@@ -15,6 +15,8 @@ export interface QueuedFlyer {
   publicationId: string | null;
   expiresOn: string | null;
   pagesRead: number;
+  /** "Leggi comunque": niente controllo della spesa per questo volantino. */
+  readAll: boolean;
 }
 
 export interface DownloadStore {
@@ -23,9 +25,12 @@ export interface DownloadStore {
    * dell'elenco resta: ogni id ha queued_at = ora + la sua posizione in ms.
    */
   enqueue(ids: string[]): Promise<void>;
-  /** queued o downloading → idle; le pagine lette restano. */
+  /**
+   * queued o downloading → idle; le pagine lette restano. Durante "Leggi comunque"
+   * (read_all) torna invece saltato: downloaded, con la pagina del salto di prima.
+   */
   cancel(id: string): Promise<void>;
-  /** downloading → queued: in un processo nuovo nessun volantino è in lettura. */
+  /** downloading → queued (read_all resta): in un processo nuovo nessun volantino è in lettura. */
   requeueInterrupted(): Promise<void>;
   /** C'è almeno un volantino in coda. */
   hasQueued(): Promise<boolean>;
@@ -38,13 +43,26 @@ export interface DownloadStore {
    * prodotti della pagina sostituiti (position da 1). false se annullato o cancellato.
    */
   savePage(id: string, page: number, pagesRead: number, products: ReadProduct[]): Promise<boolean>;
-  /** downloading → downloaded (downloaded_at = ora). Niente se non è più downloading. */
+  /**
+   * downloading → downloaded (downloaded_at = ora), non saltato e senza read_all.
+   * Niente se non è più downloading.
+   */
   finish(id: string): Promise<void>;
+  /** downloading → downloaded e saltato da fromPage (non è spesa). Niente se non è più downloading. */
+  skip(id: string, fromPage: number): Promise<void>;
+  /**
+   * "Leggi comunque": un saltato non scaduto → queued da pagina 1 con read_all.
+   * I prodotti restano: ogni pagina riletta sostituisce la sua.
+   */
+  readAll(id: string): Promise<void>;
   /** downloading → error col messaggio. Niente se non è più downloading. */
   fail(id: string, message: string): Promise<void>;
   /** Il livello salvato; senza riga, DEFAULT_LEVEL. */
   level(): Promise<DownloadLevel>;
   setLevel(level: DownloadLevel): Promise<void>;
+  /** La spunta "Leggi solo i volantini della spesa"; senza riga, accesa. */
+  onlyGroceries(): Promise<boolean>;
+  setOnlyGroceries(value: boolean): Promise<void>;
 }
 
 const SETTINGS_ID = 1;
@@ -52,6 +70,10 @@ const SETTINGS_ID = 1;
 /** Il volantino `id`, solo se è ancora in scaricamento. */
 const stillDownloading = (id: string) =>
   and(eq(volantiniFlyers.id, id), eq(volantiniFlyers.status, 'downloading'));
+
+/** Non scaduto il giorno `at`: lo è dal giorno dopo la scadenza (ora italiana), il giorno stesso vale ancora. */
+const notExpired = (at: Date) =>
+  or(isNull(volantiniFlyers.expiresOn), gte(volantiniFlyers.expiresOn, romeDay(at)));
 
 export function createDownloadStore(
   db: Database,
@@ -70,8 +92,7 @@ export function createDownloadStore(
           and(
             inArray(volantiniFlyers.id, ids),
             inArray(volantiniFlyers.status, ['idle', 'error']),
-            // Scaduto dal giorno dopo la scadenza (ora italiana): il giorno stesso vale ancora.
-            or(isNull(volantiniFlyers.expiresOn), gte(volantiniFlyers.expiresOn, romeDay(at))),
+            notExpired(at),
           ),
         );
     },
@@ -79,7 +100,10 @@ export function createDownloadStore(
     async cancel(id) {
       await db
         .update(volantiniFlyers)
-        .set({ status: 'idle' })
+        .set({
+          status: sql`case when ${volantiniFlyers.readAll} then 'downloaded' else 'idle' end`,
+          readAll: false,
+        })
         .where(
           and(
             eq(volantiniFlyers.id, id),
@@ -122,6 +146,7 @@ export function createDownloadStore(
           publicationId: volantiniFlyers.publicationId,
           expiresOn: volantiniFlyers.expiresOn,
           pagesRead: volantiniFlyers.pagesRead,
+          readAll: volantiniFlyers.readAll,
         });
       return row ?? null;
     },
@@ -169,8 +194,35 @@ export function createDownloadStore(
     async finish(id) {
       await db
         .update(volantiniFlyers)
-        .set({ status: 'downloaded', downloadedAt: now() })
+        .set({ status: 'downloaded', downloadedAt: now(), skippedFromPage: null, readAll: false })
         .where(stillDownloading(id));
+    },
+
+    async skip(id, fromPage) {
+      await db
+        .update(volantiniFlyers)
+        .set({
+          status: 'downloaded',
+          downloadedAt: now(),
+          skippedFromPage: fromPage,
+          readAll: false,
+        })
+        .where(stillDownloading(id));
+    },
+
+    async readAll(id) {
+      const at = now();
+      await db
+        .update(volantiniFlyers)
+        .set({ status: 'queued', queuedAt: at, readAll: true, pagesRead: 0, error: null })
+        .where(
+          and(
+            eq(volantiniFlyers.id, id),
+            eq(volantiniFlyers.status, 'downloaded'),
+            isNotNull(volantiniFlyers.skippedFromPage),
+            notExpired(at),
+          ),
+        );
     },
 
     async fail(id, message) {
@@ -193,6 +245,21 @@ export function createDownloadStore(
         .insert(volantiniDownloadSettings)
         .values({ id: SETTINGS_ID, level })
         .onConflictDoUpdate({ target: volantiniDownloadSettings.id, set: { level } });
+    },
+
+    async onlyGroceries() {
+      const [row] = await db
+        .select({ onlyGroceries: volantiniDownloadSettings.onlyGroceries })
+        .from(volantiniDownloadSettings)
+        .where(eq(volantiniDownloadSettings.id, SETTINGS_ID));
+      return row?.onlyGroceries ?? true;
+    },
+
+    async setOnlyGroceries(onlyGroceries) {
+      await db
+        .insert(volantiniDownloadSettings)
+        .values({ id: SETTINGS_ID, onlyGroceries })
+        .onConflictDoUpdate({ target: volantiniDownloadSettings.id, set: { onlyGroceries } });
     },
   };
 }

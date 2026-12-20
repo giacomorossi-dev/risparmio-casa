@@ -173,6 +173,10 @@ export const volantiniFlyers = pgTable('volantini_flyers', {
   error: text('error'),
   pagesTotal: integer('pages_total'),
   pagesRead: integer('pages_read').notNull().default(0),
+  /** Saltato perché non è spesa: la prima delle 2 pagine non spesa di fila (null = non saltato). */
+  skippedFromPage: integer('skipped_from_page'),
+  /** "Leggi comunque": questo volantino si legge tutto, senza il controllo della spesa. */
+  readAll: boolean('read_all').notNull().default(false),
   queuedAt: timestamp('queued_at', { withTimezone: true }),
   downloadedAt: timestamp('downloaded_at', { withTimezone: true }),
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
@@ -209,10 +213,11 @@ export const volantiniPlaceFlyers = pgTable(
   (t) => [primaryKey({ columns: [t.placeKey, t.flyerId] })],
 );
 
-/** Riga singola (id = 1): il livello di risorse dei download. */
+/** Riga singola (id = 1): il livello di risorse dei download e la spunta "solo spesa". */
 export const volantiniDownloadSettings = pgTable('volantini_download_settings', {
   id: smallint('id').primaryKey().default(1),
   level: text('level').$type<DownloadLevel>().notNull().default('medium'),
+  onlyGroceries: boolean('only_groceries').notNull().default(true),
 });
 
 export const volantiniPresets = pgTable(
