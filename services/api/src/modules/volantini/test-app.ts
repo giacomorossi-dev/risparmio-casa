@@ -53,6 +53,7 @@ export const fakeDeps = (overrides: Partial<VolantiniDeps> = {}): VolantiniDeps 
     setOnlyGroceries: unused,
     settled: unused,
   },
+  autoScan: { start: unused, check: unused, retailersAdded: unused, status: unused },
   searchPlaces: async (): Promise<PlaceSuggestion[]> => [],
   reversePlace: async (): Promise<Place | null> => null,
   nearbyFlyers: unused,

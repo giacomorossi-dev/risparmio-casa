@@ -1,15 +1,20 @@
+import type { AutoScan } from './auto-scan.ts';
 import type { CatalogStore } from './catalog-store.ts';
 import type { DownloadQueue } from './download-queue.ts';
 import type { FlyerStore } from './flyer-store.ts';
 
 export const JOBS_INTERVAL = 6 * 60 * 60 * 1000;
 
-/** Aggiornamento elenco, pulizia dei volantini scaduti (subito e ogni 6 ore) e ripartenza della coda. null se VOLANTINI_JOBS=off. */
+/**
+ * Aggiornamento elenco, pulizia dei volantini scaduti (subito e ogni 6 ore),
+ * ripartenza della coda e ricerca automatica dei volantini nuovi. null se VOLANTINI_JOBS=off.
+ */
 export function startVolantiniJobs(opts: {
   env: Record<string, string | undefined>;
   catalog: Pick<CatalogStore, 'startAutoUpdate'>;
   flyers: Pick<FlyerStore, 'deleteExpired'>;
   queue: Pick<DownloadQueue, 'start'>;
+  autoScan: Pick<AutoScan, 'start'>;
 }): (() => void) | null {
   if (opts.env.VOLANTINI_JOBS === 'off') return null;
 
@@ -23,9 +28,11 @@ export function startVolantiniJobs(opts: {
   const timer = setInterval(cleanup, JOBS_INTERVAL);
   timer.unref();
   opts.queue.start();
+  const stopAutoScan = opts.autoScan.start();
 
   return () => {
     stopCatalog();
     clearInterval(timer);
+    stopAutoScan();
   };
 }
