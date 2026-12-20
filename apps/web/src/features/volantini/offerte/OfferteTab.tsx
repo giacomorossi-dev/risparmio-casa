@@ -32,18 +32,26 @@ const rowsOf = (flyers: readonly Flyer[]): RowData[] =>
     })),
   );
 
+interface ShownSearch {
+  flyers: Flyer[];
+  /** Una ricerca per questo preset ha già risposto: solo allora "nessuna offerta" è vero. */
+  answered: boolean;
+  /** Perché l'ultima ricerca non è riuscita, o null. */
+  error: string | null;
+}
+
 /** I volantini della ricerca precedente restano a schermo finché arriva la nuova. */
-function useShownFlyers(presetId: string | null): { flyers: Flyer[]; running: boolean } {
+function useShownFlyers(presetId: string | null): ShownSearch {
   const { search } = useVolantini();
-  const [last, setLast] = useState<{ presetId: string | null; flyers: Flyer[] }>({
-    presetId,
-    flyers: [],
-  });
-  if (search.phase === 'done' && last.flyers !== search.flyers)
+  const [last, setLast] = useState<{ presetId: string | null; flyers: Flyer[] } | null>(null);
+  if (search.phase === 'done' && last?.flyers !== search.flyers)
     setLast({ presetId, flyers: search.flyers });
-  const flyers =
-    search.phase === 'done' ? search.flyers : last.presetId === presetId ? last.flyers : [];
-  return { flyers, running: search.phase === 'running' };
+  const own = last?.presetId === presetId ? last : null;
+  return {
+    flyers: search.phase === 'done' ? search.flyers : (own?.flyers ?? []),
+    answered: search.phase === 'done' || own !== null,
+    error: search.phase === 'failed' ? (search.error ?? 'errore sconosciuto') : null,
+  };
 }
 
 /** La ricerca riparte da sola, 250 ms dopo l'ultima modifica. */
@@ -66,9 +74,12 @@ function useFilter(presetId: string | null) {
   return [filter, (f: OfferFilter) => setState({ presetId, filter: f })] as const;
 }
 
-/** In quanti volantini cerco, quanti mancano, o perché la ricerca non parte. */
-function SearchStatus({ running, onGoToFlyers }: { running: boolean; onGoToFlyers: () => void }) {
-  const { activeFlyers, searchBlocker } = useVolantini();
+/** In quanti volantini cerco, quanti mancano, o perché la ricerca non parte o non è riuscita. */
+function SearchStatus({ shown, onGoToFlyers }: { shown: ShownSearch; onGoToFlyers: () => void }) {
+  const { activeFlyers, searchBlocker, search, startSearch } = useVolantini();
+  const running =
+    search.phase === 'running' ||
+    (searchBlocker === null && !shown.answered && shown.error === null);
   const read = activeFlyers.filter(
     (f) => f.status === 'downloaded' && f.skippedFromPage === null,
   ).length;
@@ -80,7 +91,17 @@ function SearchStatus({ running, onGoToFlyers }: { running: boolean; onGoToFlyer
     >
       {running && <Spinner />}
       {searchBlocker ??
-        `Offerte di ${read} volantin${read === 1 ? 'o' : 'i'} della spesa già lett${read === 1 ? 'o' : 'i'}.`}
+        (shown.answered
+          ? `Offerte di ${read} volantin${read === 1 ? 'o' : 'i'} della spesa già lett${read === 1 ? 'o' : 'i'}.`
+          : shown.error === null && 'Cerco le offerte…')}
+      {searchBlocker === null && shown.error !== null && (
+        <span role="alert" className="text-destructive flex flex-wrap items-center gap-2">
+          La ricerca non è riuscita: {shown.error}.
+          <Button variant="outline" size="xs" onClick={startSearch}>
+            Riprova la ricerca
+          </Button>
+        </span>
+      )}
       {toRead > 0 && (
         <Button variant="link" size="sm" className="h-auto p-0" onClick={onGoToFlyers}>
           {toRead} ancora da leggere
@@ -105,7 +126,8 @@ export function OfferteTab({
     ? JSON.stringify([active.id, active.retailers, active.products, placeKey(place), downloaded])
     : null;
   useLiveSearch(key, searchBlocker !== null, v.startSearch);
-  const { flyers, running } = useShownFlyers(active?.id ?? null);
+  const shown = useShownFlyers(active?.id ?? null);
+  const { flyers } = shown;
   const [filter, setFilter] = useFilter(active?.id ?? null);
   const rows = useMemo(() => rowsOf(flyers), [flyers]);
   const shops = useMemo(() => shopsOf(rows), [rows]);
@@ -145,12 +167,13 @@ export function OfferteTab({
       ) : (
         <div className="grid gap-10">
           <div className="grid gap-4">
-            <SearchStatus running={running} onGoToFlyers={onGoToFlyers} />
+            <SearchStatus shown={shown} onGoToFlyers={onGoToFlyers} />
             {searchBlocker === null && rows.length > 0 && (
               <OfferFilters shops={shops} filter={filter} onChange={setFilter} />
             )}
           </div>
           {searchBlocker === null &&
+            shown.answered &&
             groups.map((g) => (
               <RuleResults key={g.query} query={g.query} rows={g.rows} filtering={filtering} />
             ))}

@@ -1,7 +1,7 @@
 // I risultati di una regola. Lo stesso prodotto in più insegne è una voce sola,
 // con i prezzi insegna per insegna; nessun "migliore" fra prodotti diversi.
 
-import type { RowData } from '@rc/dc/model';
+import { isExpired, type RowData } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
 import { Check, Plus } from 'lucide-react';
@@ -57,7 +57,12 @@ function OfferRow({ row, lowest }: { row: RowData; lowest: boolean }) {
       <span className="text-muted-foreground col-span-full row-start-2 flex min-w-0 flex-wrap gap-x-3 pl-8 text-xs sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:pl-0 sm:text-sm">
         {row.flyerTitle && <span className="max-w-56 truncate">{calmTitle(row.flyerTitle)}</span>}
         <PageLink flyerUrl={row.flyerUrl} page={row.page} />
-        {until && <span>fino al {until}</span>}
+        {until &&
+          (isExpired(row.validUntil) ? (
+            <span className="text-destructive">scaduta il {until}</span>
+          ) : (
+            <span>fino al {until}</span>
+          ))}
       </span>
       <span className="col-start-2 row-start-1 justify-self-end sm:col-start-3">
         <Price value={row.price} lowest={lowest} />

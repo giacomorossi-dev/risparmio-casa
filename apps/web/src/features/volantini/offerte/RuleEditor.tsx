@@ -107,6 +107,9 @@ export function RuleEditor({
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
+        // Il popover sta in un portale, ma gli eventi di React risalgono lo stesso:
+        // nell'editor del preset arriverebbero al form del preset e lo salverebbero.
+        e.stopPropagation();
         if (valid) onSave(ruleOf(name, expression, maxPrice ?? undefined));
       }}
     >

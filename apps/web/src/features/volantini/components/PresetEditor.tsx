@@ -77,6 +77,15 @@ function RetailerPicker({
         placeholder="Cerca un negozio da aggiungere, per esempio Esselunga"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          // Invio aggiunge il primo trovato, invece di salvare il preset.
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          const first = q.length >= 2 ? shown[0] : undefined;
+          if (!first) return;
+          onChange([...value, first.slug]);
+          setQuery('');
+        }}
       />
       <div className="grid gap-2">
         <p className="text-muted-foreground text-xs">

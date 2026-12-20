@@ -250,7 +250,8 @@ export function FlyersTab() {
     a.localeCompare(b, 'it'),
   );
   const ofShop = data.flyers.filter((f) => shop === ALL_SHOPS || f.retailerName === shop);
-  const idle = toDownload(data.flyers);
+  // Solo quelli del negozio scelto: il pulsante parla di quello che si vede.
+  const idle = toDownload(ofShop);
   const counts = new Map(FILTERS.map((x) => [x.key, ofShop.filter(x.test).length]));
   const test = FILTERS.find((x) => x.key === filter)?.test ?? (() => true);
   const shown = ofShop.filter(test).sort(byShop);
