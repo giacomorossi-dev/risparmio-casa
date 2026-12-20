@@ -1,3 +1,4 @@
+import { buttonVariants } from '@rc/ui/components/button';
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -8,6 +9,7 @@ import {
 } from '@rc/ui/components/navigation-menu';
 import { Separator } from '@rc/ui/components/separator';
 import { Link } from '@tanstack/react-router';
+import { Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { APPS } from '../apps.ts';
@@ -64,6 +66,14 @@ export const Header = () => {
             <Separator orientation="vertical" className="h-full" />
           </div>
 
+          <Link
+            to="/impostazioni"
+            className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+            aria-label={t('nav.settings')}
+            title={t('nav.settings')}
+          >
+            <Settings />
+          </Link>
           <ThemeToggle />
         </nav>
       </div>

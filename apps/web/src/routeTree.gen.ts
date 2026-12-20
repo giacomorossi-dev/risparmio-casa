@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as DispensaRouteRouteImport } from './routes/dispensa/route'
+import { Route as ImpostazioniRouteImport } from './routes/impostazioni'
 import { Route as QualeConvieneRouteRouteImport } from './routes/quale-conviene/route'
 import { Route as VolantiniRouteRouteImport } from './routes/volantini/route'
 import { Route as DispensaIndexRouteImport } from './routes/dispensa/index'
@@ -38,6 +39,11 @@ const DesignRoute = DesignRouteImport.update({
 const DispensaRouteRoute = DispensaRouteRouteImport.update({
   id: '/dispensa',
   path: '/dispensa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImpostazioniRoute = ImpostazioniRouteImport.update({
+  id: '/impostazioni',
+  path: '/impostazioni',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QualeConvieneRouteRoute = QualeConvieneRouteRouteImport.update({
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/quale-conviene': typeof QualeConvieneRouteRouteWithChildren
   '/volantini': typeof VolantiniRouteRouteWithChildren
   '/design': typeof DesignRoute
+  '/impostazioni': typeof ImpostazioniRoute
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
@@ -121,6 +128,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/design': typeof DesignRoute
+  '/impostazioni': typeof ImpostazioniRoute
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
@@ -139,6 +147,7 @@ export interface FileRoutesById {
   '/quale-conviene': typeof QualeConvieneRouteRouteWithChildren
   '/volantini': typeof VolantiniRouteRouteWithChildren
   '/design': typeof DesignRoute
+  '/impostazioni': typeof ImpostazioniRoute
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
     | '/quale-conviene'
     | '/volantini'
     | '/design'
+    | '/impostazioni'
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
@@ -172,6 +182,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/design'
+    | '/impostazioni'
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
@@ -189,6 +200,7 @@ export interface FileRouteTypes {
     | '/quale-conviene'
     | '/volantini'
     | '/design'
+    | '/impostazioni'
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
@@ -207,6 +219,7 @@ export interface RootRouteChildren {
   QualeConvieneRouteRoute: typeof QualeConvieneRouteRouteWithChildren
   VolantiniRouteRoute: typeof VolantiniRouteRouteWithChildren
   DesignRoute: typeof DesignRoute
+  ImpostazioniRoute: typeof ImpostazioniRoute
   UtilitaSlugRoute: typeof UtilitaSlugRoute
   UtilitaIndexRoute: typeof UtilitaIndexRoute
 }
@@ -232,6 +245,13 @@ declare module '@tanstack/react-router' {
       path: '/dispensa'
       fullPath: '/dispensa'
       preLoaderRoute: typeof DispensaRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/impostazioni': {
+      id: '/impostazioni'
+      path: '/impostazioni'
+      fullPath: '/impostazioni'
+      preLoaderRoute: typeof ImpostazioniRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/quale-conviene': {
@@ -372,6 +392,7 @@ const rootRouteChildren: RootRouteChildren = {
   QualeConvieneRouteRoute: QualeConvieneRouteRouteWithChildren,
   VolantiniRouteRoute: VolantiniRouteRouteWithChildren,
   DesignRoute: DesignRoute,
+  ImpostazioniRoute: ImpostazioniRoute,
   UtilitaSlugRoute: UtilitaSlugRoute,
   UtilitaIndexRoute: UtilitaIndexRoute,
 }
