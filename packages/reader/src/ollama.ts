@@ -8,12 +8,14 @@ export const MODEL = 'qwen3-vl:4b-instruct';
 
 export const PAGE_PROMPT = [
   'Questa è una pagina di un volantino di un supermercato italiano.',
-  'Elenca TUTTI i prodotti in offerta, uno per riga, in questo formato:',
+  "Nella prima riga scrivi SPESA o ALTRO. SPESA: nella pagina c'è almeno un cibo, una bevanda, un detersivo, un prodotto per l'igiene, carta per la casa, un prodotto per neonati o per animali. ALTRO: ci sono solo giocattoli, regali, addobbi, piante, pentole e casalinghi, elettrodomestici, elettronica, tessile, abbigliamento o viaggi.",
+  'Poi elenca TUTTI i prodotti in offerta, uno per riga, in questo formato:',
   'nome del prodotto con marca e formato | prezzo finale',
   'Il prezzo finale è quello da pagare, il più grande ed evidenziato: non il prezzo barrato o "anziché".',
   'Esempio:',
+  'SPESA',
   'AIA Polpettine di Suino 320 g | 3,99',
-  'Scrivi solo le righe dei prodotti, senza altro testo. Se la pagina non ha prodotti scrivi NESSUNO.',
+  'Scrivi solo la prima riga e le righe dei prodotti, senza altro testo. Se la pagina non ha prodotti scrivi NESSUNO.',
 ].join('\n');
 
 export class OllamaUnavailable extends Error {}

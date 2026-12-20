@@ -184,6 +184,38 @@ Se la parola in testa peggiora i prodotti, si prova a riformularla: in fondo
 alla risposta non serve, perché va letta prima. Se nessuna forma regge, se ne
 riparla con il proprietario prima di andare avanti.
 
+### Esito (20/12)
+
+Provate quattro forme della richiesta. Risultati in
+`~/.cache/dvc-extraction-test/results2/ctx-*`, `probe-results/` e
+`gate-results/`; script `bench-context.mjs`, `probe-eval.py` e `gate-eval.py`.
+
+- **1, riga sul contesto in testa, con elenchi lunghi.** Prezzi giusti scesi
+  dal 99% al 96%: il modello sceglieva più spesso il prezzo "anziché". Scartata.
+- **2 e 4, riga sul contesto in fondo.** I prezzi tengono, ma quasi tutto
+  risulta SPESA: la 4 riconosce come non spesa 1 pagina su 14, e i cataloghi
+  non verrebbero mai saltati. Scartate. Conta il posto della riga più delle
+  parole.
+- **3, riga corta in testa, spesa e altro definiti per categorie concrete.
+  Scelta.**
+  - **Prova 1**: prodotti trovati 156 su 158, prezzi giusti 154 su 156, uguali
+    alla richiesta di prima. La lettura della richiesta costa circa 0,7 s in
+    più a pagina.
+  - **Prova 2**: 0 pagine di spesa scartate su Conad "Buone Feste" (25 pagine)
+    ed Eurospin "SAPORI IN FESTA NATALE" (26). La pagina di soli detersivi e
+    carta e quella di sola igiene risultano SPESA. Delle 8 pagine Eurospin con
+    soli prodotti non spesa, 6 risultano ALTRO; macchina del caffè, microonde e
+    friggitrice risultano SPESA, un errore che costa solo tempo.
+  - **Prova 3**: Catalogo Giocattolo Superstore e Catalogo Addobbo Natale
+    Ipercoop saltati alla pagina 2.
+- **Per le pagine vuote** il modello scrive la parola sul contesto e poi
+  NESSUNO. Il codice le conta come pagine senza prodotti (trovato dalla
+  revisione).
+- **Conseguenza della regola delle 2 pagine.** L'Eurospin verrebbe saltato da
+  pag. 22 (giocattoli, poi elettrodomestici e viaggi), e si perderebbe la pag.
+  26, di nuovo spesa (patate, burro, prosciutto: 7 prodotti). Conad "Buone
+  Feste" non viene saltato. Riportato al proprietario.
+
 ## Dati
 
 - `volantini_download_settings` (una riga, come il livello): nuova colonna
