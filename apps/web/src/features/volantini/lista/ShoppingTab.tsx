@@ -6,6 +6,7 @@ import { Button } from '@rc/ui/components/button';
 import { Checkbox } from '@rc/ui/components/checkbox';
 import { cn } from '@rc/ui/lib/utils';
 import { X } from 'lucide-react';
+import { useState } from 'react';
 import { PageLink } from '../components/PageLink.tsx';
 import { DISPLAY, Price } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
@@ -13,6 +14,7 @@ import { dayMonth } from '../lib/dates.ts';
 import { euro } from '../lib/price.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
+import { CloseShopDialog } from './CloseShopDialog.tsx';
 
 const toSpend = (items: ShoppingItem[]) =>
   items.reduce((sum, i) => sum + (i.purchased ? 0 : (i.price ?? 0)), 0);
@@ -75,6 +77,7 @@ function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
   const slug = items.find((i) => i.retailerSlug)?.retailerSlug;
   const retailer = slug ? catalog.bySlug.get(slug) : undefined;
   const left = items.filter((i) => !i.purchased).length;
+  const [closing, setClosing] = useState(false);
   return (
     <div className="vl-receipt-shadow">
       <section aria-label={`Lista ${shop}`} className="vl-receipt grid gap-4 px-5 pt-5">
@@ -97,7 +100,19 @@ function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
             {euro(toSpend(items))}
           </span>
         </footer>
+        <Button className="mb-5" onClick={() => setClosing(true)}>
+          Ho fatto la spesa
+        </Button>
       </section>
+      {closing && (
+        <CloseShopDialog
+          shop={shop}
+          items={items}
+          forced={false}
+          onDone={() => setClosing(false)}
+          onCancel={() => setClosing(false)}
+        />
+      )}
     </div>
   );
 }
@@ -115,7 +130,6 @@ export function ShoppingTab({ onGoToOffers }: { onGoToOffers: () => void }) {
       </div>
     );
   const purchased = items.some((i) => i.purchased);
-  const expired = items.some((i) => isExpired(i.validUntil));
   return (
     <div className="grid gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -127,11 +141,6 @@ export function ShoppingTab({ onGoToOffers }: { onGoToOffers: () => void }) {
           {purchased && (
             <Button variant="outline" size="sm" onClick={() => shopping.removePurchased(null)}>
               Togli quelli presi
-            </Button>
-          )}
-          {expired && (
-            <Button variant="outline" size="sm" onClick={() => shopping.removeExpired(null)}>
-              Togli gli scaduti
             </Button>
           )}
         </div>

@@ -5,21 +5,25 @@ import type { ApiClient } from '@rc/api-client';
 import {
   applyDraft,
   createPreset as buildPreset,
+  type CloseLine,
+  closeShop,
   DEFAULT_PLACE,
   itemKey,
   keepKnown,
+  localDay,
   mostRecent,
   type Place,
   type Preset,
   type PresetDraft,
   type ProductQuery,
+  type Purchase,
+  type PurchasePatch,
   type RowData,
   resolveLegacyRetailers,
   type SavedFlyer,
   type ShoppingItem,
   toBuyCount,
   toggleItem,
-  withoutExpired,
   withoutItem,
   withoutPurchased,
   withPurchased,
@@ -43,6 +47,22 @@ import { type CatalogState, useCatalog } from './useCatalog.ts';
 import { type FlyersState, useFlyers } from './useFlyers.ts';
 import { useSearch } from './useSearch.ts';
 
+export type Purchases = {
+  /** null finché non si sono letti. */
+  list: Purchase[] | null;
+  /** Perché l'ultima chiusura, correzione o cancellazione non è riuscita. */
+  error: string | null;
+  /**
+   * Chiude la lista di un'insegna (`forced`: chiusura d'obbligo, con la data di
+   * fine dei volantini). `closingId` resta lo stesso nei tentativi di una stessa
+   * chiusura: gli id degli acquisti ne derivano, così riprovare non li duplica.
+   * true se è andata.
+   */
+  close(shop: string, lines: CloseLine[], forced: boolean, closingId: string): Promise<boolean>;
+  update(id: string, patch: PurchasePatch): Promise<boolean>;
+  remove(id: string): Promise<boolean>;
+};
+
 export type Volantini = {
   ready: boolean;
   loadError: string | null;
@@ -63,8 +83,8 @@ export type Volantini = {
     setPurchased(key: string, v: boolean): void;
     remove(key: string): void;
     removePurchased(retailer: string | null): void;
-    removeExpired(retailer: string | null): void;
   };
+  purchases: Purchases;
   place: Place;
   setPlace(p: Place): void;
   /** The flyers of the place for the retailers of every preset: the queue reads them all. */
@@ -164,6 +184,95 @@ function useSavers(client: ApiClient) {
     error: all.find((s) => s.error)?.error ?? null,
   };
   return { savers, save };
+}
+
+const failure = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** Resolves on a 2xx answer; an error status or a network failure rejects. */
+async function ok(request: Promise<{ response: Response }>): Promise<void> {
+  const { response } = await request;
+  if (!response.ok) throw new Error(`il server ha risposto ${response.status}`);
+}
+
+/** Gli acquisti: letti all'apertura, scritti chiudendo una lista, corretti uno per uno. */
+function usePurchases(
+  client: ApiClient,
+  items: ShoppingItem[],
+  shoppingSaver: { idle(): Promise<void> },
+  loadItems: (items: ShoppingItem[]) => void,
+): Purchases {
+  const [list, setList] = useState<Purchase[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const read = async () => {
+    try {
+      const { data, response } = await client.GET('/api/volantini/purchases');
+      if (response.ok && data) setList(data.purchases);
+    } catch {
+      // Restano quelli di prima; la prossima chiusura li rilegge.
+    }
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: si leggono una volta per client
+  useEffect(() => {
+    void read();
+  }, [client]);
+
+  const close = async (shop: string, lines: CloseLine[], forced: boolean, closingId: string) => {
+    // Un salvataggio della lista ancora in corso arriverebbe dopo e rimetterebbe le voci comprate.
+    await shoppingSaver.idle();
+    const now = new Date();
+    let n = 0;
+    const { purchases: made, keep } = closeShop(items, shop, lines, {
+      day: forced ? null : localDay(now),
+      now,
+      newId: () => `${closingId}-${++n}`,
+    });
+    try {
+      await ok(
+        client.POST('/api/volantini/purchases/close', {
+          body: { purchases: made, shoppingList: keep },
+        }),
+      );
+    } catch (err) {
+      setError(`Spesa non registrata: ${failure(err)}`);
+      return false;
+    }
+    setError(null);
+    // La chiusura ha già salvato la lista nuova: si carica senza rimandarla.
+    loadItems(keep);
+    await read();
+    return true;
+  };
+
+  const update = async (id: string, patch: PurchasePatch) => {
+    try {
+      const { data, response } = await client.PATCH('/api/volantini/purchases/{id}', {
+        params: { path: { id } },
+        body: patch,
+      });
+      if (!response.ok || !data) throw new Error(`il server ha risposto ${response.status}`);
+      setList((prev) => prev?.map((p) => (p.id === id ? data : p)) ?? null);
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(`Acquisto non corretto: ${failure(err)}`);
+      return false;
+    }
+  };
+
+  const remove = async (id: string) => {
+    try {
+      await ok(client.DELETE('/api/volantini/purchases/{id}', { params: { path: { id } } }));
+      setList((prev) => prev?.filter((p) => p.id !== id) ?? null);
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(`Acquisto non cancellato: ${failure(err)}`);
+      return false;
+    }
+  };
+
+  return { list, error, close, update, remove };
 }
 
 /** Il preset attivo salvato se esiste ancora, altrimenti il più recente. */
@@ -293,8 +402,11 @@ function useVolantiniState(client: ApiClient): Volantini {
     setPurchased: (key, purchased) => changeItems((prev) => withPurchased(prev, key, purchased)),
     remove: (key) => changeItems((prev) => withoutItem(prev, key)),
     removePurchased: (retailer) => changeItems((prev) => withoutPurchased(prev, retailer)),
-    removeExpired: (retailer) => changeItems((prev) => withoutExpired(prev, new Date(), retailer)),
   };
+
+  // ---- purchases ----
+
+  const purchases = usePurchases(client, items, savers.shopping, loadItems);
 
   // ---- place ----
 
@@ -386,6 +498,7 @@ function useVolantiniState(client: ApiClient): Volantini {
     updatePreset,
     removePreset,
     shopping,
+    purchases,
     place,
     setPlace,
     flyers,

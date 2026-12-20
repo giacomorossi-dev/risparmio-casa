@@ -3,6 +3,7 @@ import type { Schemas } from '@rc/api-client';
 import type {
   CatalogStatus,
   PlaceFlyers,
+  Purchase,
   Retailer,
   SavedFlyer,
   ScanResult,
@@ -69,6 +70,8 @@ export const FLYERS: PlaceFlyers = {
 export type Mock = {
   puts: { path: string; body: unknown }[];
   posts: { path: string; body: unknown }[];
+  patches: { path: string; body: unknown }[];
+  deletes: string[];
 };
 
 const CATEGORIES = {
@@ -200,9 +203,15 @@ export async function mockVolantiniApi(
     scan?: ScanResult;
     /** L'elenco insegne: stato e insegne (default: Conad e Lidl, aggiornato). */
     catalog?: { status?: Partial<CatalogStatus>; retailers?: Retailer[] };
+    /** Gli acquisti salvati (default: nessuno). */
+    purchases?: Purchase[];
+    /** Quante chiusure di una spesa, le prime, rispondono 500. */
+    failCloses?: number;
   } = {},
 ): Promise<Mock> {
-  const mock: Mock = { puts: [], posts: [] };
+  const mock: Mock = { puts: [], posts: [], patches: [], deletes: [] };
+  let purchases: Purchase[] = opts.purchases ?? [];
+  let closesToFail = opts.failCloses ?? 0;
   const state: VolantiniState = { ...STATE, ...opts.state };
   const searches = Array.isArray(opts.search) ? opts.search : [opts.search ?? SEARCH];
   let searched = 0;
@@ -226,6 +235,7 @@ export async function mockVolantiniApi(
       '/api/volantini/places': [{ ...BOLOGNA, label: 'Bologna, Emilia-Romagna, Italia' }],
       '/api/volantini/places/reverse': RIMINI,
       '/api/volantini/queue/level': { level: 'medium' },
+      '/api/volantini/purchases': { purchases },
     };
     return path in routes ? json(routes[path]) : empty(404);
   };
@@ -267,10 +277,7 @@ export async function mockVolantiniApi(
     return actions.some((a) => path === `/api/volantini${a}`) ? empty(204) : null;
   };
 
-  const post = (path: string, body: unknown) => {
-    mock.posts.push({ path, body });
-    const answer = searchPost(path, body);
-    if (answer) return answer;
+  const importPost = (path: string) => {
     if (path === '/api/volantini/import/preview') return json(opts.importSummary ?? IMPORT_SUMMARY);
     if (path === '/api/volantini/import') {
       const summary = opts.importSummary ?? IMPORT_SUMMARY;
@@ -281,8 +288,41 @@ export async function mockVolantiniApi(
         body: JSON.stringify({ code: 409, message: summary.reason }),
       };
     }
+    return null;
+  };
+
+  const post = (path: string, body: unknown) => {
+    mock.posts.push({ path, body });
+    const answer = searchPost(path, body) ?? importPost(path);
+    if (answer) return answer;
     if (path === '/api/volantini/retailers/update') return json(STATUS);
+    if (path === '/api/volantini/purchases/close') {
+      if (closesToFail > 0) {
+        closesToFail -= 1;
+        return { ...json({ message: 'errore finto' }), status: 500 };
+      }
+      const closed = body as { purchases: Omit<Purchase, 'recordedAt'>[] };
+      const recordedAt = new Date().toISOString();
+      purchases = [...closed.purchases.map((p) => ({ ...p, recordedAt })), ...purchases];
+      return empty(204);
+    }
     return empty(404);
+  };
+
+  /** Correzione e cancellazione di un acquisto: /api/volantini/purchases/{id}. */
+  const purchase = (method: 'PATCH' | 'DELETE', path: string, body: unknown) => {
+    const id = decodeURIComponent(path.slice('/api/volantini/purchases/'.length));
+    const found = purchases.find((p) => p.id === id);
+    if (method === 'DELETE') {
+      mock.deletes.push(path);
+      purchases = purchases.filter((p) => p.id !== id);
+      return empty(found ? 204 : 404);
+    }
+    mock.patches.push({ path, body });
+    if (!found) return empty(404);
+    const fixed = { ...found, ...(body as Partial<Purchase>) };
+    purchases = purchases.map((p) => (p.id === id ? fixed : p));
+    return json(fixed);
   };
 
   await page.route('**/api/volantini/**', (route) => {
@@ -299,6 +339,9 @@ export async function mockVolantiniApi(
         return route.fulfill(put(path, body));
       case 'POST':
         return route.fulfill(post(path, body));
+      case 'PATCH':
+      case 'DELETE':
+        return route.fulfill(purchase(request.method() as 'PATCH' | 'DELETE', path, body));
       default:
         return route.fulfill(empty(404));
     }

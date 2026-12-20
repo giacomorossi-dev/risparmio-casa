@@ -7,6 +7,7 @@ import { createFileRoute, Outlet, useNavigate } from '@tanstack/react-router';
 
 import { VolantiniHeader } from '../../features/volantini/components/VolantiniHeader.tsx';
 import { useVolantini, VolantiniProvider } from '../../features/volantini/lib/useVolantini.tsx';
+import { ForcedClosure } from '../../features/volantini/lista/ForcedClosure.tsx';
 
 export const Route = createFileRoute('/volantini')({
   component: VolantiniLayout,
@@ -43,6 +44,7 @@ function VolantiniFrame() {
       {save.error && <p className={ERROR_BOX}>{save.error}</p>}
       {/* Sul server e finché lo stato non arriva dall'API. */}
       {ready ? <Outlet /> : !loadError && <p className="text-muted-foreground">Caricamento…</p>}
+      <ForcedClosure />
     </div>
   );
 }
