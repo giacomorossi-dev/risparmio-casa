@@ -48,6 +48,8 @@ const PASTA = item({
 });
 const LISTA = [LATTE, PANE, PASTA];
 
+/** Una scheda della pagina, dal nome con cui comincia (il numero accanto non conta). */
+const tab = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp(`^${name}`) });
 const flyersPanel = (page: Page) => page.getByRole('region', { name: 'Volantini vicini' });
 const flyerItem = (page: Page, name: string) =>
   flyersPanel(page).getByRole('listitem').filter({ hasText: name });
@@ -56,19 +58,38 @@ test.describe('volantini', () => {
   test('apre Volantini senza salvare nulla', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini');
-    await expect(page.getByRole('button', { name: 'Spesa' })).toBeVisible();
+    await expect(tab(page, 'Offerte')).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(1000);
     expect(mock.puts).toHaveLength(0);
   });
 
-  test('la scheda attiva non ha il colore delle inattive', async ({ page }) => {
+  test("le schede si cambiano con clic e frecce, e stanno nell'indirizzo", async ({ page }) => {
     await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await tab(page, 'Volantini').click();
+    await expect(page).toHaveURL(/scheda=volantini/);
+    await expect(tab(page, 'Volantini')).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowRight');
+    await expect(tab(page, 'Lista della spesa')).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 'Lista della spesa')).toBeFocused();
+    await expect(page).toHaveURL(/scheda=lista/);
+  });
+
+  test('un indirizzo vecchio o sbagliato apre la scheda giusta', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/lista');
+    await expect(tab(page, 'Lista della spesa')).toHaveAttribute('aria-selected', 'true');
     await page.goto('/volantini/preset');
-    const active = page.getByRole('navigation', { name: 'Volantini' }).getByRole('link', {
-      name: 'Preset',
-    });
-    await expect(active).toHaveAttribute('aria-current', 'page');
-    await expect(active).not.toHaveClass(/text-muted-foreground/);
+    await expect(tab(page, 'Offerte')).toHaveAttribute('aria-selected', 'true');
+    await page.goto('/volantini?scheda=boh');
+    await expect(tab(page, 'Offerte')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('la coda in lettura si vede in alto e porta a Volantini', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Lettura 12/40, 1 in coda' }).click();
+    await expect(tab(page, 'Volantini')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('cerca nei volantini scaricati e mostra i risultati per prodotto', async ({ page }) => {

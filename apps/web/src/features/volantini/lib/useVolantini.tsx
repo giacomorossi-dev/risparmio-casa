@@ -12,8 +12,10 @@ import {
   type Place,
   type Preset,
   type PresetDraft,
+  type ProductQuery,
   type RowData,
   resolveLegacyRetailers,
+  type SavedFlyer,
   type ShoppingItem,
   toBuyCount,
   toggleItem,
@@ -33,7 +35,6 @@ import {
 } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
-import { downloadedIds } from './flyers.ts';
 import { knownRetailers, toSelection } from './retailers.ts';
 import { createSaver, type SaveState } from './saver.ts';
 import { shouldRepeat } from './search.ts';
@@ -67,13 +68,17 @@ export type Volantini = {
   };
   place: Place;
   setPlace(p: Place): void;
-  /** The flyers found for the active preset's place and retailers. */
+  /** The flyers of the place for the retailers of every preset: the queue reads them all. */
   flyers: FlyersState;
+  /** The flyers of the active preset's retailers. */
+  activeFlyers: SavedFlyer[];
   search: ReturnType<typeof useSearch>;
   searchBlocker: string | null;
   /** Downloaded flyers near the place; null until they are known. */
   downloaded: number | null;
   startSearch(): void;
+  /** How many offers a rule finds among the active preset's read flyers; null when it can't tell. */
+  previewRule(rule: ProductQuery): Promise<number | null>;
   /** Rilegge lo stato dal server (dopo un'importazione), senza salvare nulla. */
   reload(): Promise<void>;
   editor: EditorOpeners;
@@ -312,15 +317,21 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
   // ---- flyers ----
 
   // Nothing to read until the preset's retailers are known to the catalog.
-  const flyerRetailers = active ? knownRetailers(active.retailers, catalog.bySlug) : [];
+  const allSlugs = useMemo(() => [...new Set(presets.flatMap((p) => p.retailers))], [presets]);
+  const flyerRetailers = knownRetailers(allSlugs, catalog.bySlug);
   const flyers = useFlyers(
     client,
     flyerRetailers.length > 0 ? { place, retailers: flyerRetailers.map(toSelection) } : null,
   );
 
-  // ---- search ----
-
-  const downloadedFlyers = downloadedIds(flyers.data);
+  // Offerte guarda solo le insegne del preset attivo.
+  const activeSlugs = new Set(active?.retailers ?? []);
+  const activeFlyers = (flyers.data?.flyers ?? []).filter(
+    (f) => f.retailerSlug !== null && activeSlugs.has(f.retailerSlug),
+  );
+  const downloadedFlyers = flyers.data
+    ? activeFlyers.filter((f) => f.status === 'downloaded').map((f) => f.id)
+    : null;
   const downloaded = downloadedFlyers?.length ?? null;
   const blocker = searchBlocker(active, catalog, downloaded);
 
@@ -343,6 +354,24 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
     void search.start(request, { repeat });
   };
   const startSearch = () => run(false);
+
+  const previewRule = async (rule: ProductQuery): Promise<number | null> => {
+    const retailers = active ? knownRetailers(active.retailers, catalog.bySlug) : [];
+    if (retailers.length === 0 || !downloaded) return null;
+    try {
+      const { data, response } = await client.POST('/api/volantini/search', {
+        body: {
+          place: { ...place },
+          retailers: retailers.map((r) => ({ ...toSelection(r) })),
+          products: [{ ...rule }],
+        },
+      });
+      if (!response.ok || !data) return null;
+      return data.flyers.reduce((n, f) => n + (f.products?.length ?? 0), 0);
+    } catch {
+      return null;
+    }
+  };
 
   // A flyer that finishes downloading (or goes away) changes what a search
   // finds, even while it runs: once the search is done it repeats by itself,
@@ -369,10 +398,12 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
       place,
       setPlace,
       flyers,
+      activeFlyers,
       search,
       searchBlocker: blocker,
       downloaded,
       startSearch,
+      previewRule,
       reload,
       editor,
     },
