@@ -92,12 +92,34 @@ describe('readPage', () => {
   });
 
   it('ALTRO con stopOnOther: interrompe la richiesta senza leggere i prodotti', async () => {
-    const { fetchMock, calls } = streamingFetch(['ALT', 'RO\n'], { done: false, open: true });
+    const { fetchMock, calls } = streamingFetch(['\n', 'ALT', 'RO\nLego City | 29', ',99\nPista'], {
+      done: false,
+      open: true,
+    });
     expect(await readPage(jpeg, { url: URL_, fetch: fetchMock, stopOnOther: true })).toEqual({
       context: 'other',
       products: [],
     });
     expect(calls[0]?.signal?.aborted).toBe(true);
+  });
+
+  it('ALTRO e poi NESSUNO con stopOnOther: pagina senza prodotti, letta fino in fondo', async () => {
+    const { fetchMock, calls } = streamingFetch(['ALT', 'RO\nNESS', 'UNO']);
+    expect(await readPage(jpeg, { url: URL_, fetch: fetchMock, stopOnOther: true })).toEqual({
+      context: 'none',
+      products: [],
+    });
+    expect(calls[0]?.signal?.aborted).toBe(false);
+  });
+
+  it('ALTRO con stopOnOther aspetta la seconda riga intera prima di decidere', async () => {
+    // La seconda riga non arriva mai intera: la risposta finisce e vale ALTRO senza interruzioni.
+    const { fetchMock, calls } = streamingFetch(['ALTRO\n', 'NESS']);
+    expect(await readPage(jpeg, { url: URL_, fetch: fetchMock, stopOnOther: true })).toEqual({
+      context: 'other',
+      products: [],
+    });
+    expect(calls[0]?.signal?.aborted).toBe(false);
   });
 
   it('ALTRO senza stopOnOther: legge fino in fondo', async () => {

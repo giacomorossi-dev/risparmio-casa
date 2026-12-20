@@ -49,15 +49,23 @@ export function parseContext(firstLine: string): PageContext | null {
   return word ? (CONTEXT_WORDS[word.toLowerCase()] ?? null) : null;
 }
 
+const filled = (line: string) => line.trim() !== '';
+
 /**
  * The context from the first non-empty line, the products from the "name | price"
  * lines. Without a readable context the page counts as groceries: a page read in
- * full only costs time, a page skipped by mistake loses offers.
+ * full only costs time, a page skipped by mistake loses offers. A context word
+ * followed by NESSUNO, without products, is a page without products.
  */
 export function parseReply(text: string): PageReading {
   const lines = text.split('\n');
-  const first = lines.findIndex((line) => line.trim() !== '');
+  const first = lines.findIndex(filled);
   const context = first === -1 ? null : parseContext(lines[first] as string);
   if (context !== null) lines[first] = (lines[first] as string).replace(CONTEXT_START, '');
-  return { context: context ?? 'groceries', products: parseLines(lines.join('\n')) };
+  const products = parseLines(lines.join('\n'));
+  const second = context === null ? undefined : lines.slice(first + 1).find(filled);
+  if (products.length === 0 && second !== undefined && parseContext(second) === 'none') {
+    return { context: 'none', products };
+  }
+  return { context: context ?? 'groceries', products };
 }

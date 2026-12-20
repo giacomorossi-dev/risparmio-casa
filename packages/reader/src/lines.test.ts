@@ -65,6 +65,19 @@ describe('parseReply', () => {
     });
   });
 
+  it('parola di contesto e poi NESSUNO, senza prodotti → nessuno', () => {
+    expect(parseReply('SPESA\nNESSUNO')).toEqual({ context: 'none', products: [] });
+    expect(parseReply('ALTRO\nNESSUNO')).toEqual({ context: 'none', products: [] });
+    expect(parseReply('**Spesa**\n\nNessuno.')).toEqual({ context: 'none', products: [] });
+  });
+
+  it('NESSUNO dopo la parola di contesto, ma con prodotti → vale la parola di contesto', () => {
+    expect(parseReply('SPESA\nNESSUNO\nLatte | 1,19')).toEqual({
+      context: 'groceries',
+      products: [{ name: 'Latte', price: 1.19 }],
+    });
+  });
+
   it('"SPESA" e un prodotto sulla stessa riga → spesa, il prodotto resta', () => {
     expect(parseReply('SPESA AIA Polpettine 320 g | 3,99')).toEqual({
       context: 'groceries',

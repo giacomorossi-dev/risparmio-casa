@@ -81,11 +81,22 @@ async function* chunks(body: ReadableStream<Uint8Array>): AsyncGenerator<ChatChu
   if (pending.trim()) yield JSON.parse(pending) as ChatChunk;
 }
 
-/** Whether the first non-empty line says ALTRO; null while that line is still arriving. */
+/**
+ * Whether the page says ALTRO and lists products; null until that is known. ALTRO
+ * then NESSUNO is a page without products, which does not count as ALTRO: so after
+ * ALTRO the second non-empty line has to arrive whole too.
+ */
 const saysOther = (content: string): boolean | null => {
-  const text = content.trimStart();
-  const end = text.indexOf('\n');
-  return end === -1 ? null : parseContext(text.slice(0, end)) === 'other';
+  // The last piece is the line still arriving.
+  const lines = content
+    .split('\n')
+    .slice(0, -1)
+    .filter((line) => line.trim() !== '');
+  const [first, second] = lines;
+  if (first === undefined) return null;
+  if (parseContext(first) !== 'other') return false;
+  if (second === undefined) return null;
+  return parseContext(second) !== 'none';
 };
 
 /**
