@@ -75,8 +75,11 @@ export function RuleEditor({
   onSave,
   onRemove,
   onCancel,
+  previewable = true,
 }: {
   rule: ProductQuery;
+  /** Se mostrare quante offerte trova (nei negozi del preset attivo). */
+  previewable?: boolean;
   /** Le altre regole del preset: il nome non deve ripeterne uno. */
   others: readonly ProductQuery[];
   onSave: (next: ProductQuery) => void;
@@ -97,7 +100,7 @@ export function RuleEditor({
   const valid = name.trim() !== '' && !taken && !empty && maxPrice !== null;
   const preview = usePreview(
     { name: name.trim(), expression: effective, ...(maxPrice != null && { maxPrice }) },
-    !empty && maxPrice !== null,
+    previewable && !empty && maxPrice !== null,
   );
   return (
     <form

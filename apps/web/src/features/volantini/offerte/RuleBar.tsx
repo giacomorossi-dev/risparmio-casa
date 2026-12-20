@@ -18,11 +18,13 @@ function RuleChip({
   others,
   onChange,
   onRemove,
+  previewable,
 }: {
   rule: ProductQuery;
   others: readonly ProductQuery[];
   onChange: (next: ProductQuery) => void;
   onRemove: () => void;
+  previewable: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const refined = rule.expression !== undefined && rule.expression.trim() !== '';
@@ -48,6 +50,7 @@ function RuleChip({
             <RuleEditor
               rule={rule}
               others={others}
+              previewable={previewable}
               onSave={(next) => {
                 onChange(next);
                 setOpen(false);
@@ -77,10 +80,13 @@ export function RuleBar({
   rules,
   onChange,
   labelledBy,
+  previewable = true,
 }: {
   rules: readonly ProductQuery[];
   onChange: (next: ProductQuery[]) => void;
   labelledBy?: string;
+  /** L'anteprima "trova N offerte" cerca nei negozi del preset attivo: solo per quello. */
+  previewable?: boolean;
 }) {
   const [text, setText] = useState('');
   const [taken, setTaken] = useState(false);
@@ -103,6 +109,7 @@ export function RuleBar({
             key={r.name}
             rule={r}
             others={rules.filter((_, j) => j !== i)}
+            previewable={previewable}
             onChange={(next) => onChange(rules.map((x, j) => (j === i ? next : x)))}
             onRemove={() => onChange(rules.filter((_, j) => j !== i))}
           />

@@ -1,0 +1,146 @@
+// La lista della spesa: uno scontrino per insegna, con tutti i prodotti
+// scelti dai suoi volantini attivi e quanto resta da spendere.
+
+import { isExpired, itemKey, type ShoppingItem } from '@rc/dc/model';
+import { Button } from '@rc/ui/components/button';
+import { Checkbox } from '@rc/ui/components/checkbox';
+import { cn } from '@rc/ui/lib/utils';
+import { X } from 'lucide-react';
+import { PageLink } from '../components/PageLink.tsx';
+import { DISPLAY, Price } from '../components/Price.tsx';
+import { RetailerLogo } from '../components/RetailerLogo.tsx';
+import { dayMonth } from '../lib/dates.ts';
+import { euro } from '../lib/price.ts';
+import { calmTitle } from '../lib/sameProduct.ts';
+import { useVolantini } from '../lib/useVolantini.tsx';
+
+const toSpend = (items: ShoppingItem[]) =>
+  items.reduce((sum, i) => sum + (i.purchased ? 0 : (i.price ?? 0)), 0);
+
+const byShop = (items: ShoppingItem[]): [string, ShoppingItem[]][] => {
+  const groups = new Map<string, ShoppingItem[]>();
+  for (const i of items) groups.set(i.flyerName, [...(groups.get(i.flyerName) ?? []), i]);
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b, 'it'));
+};
+
+function Item({ item }: { item: ShoppingItem }) {
+  const { shopping } = useVolantini();
+  const key = itemKey(item);
+  const until = dayMonth(item.validUntil);
+  const expired = isExpired(item.validUntil);
+  return (
+    <li className="grid grid-cols-[auto_1fr] gap-x-2.5">
+      <Checkbox
+        className="mt-0.5"
+        checked={item.purchased}
+        aria-label={`Preso: ${item.productName}`}
+        onCheckedChange={(checked) => shopping.setPurchased(key, checked)}
+      />
+      <div className="grid min-w-0 gap-0.5">
+        <div
+          className={cn(
+            'flex items-baseline gap-1.5',
+            item.purchased && 'text-muted-foreground line-through',
+          )}
+        >
+          <span className="min-w-0 text-sm leading-snug">{item.productName}</span>
+          <span aria-hidden className="vl-dots" />
+          <Price value={item.price} size="sm" />
+        </div>
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-2.5 text-xs">
+          {item.flyerTitle && <span>{calmTitle(item.flyerTitle)}</span>}
+          <PageLink flyerUrl={item.flyerUrl} page={item.page} />
+          {until &&
+            (expired ? (
+              <span className="text-destructive">scaduto il {until}</span>
+            ) : (
+              <span>fino al {until}</span>
+            ))}
+          <button
+            type="button"
+            onClick={() => shopping.remove(key)}
+            className="hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-0.5 rounded-sm outline-none focus-visible:ring-2"
+          >
+            <X className="size-3" /> Togli
+            <span className="sr-only"> {item.productName}</span>
+          </button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
+  const { catalog } = useVolantini();
+  const slug = items.find((i) => i.retailerSlug)?.retailerSlug;
+  const retailer = slug ? catalog.bySlug.get(slug) : undefined;
+  const left = items.filter((i) => !i.purchased).length;
+  return (
+    <div className="vl-receipt-shadow">
+      <section aria-label={`Lista ${shop}`} className="vl-receipt grid gap-4 px-5 pt-5">
+        <header className="grid justify-items-center gap-1.5 border-b-2 border-dashed pb-4 text-center">
+          {retailer && <RetailerLogo r={retailer} className="size-9" />}
+          <h3 className={cn(DISPLAY, 'text-3xl leading-none font-bold')}>{shop}</h3>
+          <p className="text-muted-foreground text-xs">
+            {left === 0 ? 'Tutto preso' : `${left} da prendere su ${items.length}`}
+          </p>
+        </header>
+        <ul className="grid gap-3.5">
+          {items.map((i) => (
+            <Item key={itemKey(i)} item={i} />
+          ))}
+        </ul>
+        <footer className="flex items-baseline gap-1.5 border-t-2 border-dashed pt-3">
+          <span className={cn(DISPLAY, 'text-xl font-semibold')}>Da spendere</span>
+          <span aria-hidden className="vl-dots" />
+          <span className={cn(DISPLAY, 'text-2xl font-bold tabular-nums')}>
+            {euro(toSpend(items))}
+          </span>
+        </footer>
+      </section>
+    </div>
+  );
+}
+
+export function ShoppingTab({ onGoToOffers }: { onGoToOffers: () => void }) {
+  const { shopping } = useVolantini();
+  const { items } = shopping;
+  if (items.length === 0)
+    return (
+      <div className="grid max-w-prose justify-items-start gap-3">
+        <p>La lista è vuota. Nelle offerte, premi Aggiungi accanto al prezzo che ti interessa.</p>
+        <Button variant="outline" onClick={onGoToOffers}>
+          Vai alle offerte
+        </Button>
+      </div>
+    );
+  const purchased = items.some((i) => i.purchased);
+  const expired = items.some((i) => isExpired(i.validUntil));
+  return (
+    <div className="grid gap-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted-foreground text-sm">
+          Uno scontrino per negozio, con i prodotti di tutti i suoi volantini. In tutto da spendere:{' '}
+          <span className="text-foreground font-semibold">{euro(toSpend(items))}</span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {purchased && (
+            <Button variant="outline" size="sm" onClick={() => shopping.removePurchased(null)}>
+              Togli quelli presi
+            </Button>
+          )}
+          {expired && (
+            <Button variant="outline" size="sm" onClick={() => shopping.removeExpired(null)}>
+              Togli gli scaduti
+            </Button>
+          )}
+        </div>
+      </div>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-8">
+        {byShop(items).map(([shop, list]) => (
+          <Receipt key={shop} shop={shop} items={list} />
+        ))}
+      </div>
+    </div>
+  );
+}

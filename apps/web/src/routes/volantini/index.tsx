@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 
+import { PresetEditor } from '../../features/volantini/components/PresetEditor.tsx';
 import {
   isTab,
   PANEL_ID,
@@ -8,10 +9,9 @@ import {
   tabId,
   VolantiniTabs,
 } from '../../features/volantini/components/VolantiniTabs.tsx';
+import { ShoppingTab } from '../../features/volantini/lista/ShoppingTab.tsx';
 import { OfferteTab } from '../../features/volantini/offerte/OfferteTab.tsx';
-import { ListaTab } from '../../features/volantini/prova/ListaTab.tsx';
-import { PresetEditor } from '../../features/volantini/prova/PresetEditor.tsx';
-import { VolantiniTab } from '../../features/volantini/prova/VolantiniTab.tsx';
+import { FlyersTab } from '../../features/volantini/volantini/FlyersTab.tsx';
 
 export const Route = createFileRoute('/volantini/')({
   // La scheda sta nell'indirizzo; una sconosciuta vale Offerte.
@@ -43,9 +43,9 @@ function VolantiniPage() {
             onGoToFlyers={() => show('volantini')}
           />
         ) : tab === 'volantini' ? (
-          <VolantiniTab />
+          <FlyersTab />
         ) : (
-          <ListaTab onGoToOffers={() => show('offerte')} />
+          <ShoppingTab onGoToOffers={() => show('offerte')} />
         )}
       </div>
       <PresetEditor
