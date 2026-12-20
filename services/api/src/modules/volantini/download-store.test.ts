@@ -156,6 +156,15 @@ describeWithTestDb('volantini: archivio della coda', () => {
     });
   });
 
+  it('hasProducts: false senza prodotti, true con almeno un prodotto', async () => {
+    const id = await insertFlyer('A');
+    expect(await store.hasProducts(id)).toBe(false);
+    await db()
+      .insert(volantiniFlyerProducts)
+      .values({ flyerId: id, page: 1, position: 1, name: 'Latte', price: 1.19 });
+    expect(await store.hasProducts(id)).toBe(true);
+  });
+
   it('onlyGroceries: senza riga true; setOnlyGroceries e setLevel non si toccano a vicenda', async () => {
     expect(await store.onlyGroceries()).toBe(true);
     await store.setOnlyGroceries(false);

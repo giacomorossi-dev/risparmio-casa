@@ -72,7 +72,8 @@ Altre misure, sui volantini veri:
   prima pagina di impostazioni generale. Per ora ha una sola sezione,
   **Volantini**, con la voce **"Leggi solo i volantini della spesa"** e una
   riga di spiegazione: cibo, bevande, casa e igiene, animali; le altre pagine
-  si saltano, e dopo 2 di fila si salta il resto del volantino.
+  si saltano, e se le prime pagine non sono spesa si salta il resto del
+  volantino.
 - **Accesa di partenza.**
 - Si salva nel DB, come il livello delle risorse. Vale per tutta la coda,
   anche per i volantini già in coda.
@@ -111,8 +112,12 @@ La risposta di Ollama si legge **mentre arriva** (`stream: true`, oggi è
 
 ### Quando si salta il volantino
 
-- **Dopo 2 pagine non spesa di fila** (decisione del proprietario) il resto
-  del volantino non si legge.
+- **Dopo 2 pagine non spesa di fila, prima di qualunque pagina di spesa**
+  (decisione del proprietario) il resto del volantino non si legge. Dopo una
+  pagina di spesa il volantino non si salta più: le sue pagine non spesa si
+  saltano una per una (decisione del 20/12, dopo le prove: vedi l'Esito).
+- Alla ripresa dopo un riavvio, se il volantino ha già prodotti salvati vale
+  come se avesse già avuto una pagina di spesa.
 - Le pagine "nessun prodotto" non contano: non interrompono la serie e non la
   allungano.
 - Una pagina non spesa isolata, fra pagine di spesa, si salta senza salvarne
@@ -211,10 +216,12 @@ Provate quattro forme della richiesta. Risultati in
 - **Per le pagine vuote** il modello scrive la parola sul contesto e poi
   NESSUNO. Il codice le conta come pagine senza prodotti (trovato dalla
   revisione).
-- **Conseguenza della regola delle 2 pagine.** L'Eurospin verrebbe saltato da
-  pag. 22 (giocattoli, poi elettrodomestici e viaggi), e si perderebbe la pag.
-  26, di nuovo spesa (patate, burro, prosciutto: 7 prodotti). Conad "Buone
-  Feste" non viene saltato. Riportato al proprietario.
+- **Conseguenza della regola delle 2 pagine.** Contando solo le pagine di
+  fila, l'Eurospin verrebbe saltato da pag. 22 (giocattoli, poi
+  elettrodomestici e viaggi), e si perderebbe la pag. 26, di nuovo spesa
+  (patate, burro, prosciutto: 9 prodotti). **Decisione del proprietario**: si
+  salta solo prima di qualunque pagina di spesa. Così né l'Eurospin né il
+  Conad si saltano, e i cataloghi, che sono ALTRO dalla pagina 1, sì.
 
 ## Dati
 
@@ -222,7 +229,7 @@ Provate quattro forme della richiesta. Risultati in
   `only_groceries boolean not null default true`.
 - `volantini_flyers`: due colonne nuove:
   - `skipped_from_page integer` (null = non saltato): la prima delle due
-    pagine non spesa di fila;
+    pagine non spesa di fila, prima di ogni pagina di spesa;
   - `read_all boolean not null default false`: "Leggi comunque", cioè per
     questo volantino niente controllo.
 - La migrazione è generata da drizzle-kit, come le altre.
@@ -246,8 +253,9 @@ Provate quattro forme della richiesta. Risultati in
 
 **Quando saltare il volantino:** alla prima pagina non spesa (perde la spesa
 dopo una sezione "bazar" in mezzo), **dopo 2 di fila (scelto dal
-proprietario)**, oppure mai, saltando solo le singole pagine (ogni pagina
-costa comunque 9 s).
+proprietario), ma solo prima di qualunque pagina di spesa (deciso dopo le
+prove)**, oppure mai, saltando solo le singole pagine (ogni pagina costa
+comunque 9 s).
 
 **Altre strade per la velocità, misurate e scartate o rimandate:**
 
@@ -269,7 +277,8 @@ Del proprietario (19–20/12):
 - Saltare ciò che non è spesa, con una spunta in una sezione di impostazioni
   generale.
 - Riconoscimento guardando le pagine, non il titolo.
-- Volantino saltato dopo 2 pagine non spesa di fila.
+- Volantino saltato dopo 2 pagine non spesa di fila, solo prima di qualunque
+  pagina di spesa ("salta solo prima di trovare pagine di spesa").
 - Detersivi, igiene, carta e animali sono spesa: si leggono ("leggili").
 - Meno token per l'immagine: no. Due pagine insieme: non con Ollama; il
   passaggio a `llama-server` diretto resta fuori da questo lavoro.

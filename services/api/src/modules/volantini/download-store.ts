@@ -57,6 +57,8 @@ export interface DownloadStore {
   readAll(id: string): Promise<void>;
   /** downloading → error col messaggio. Niente se non è più downloading. */
   fail(id: string, message: string): Promise<void>;
+  /** Il volantino ha almeno un prodotto salvato. */
+  hasProducts(id: string): Promise<boolean>;
   /** Il livello salvato; senza riga, DEFAULT_LEVEL. */
   level(): Promise<DownloadLevel>;
   setLevel(level: DownloadLevel): Promise<void>;
@@ -230,6 +232,15 @@ export function createDownloadStore(
         .update(volantiniFlyers)
         .set({ status: 'error', error: message })
         .where(stillDownloading(id));
+    },
+
+    async hasProducts(id) {
+      const [row] = await db
+        .select({ id: volantiniFlyerProducts.id })
+        .from(volantiniFlyerProducts)
+        .where(eq(volantiniFlyerProducts.flyerId, id))
+        .limit(1);
+      return row !== undefined;
     },
 
     async level() {

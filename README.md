@@ -91,8 +91,9 @@ prodotti hanno "pag. N" e il link apre su dc quella pagina.
 Con **Leggi solo i volantini della spesa** (in **Impostazioni**, l'ingranaggio
 in alto; accesa di partenza) il modello scrive prima di tutto se la pagina è
 spesa (cibo, bevande, casa e igiene, animali): le pagine che non lo sono si
-saltano senza leggerne i prodotti, e dopo 2 di fila si salta il resto del
-volantino. Il pannello mostra "saltato: non è spesa (da pag. N)" e
+saltano senza leggerne i prodotti, e se le prime 2 pagine con prodotti non
+sono spesa si salta il resto del volantino (i cataloghi di giocattoli,
+addobbi, regali). Il pannello mostra "saltato: non è spesa (da pag. N)" e
 **Leggi comunque** lo rilegge tutto.
 
 Ollama sta nel progetto, in `.ollama/` (fuori da git): lo prepara

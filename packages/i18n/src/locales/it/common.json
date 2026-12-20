@@ -14,7 +14,7 @@
     "volantini": {
       "title": "Volantini",
       "onlyGroceries": "Leggi solo i volantini della spesa",
-      "onlyGroceriesHint": "Cibo, bevande, casa e igiene, animali. Le altre pagine si saltano, e dopo 2 di fila si salta il resto del volantino."
+      "onlyGroceriesHint": "Cibo, bevande, casa e igiene, animali. Le altre pagine si saltano, e se le prime pagine non sono spesa si salta il resto del volantino."
     }
   },
   "home": {

@@ -18,24 +18,36 @@ export const READY_RETRY = 2_000;
 export const READY_TIMEOUT = 30_000;
 /** Le attese che niente interrompe. */
 const NEVER_ABORTED = new AbortController().signal;
-/** Dopo tante pagine non spesa di fila il resto del volantino non si legge. */
+/**
+ * Dopo tante pagine non spesa di fila, prima di ogni pagina di spesa, il resto
+ * del volantino non si legge.
+ */
 export const SKIP_AFTER = 2;
 
-/** Le pagine non spesa di fila: dalla pagina `from`, quante. */
+/**
+ * Le pagine non spesa di fila: dalla pagina `from`, quante. `groceries`: c'è già
+ * stata una pagina di spesa, e il volantino non si salta più.
+ */
 interface OtherRun {
   from: number;
   pages: number;
+  groceries: boolean;
 }
-const NO_RUN: OtherRun = { from: 0, pages: 0 };
+const NO_RUN: OtherRun = { from: 0, pages: 0, groceries: false };
+const GROCERIES: OtherRun = { from: 0, pages: 0, groceries: true };
 
 /**
- * La serie dopo una pagina. Senza controllo non c'è serie; le pagine senza
- * prodotti non la interrompono e non la allungano.
+ * La serie dopo una pagina. Dopo una pagina di spesa non c'è più serie; senza
+ * controllo la serie si azzera; le pagine senza prodotti non la interrompono e
+ * non la allungano.
  */
 function nextRun(run: OtherRun, page: number, context: PageContext, check: boolean): OtherRun {
-  if (!check || context === 'groceries') return NO_RUN;
+  if (run.groceries || context === 'groceries') return GROCERIES;
+  if (!check) return NO_RUN;
   if (context === 'none') return run;
-  return run.pages === 0 ? { from: page, pages: 1 } : { from: run.from, pages: run.pages + 1 };
+  return run.pages === 0
+    ? { from: page, pages: 1, groceries: false }
+    : { ...run, pages: run.pages + 1 };
 }
 
 export interface ReaderDeps {
@@ -157,8 +169,10 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
   /**
    * Legge le pagine non ancora lette, ognuna salvata coi suoi prodotti; poi il
    * volantino è scaricato. Con la spunta "solo spesa" (e senza "Leggi comunque")
-   * una pagina non spesa si salva senza prodotti, e dopo SKIP_AFTER di fila, se
-   * resta qualcosa da leggere, il volantino è saltato dalla prima della serie.
+   * una pagina non spesa si salva senza prodotti, e dopo SKIP_AFTER di fila prima
+   * di ogni pagina di spesa, se resta qualcosa da leggere, il volantino è saltato
+   * dalla prima della serie. Alla ripresa, i prodotti già salvati valgono come
+   * una pagina di spesa.
    */
   async function readFlyer(f: QueuedFlyer, signal: AbortSignal): Promise<void> {
     const publicationId = await publicationOf(f, signal);
@@ -171,7 +185,7 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
     if (pages.length === 0) throw new Error(NO_PAGES);
     await store.setPagesTotal(f.id, pages.length);
 
-    let run: OtherRun | null = NO_RUN;
+    let run: OtherRun | null = (await store.hasProducts(f.id)) ? GROCERIES : NO_RUN;
     for (const [i, page] of pages.slice(f.pagesRead).entries()) {
       if (signal.aborted) return;
       run = await onePage(f, page, f.pagesRead + i + 1, pages.length, run, signal);

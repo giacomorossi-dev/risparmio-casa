@@ -1009,9 +1009,10 @@ describeWithTestDb('volantini: solo i volantini della spesa', () => {
     expect(await savedPages(a)).toEqual([1, 3]);
   });
 
-  it('due pagine altro di fila: volantino saltato dalla prima delle due, niente finish, le pagine di spesa lette restano', async () => {
+  it('due pagine altro di fila prima di ogni pagina di spesa: volantino saltato dalla prima delle due, niente finish', async () => {
     const { fake, queue } = setup();
     fake.pages.set('A', 5);
+    fake.contexts.set('A/1', 'none');
     fake.contexts.set('A/2', 'other');
     fake.contexts.set('A/3', 'other');
     const a = await insertFlyer('A');
@@ -1024,7 +1025,66 @@ describeWithTestDb('volantini: solo i volantini della spesa', () => {
       readAll: false,
     });
     expect(fake.log).not.toContain('read A/4');
-    expect(await savedPages(a)).toEqual([1]);
+    expect(await savedPages(a)).toEqual([]);
+  });
+
+  it('dopo una pagina di spesa il volantino non si salta più: le pagine altro di fila si salvano senza prodotti fino in fondo', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 5);
+    fake.contexts.set('A/2', 'other');
+    fake.contexts.set('A/3', 'other');
+    fake.contexts.set('A/5', 'other');
+    const a = await insertFlyer('A');
+    await queue.enqueue([a]);
+    await queue.settled();
+    expect(fake.stopOnOther).toEqual([true, true, true, true, true]);
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'downloaded',
+      pagesRead: 5,
+      skippedFromPage: null,
+    });
+    expect(await savedPages(a)).toEqual([1, 4]);
+  });
+
+  it('ripresa dopo un riavvio con prodotti già salvati: il volantino non si salta più', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 4);
+    fake.contexts.set('A/2', 'other');
+    fake.contexts.set('A/3', 'other');
+    const a = await insertFlyer('A', {
+      status: 'downloading',
+      pagesRead: 1,
+      queuedAt: new Date(T0),
+    });
+    await db()
+      .insert(volantiniFlyerProducts)
+      .values(expectedProducts('A', [1]).map((p) => ({ flyerId: a, ...p })));
+    queue.start();
+    await queue.settled();
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'downloaded',
+      pagesRead: 4,
+      skippedFromPage: null,
+    });
+  });
+
+  it('ripresa dopo un riavvio senza prodotti salvati: due pagine altro di fila saltano ancora', async () => {
+    const { fake, queue } = setup();
+    fake.pages.set('A', 5);
+    fake.contexts.set('A/2', 'other');
+    fake.contexts.set('A/3', 'other');
+    const a = await insertFlyer('A', {
+      status: 'downloading',
+      pagesRead: 1,
+      queuedAt: new Date(T0),
+    });
+    queue.start();
+    await queue.settled();
+    expect(await flyerRow(a)).toMatchObject({
+      status: 'downloaded',
+      pagesRead: 3,
+      skippedFromPage: 2,
+    });
   });
 
   it('una pagina nessuno in mezzo non interrompe la serie: altro, nessuno, altro → saltato dalla prima', async () => {
@@ -1046,6 +1106,7 @@ describeWithTestDb('volantini: solo i volantini della spesa', () => {
   it('le ultime due pagine altro: nessun resto da saltare, finisce scaricato normale', async () => {
     const { fake, queue } = setup();
     fake.pages.set('A', 3);
+    fake.contexts.set('A/1', 'none');
     fake.contexts.set('A/2', 'other');
     fake.contexts.set('A/3', 'other');
     const a = await insertFlyer('A');
@@ -1056,7 +1117,7 @@ describeWithTestDb('volantini: solo i volantini della spesa', () => {
       pagesRead: 3,
       skippedFromPage: null,
     });
-    expect(await savedPages(a)).toEqual([1]);
+    expect(await savedPages(a)).toEqual([]);
   });
 
   it('spunta spenta: le pagine altro si leggono tutte, stopOnOther false', async () => {
