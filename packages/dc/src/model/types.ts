@@ -91,6 +91,6 @@ export interface ProductQuery {
   /** Come si chiama: il titolo dei risultati e il nome negli acquisti. */
   name: string;
   /** Cosa cercare ("pizza or italpizza -buitoni"); mancante o vuota = il nome. */
-  expression?: string | undefined;
+  expression?: string;
   maxPrice?: number;
 }

@@ -56,6 +56,7 @@ export async function loadState(db: Database, userId: string): Promise<Volantini
       retailers: r.retailers,
       products: r.products.map((p) => ({
         name: p.name,
+        ...(p.expression !== undefined && { expression: p.expression }),
         ...(p.maxPrice !== undefined && { maxPrice: p.maxPrice }),
       })),
       createdAt: r.createdAt.getTime(),

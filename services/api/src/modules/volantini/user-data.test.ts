@@ -15,7 +15,11 @@ const preset = (id: string, createdAt: number): Preset => ({
   id,
   name: `Preset ${id}`,
   retailers: ['conad', 'lidl'],
-  products: [{ name: 'latte', maxPrice: 1.5 }, { name: 'pane' }],
+  products: [
+    { name: 'latte', maxPrice: 1.5 },
+    { name: 'pane' },
+    { name: 'pizza', expression: 'pizza or regina -buitoni' },
+  ],
   createdAt,
   updatedAt: createdAt + 1000,
 });

@@ -1652,7 +1652,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Il livello di risorse della coda */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniLevel"];
+                    };
+                };
+            };
+        };
         put: {
             parameters: {
                 query?: never;
@@ -1662,10 +1681,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        level: "low" | "medium" | "high";
-                    };
+                    "application/json": components["schemas"]["VolantiniLevel"];
                 };
             };
             responses: {
@@ -1791,6 +1807,7 @@ export interface paths {
                         })[];
                         products: {
                             name: string;
+                            expression?: string;
                             maxPrice?: number;
                         }[];
                     };
@@ -1973,6 +1990,7 @@ export interface components {
             retailers: string[];
             products: {
                 name: string;
+                expression?: string;
                 maxPrice?: number;
             }[];
             createdAt: number;
@@ -2056,6 +2074,10 @@ export interface components {
             scannedAt: string | null;
             flyers: components["schemas"]["VolantiniSavedFlyer"][];
             queue: components["schemas"]["VolantiniQueueState"];
+            /** @enum {string} */
+            level: "low" | "medium" | "high";
+        };
+        VolantiniLevel: {
             /** @enum {string} */
             level: "low" | "medium" | "high";
         };

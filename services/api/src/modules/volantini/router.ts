@@ -266,6 +266,12 @@ const resumeRoute = createRoute({
   responses: { 204: { description: 'Coda ripresa' } },
 });
 
+const getLevelRoute = createRoute({
+  method: 'get',
+  path: '/queue/level',
+  responses: { 200: json(VolantiniLevelBodySchema, 'Il livello di risorse della coda') },
+});
+
 const levelRoute = createRoute({
   method: 'put',
   path: '/queue/level',
@@ -439,6 +445,7 @@ export const volantiniRouter = (
     getDeps().queue.resume();
     return c.body(null, 204);
   });
+  router.openapi(getLevelRoute, async (c) => c.json({ level: await getDeps().queue.level() }, 200));
   router.openapi(levelRoute, async (c) => {
     await getDeps().queue.setLevel(c.req.valid('json').level);
     return c.body(null, 204);

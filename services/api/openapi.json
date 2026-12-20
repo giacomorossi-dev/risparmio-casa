@@ -608,6 +608,9 @@
                 "name": {
                   "type": "string"
                 },
+                "expression": {
+                  "type": "string"
+                },
                 "maxPrice": {
                   "type": "number"
                 }
@@ -1031,6 +1034,22 @@
           "scannedAt",
           "flyers",
           "queue",
+          "level"
+        ]
+      },
+      "VolantiniLevel": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        },
+        "required": [
           "level"
         ]
       },
@@ -2481,26 +2500,27 @@
       }
     },
     "/api/volantini/queue/level": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Il livello di risorse della coda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniLevel"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "level": {
-                    "type": "string",
-                    "enum": [
-                      "low",
-                      "medium",
-                      "high"
-                    ]
-                  }
-                },
-                "required": [
-                  "level"
-                ]
+                "$ref": "#/components/schemas/VolantiniLevel"
               }
             }
           }
@@ -2611,6 +2631,9 @@
                       "type": "object",
                       "properties": {
                         "name": {
+                          "type": "string"
+                        },
+                        "expression": {
                           "type": "string"
                         },
                         "maxPrice": {

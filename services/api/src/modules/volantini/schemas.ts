@@ -54,7 +54,12 @@ export const VolantiniReverseQuerySchema = z.object({
 
 export const VolantiniPlacesQuerySchema = z.object({ q: z.string().optional() });
 
-const productQuerySchema = z.object({ name: z.string(), maxPrice: z.number().finite().optional() });
+/** Un prodotto del preset: nome, espressione da cercare (mancante = il nome), prezzo massimo. */
+const productQuerySchema = z.object({
+  name: z.string(),
+  expression: z.string().optional(),
+  maxPrice: z.number().finite().optional(),
+});
 
 /** Località e insegne scelte: il corpo di /scan e /flyers. */
 export const VolantiniPlaceRetailersSchema = z.object({
@@ -147,7 +152,9 @@ export const VolantiniSearchResultSchema = z
 
 export const VolantiniDownloadBodySchema = z.object({ ids: z.array(z.uuid()).min(1) });
 export const VolantiniCancelBodySchema = z.object({ id: z.uuid() });
-export const VolantiniLevelBodySchema = z.object({ level: downloadLevelSchema });
+export const VolantiniLevelBodySchema = z
+  .object({ level: downloadLevelSchema })
+  .openapi('VolantiniLevel');
 export const VolantiniGroceriesSchema = z
   .object({ onlyGroceries: z.boolean() })
   .openapi('VolantiniGroceries');
@@ -158,7 +165,7 @@ export const VolantiniPresetSchema = z
     id: z.string().min(1),
     name: z.string(),
     retailers: z.array(z.string()),
-    products: z.array(z.object({ name: z.string(), maxPrice: z.number().finite().optional() })),
+    products: z.array(productQuerySchema),
     createdAt: z.number().finite(),
     updatedAt: z.number().finite(),
   })

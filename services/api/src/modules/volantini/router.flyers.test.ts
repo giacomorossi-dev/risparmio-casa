@@ -227,6 +227,13 @@ describe('route dei volantini', () => {
     }
   });
 
+  it('GET /queue/level risponde con il livello', async () => {
+    const app = testApp(fakeDeps({ queue: fakeQueue() }));
+    const res = await app.request('/queue/level');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ level: 'medium' });
+  });
+
   it('GET /queue/groceries risponde con la spunta', async () => {
     const app = testApp(fakeDeps({ queue: { ...fakeQueue(), onlyGroceries: async () => false } }));
     const res = await app.request('/queue/groceries');

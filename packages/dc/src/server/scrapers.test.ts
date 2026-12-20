@@ -4,13 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { BASE_URL, CATEGORIES, type Category } from '../model/categories.ts';
-import {
-  filterProducts,
-  flyerIdOf,
-  normalizeQueries,
-  parseFlyerCards,
-  parseFlyerMeta,
-} from './flyers.ts';
+import { compileRules } from '../model/rules.ts';
+import { filterProducts, flyerIdOf, parseFlyerCards, parseFlyerMeta } from './flyers.ts';
 
 const fixture = (name: string) =>
   readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url), 'utf8');
@@ -52,10 +47,10 @@ describe('filterProducts', () => {
       price: p.price === undefined ? 1 : p.price,
     })),
   });
-  const names = (p: ReturnType<typeof page>, query: string) =>
-    filterProducts(p, normalizeQueries([{ name: query }])).products.map((x) => x.name);
+  const names = (p: ReturnType<typeof page>, expression: string) =>
+    filterProducts(p, compileRules([{ name: expression }])).products.map((x) => x.name);
 
-  test('every word of the query, in any order, ignoring case and accents', () => {
+  test('every word of the rule, in any order, from the start of a word, ignoring case and accents', () => {
     const p = page(
       { name: 'Pizza Buitoni Margherita 2x330 g' },
       { name: 'Margherita surgelata' },
@@ -65,17 +60,30 @@ describe('filterProducts', () => {
     expect(names(p, 'CAFFE')).toEqual(['Caffè Borbone']);
   });
 
-  test('each product says which searched product found it (the first that matches)', () => {
-    const p = page(
-      { name: 'Latte intero' },
-      { name: 'Nutella 750 g' },
-      { name: 'Latte e Nutella' },
-    );
-    const found = filterProducts(p, normalizeQueries([{ name: ' Nutella ' }, { name: 'latte' }]));
+  test('a word inside another word does not count: gelato is not surgelato', () => {
+    const p = page({ name: 'Gelato Algida' }, { name: 'Calzone surgelato Schär' });
+    expect(names(p, 'gelato')).toEqual(['Gelato Algida']);
+  });
+
+  test('exclusions drop the products that have them', () => {
+    const p = page({ name: 'Pizza Buitoni margherita' }, { name: 'Pizza Cameo margherita' });
+    expect(names(p, 'pizza -buitoni')).toEqual(['Pizza Cameo margherita']);
+  });
+
+  test('a product found by several rules shows under each, with each its own max price', () => {
+    const rules = compileRules([{ name: 'pizza', maxPrice: 2 }, { name: 'margherita' }]);
+    const dear = filterProducts(page({ name: 'Pizza Margherita', price: 3.5 }), rules);
+    expect(dear.products.map((x) => x.query)).toEqual(['margherita']);
+    const cheap = filterProducts(page({ name: 'Pizza Margherita', price: 1.5 }), rules);
+    expect(cheap.products.map((x) => x.query)).toEqual(['pizza', 'margherita']);
+  });
+
+  test('each product says which rule found it, by its trimmed name', () => {
+    const p = page({ name: 'Latte intero' }, { name: 'Nutella 750 g' });
+    const found = filterProducts(p, compileRules([{ name: ' Nutella ' }, { name: 'latte' }]));
     expect(found.products.map((x) => [x.name, x.query])).toEqual([
       ['Latte intero', 'latte'],
       ['Nutella 750 g', 'Nutella'],
-      ['Latte e Nutella', 'Nutella'],
     ]);
   });
 
@@ -84,7 +92,7 @@ describe('filterProducts', () => {
       validUntil: '2099-01-31',
       products: [{ name: 'Latte', imageUrl: null, price: 1, page: 4 }],
     };
-    expect(filterProducts(p, normalizeQueries([{ name: 'latte' }]))).toEqual({
+    expect(filterProducts(p, compileRules([{ name: 'latte' }]))).toEqual({
       validUntil: '2099-01-31',
       products: [{ name: 'Latte', imageUrl: null, price: 1, page: 4, query: 'latte' }],
     });
@@ -96,24 +104,9 @@ describe('filterProducts', () => {
       { name: 'Pane integrale', price: 6 },
       { name: 'Pane bianco', price: 2 },
     );
-    const query = [{ name: 'pane', label: 'pane', maxPrice: 5 }];
-    expect(filterProducts(p, query).products.map((x) => x.name)).toEqual(['Pane bianco']);
-    expect(filterProducts(p, [{ name: 'pane', label: 'pane' }]).products).toHaveLength(3);
-  });
-});
-
-describe('normalizeQueries', () => {
-  test('normalizes names, keeps max price, drops empty queries', () => {
-    expect(
-      normalizeQueries([
-        { name: '  Burro DI montagna ', maxPrice: 4 },
-        { name: '   ' },
-        { name: 'Latte' },
-      ]),
-    ).toEqual([
-      { name: 'burro di montagna', label: 'Burro DI montagna', maxPrice: 4 },
-      { name: 'latte', label: 'Latte', maxPrice: undefined },
-    ]);
+    const capped = filterProducts(p, compileRules([{ name: 'pane', maxPrice: 5 }]));
+    expect(capped.products.map((x) => x.name)).toEqual(['Pane bianco']);
+    expect(filterProducts(p, compileRules([{ name: 'pane' }])).products).toHaveLength(3);
   });
 });
 

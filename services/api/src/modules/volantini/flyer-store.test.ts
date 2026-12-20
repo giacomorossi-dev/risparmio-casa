@@ -311,6 +311,26 @@ describeWithTestDb('volantini: flyer store', () => {
     expect(names(accent)).toEqual([['Titolo 1', ['Caffè Qualità']]]);
   });
 
+  it("cerca con le regole: dall'inizio delle parole, con le esclusioni, col nome della regola", async () => {
+    await store.saveScan({ placeKey: 'a', retailers: [lidl], found: found([flyer('lidl', 1)]) });
+    await download('1', [
+      ['Pizza Buitoni Margherita', 1.29],
+      ['Pizza Cameo Margherita', 1.49],
+      ['Calzone surgelato', 2],
+      ['Gelato Algida', 3],
+    ]);
+    const pizze = await store.search(
+      'a',
+      [lidl],
+      [{ name: 'pizze', expression: 'pizza -buitoni' }],
+    );
+    expect(pizze.flyers[0]?.products).toEqual([
+      { name: 'Pizza Cameo Margherita', imageUrl: null, price: 1.49, page: 2, query: 'pizze' },
+    ]);
+    const gelato = await store.search('a', [lidl], [{ name: 'gelato' }]);
+    expect(names(gelato)).toEqual([['Titolo 1', ['Gelato Algida']]]);
+  });
+
   it('ogni prodotto ha la sua pagina e la query; validUntil è la scadenza', async () => {
     await store.saveScan({ placeKey: 'a', retailers: [lidl], found: found([flyer('lidl', 1)]) });
     await download(

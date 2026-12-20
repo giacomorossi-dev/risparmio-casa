@@ -6,6 +6,7 @@ import {
   BASE_URL,
   categoryBySlug,
   categorySlug,
+  compileRules,
   type Flyer,
   isPastExpiry,
   type ProductQuery,
@@ -13,13 +14,7 @@ import {
   type SavedFlyer,
   type SearchResult,
 } from '@rc/dc/model';
-import {
-  type FoundFlyers,
-  filterProducts,
-  flyerIdOf,
-  normalize,
-  normalizeQueries,
-} from '@rc/dc/server';
+import { type FoundFlyers, filterProducts, flyerIdOf, normalize } from '@rc/dc/server';
 import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 
 const { volantiniFlyers, volantiniFlyerProducts, volantiniPlaceFlyers } = schema;
@@ -217,7 +212,7 @@ export function createFlyerStore(db: Database, now: () => Date = () => new Date(
         .orderBy(asc(volantiniFlyerProducts.page), asc(volantiniFlyerProducts.position));
       const byFlyer = new Map<string, typeof stored>();
       for (const p of stored) byFlyer.set(p.flyerId, [...(byFlyer.get(p.flyerId) ?? []), p]);
-      const queries = normalizeQueries(products);
+      const rules = compileRules(products);
 
       const flyers = downloaded.map(({ flyer, distance }): Flyer => {
         const page = {
@@ -242,7 +237,7 @@ export function createFlyerStore(db: Database, now: () => Date = () => new Date(
           ...(flyer.validity && { validity: flyer.validity }),
           ...(distance && { distance }),
           ...(flyer.expiresOn && { validUntil: flyer.expiresOn }),
-          products: filterProducts(page, queries).products,
+          products: filterProducts(page, rules).products,
         };
       });
       return { flyers, notDownloaded };

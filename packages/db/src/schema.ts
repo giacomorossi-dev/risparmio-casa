@@ -134,7 +134,11 @@ export type NewDispensaStockMovement = typeof dispensaStockMovements.$inferInser
 // --- Volantini -------------------------------------------------------------
 // Tipi strutturali minimi dei jsonb: @rc/db non dipende dal codice di dove-conviene.
 type JsonPlace = { name: string; zip: string | null; lat: number; lng: number };
-type JsonProductQuery = { name: string; maxPrice?: number | undefined };
+type JsonProductQuery = {
+  name: string;
+  expression?: string | undefined;
+  maxPrice?: number | undefined;
+};
 // Uguali a FlyerStatus e DownloadLevel di @rc/dc/model, che qui non si importa.
 type FlyerStatus = 'idle' | 'queued' | 'downloading' | 'downloaded' | 'error';
 type DownloadLevel = 'low' | 'medium' | 'high';
