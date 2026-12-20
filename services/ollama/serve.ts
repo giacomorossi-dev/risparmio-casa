@@ -7,8 +7,7 @@
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { OLLAMA_DEFAULT_URL } from '@rc/reader';
-import { BIN, serveEnv } from './paths.ts';
+import { BIN, ollamaUrl, serveEnv } from './paths.ts';
 import { afterDeath, systemdUnusable } from './restart.ts';
 
 if (!existsSync(BIN)) {
@@ -16,7 +15,7 @@ if (!existsSync(BIN)) {
   process.exit(0);
 }
 
-const url = process.env.OLLAMA_URL ?? OLLAMA_DEFAULT_URL;
+const url = ollamaUrl();
 const answers = () =>
   fetch(`${url}/api/version`).then(
     (r) => r.ok,

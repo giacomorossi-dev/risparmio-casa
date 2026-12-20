@@ -91,7 +91,7 @@ prodotti hanno "pag. N" e il link apre su dc quella pagina.
 Ollama sta nel progetto, in `.ollama/` (fuori da git): lo prepara
 `dev:bootstrap` (copia da `~/.cache/dvc-extraction-test` se c'è, altrimenti
 scarica) e lo avvia `bun run dev` con priorità bassa. L'API lo cerca su
-`OLLAMA_URL` (predefinito `http://127.0.0.1:11434`).
+`OLLAMA_URL` (predefinito `http://127.0.0.1:4102`, non la 11434 standard di Ollama).
 
 Il livello delle risorse (Basso, Medio, Alto) si sceglie nella pagina:
 

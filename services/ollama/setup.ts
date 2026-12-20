@@ -4,12 +4,19 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { BIN, CACHE, hasModel, MODELS, OLLAMA_VERSION, ROOT, serveEnv } from './paths.ts';
-
-const URL_VERSION = 'http://127.0.0.1:11434/api/version';
+import {
+  BIN,
+  CACHE,
+  hasModel,
+  MODELS,
+  OLLAMA_VERSION,
+  ollamaUrl,
+  ROOT,
+  serveEnv,
+} from './paths.ts';
 
 const answers = () =>
-  fetch(URL_VERSION).then(
+  fetch(`${ollamaUrl()}/api/version`).then(
     (r) => r.ok,
     () => false,
   );
@@ -96,7 +103,7 @@ function copyModels() {
 }
 
 async function pullModel() {
-  if (await answers()) throw new Error('C’è già un Ollama su 11434: fermalo e rilancia');
+  if (await answers()) throw new Error(`C’è già un Ollama su ${ollamaUrl()}: fermalo e rilancia`);
   const env = { ...process.env, ...serveEnv() };
   const server = spawn(BIN, ['serve'], { env, stdio: 'ignore' });
   try {

@@ -2,7 +2,8 @@ import { Agent } from 'undici';
 
 import { parseLines, type ReadProduct } from './lines.ts';
 
-export const OLLAMA_DEFAULT_URL = 'http://127.0.0.1:11434';
+/** Not Ollama's usual 11434: another Ollama on this machine would collide (dev ports: 41xx). */
+export const OLLAMA_DEFAULT_URL = 'http://127.0.0.1:4102';
 export const MODEL = 'qwen3-vl:4b-instruct';
 
 export const PAGE_PROMPT = [
