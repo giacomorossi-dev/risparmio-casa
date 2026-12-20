@@ -725,6 +725,241 @@
           "place"
         ]
       },
+      "VolantiniPurchases": {
+        "type": "object",
+        "properties": {
+          "purchases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VolantiniPurchase"
+            }
+          }
+        },
+        "required": [
+          "purchases"
+        ]
+      },
+      "VolantiniPurchase": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "retailerSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "retailerName": {
+            "type": "string"
+          },
+          "flyerTitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flyerUrl": {
+            "type": "string"
+          },
+          "flyerImage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "productName": {
+            "type": "string"
+          },
+          "productImage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flyerPrice": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "paidPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10000
+          },
+          "validUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recordedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "day",
+          "retailerSlug",
+          "retailerName",
+          "flyerTitle",
+          "flyerUrl",
+          "flyerImage",
+          "page",
+          "productName",
+          "productImage",
+          "query",
+          "flyerPrice",
+          "paidPrice",
+          "quantity",
+          "validUntil",
+          "recordedAt"
+        ]
+      },
+      "VolantiniNewPurchase": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "retailerSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "retailerName": {
+            "type": "string"
+          },
+          "flyerTitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flyerUrl": {
+            "type": "string"
+          },
+          "flyerImage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "productName": {
+            "type": "string"
+          },
+          "productImage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flyerPrice": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "paidPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10000
+          },
+          "validUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "day",
+          "retailerSlug",
+          "retailerName",
+          "flyerTitle",
+          "flyerUrl",
+          "flyerImage",
+          "page",
+          "productName",
+          "productImage",
+          "query",
+          "flyerPrice",
+          "paidPrice",
+          "quantity",
+          "validUntil"
+        ]
+      },
+      "VolantiniPurchasePatch": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "paidPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10000
+          }
+        }
+      },
       "VolantiniImportSummary": {
         "type": "object",
         "properties": {
@@ -2117,6 +2352,187 @@
           },
           "400": {
             "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/purchases": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Gli acquisti, dal giorno più recente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniPurchases"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/purchases/close": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "purchases": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/VolantiniNewPurchase"
+                    },
+                    "maxItems": 500
+                  },
+                  "shoppingList": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/VolantiniShoppingItem"
+                    }
+                  }
+                },
+                "required": [
+                  "purchases",
+                  "shoppingList"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Acquisti salvati e lista della spesa sostituita, insieme"
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Richiesta da un altro sito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/purchases/{id}": {
+      "patch": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VolantiniPurchasePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "L'acquisto corretto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniPurchase"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Richiesta da un altro sito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Acquisto non trovato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Acquisto cancellato"
+          },
+          "403": {
+            "description": "Richiesta da un altro sito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Acquisto non trovato",
             "content": {
               "application/json": {
                 "schema": {

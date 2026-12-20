@@ -3,6 +3,7 @@ import {
   boolean,
   date,
   doublePrecision,
+  index,
   integer,
   jsonb,
   numeric,
@@ -264,6 +265,44 @@ export const volantiniShoppingItems = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.position] })],
 );
 
+/**
+ * Gli acquisti registrati chiudendo una lista ("Ho fatto la spesa" o la
+ * chiusura d'obbligo). Tutto quello che si sapeva della voce, più quanto e a
+ * che prezzo; la pulizia dei volantini non li tocca. `id` lo sceglie il
+ * browser, così una chiusura rimandata non li duplica.
+ */
+export const volantiniPurchases = pgTable(
+  'volantini_purchases',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    /** Il giorno della spesa, YYYY-MM-DD. */
+    day: text('day').notNull(),
+    retailerSlug: text('retailer_slug'),
+    retailerName: text('retailer_name').notNull(),
+    flyerTitle: text('flyer_title'),
+    flyerUrl: text('flyer_url').notNull(),
+    flyerImage: text('flyer_image'),
+    page: integer('page'),
+    productName: text('product_name').notNull(),
+    productImage: text('product_image'),
+    query: text('query'),
+    flyerPrice: doublePrecision('flyer_price'),
+    /** A pezzo. */
+    paidPrice: doublePrecision('paid_price').notNull(),
+    /** Anche decimale, per i prodotti a peso. */
+    quantity: doublePrecision('quantity').notNull(),
+    validUntil: text('valid_until'),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('volantini_purchases_user_day_idx').on(t.userId, t.day),
+  ],
+);
+
 export const volantiniSettings = pgTable('volantini_settings', {
   userId: uuid('user_id')
     .primaryKey()
@@ -285,6 +324,7 @@ export type NewVolantiniPlaceFlyer = typeof volantiniPlaceFlyers.$inferInsert;
 export type VolantiniPreset = typeof volantiniPresets.$inferSelect;
 export type NewVolantiniPreset = typeof volantiniPresets.$inferInsert;
 export type VolantiniShoppingItem = typeof volantiniShoppingItems.$inferSelect;
+export type VolantiniPurchase = typeof volantiniPurchases.$inferSelect;
 export type NewVolantiniShoppingItem = typeof volantiniShoppingItems.$inferInsert;
 export type VolantiniSettings = typeof volantiniSettings.$inferSelect;
 export type NewVolantiniSettings = typeof volantiniSettings.$inferInsert;

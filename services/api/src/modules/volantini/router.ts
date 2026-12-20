@@ -3,6 +3,7 @@ import type { Database } from '@rc/db';
 import {
   type DoveConvieneData,
   type Flyer,
+  type NewPurchase,
   type Place,
   type Preset,
   type ProductQuery,
@@ -17,9 +18,11 @@ import { HTTPException } from 'hono/http-exception';
 import { getDb } from '../../lib/request.ts';
 import type { UserContext } from '../../lib/user.ts';
 import { defaultVolantiniDeps, type VolantiniDeps } from './deps.ts';
+import { closeShopping, deletePurchase, listPurchases, updatePurchase } from './purchases-store.ts';
 import {
   VolantiniCancelBodySchema,
   VolantiniCatalogStatusSchema,
+  VolantiniCloseBodySchema,
   VolantiniDownloadBodySchema,
   VolantiniErrorSchema,
   VolantiniGroceriesSchema,
@@ -32,6 +35,10 @@ import {
   VolantiniPlaceSuggestionSchema,
   VolantiniPlacesQuerySchema,
   VolantiniPresetsBodySchema,
+  VolantiniPurchaseIdSchema,
+  VolantiniPurchasePatchSchema,
+  VolantiniPurchaseSchema,
+  VolantiniPurchasesSchema,
   VolantiniReadAllBodySchema,
   VolantiniRetailerSchema,
   VolantiniReverseQuerySchema,
@@ -140,6 +147,46 @@ const shoppingListRoute = createRoute({
   responses: {
     204: { description: 'Lista della spesa salvata (sostituisce la precedente)' },
     400: errorResponse('Corpo non valido'),
+  },
+});
+
+const purchasesRoute = createRoute({
+  method: 'get',
+  path: '/purchases',
+  responses: { 200: json(VolantiniPurchasesSchema, 'Gli acquisti, dal giorno più recente') },
+});
+
+const closeRoute = createRoute({
+  method: 'post',
+  path: '/purchases/close',
+  request: { body: body(VolantiniCloseBodySchema) },
+  responses: {
+    204: { description: 'Acquisti salvati e lista della spesa sostituita, insieme' },
+    400: errorResponse('Corpo non valido'),
+    403: errorResponse('Richiesta da un altro sito'),
+  },
+});
+
+const purchasePatchRoute = createRoute({
+  method: 'patch',
+  path: '/purchases/{id}',
+  request: { params: VolantiniPurchaseIdSchema, body: body(VolantiniPurchasePatchSchema) },
+  responses: {
+    200: json(VolantiniPurchaseSchema, "L'acquisto corretto"),
+    400: errorResponse('Corpo non valido'),
+    403: errorResponse('Richiesta da un altro sito'),
+    404: errorResponse('Acquisto non trovato'),
+  },
+});
+
+const purchaseDeleteRoute = createRoute({
+  method: 'delete',
+  path: '/purchases/{id}',
+  request: { params: VolantiniPurchaseIdSchema },
+  responses: {
+    204: { description: 'Acquisto cancellato' },
+    403: errorResponse('Richiesta da un altro sito'),
+    404: errorResponse('Acquisto non trovato'),
   },
 });
 
@@ -373,6 +420,38 @@ export const volantiniRouter = (
     const { items } = c.req.valid('json');
     await saveShoppingList(getDatabase(), c.get('userId'), items as ShoppingItem[]);
     return c.body(null, 204);
+  });
+
+  // Acquisti: si scrivono chiudendo una lista, si correggono e si cancellano uno per uno.
+  router.openapi(purchasesRoute, async (c) =>
+    c.json({ purchases: await listPurchases(getDatabase(), c.get('userId')) }, 200),
+  );
+  router.openapi(closeRoute, async (c) => {
+    const { purchases, shoppingList } = c.req.valid('json');
+    await closeShopping(
+      getDatabase(),
+      c.get('userId'),
+      purchases as NewPurchase[],
+      shoppingList as ShoppingItem[],
+    );
+    return c.body(null, 204);
+  });
+  router.openapi(purchasePatchRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const { day, paidPrice, quantity } = c.req.valid('json');
+    const patch = {
+      ...(day !== undefined && { day }),
+      ...(paidPrice !== undefined && { paidPrice }),
+      ...(quantity !== undefined && { quantity }),
+    };
+    const fixed = await updatePurchase(getDatabase(), c.get('userId'), id, patch);
+    return fixed ? c.json(fixed, 200) : c.json(reply(404, 'Acquisto non trovato'), 404);
+  });
+  router.openapi(purchaseDeleteRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    return (await deletePurchase(getDatabase(), c.get('userId'), id))
+      ? c.body(null, 204)
+      : c.json(reply(404, 'Acquisto non trovato'), 404);
   });
 
   // Importazione una tantum dei dati di dove-conviene, solo in un Volantini vuoto.

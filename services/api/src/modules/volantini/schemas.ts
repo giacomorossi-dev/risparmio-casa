@@ -217,6 +217,68 @@ export const VolantiniShoppingListBodySchema = z.object({
   items: z.array(VolantiniShoppingItemSchema),
 });
 
+/** Un giorno vero, YYYY-MM-DD: niente 30 febbraio. */
+const daySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'giorno come YYYY-MM-DD')
+  .refine(
+    (d) => {
+      const date = new Date(`${d}T12:00:00Z`);
+      return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === d;
+    },
+    { message: 'giorno inesistente' },
+  );
+const paidPriceSchema = z.number().finite().min(0).max(100_000);
+const quantitySchema = z.number().finite().positive().max(10_000);
+
+const newPurchaseFields = {
+  id: z.string().min(1).max(64),
+  day: daySchema,
+  retailerSlug: z.string().nullable(),
+  retailerName: z.string(),
+  flyerTitle: z.string().nullable(),
+  flyerUrl: z.string(),
+  flyerImage: z.string().nullable(),
+  page: z.number().int().positive().nullable(),
+  productName: z.string(),
+  productImage: z.string().nullable(),
+  query: z.string().nullable(),
+  flyerPrice: z.number().finite().nullable(),
+  paidPrice: paidPriceSchema,
+  quantity: quantitySchema,
+  validUntil: z.string().nullable(),
+};
+
+export const VolantiniNewPurchaseSchema = z
+  .object(newPurchaseFields)
+  .openapi('VolantiniNewPurchase');
+
+export const VolantiniPurchaseSchema = z
+  .object({ ...newPurchaseFields, recordedAt: z.string() })
+  .openapi('VolantiniPurchase');
+
+export const VolantiniPurchasesSchema = z
+  .object({ purchases: z.array(VolantiniPurchaseSchema) })
+  .openapi('VolantiniPurchases');
+
+export const VolantiniCloseBodySchema = z.object({
+  purchases: z.array(VolantiniNewPurchaseSchema).max(500),
+  shoppingList: z.array(VolantiniShoppingItemSchema),
+});
+
+export const VolantiniPurchasePatchSchema = z
+  .object({
+    day: daySchema.optional(),
+    paidPrice: paidPriceSchema.optional(),
+    quantity: quantitySchema.optional(),
+  })
+  .refine((p) => Object.values(p).some((v) => v !== undefined), {
+    message: 'almeno un campo da correggere',
+  })
+  .openapi('VolantiniPurchasePatch');
+
+export const VolantiniPurchaseIdSchema = z.object({ id: z.string().min(1).max(64) });
+
 export const VolantiniImportBodySchema = z.object({ text: z.string() });
 
 export const VolantiniImportSummarySchema = z

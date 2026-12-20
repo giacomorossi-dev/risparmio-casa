@@ -36,7 +36,7 @@ export async function lockUserData(tx: Tx, userId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`volantini:${userId}`}))`);
 }
 
-const { volantiniPresets, volantiniShoppingItems, volantiniSettings } = schema;
+const { volantiniPresets, volantiniShoppingItems, volantiniSettings, volantiniPurchases } = schema;
 
 export async function loadState(db: Database, userId: string): Promise<VolantiniState> {
   const [presetRows, itemRows, settings] = await Promise.all([
@@ -145,7 +145,11 @@ export async function saveShoppingList(
   });
 }
 
-async function replaceShoppingList(tx: Tx, userId: string, items: ShoppingItem[]): Promise<void> {
+export async function replaceShoppingList(
+  tx: Tx,
+  userId: string,
+  items: ShoppingItem[],
+): Promise<void> {
   await tx.delete(volantiniShoppingItems).where(eq(volantiniShoppingItems.userId, userId));
   if (items.length === 0) return;
   await tx.insert(volantiniShoppingItems).values(
@@ -170,7 +174,7 @@ async function replaceShoppingList(tx: Tx, userId: string, items: ShoppingItem[]
 }
 
 /**
- * Nessun preset, nessun prodotto in lista, nessuna località salvata.
+ * Nessun preset, nessun prodotto in lista, nessun acquisto, nessuna località salvata.
  * Le query vanno una dopo l'altra: importData la chiama dentro una
  * transazione, cioè su un solo client, dove pg non accetta query sovrapposte.
  */
@@ -185,6 +189,11 @@ export async function isEmpty(db: Executor, userId: string): Promise<boolean> {
     .from(volantiniShoppingItems)
     .where(eq(volantiniShoppingItems.userId, userId));
   if ((items?.n ?? 0) > 0) return false;
+  const [purchases] = await db
+    .select({ n: count() })
+    .from(volantiniPurchases)
+    .where(eq(volantiniPurchases.userId, userId));
+  if ((purchases?.n ?? 0) > 0) return false;
   const [settings] = await db
     .select({ place: volantiniSettings.place })
     .from(volantiniSettings)
