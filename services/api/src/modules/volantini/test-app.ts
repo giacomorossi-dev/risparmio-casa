@@ -31,10 +31,17 @@ export const fakeDeps = (overrides: Partial<VolantiniDeps> = {}): VolantiniDeps 
     startAutoUpdate: unused,
     importList: unused,
   },
-  flyers: { saveScan: unused, listForPlace: unused, search: unused, deleteExpired: unused },
+  flyers: {
+    saveScan: unused,
+    listForPlace: unused,
+    search: unused,
+    deleteExpired: unused,
+    toQueue: unused,
+  },
   queue: {
     enqueue: unused,
     cancel: unused,
+    dequeueRetailers: unused,
     resume: unused,
     start: unused,
     hold: unused,

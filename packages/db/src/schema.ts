@@ -183,6 +183,8 @@ export const volantiniFlyers = pgTable('volantini_flyers', {
   /** "Leggi comunque": questo volantino si legge tutto, senza il controllo della spesa. */
   readAll: boolean('read_all').notNull().default(false),
   queuedAt: timestamp('queued_at', { withTimezone: true }),
+  /** Annullato a mano: la ricerca automatica non lo rimette in coda (null = no). "Leggi" lo toglie. */
+  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   downloadedAt: timestamp('downloaded_at', { withTimezone: true }),
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -223,6 +225,17 @@ export const volantiniDownloadSettings = pgTable('volantini_download_settings', 
   id: smallint('id').primaryKey().default(1),
   level: text('level').$type<DownloadLevel>().notNull().default('medium'),
   onlyGroceries: boolean('only_groceries').notNull().default(true),
+});
+
+/** La ricerca automatica dei volantini nuovi (riga unica): l'ultima esecuzione e com'è andata. */
+export const volantiniAutoScan = pgTable('volantini_auto_scan', {
+  id: smallint('id').primaryKey().default(1),
+  ranAt: timestamp('ran_at', { withTimezone: true }),
+  /** L'ultima esecuzione senza errori: all'avvio si riparte se è di prima dell'ultima mezzanotte. */
+  succeededAt: timestamp('succeeded_at', { withTimezone: true }),
+  /** Quanti volantini ha messo in coda l'ultima esecuzione. */
+  queued: integer('queued').notNull().default(0),
+  errors: jsonb('errors').$type<string[]>().notNull().default([]),
 });
 
 export const volantiniPresets = pgTable(

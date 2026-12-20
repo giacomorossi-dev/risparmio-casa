@@ -47,6 +47,11 @@ export interface FlyerStore {
   search(placeKey: string, retailers: Flyer[], products: ProductQuery[]): Promise<SearchResult>;
   /** Cancella i volantini scaduti da più di FLYER_KEEP_DAYS giorni; ritorna quanti. */
   deleteExpired(): Promise<number>;
+  /**
+   * Gli id da mettere in coda nella ricerca automatica: idle non annullati a mano
+   * e in errore, non scaduti, della località e delle insegne; nell'ordine dell'elenco.
+   */
+  toQueue(placeKey: string, retailers: Flyer[]): Promise<string[]>;
 }
 
 /** L'indirizzo senza `sp`, che cambia da una località all'altra. */
@@ -159,6 +164,19 @@ export function createFlyerStore(db: Database, now: () => Date = () => new Date(
           });
       });
       return at.toISOString();
+    },
+
+    async toQueue(placeKey, retailers) {
+      const at = now();
+      const rows = await linkedFlyers(db, placeKey, chosenRetailer(retailers));
+      return rows
+        .map((r) => r.flyer)
+        .filter(
+          (f) =>
+            ((f.status === 'idle' && f.cancelledAt === null) || f.status === 'error') &&
+            !isPastExpiry(f.expiresOn, at),
+        )
+        .map((f) => f.id);
     },
 
     async listForPlace(placeKey, retailers) {

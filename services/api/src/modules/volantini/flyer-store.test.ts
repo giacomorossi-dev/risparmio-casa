@@ -185,6 +185,27 @@ describeWithTestDb('volantini: flyer store', () => {
     ]);
   });
 
+  it('toQueue: i nuovi e quelli in errore, non gli annullati a mano, gli scaduti, i letti, quelli in coda né quelli di altre insegne', async () => {
+    await store.saveScan({
+      placeKey: 'a',
+      retailers: [lidl, coop],
+      found: found([1, 2, 3, 4, 5, 6].map((n) => flyer('lidl', n)).concat(flyer('coop', 7))),
+    });
+    const { flyers } = await store.listForPlace('a', [lidl, coop]);
+    const idOf = (n: number) => flyers.find((f) => f.title === `Titolo ${n}`)?.id ?? '';
+    const set = (n: number, values: Partial<typeof schema.volantiniFlyers.$inferInsert>) =>
+      db()
+        .update(schema.volantiniFlyers)
+        .set(values)
+        .where(eq(schema.volantiniFlyers.id, idOf(n)));
+    await set(2, { status: 'error', error: 'rete' });
+    await set(3, { cancelledAt: now });
+    await set(4, { expiresOn: '2026-12-01' });
+    await set(5, { status: 'downloaded' });
+    await set(6, { status: 'queued' });
+    expect(await store.toQueue('a', [lidl])).toEqual([idOf(1), idOf(2)]);
+  });
+
   it('listForPlace espone skippedFromPage', async () => {
     await store.saveScan({
       placeKey: 'a',

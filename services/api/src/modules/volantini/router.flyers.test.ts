@@ -46,6 +46,7 @@ const post = (
 const fakeQueue = (calls: unknown[] = []): DownloadQueue => ({
   enqueue: async (ids) => void calls.push(['enqueue', ids]),
   cancel: async (x) => void calls.push(['cancel', x]),
+  dequeueRetailers: async (slugs) => void calls.push(['dequeueRetailers', slugs]),
   resume: () => void calls.push(['resume']),
   start: () => void calls.push(['start']),
   hold: async (reason) => void calls.push(['hold', reason]),
