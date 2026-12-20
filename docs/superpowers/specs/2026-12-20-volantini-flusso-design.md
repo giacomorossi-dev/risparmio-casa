@@ -123,7 +123,9 @@ Regole:
 - Le parole separate da spazio devono esserci tutte; `or` (anche `OR`) separa
   le alternative e lega meno dello spazio, come in Postgres:
   `pizza margherita or regina` = (pizza e margherita) oppure regina.
-- `-parola` o `-"frase"` esclude.
+- `-parola` o `-"frase"` esclude, per tutta la regola: `pizza or regina -buitoni`
+  non trova né le pizze né le regine Buitoni (come lo dice il proprietario:
+  "contiene pizza, italpizza o regina ma non buitoni").
 - Niente parentesi né altri operatori; la punteggiatura che non è sintassi si
   ignora; una virgoletta non chiusa vale fino alla fine.
 - **Non dà mai errori.** Un'espressione senza nessuna parola da cercare (vuota,
