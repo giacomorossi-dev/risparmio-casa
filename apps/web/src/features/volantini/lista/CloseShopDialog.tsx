@@ -3,7 +3,15 @@
 // (quelle di volantini scaduti escono). Nella chiusura d'obbligo ci sono solo
 // le voci scadute e la finestra si chiude soltanto confermando.
 
-import { type CloseLine, itemKey, parseAmount, type ShoppingItem } from '@rc/dc/model';
+import {
+  type CloseLine,
+  itemKey,
+  MAX_PAID_PRICE,
+  MAX_QUANTITY,
+  parseAmount,
+  randomId,
+  type ShoppingItem,
+} from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import { Checkbox } from '@rc/ui/components/checkbox';
 import {
@@ -38,11 +46,14 @@ const draftOf = (item: ShoppingItem): Draft => ({
   price: item.price === null ? '' : item.price.toFixed(2).replace('.', ','),
 });
 
+const quantityOf = (d: Draft) => parseAmount(d.quantity, MAX_QUANTITY);
+const priceOf = (d: Draft) => parseAmount(d.price, MAX_PAID_PRICE);
+
 /** La riga come la vuole la chiusura, o null se quantità o prezzo non vanno. */
 function lineOf(d: Draft): CloseLine | null {
   if (!d.taken) return { key: d.key, taken: false, quantity: 1, paidPrice: 0 };
-  const quantity = parseAmount(d.quantity);
-  const paidPrice = parseAmount(d.price);
+  const quantity = quantityOf(d);
+  const paidPrice = priceOf(d);
   return quantity === null || paidPrice === null
     ? null
     : { key: d.key, taken: true, quantity, paidPrice };
@@ -52,8 +63,8 @@ const cents = (n: number) => Math.round(n * 100) / 100;
 
 function Line({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void }) {
   const name = draft.item.productName;
-  const badQuantity = draft.taken && parseAmount(draft.quantity) === null;
-  const badPrice = draft.taken && parseAmount(draft.price) === null;
+  const badQuantity = draft.taken && quantityOf(draft) === null;
+  const badPrice = draft.taken && priceOf(draft) === null;
   return (
     <li className="grid gap-2 border-b border-dashed pb-3 last:border-b-0">
       <div className="flex items-start gap-2.5">
@@ -109,7 +120,7 @@ export function CloseShopDialog({
   const { purchases } = useVolantini();
   const [drafts, setDrafts] = useState(() => items.map(draftOf));
   // Lo stesso per tutti i tentativi di questa chiusura: riprovare non duplica gli acquisti.
-  const [closingId] = useState(() => crypto.randomUUID());
+  const [closingId] = useState(randomId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

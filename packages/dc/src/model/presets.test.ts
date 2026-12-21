@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   applyDraft,
   byName,
@@ -11,6 +11,7 @@ import {
   mostRecent,
   type Preset,
   parsePresets,
+  randomId,
   resolveLegacyRetailers,
   storedPresetPlace,
 } from './presets.ts';
@@ -228,5 +229,17 @@ describe('countsLabel', () => {
   test('singular and plural', () => {
     expect(countsLabel(1, 1)).toBe('1 insegna · 1 prodotto');
     expect(countsLabel(0, 3)).toBe('0 insegne · 3 prodotti');
+  });
+});
+
+describe('randomId', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  test('senza crypto.randomUUID (pagina non sicura, http da un altro PC) ne fa uno lo stesso', () => {
+    vi.stubGlobal('crypto', {});
+    const a = randomId();
+    const b = randomId();
+    expect(a).toMatch(/^\d+-[a-z0-9]+$/);
+    expect(a).not.toBe(b);
   });
 });

@@ -73,8 +73,8 @@ const purchaseOf = (item: ShoppingItem, line: CloseLine, day: string, id: string
 /**
  * Chiude la lista di un'insegna. Le voci prese diventano acquisti ed escono
  * dalla lista; quelle non prese restano se il volantino è ancora valido,
- * altrimenti si scartano (non si salvano). Le voci delle altre insegne non si
- * toccano. `day` null (chiusura d'obbligo): ogni acquisto ha la data di fine
+ * altrimenti si scartano (non si salvano). Le voci delle altre insegne, e
+ * quelle che la finestra non aveva, non si toccano. `day` null (chiusura d'obbligo): ogni acquisto ha la data di fine
  * del suo volantino, o oggi se non ce l'ha.
  */
 export function closeShop(
@@ -93,7 +93,11 @@ export function closeShop(
       continue;
     }
     const line = byKey.get(itemKey(item));
-    if (line?.taken) {
+    if (!line) {
+      // Non era nella finestra (aggiunta dopo, o scaduta mentre era aperta): nessuno
+      // l'ha vista, resta; se è scaduta la chiederà la chiusura d'obbligo.
+      keep.push(item);
+    } else if (line.taken) {
       // La scadenza può avere anche l'ora: il giorno dell'acquisto è solo la data.
       const end = item.validUntil ? parseDay(item.validUntil) : null;
       const day = opts.day ?? localDay(end ?? opts.now);
@@ -166,10 +170,18 @@ export function priceChange(offer: number, paid: number): string {
   return pct > 0 ? `+${pct}%` : `−${-pct}%`;
 }
 
-/** Un importo scritto a mano ("1,5", "1.5"); null se vuoto, non un numero, zero o negativo. */
-export function parseAmount(raw: string): number | null {
+/** La quantità più grande di un acquisto: l'API rifiuta di più. */
+export const MAX_QUANTITY = 10_000;
+/** Il prezzo a pezzo più alto di un acquisto: l'API rifiuta di più. */
+export const MAX_PAID_PRICE = 100_000;
+
+/**
+ * Un importo scritto a mano ("1,5", "1.5"); null se vuoto, non un numero, zero,
+ * negativo o oltre `max`.
+ */
+export function parseAmount(raw: string, max = Number.POSITIVE_INFINITY): number | null {
   const text = raw.trim().replace(',', '.');
   if (!/^\d+(\.\d+)?$/.test(text)) return null;
   const value = Number(text);
-  return value > 0 ? value : null;
+  return value > 0 && value <= max ? value : null;
 }

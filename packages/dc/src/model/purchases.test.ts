@@ -5,6 +5,8 @@ import {
   closeShop,
   forcedClosures,
   localDay,
+  MAX_PAID_PRICE,
+  MAX_QUANTITY,
   type Purchase,
   parseAmount,
   priceChange,
@@ -84,9 +86,18 @@ describe('closeShop, a mano', () => {
     ]);
   });
 
-  test('restano le voci non prese ancora valide e quelle delle altre insegne, in ordine', () => {
-    // Il burro non ha riga (vale non preso) ed è scaduto: sparisce.
-    expect(keep).toEqual([PASTA, PANE]);
+  test('restano le voci non prese ancora valide, quelle delle altre insegne e quelle senza riga', () => {
+    // Il burro è scaduto ma non era nella finestra (non l'ha visto nessuno): resta, e lo
+    // chiederà la chiusura d'obbligo.
+    expect(keep).toEqual([PASTA, PANE, BURRO]);
+  });
+
+  test('una voce scaduta che era nella finestra e non è presa esce', () => {
+    const closed = closeShop([BURRO], 'Conad', [line(BURRO, { taken: false })], {
+      ...opts,
+      newId: ids(),
+    });
+    expect(closed).toEqual({ purchases: [], keep: [] });
   });
 });
 
@@ -187,6 +198,13 @@ describe('priceChange', () => {
 });
 
 describe('parseAmount', () => {
+  test('oltre il massimo: null (il server rifiuterebbe tutta la chiusura)', () => {
+    expect(parseAmount('10000', MAX_QUANTITY)).toBe(10_000);
+    expect(parseAmount('10001', MAX_QUANTITY)).toBeNull();
+    expect(parseAmount('100000', MAX_PAID_PRICE)).toBe(100_000);
+    expect(parseAmount('100000,01', MAX_PAID_PRICE)).toBeNull();
+  });
+
   test('con la virgola o il punto', () => {
     expect(parseAmount('1,5')).toBe(1.5);
     expect(parseAmount(' 1.5 ')).toBe(1.5);

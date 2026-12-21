@@ -781,6 +781,63 @@ test.describe('volantini', () => {
     expect(mock.posts.filter((p) => p.path === '/api/volantini/purchases/close')).toHaveLength(0);
   });
 
+  test("a mezzanotte, con la pagina aperta, arriva la chiusura d'obbligo", async ({ page }) => {
+    // Il volantino finisce oggi: alle 23:59 vale ancora, dopo mezzanotte è scaduto.
+    const now = new Date(2026, 11, 21, 23, 59, 0);
+    await page.clock.install({ time: now });
+    await mockVolantiniApi(page, {
+      state: { shoppingList: [{ ...LATTE, validUntil: '2026-12-21' }] },
+      flyers: { ...FLYERS, flyers: [LIDL] },
+    });
+    await page.goto('/volantini?scheda=lista');
+    await expect(page.getByRole('region', { name: 'Lista Conad' })).toBeVisible();
+    await page.clock.pauseAt(new Date(2026, 11, 21, 23, 59, 30));
+    const forced = page.getByRole('dialog', { name: 'Volantini scaduti: Conad' });
+    await expect(forced).toHaveCount(0);
+    await page.clock.runFor(60_000);
+    await expect(forced).toBeVisible();
+  });
+
+  test('la chiusura aspetta il salvataggio della lista in corso', async ({ page }) => {
+    // Senza aspettarlo, il salvataggio arriverebbe dopo e rimetterebbe in lista il comprato.
+    const mock = await mockVolantiniApi(page, {
+      state: { shoppingList: [LATTE] },
+      slowShoppingMs: 1_500,
+    });
+    await page.goto('/volantini?scheda=lista');
+    await page
+      .getByRole('region', { name: 'Lista Conad' })
+      .getByRole('checkbox', { name: 'Preso: Latte intero 1 l' })
+      .click();
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
+    await expect(dialog).toBeHidden({ timeout: 5_000 });
+    const shopping = mock.log.filter(
+      (l) => l.includes('/shopping-list') || l.includes('/purchases/close'),
+    );
+    expect(shopping).toEqual([
+      'PUT /api/volantini/shopping-list',
+      'PUT /api/volantini/shopping-list fatto',
+      'POST /api/volantini/purchases/close',
+    ]);
+  });
+
+  test('quantità e prezzo oltre il massimo non si registrano', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [LATTE] } });
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    const quantity = dialog.getByLabel('Quantità di Latte intero 1 l');
+    await quantity.fill('20000');
+    await expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByRole('button', { name: 'Registra la spesa' })).toBeDisabled();
+    await quantity.fill('2');
+    await dialog.getByLabel('Prezzo a pezzo di Latte intero 1 l').fill('200000');
+    await expect(dialog.getByRole('button', { name: 'Registra la spesa' })).toBeDisabled();
+  });
+
   test("chiusura d'obbligo, un'insegna alla volta", async ({ page }) => {
     const oldPasta = { ...PASTA, validUntil: day(-3) };
     const mock = await mockVolantiniApi(page, {

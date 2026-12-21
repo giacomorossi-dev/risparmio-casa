@@ -3,6 +3,8 @@
 // (data, quantità, prezzo pagato) o cancellare.
 
 import {
+  MAX_PAID_PRICE,
+  MAX_QUANTITY,
   type Purchase,
   type PurchasePatch,
   parseAmount,
@@ -54,8 +56,8 @@ function EditForm({ purchase, onClose }: { purchase: Purchase; onClose: () => vo
   const [price, setPrice] = useState(priceText(purchase.paidPrice));
   const [busy, setBusy] = useState(false);
 
-  const q = parseAmount(quantity);
-  const p = parseAmount(price);
+  const q = parseAmount(quantity, MAX_QUANTITY);
+  const p = parseAmount(price, MAX_PAID_PRICE);
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(day) && q !== null && p !== null;
 
   const save = async () => {
