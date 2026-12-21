@@ -19,6 +19,7 @@ import { DISPLAY } from '../components/Price.tsx';
 import { categoryCounts, presetProducts } from '../lib/categoryProducts.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { CategoryEditor } from './CategoryEditor.tsx';
+import { ProductAssigner } from './ProductAssigner.tsx';
 
 const countText = (n: number) =>
   n === 0 ? 'nessun prodotto' : `${n} prodott${n === 1 ? 'o' : 'i'}`;
@@ -90,6 +91,17 @@ export function CategoriesPage() {
             <Plus /> Nuova categoria
           </Button>
         )}
+      </section>
+      <section aria-labelledby="vl-cat-products" className="grid gap-3">
+        <div>
+          <h3 id="vl-cat-products" className={cn(DISPLAY, 'text-2xl font-bold')}>
+            Prodotti
+          </h3>
+          <p className="text-muted-foreground text-sm">
+            Spunta i prodotti e scegli in basso la categoria da dare a tutti.
+          </p>
+        </div>
+        <ProductAssigner products={products} />
       </section>
       <CategoryEditor
         category={editing ?? null}
