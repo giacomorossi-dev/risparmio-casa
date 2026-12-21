@@ -24,8 +24,6 @@ export {
   fetchFlyerMeta,
   filterProducts,
   flyerIdOf,
-  type NormalizedQuery,
-  normalizeQueries,
   parseFlyerCards,
   parseFlyerMeta,
   untilAborted,

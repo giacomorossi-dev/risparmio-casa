@@ -158,13 +158,6 @@ export const withoutPurchased = (
   retailer: string | null = null,
 ): ShoppingItem[] => items.filter((i) => !(i.purchased && shownWith(i, retailer)));
 
-/** Removes the expired products of the retailer shown (null: all). */
-export const withoutExpired = (
-  items: readonly ShoppingItem[],
-  now = new Date(),
-  retailer: string | null = null,
-): ShoppingItem[] => items.filter((i) => !(isExpired(i.validUntil, now) && shownWith(i, retailer)));
-
 /** The products still to buy: the topbar's counter. */
 export const toBuyCount = (items: readonly ShoppingItem[]): number =>
   items.filter((i) => !i.purchased).length;

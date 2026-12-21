@@ -22,6 +22,8 @@ export interface SavedFlyer {
   expired: boolean;
   /** Saltato perché non è spesa, da questa pagina; null se non saltato. */
   skippedFromPage: number | null;
+  /** Annullato a mano: né la ricerca automatica né "Leggi i nuovi" lo rimettono in coda. */
+  cancelled: boolean;
 }
 
 export type QueueState =

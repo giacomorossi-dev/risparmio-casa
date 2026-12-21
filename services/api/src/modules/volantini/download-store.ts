@@ -23,13 +23,20 @@ export interface DownloadStore {
   /**
    * idle o error, non scaduti → queued (queued_at = ora, error = null). L'ordine
    * dell'elenco resta: ogni id ha queued_at = ora + la sua posizione in ms.
+   * Toglie il segno di annullato a mano.
    */
   enqueue(ids: string[]): Promise<void>;
   /**
    * queued o downloading → idle; le pagine lette restano. Durante "Leggi comunque"
    * (read_all) torna invece saltato: downloaded, con la pagina del salto di prima.
+   * Lo segna annullato a mano (cancelled_at): la ricerca automatica non lo riprende.
    */
   cancel(id: string): Promise<void>;
+  /**
+   * I queued di queste insegne escono dalla coda come con Annulla, ma senza il
+   * segno di annullato a mano: quello in lettura finisce.
+   */
+  dequeueRetailers(slugs: string[]): Promise<void>;
   /** downloading → queued (read_all resta): in un processo nuovo nessun volantino è in lettura. */
   requeueInterrupted(): Promise<void>;
   /** C'è almeno un volantino in coda. */
@@ -89,7 +96,7 @@ export function createDownloadStore(
       const queuedAt = sql<Date>`${at}::timestamptz + (array_position(${sql.param(ids)}::uuid[], ${volantiniFlyers.id}) - 1) * interval '1 millisecond'`;
       await db
         .update(volantiniFlyers)
-        .set({ status: 'queued', queuedAt, error: null })
+        .set({ status: 'queued', queuedAt, error: null, cancelledAt: null })
         .where(
           and(
             inArray(volantiniFlyers.id, ids),
@@ -105,12 +112,26 @@ export function createDownloadStore(
         .set({
           status: sql`case when ${volantiniFlyers.readAll} then 'downloaded' else 'idle' end`,
           readAll: false,
+          cancelledAt: now(),
         })
         .where(
           and(
             eq(volantiniFlyers.id, id),
             inArray(volantiniFlyers.status, ['queued', 'downloading']),
           ),
+        );
+    },
+
+    async dequeueRetailers(slugs) {
+      if (slugs.length === 0) return;
+      await db
+        .update(volantiniFlyers)
+        .set({
+          status: sql`case when ${volantiniFlyers.readAll} then 'downloaded' else 'idle' end`,
+          readAll: false,
+        })
+        .where(
+          and(inArray(volantiniFlyers.retailerSlug, slugs), eq(volantiniFlyers.status, 'queued')),
         );
     },
 

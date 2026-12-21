@@ -185,6 +185,44 @@ describeWithTestDb('volantini: flyer store', () => {
     ]);
   });
 
+  it('toQueue: i nuovi e quelli in errore, non gli annullati a mano, gli scaduti, i letti, quelli in coda né quelli di altre insegne', async () => {
+    await store.saveScan({
+      placeKey: 'a',
+      retailers: [lidl, coop],
+      found: found([1, 2, 3, 4, 5, 6].map((n) => flyer('lidl', n)).concat(flyer('coop', 7))),
+    });
+    const { flyers } = await store.listForPlace('a', [lidl, coop]);
+    const idOf = (n: number) => flyers.find((f) => f.title === `Titolo ${n}`)?.id ?? '';
+    const set = (n: number, values: Partial<typeof schema.volantiniFlyers.$inferInsert>) =>
+      db()
+        .update(schema.volantiniFlyers)
+        .set(values)
+        .where(eq(schema.volantiniFlyers.id, idOf(n)));
+    await set(2, { status: 'error', error: 'rete' });
+    await set(3, { cancelledAt: now });
+    await set(4, { expiresOn: '2026-12-01' });
+    await set(5, { status: 'downloaded' });
+    await set(6, { status: 'queued' });
+    expect(await store.toQueue('a', [lidl])).toEqual([idOf(1), idOf(2)]);
+  });
+
+  it('listForPlace dice quali sono annullati a mano', async () => {
+    await store.saveScan({
+      placeKey: 'a',
+      retailers: [lidl],
+      found: found([flyer('lidl', 1), flyer('lidl', 2)]),
+    });
+    await db()
+      .update(schema.volantiniFlyers)
+      .set({ cancelledAt: now })
+      .where(eq(schema.volantiniFlyers.dcFlyerId, '1'));
+    const list = await store.listForPlace('a', [lidl]);
+    expect(Object.fromEntries(list.flyers.map((f) => [f.title, f.cancelled]))).toEqual({
+      'Titolo 1': true,
+      'Titolo 2': false,
+    });
+  });
+
   it('listForPlace espone skippedFromPage', async () => {
     await store.saveScan({
       placeKey: 'a',
@@ -309,6 +347,26 @@ describeWithTestDb('volantini: flyer store', () => {
     expect(names(cheap)).toEqual([['Titolo 1', ['Pizza Margherita Surgelata']]]);
     const accent = await store.search('a', [lidl], [{ name: 'qualita caffe' }]);
     expect(names(accent)).toEqual([['Titolo 1', ['Caffè Qualità']]]);
+  });
+
+  it("cerca con le regole: dall'inizio delle parole, con le esclusioni, col nome della regola", async () => {
+    await store.saveScan({ placeKey: 'a', retailers: [lidl], found: found([flyer('lidl', 1)]) });
+    await download('1', [
+      ['Pizza Buitoni Margherita', 1.29],
+      ['Pizza Cameo Margherita', 1.49],
+      ['Calzone surgelato', 2],
+      ['Gelato Algida', 3],
+    ]);
+    const pizze = await store.search(
+      'a',
+      [lidl],
+      [{ name: 'pizze', expression: 'pizza -buitoni' }],
+    );
+    expect(pizze.flyers[0]?.products).toEqual([
+      { name: 'Pizza Cameo Margherita', imageUrl: null, price: 1.49, page: 2, query: 'pizze' },
+    ]);
+    const gelato = await store.search('a', [lidl], [{ name: 'gelato' }]);
+    expect(names(gelato)).toEqual([['Titolo 1', ['Gelato Algida']]]);
   });
 
   it('ogni prodotto ha la sua pagina e la query; validUntil è la scadenza', async () => {

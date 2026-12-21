@@ -136,6 +136,34 @@ describeWithTestDb('volantini: archivio della coda', () => {
     expect(await flyerRow(normal)).toMatchObject({ status: 'idle', readAll: false });
   });
 
+  it('annullare segna il volantino come annullato a mano', async () => {
+    const id = await insertFlyer('a', { status: 'queued' });
+    await store.cancel(id);
+    expect(await flyerRow(id)).toMatchObject({ status: 'idle', cancelledAt: NOW });
+  });
+
+  it('leggerlo a mano toglie il segno', async () => {
+    const id = await insertFlyer('a', { cancelledAt: NOW });
+    await store.enqueue([id]);
+    expect(await flyerRow(id)).toMatchObject({ status: 'queued', cancelledAt: null });
+  });
+
+  it('dequeueRetailers toglie dalla coda solo i volantini non iniziati di quelle insegne', async () => {
+    const queued = await insertFlyer('a', { status: 'queued', retailerSlug: 'conad' });
+    const reading = await insertFlyer('b', { status: 'downloading', retailerSlug: 'conad' });
+    const other = await insertFlyer('c', { status: 'queued', retailerSlug: 'lidl' });
+    const rereading = await insertSkipped('d', {
+      status: 'queued',
+      retailerSlug: 'conad',
+      readAll: true,
+    });
+    await store.dequeueRetailers(['conad']);
+    expect(await flyerRow(queued)).toMatchObject({ status: 'idle', cancelledAt: null });
+    expect((await flyerRow(reading)).status).toBe('downloading');
+    expect((await flyerRow(other)).status).toBe('queued');
+    expect(await flyerRow(rereading)).toMatchObject({ status: 'downloaded', readAll: false });
+  });
+
   it('requeueInterrupted tiene read_all', async () => {
     const id = await insertSkipped('A');
     await store.readAll(id);

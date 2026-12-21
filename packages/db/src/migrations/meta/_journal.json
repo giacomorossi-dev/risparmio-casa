@@ -50,6 +50,20 @@
       "when": 1797754740665,
       "tag": "0006_volantini_solo_spesa",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797804348985,
+      "tag": "0007_volantini_acquisti",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797807808199,
+      "tag": "0008_volantini_scansione",
+      "breakpoints": true
     }
   ]
 }

@@ -73,6 +73,8 @@ export interface DownloadQueue {
   enqueue(ids: string[]): Promise<void>;
   /** Annulla; se è il volantino in lettura, interrompe la richiesta. */
   cancel(id: string): Promise<void>;
+  /** Toglie dalla coda i volantini non iniziati di queste insegne (nessun preset le usa più). */
+  dequeueRetailers(slugs: string[]): Promise<void>;
   /** ferma → attiva, e fa girare la coda. */
   resume(): void;
   /** Fa girare la coda: è il lavoro all'avvio. */
@@ -343,6 +345,8 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
       const inProgress = reading;
       if (inProgress?.id === id) inProgress.controller.abort();
     },
+
+    dequeueRetailers: (slugs) => store.dequeueRetailers(slugs),
 
     resume() {
       if (stopped()) current = { state: 'active' };

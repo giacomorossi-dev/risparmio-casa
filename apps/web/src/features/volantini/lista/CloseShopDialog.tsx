@@ -1,0 +1,206 @@
+// "Ho fatto la spesa": le voci di un'insegna, cosa si è preso, quanto e a che
+// prezzo. Confermando le prese diventano acquisti e le altre restano in lista
+// (quelle di volantini scaduti escono). Nella chiusura d'obbligo ci sono solo
+// le voci scadute e la finestra si chiude soltanto confermando.
+
+import { type CloseLine, itemKey, parseAmount, type ShoppingItem } from '@rc/dc/model';
+import { Button } from '@rc/ui/components/button';
+import { Checkbox } from '@rc/ui/components/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@rc/ui/components/dialog';
+import { Input } from '@rc/ui/components/input';
+import { Spinner } from '@rc/ui/components/spinner';
+import { cn } from '@rc/ui/lib/utils';
+import { useState } from 'react';
+import { DISPLAY } from '../components/Price.tsx';
+import { euro } from '../lib/price.ts';
+import { useVolantini } from '../lib/useVolantini.tsx';
+
+interface Draft {
+  key: string;
+  item: ShoppingItem;
+  taken: boolean;
+  quantity: string;
+  price: string;
+}
+
+const draftOf = (item: ShoppingItem): Draft => ({
+  key: itemKey(item),
+  item,
+  taken: item.purchased,
+  quantity: '1',
+  price: item.price === null ? '' : item.price.toFixed(2).replace('.', ','),
+});
+
+/** La riga come la vuole la chiusura, o null se quantità o prezzo non vanno. */
+function lineOf(d: Draft): CloseLine | null {
+  if (!d.taken) return { key: d.key, taken: false, quantity: 1, paidPrice: 0 };
+  const quantity = parseAmount(d.quantity);
+  const paidPrice = parseAmount(d.price);
+  return quantity === null || paidPrice === null
+    ? null
+    : { key: d.key, taken: true, quantity, paidPrice };
+}
+
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+function Line({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void }) {
+  const name = draft.item.productName;
+  const badQuantity = draft.taken && parseAmount(draft.quantity) === null;
+  const badPrice = draft.taken && parseAmount(draft.price) === null;
+  return (
+    <li className="grid gap-2 border-b border-dashed pb-3 last:border-b-0">
+      <div className="flex items-start gap-2.5">
+        <Checkbox
+          className="mt-0.5"
+          checked={draft.taken}
+          aria-label={`Preso: ${name}`}
+          onCheckedChange={(taken) => onChange({ ...draft, taken })}
+        />
+        <span className={cn('text-sm leading-snug', !draft.taken && 'text-muted-foreground')}>
+          {name}
+        </span>
+      </div>
+      {draft.taken && (
+        <div className="flex flex-wrap items-center gap-2 pl-6.5 text-sm">
+          <Input
+            aria-label={`Quantità di ${name}`}
+            aria-invalid={badQuantity}
+            inputMode="decimal"
+            className="w-16 tabular-nums"
+            value={draft.quantity}
+            onChange={(e) => onChange({ ...draft, quantity: e.target.value })}
+          />
+          <span aria-hidden>×</span>
+          <Input
+            aria-label={`Prezzo a pezzo di ${name}`}
+            aria-invalid={badPrice}
+            inputMode="decimal"
+            className="w-20 tabular-nums"
+            value={draft.price}
+            onChange={(e) => onChange({ ...draft, price: e.target.value })}
+          />
+          <span className="text-muted-foreground">€</span>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function CloseShopDialog({
+  shop,
+  items,
+  forced,
+  onDone,
+  onCancel,
+}: {
+  shop: string;
+  items: ShoppingItem[];
+  forced: boolean;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const { purchases } = useVolantini();
+  const [drafts, setDrafts] = useState(() => items.map(draftOf));
+  // Lo stesso per tutti i tentativi di questa chiusura: riprovare non duplica gli acquisti.
+  const [closingId] = useState(() => crypto.randomUUID());
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const lines = drafts.map(lineOf);
+  const valid = lines.every((l) => l !== null);
+  const total = lines.reduce((sum, l) => sum + (l?.taken ? cents(l.quantity * l.paidPrice) : 0), 0);
+
+  const confirm = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    const done = await purchases.close(
+      shop,
+      lines.filter((l) => l !== null),
+      forced,
+      closingId,
+    );
+    setBusy(false);
+    setFailed(!done);
+    if (done) onDone();
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open, details) => {
+        if (open) return;
+        // La chiusura d'obbligo non si salta: né Escape né un clic fuori.
+        if (forced || busy) details.cancel();
+        else onCancel();
+      }}
+    >
+      <DialogContent
+        showCloseButton={!forced}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-md"
+      >
+        <DialogHeader>
+          <DialogTitle className={cn(DISPLAY, 'text-3xl leading-none font-bold')}>
+            {forced ? `Volantini scaduti: ${shop}` : `Ho fatto la spesa da ${shop}`}
+          </DialogTitle>
+          <DialogDescription>
+            {forced
+              ? 'Questi volantini sono finiti. Segna cosa hai preso: si salva con la data di fine del volantino, il resto esce dalla lista.'
+              : 'Segna cosa hai preso, quanti e a che prezzo. Il resto rimane in lista finché il volantino è valido.'}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="close-shop"
+          className="-mx-4 min-h-0 overflow-y-auto px-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            void confirm();
+          }}
+        >
+          <ul className="grid gap-3">
+            {drafts.map((d) => (
+              <Line
+                key={d.key}
+                draft={d}
+                onChange={(next) =>
+                  setDrafts((prev) => prev.map((p) => (p.key === d.key ? next : p)))
+                }
+              />
+            ))}
+          </ul>
+        </form>
+        <div className="flex items-baseline gap-1.5 border-t-2 border-dashed pt-3">
+          <span className={cn(DISPLAY, 'text-xl font-semibold')}>Speso</span>
+          <span aria-hidden className="vl-dots" />
+          <span className={cn(DISPLAY, 'text-2xl font-bold tabular-nums')}>{euro(total)}</span>
+        </div>
+        {failed && purchases.error && (
+          <p
+            role="alert"
+            className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm"
+          >
+            {purchases.error}
+          </p>
+        )}
+        <DialogFooter>
+          {!forced && (
+            <Button variant="outline" onClick={onCancel} disabled={busy}>
+              Annulla
+            </Button>
+          )}
+          <Button type="submit" form="close-shop" disabled={!valid || busy}>
+            {busy && <Spinner />}
+            Registra la spesa
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

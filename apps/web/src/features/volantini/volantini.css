@@ -1,0 +1,80 @@
+/* Volantini: il carattere dei volantini e i pochi oggetti disegnati a mano. */
+
+/* Il giallo cartellino: solo sul prezzo più basso fra insegne e sui saltati. */
+.theme-volantini {
+  --vl-yellow: #fee252;
+  --vl-yellow-text: #3b1d0e;
+}
+
+/* Il carattere dei titoli e dei prezzi, come nei volantini. */
+.vl-display {
+  font-family: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.005em;
+}
+
+/* Il ventaglio di copertine nell'intestazione. */
+.vl-fan {
+  position: relative;
+  height: 6.5rem;
+}
+.vl-fan img {
+  position: absolute;
+  bottom: 0;
+  width: 4.25rem;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 0.3rem;
+  border: 2px solid var(--background);
+  box-shadow: 0 6px 14px -6px oklch(0.2 0.02 28 / 0.45);
+  transform-origin: 50% 120%;
+  transform: translateX(calc(var(--i) * 2.1rem)) rotate(calc((var(--i) - var(--mezzo)) * 5deg));
+}
+
+/* Lo scontrino: carta col bordo seghettato in fondo. L'ombra sta sul
+   contenitore (la maschera taglierebbe un box-shadow). */
+.vl-receipt-shadow {
+  filter: drop-shadow(0 1px 1px oklch(0.2 0.02 28 / 0.12))
+    drop-shadow(0 6px 12px oklch(0.2 0.02 28 / 0.08));
+}
+.dark .vl-receipt-shadow {
+  filter: none;
+}
+.vl-receipt {
+  background: var(--card);
+  padding-bottom: 1.75rem;
+  --dente: 0.55rem;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--dente)) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom /
+    calc(2 * var(--dente)) var(--dente) repeat-x;
+}
+.dark .vl-receipt {
+  background: var(--muted);
+}
+
+/* I puntini fra il nome e il prezzo. */
+.vl-dots {
+  flex: 1;
+  min-width: 1rem;
+  border-bottom: 2px dotted var(--border);
+  transform: translateY(-0.3em);
+}
+
+/* Il numero della lista salta quando si aggiunge qualcosa. */
+@keyframes vl-bump {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vl-bump {
+    animation: vl-bump 360ms ease-out;
+  }
+}

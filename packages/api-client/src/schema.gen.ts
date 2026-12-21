@@ -1237,6 +1237,204 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/volantini/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Gli acquisti, dal giorno più recente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniPurchases"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/volantini/purchases/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        purchases: components["schemas"]["VolantiniNewPurchase"][];
+                        shoppingList: components["schemas"]["VolantiniShoppingItem"][];
+                    };
+                };
+            };
+            responses: {
+                /** @description Acquisti salvati e lista della spesa sostituita, insieme */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Corpo non valido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+                /** @description Richiesta da un altro sito */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/volantini/purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Acquisto cancellato */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Richiesta da un altro sito */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+                /** @description Acquisto non trovato */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VolantiniPurchasePatch"];
+                };
+            };
+            responses: {
+                /** @description L'acquisto corretto */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniPurchase"];
+                    };
+                };
+                /** @description Corpo non valido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+                /** @description Richiesta da un altro sito */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+                /** @description Acquisto non trovato */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/volantini/import/preview": {
         parameters: {
             query?: never;
@@ -1400,6 +1598,41 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/volantini/auto-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lo stato della ricerca automatica */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniAutoScan"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1652,7 +1885,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Il livello di risorse della coda */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniLevel"];
+                    };
+                };
+            };
+        };
         put: {
             parameters: {
                 query?: never;
@@ -1662,10 +1914,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        level: "low" | "medium" | "high";
-                    };
+                    "application/json": components["schemas"]["VolantiniLevel"];
                 };
             };
             responses: {
@@ -1791,6 +2040,7 @@ export interface paths {
                         })[];
                         products: {
                             name: string;
+                            expression?: string;
                             maxPrice?: number;
                         }[];
                     };
@@ -1973,6 +2223,7 @@ export interface components {
             retailers: string[];
             products: {
                 name: string;
+                expression?: string;
                 maxPrice?: number;
             }[];
             createdAt: number;
@@ -1996,6 +2247,49 @@ export interface components {
         VolantiniSettings: {
             activePresetId: string | null;
             place: components["schemas"]["VolantiniPlace"] | null;
+        };
+        VolantiniPurchases: {
+            purchases: components["schemas"]["VolantiniPurchase"][];
+        };
+        VolantiniPurchase: {
+            id: string;
+            day: string;
+            retailerSlug: string | null;
+            retailerName: string;
+            flyerTitle: string | null;
+            flyerUrl: string;
+            flyerImage: string | null;
+            page: number | null;
+            productName: string;
+            productImage: string | null;
+            query: string | null;
+            flyerPrice: number | null;
+            paidPrice: number;
+            quantity: number;
+            validUntil: string | null;
+            recordedAt: string;
+        };
+        VolantiniNewPurchase: {
+            id: string;
+            day: string;
+            retailerSlug: string | null;
+            retailerName: string;
+            flyerTitle: string | null;
+            flyerUrl: string;
+            flyerImage: string | null;
+            page: number | null;
+            productName: string;
+            productImage: string | null;
+            query: string | null;
+            flyerPrice: number | null;
+            paidPrice: number;
+            quantity: number;
+            validUntil: string | null;
+        };
+        VolantiniPurchasePatch: {
+            day?: string;
+            paidPrice?: number;
+            quantity?: number;
         };
         VolantiniImportSummary: {
             presets: {
@@ -2038,6 +2332,7 @@ export interface components {
             pagesTotal: number | null;
             expired: boolean;
             skippedFromPage: number | null;
+            cancelled: boolean;
         };
         VolantiniQueueState: {
             /** @enum {string} */
@@ -2052,10 +2347,20 @@ export interface components {
             state: "stopped";
             reason: string;
         };
+        VolantiniAutoScan: {
+            enabled: boolean;
+            ranAt: string | null;
+            queued: number;
+            errors: string[];
+        };
         VolantiniPlaceFlyers: {
             scannedAt: string | null;
             flyers: components["schemas"]["VolantiniSavedFlyer"][];
             queue: components["schemas"]["VolantiniQueueState"];
+            /** @enum {string} */
+            level: "low" | "medium" | "high";
+        };
+        VolantiniLevel: {
             /** @enum {string} */
             level: "low" | "medium" | "high";
         };

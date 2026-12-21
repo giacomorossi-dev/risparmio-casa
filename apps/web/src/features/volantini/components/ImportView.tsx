@@ -6,7 +6,7 @@ import { Button } from '@rc/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@rc/ui/components/card';
 import { Label } from '@rc/ui/components/label';
 import { Textarea } from '@rc/ui/components/textarea';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
@@ -143,6 +143,9 @@ export function ImportView() {
 
   return (
     <div className="space-y-4">
+      <Link to="/volantini" className="text-muted-foreground text-sm underline underline-offset-4">
+        Torna a Volantini
+      </Link>
       <Card>
         <CardHeader>
           <CardTitle>Importa da dove-conviene</CardTitle>

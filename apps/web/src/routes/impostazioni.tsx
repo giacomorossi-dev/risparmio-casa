@@ -1,7 +1,9 @@
+import { DOWNLOAD_LEVELS, type DownloadLevel } from '@rc/dc/model';
+import { Button } from '@rc/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@rc/ui/components/card';
 import { Checkbox } from '@rc/ui/components/checkbox';
-import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { makeApiClient } from '../lib/api.ts';
@@ -13,50 +15,121 @@ export const Route = createFileRoute('/impostazioni')({
   component: SettingsPage,
 });
 
+const LEVELS = Object.keys(DOWNLOAD_LEVELS) as DownloadLevel[];
+
 /**
- * The site's settings. For now one section, Volantini, with the "solo spesa"
- * switch: read from the API, saved at once; disabled until the server answers.
+ * A setting kept by the API: read once, saved at once on change, put back if
+ * the save fails. null until the server answers.
+ */
+function useApiSetting<T>(
+  read: () => Promise<T | null>,
+  write: (value: T) => Promise<boolean>,
+  onUnreachable: (down: boolean) => void,
+) {
+  const [value, setValue] = useState<T | null>(null);
+  const io = useRef({ read, write, onUnreachable });
+  useEffect(() => {
+    io.current = { read, write, onUnreachable };
+  });
+  useEffect(() => {
+    let current = true;
+    io.current.read().then(
+      (v) => {
+        if (!current) return;
+        if (v === null) io.current.onUnreachable(true);
+        else setValue(v);
+      },
+      () => current && io.current.onUnreachable(true),
+    );
+    return () => {
+      current = false;
+    };
+  }, []);
+  const change = async (next: T) => {
+    const before = value;
+    setValue(next);
+    io.current.onUnreachable(false);
+    const saved = await io.current.write(next).catch(() => false);
+    if (!saved) {
+      setValue(before);
+      io.current.onUnreachable(true);
+    }
+  };
+  return [value, change] as const;
+}
+
+function LevelSetting({
+  level,
+  onChange,
+}: {
+  level: DownloadLevel | null;
+  onChange: (level: DownloadLevel) => void;
+}) {
+  const { t } = useTranslation();
+  const hintId = useId();
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-sm font-medium">{t('settings.volantini.level')}</legend>
+      <div className="flex flex-wrap gap-2">
+        {LEVELS.map((l) => (
+          <Button
+            key={l}
+            size="sm"
+            variant={level === l ? 'default' : 'outline'}
+            aria-pressed={level === l}
+            aria-describedby={`${hintId}-${l}`}
+            disabled={level === null}
+            onClick={() => onChange(l)}
+          >
+            {DOWNLOAD_LEVELS[l].label}
+          </Button>
+        ))}
+      </div>
+      <ul className="text-muted-foreground grid gap-0.5 text-sm">
+        {LEVELS.map((l) => (
+          <li key={l} id={`${hintId}-${l}`}>
+            <span className="text-foreground">{DOWNLOAD_LEVELS[l].label}</span>:{' '}
+            {t(`settings.volantini.levels.${l}`)}
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  );
+}
+
+/**
+ * The site's settings. For now one section, Volantini: the "solo spesa"
+ * switch and the resource level, read from the API and saved at once
+ * (disabled until the server answers), and the link to import old data.
  */
 function SettingsPage() {
   const { t } = useTranslation();
   const client = useMemo(() => makeApiClient(), []);
   const hintId = useId();
-  /** null until the server answers. */
-  const [onlyGroceries, setOnlyGroceries] = useState<boolean | null>(null);
   const [unreachable, setUnreachable] = useState(false);
 
-  useEffect(() => {
-    let current = true;
-    client.GET('/api/volantini/queue/groceries').then(
-      ({ data, response }) => {
-        if (!current) return;
-        if (response.ok && data) setOnlyGroceries(data.onlyGroceries);
-        else setUnreachable(true);
-      },
-      () => {
-        if (current) setUnreachable(true);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [client]);
-
-  const change = async (value: boolean) => {
-    const before = onlyGroceries;
-    setOnlyGroceries(value);
-    setUnreachable(false);
-    const saved = await client
-      .PUT('/api/volantini/queue/groceries', { body: { onlyGroceries: value } })
-      .then(
-        ({ response }) => response.ok,
-        () => false,
-      );
-    if (!saved) {
-      setOnlyGroceries(before);
-      setUnreachable(true);
-    }
-  };
+  const [onlyGroceries, setOnlyGroceries] = useApiSetting(
+    () =>
+      client
+        .GET('/api/volantini/queue/groceries')
+        .then(({ data, response }) => (response.ok && data ? data.onlyGroceries : null)),
+    (value) =>
+      client
+        .PUT('/api/volantini/queue/groceries', { body: { onlyGroceries: value } })
+        .then(({ response }) => response.ok),
+    setUnreachable,
+  );
+  const [level, setLevel] = useApiSetting<DownloadLevel>(
+    () =>
+      client
+        .GET('/api/volantini/queue/level')
+        .then(({ data, response }) => (response.ok && data ? data.level : null)),
+    (value) =>
+      client
+        .PUT('/api/volantini/queue/level', { body: { level: value } })
+        .then(({ response }) => response.ok),
+    setUnreachable,
+  );
 
   return (
     <div className="mx-auto grid max-w-2xl gap-6 px-6 py-10">
@@ -70,20 +143,29 @@ function SettingsPage() {
         <CardHeader>
           <CardTitle>{t('settings.volantini.title')}</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-1">
-          {/* biome-ignore lint/a11y/noLabelWithoutControl: the Checkbox inside is a Base UI control, not a native input */}
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <Checkbox
-              checked={onlyGroceries ?? false}
-              disabled={onlyGroceries === null}
-              aria-label={t('settings.volantini.onlyGroceries')}
-              aria-describedby={hintId}
-              onCheckedChange={(checked) => void change(checked)}
-            />
-            {t('settings.volantini.onlyGroceries')}
-          </label>
-          <p id={hintId} className="text-muted-foreground pl-6 text-sm">
-            {t('settings.volantini.onlyGroceriesHint')}
+        <CardContent className="grid gap-6">
+          <div className="grid gap-1">
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: the Checkbox inside is a Base UI control, not a native input */}
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <Checkbox
+                checked={onlyGroceries ?? false}
+                disabled={onlyGroceries === null}
+                aria-label={t('settings.volantini.onlyGroceries')}
+                aria-describedby={hintId}
+                onCheckedChange={(checked) => void setOnlyGroceries(checked)}
+              />
+              {t('settings.volantini.onlyGroceries')}
+            </label>
+            <p id={hintId} className="text-muted-foreground pl-6 text-sm">
+              {t('settings.volantini.onlyGroceriesHint')}
+            </p>
+          </div>
+          <LevelSetting level={level} onChange={(l) => void setLevel(l)} />
+          <p className="text-sm">
+            <Link to="/volantini/importa" className="underline underline-offset-4">
+              {t('settings.volantini.import')}
+            </Link>
+            <span className="text-muted-foreground"> {t('settings.volantini.importHint')}</span>
           </p>
         </CardContent>
       </Card>

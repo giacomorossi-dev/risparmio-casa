@@ -3,6 +3,7 @@ import type { Database } from '@rc/db';
 import {
   type DoveConvieneData,
   type Flyer,
+  type NewPurchase,
   type Place,
   type Preset,
   type ProductQuery,
@@ -11,15 +12,18 @@ import {
   readDoveConvieneExport,
   type ShoppingItem,
 } from '@rc/dc/model';
-import { findFlyers } from '@rc/dc/server';
 import { HTTPException } from 'hono/http-exception';
 
 import { getDb } from '../../lib/request.ts';
 import type { UserContext } from '../../lib/user.ts';
+import { scanAndQueue } from './auto-scan.ts';
 import { defaultVolantiniDeps, type VolantiniDeps } from './deps.ts';
+import { closeShopping, deletePurchase, listPurchases, updatePurchase } from './purchases-store.ts';
 import {
+  VolantiniAutoScanSchema,
   VolantiniCancelBodySchema,
   VolantiniCatalogStatusSchema,
+  VolantiniCloseBodySchema,
   VolantiniDownloadBodySchema,
   VolantiniErrorSchema,
   VolantiniGroceriesSchema,
@@ -32,6 +36,10 @@ import {
   VolantiniPlaceSuggestionSchema,
   VolantiniPlacesQuerySchema,
   VolantiniPresetsBodySchema,
+  VolantiniPurchaseIdSchema,
+  VolantiniPurchasePatchSchema,
+  VolantiniPurchaseSchema,
+  VolantiniPurchasesSchema,
   VolantiniReadAllBodySchema,
   VolantiniRetailerSchema,
   VolantiniReverseQuerySchema,
@@ -143,6 +151,46 @@ const shoppingListRoute = createRoute({
   },
 });
 
+const purchasesRoute = createRoute({
+  method: 'get',
+  path: '/purchases',
+  responses: { 200: json(VolantiniPurchasesSchema, 'Gli acquisti, dal giorno più recente') },
+});
+
+const closeRoute = createRoute({
+  method: 'post',
+  path: '/purchases/close',
+  request: { body: body(VolantiniCloseBodySchema) },
+  responses: {
+    204: { description: 'Acquisti salvati e lista della spesa sostituita, insieme' },
+    400: errorResponse('Corpo non valido'),
+    403: errorResponse('Richiesta da un altro sito'),
+  },
+});
+
+const purchasePatchRoute = createRoute({
+  method: 'patch',
+  path: '/purchases/{id}',
+  request: { params: VolantiniPurchaseIdSchema, body: body(VolantiniPurchasePatchSchema) },
+  responses: {
+    200: json(VolantiniPurchaseSchema, "L'acquisto corretto"),
+    400: errorResponse('Corpo non valido'),
+    403: errorResponse('Richiesta da un altro sito'),
+    404: errorResponse('Acquisto non trovato'),
+  },
+});
+
+const purchaseDeleteRoute = createRoute({
+  method: 'delete',
+  path: '/purchases/{id}',
+  request: { params: VolantiniPurchaseIdSchema },
+  responses: {
+    204: { description: 'Acquisto cancellato' },
+    403: errorResponse('Richiesta da un altro sito'),
+    404: errorResponse('Acquisto non trovato'),
+  },
+});
+
 const previewRoute = createRoute({
   method: 'post',
   path: '/import/preview',
@@ -220,6 +268,12 @@ const scanRoute = createRoute({
   },
 });
 
+const autoScanRoute = createRoute({
+  method: 'get',
+  path: '/auto-scan',
+  responses: { 200: json(VolantiniAutoScanSchema, 'Lo stato della ricerca automatica') },
+});
+
 const flyersRoute = createRoute({
   method: 'post',
   path: '/flyers',
@@ -264,6 +318,12 @@ const resumeRoute = createRoute({
   method: 'post',
   path: '/queue/resume',
   responses: { 204: { description: 'Coda ripresa' } },
+});
+
+const getLevelRoute = createRoute({
+  method: 'get',
+  path: '/queue/level',
+  responses: { 200: json(VolantiniLevelBodySchema, 'Il livello di risorse della coda') },
 });
 
 const levelRoute = createRoute({
@@ -356,7 +416,15 @@ export const volantiniRouter = (
   );
   router.openapi(presetsRoute, async (c) => {
     const { presets } = c.req.valid('json');
-    await savePresets(getDatabase(), c.get('userId'), presets as Preset[]);
+    const { added, removed } = await savePresets(
+      getDatabase(),
+      c.get('userId'),
+      presets as Preset[],
+    );
+    // Un'insegna che nessun preset usa più esce dalla coda; quelle nuove si
+    // cercano subito, senza far aspettare il salvataggio.
+    if (removed.length > 0) await getDeps().queue.dequeueRetailers(removed);
+    if (added.length > 0) void getDeps().autoScan.retailersAdded(added);
     return c.body(null, 204);
   });
   router.openapi(settingsRoute, async (c) => {
@@ -367,6 +435,38 @@ export const volantiniRouter = (
     const { items } = c.req.valid('json');
     await saveShoppingList(getDatabase(), c.get('userId'), items as ShoppingItem[]);
     return c.body(null, 204);
+  });
+
+  // Acquisti: si scrivono chiudendo una lista, si correggono e si cancellano uno per uno.
+  router.openapi(purchasesRoute, async (c) =>
+    c.json({ purchases: await listPurchases(getDatabase(), c.get('userId')) }, 200),
+  );
+  router.openapi(closeRoute, async (c) => {
+    const { purchases, shoppingList } = c.req.valid('json');
+    await closeShopping(
+      getDatabase(),
+      c.get('userId'),
+      purchases as NewPurchase[],
+      shoppingList as ShoppingItem[],
+    );
+    return c.body(null, 204);
+  });
+  router.openapi(purchasePatchRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const { day, paidPrice, quantity } = c.req.valid('json');
+    const patch = {
+      ...(day !== undefined && { day }),
+      ...(paidPrice !== undefined && { paidPrice }),
+      ...(quantity !== undefined && { quantity }),
+    };
+    const fixed = await updatePurchase(getDatabase(), c.get('userId'), id, patch);
+    return fixed ? c.json(fixed, 200) : c.json(reply(404, 'Acquisto non trovato'), 404);
+  });
+  router.openapi(purchaseDeleteRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    return (await deletePurchase(getDatabase(), c.get('userId'), id))
+      ? c.body(null, 204)
+      : c.json(reply(404, 'Acquisto non trovato'), 404);
   });
 
   // Importazione una tantum dei dati di dove-conviene, solo in un Volantini vuoto.
@@ -393,23 +493,20 @@ export const volantiniRouter = (
   // Volantini: la scansione legge dc, il resto lavora sul DB e sulla coda.
   router.openapi(scanRoute, async (c) => {
     const { place, retailers } = c.req.valid('json');
-    const key = placeKey(place);
     const chosen = retailers as unknown as Flyer[];
     const deps = getDeps();
-    const found = await findFlyers(place as unknown as Place, chosen, deps.nearbyFlyers);
-    // L'ora di questa scansione, anche se non ha trovato volantini delle insegne scelte.
-    const scannedAt = await deps.flyers.saveScan({ placeKey: key, retailers: chosen, found });
-    const { flyers } = await deps.flyers.listForPlace(key, chosen);
+    // Salva i volantini trovati e mette in coda quelli da leggere; scannedAt è
+    // l'ora di questa scansione anche se non ha trovato volantini delle insegne scelte.
+    const { scannedAt, errors } = await scanAndQueue(deps, place as unknown as Place, chosen);
+    const { flyers } = await deps.flyers.listForPlace(placeKey(place), chosen);
     return c.json(
-      {
-        scannedAt,
-        flyers,
-        queue: deps.queue.state(),
-        level: await deps.queue.level(),
-        errors: found.errors,
-      },
+      { scannedAt, flyers, queue: deps.queue.state(), level: await deps.queue.level(), errors },
       200,
     );
+  });
+  router.openapi(autoScanRoute, async (c) => {
+    const { enabled, ranAt, queued, errors } = await getDeps().autoScan.status();
+    return c.json({ enabled, ranAt, queued, errors }, 200);
   });
   router.openapi(flyersRoute, async (c) => {
     const { place, retailers } = c.req.valid('json');
@@ -439,6 +536,7 @@ export const volantiniRouter = (
     getDeps().queue.resume();
     return c.body(null, 204);
   });
+  router.openapi(getLevelRoute, async (c) => c.json({ level: await getDeps().queue.level() }, 200));
   router.openapi(levelRoute, async (c) => {
     await getDeps().queue.setLevel(c.req.valid('json').level);
     return c.body(null, 204);

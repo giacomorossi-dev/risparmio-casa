@@ -3,6 +3,7 @@ import {
   boolean,
   date,
   doublePrecision,
+  index,
   integer,
   jsonb,
   numeric,
@@ -134,7 +135,11 @@ export type NewDispensaStockMovement = typeof dispensaStockMovements.$inferInser
 // --- Volantini -------------------------------------------------------------
 // Tipi strutturali minimi dei jsonb: @rc/db non dipende dal codice di dove-conviene.
 type JsonPlace = { name: string; zip: string | null; lat: number; lng: number };
-type JsonProductQuery = { name: string; maxPrice?: number | undefined };
+type JsonProductQuery = {
+  name: string;
+  expression?: string | undefined;
+  maxPrice?: number | undefined;
+};
 // Uguali a FlyerStatus e DownloadLevel di @rc/dc/model, che qui non si importa.
 type FlyerStatus = 'idle' | 'queued' | 'downloading' | 'downloaded' | 'error';
 type DownloadLevel = 'low' | 'medium' | 'high';
@@ -178,6 +183,8 @@ export const volantiniFlyers = pgTable('volantini_flyers', {
   /** "Leggi comunque": questo volantino si legge tutto, senza il controllo della spesa. */
   readAll: boolean('read_all').notNull().default(false),
   queuedAt: timestamp('queued_at', { withTimezone: true }),
+  /** Annullato a mano: la ricerca automatica non lo rimette in coda (null = no). "Leggi" lo toglie. */
+  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   downloadedAt: timestamp('downloaded_at', { withTimezone: true }),
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -220,6 +227,17 @@ export const volantiniDownloadSettings = pgTable('volantini_download_settings', 
   onlyGroceries: boolean('only_groceries').notNull().default(true),
 });
 
+/** La ricerca automatica dei volantini nuovi (riga unica): l'ultima esecuzione e com'è andata. */
+export const volantiniAutoScan = pgTable('volantini_auto_scan', {
+  id: smallint('id').primaryKey().default(1),
+  ranAt: timestamp('ran_at', { withTimezone: true }),
+  /** L'ultima esecuzione senza errori: all'avvio si riparte se è di prima dell'ultima mezzanotte. */
+  succeededAt: timestamp('succeeded_at', { withTimezone: true }),
+  /** Quanti volantini ha messo in coda l'ultima esecuzione. */
+  queued: integer('queued').notNull().default(0),
+  errors: jsonb('errors').$type<string[]>().notNull().default([]),
+});
+
 export const volantiniPresets = pgTable(
   'volantini_presets',
   {
@@ -260,6 +278,44 @@ export const volantiniShoppingItems = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.position] })],
 );
 
+/**
+ * Gli acquisti registrati chiudendo una lista ("Ho fatto la spesa" o la
+ * chiusura d'obbligo). Tutto quello che si sapeva della voce, più quanto e a
+ * che prezzo; la pulizia dei volantini non li tocca. `id` lo sceglie il
+ * browser, così una chiusura rimandata non li duplica.
+ */
+export const volantiniPurchases = pgTable(
+  'volantini_purchases',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    /** Il giorno della spesa, YYYY-MM-DD. */
+    day: text('day').notNull(),
+    retailerSlug: text('retailer_slug'),
+    retailerName: text('retailer_name').notNull(),
+    flyerTitle: text('flyer_title'),
+    flyerUrl: text('flyer_url').notNull(),
+    flyerImage: text('flyer_image'),
+    page: integer('page'),
+    productName: text('product_name').notNull(),
+    productImage: text('product_image'),
+    query: text('query'),
+    flyerPrice: doublePrecision('flyer_price'),
+    /** A pezzo. */
+    paidPrice: doublePrecision('paid_price').notNull(),
+    /** Anche decimale, per i prodotti a peso. */
+    quantity: doublePrecision('quantity').notNull(),
+    validUntil: text('valid_until'),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('volantini_purchases_user_day_idx').on(t.userId, t.day),
+  ],
+);
+
 export const volantiniSettings = pgTable('volantini_settings', {
   userId: uuid('user_id')
     .primaryKey()
@@ -281,6 +337,7 @@ export type NewVolantiniPlaceFlyer = typeof volantiniPlaceFlyers.$inferInsert;
 export type VolantiniPreset = typeof volantiniPresets.$inferSelect;
 export type NewVolantiniPreset = typeof volantiniPresets.$inferInsert;
 export type VolantiniShoppingItem = typeof volantiniShoppingItems.$inferSelect;
+export type VolantiniPurchase = typeof volantiniPurchases.$inferSelect;
 export type NewVolantiniShoppingItem = typeof volantiniShoppingItems.$inferInsert;
 export type VolantiniSettings = typeof volantiniSettings.$inferSelect;
 export type NewVolantiniSettings = typeof volantiniSettings.$inferInsert;

@@ -1,37 +1,9 @@
 import * as cheerio from 'cheerio';
 import type { Category } from '../model/categories.ts';
 import { BASE_URL } from '../model/categories.ts';
-import type { Flyer, Product, ProductQuery } from '../model/types.ts';
-import { absoluteUrl, collapseSpaces, fetchHtml, normalize } from './http.ts';
-
-export interface NormalizedQuery {
-  /** Folded: lowercase, single spaces, no accents. */
-  name: string;
-  /** As typed in the preset (trimmed): what the results are grouped by. */
-  label: string;
-  maxPrice?: number | undefined;
-}
-
-/** How names are compared: lowercase, single spaces, no accents. */
-const fold = (s: string): string =>
-  normalize(s)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-
-export const normalizeQueries = (products: ProductQuery[]): NormalizedQuery[] =>
-  products
-    .map((p) => ({
-      name: fold(p.name),
-      label: p.name.trim(),
-      maxPrice: p.maxPrice,
-    }))
-    .filter((q) => q.name);
-
-/** Every word of the query, in any order: "pizza margherita" finds "Pizza Buitoni Margherita". */
-const matches = (name: string, query: NormalizedQuery): boolean => {
-  const folded = fold(name);
-  return query.name.split(' ').every((word) => folded.includes(word));
-};
+import { type CompiledRule, matchesRule } from '../model/rules.ts';
+import type { Flyer, Product } from '../model/types.ts';
+import { absoluteUrl, collapseSpaces, fetchHtml } from './http.ts';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
@@ -138,17 +110,23 @@ export function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Prom
   });
 }
 
-/** The products answering the searches, with `query` set to the label searched. */
-export function filterProducts(page: FlyerPage, queries: NormalizedQuery[]): FlyerPage {
+/**
+ * The products found by the rules, with `query` set to the rule's name. A
+ * product found by several rules is there once per rule, each with its own
+ * max price; with a max price, products without a price don't pass.
+ */
+export function filterProducts(page: FlyerPage, rules: readonly CompiledRule[]): FlyerPage {
   return {
     validUntil: page.validUntil,
-    products: page.products.flatMap((p) => {
-      const query = queries.find((q) => matches(p.name, q));
-      if (!query) return [];
-      const affordable =
-        query.maxPrice === undefined || (p.price !== null && p.price <= query.maxPrice);
-      return affordable ? [{ ...p, query: query.label }] : [];
-    }),
+    products: page.products.flatMap((p) =>
+      rules
+        .filter(
+          (r) =>
+            matchesRule(p.name, r.rule) &&
+            (r.maxPrice === undefined || (p.price !== null && p.price <= r.maxPrice)),
+        )
+        .map((r) => ({ ...p, query: r.label })),
+    ),
   };
 }
 

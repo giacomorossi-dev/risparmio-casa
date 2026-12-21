@@ -36,7 +36,7 @@ export async function lockUserData(tx: Tx, userId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`volantini:${userId}`}))`);
 }
 
-const { volantiniPresets, volantiniShoppingItems, volantiniSettings } = schema;
+const { volantiniPresets, volantiniShoppingItems, volantiniSettings, volantiniPurchases } = schema;
 
 export async function loadState(db: Database, userId: string): Promise<VolantiniState> {
   const [presetRows, itemRows, settings] = await Promise.all([
@@ -56,6 +56,7 @@ export async function loadState(db: Database, userId: string): Promise<Volantini
       retailers: r.retailers,
       products: r.products.map((p) => ({
         name: p.name,
+        ...(p.expression !== undefined && { expression: p.expression }),
         ...(p.maxPrice !== undefined && { maxPrice: p.maxPrice }),
       })),
       createdAt: r.createdAt.getTime(),
@@ -94,10 +95,29 @@ export async function loadState(db: Database, userId: string): Promise<Volantini
  * colonna e si perde nel salvataggio: dove-conviene lo scartava "al salvataggio
  * successivo" allo stesso modo, e l'importazione risolve i nomi prima di salvare.
  */
-export async function savePresets(db: Database, userId: string, presets: Preset[]): Promise<void> {
-  await db.transaction(async (tx) => {
+/**
+ * Salva i preset e dice quali insegne sono entrate o uscite dall'unione di tutti
+ * i preset (in ordine alfabetico): un'insegna tolta da un preset ma ancora in un
+ * altro non è né l'una né l'altra.
+ */
+export async function savePresets(
+  db: Database,
+  userId: string,
+  presets: Preset[],
+): Promise<{ added: string[]; removed: string[] }> {
+  return db.transaction(async (tx) => {
     await lockUserData(tx, userId);
+    const before = await tx
+      .select({ retailers: volantiniPresets.retailers })
+      .from(volantiniPresets)
+      .where(eq(volantiniPresets.userId, userId));
     await replacePresets(tx, userId, presets);
+    const was = new Set(before.flatMap((p) => p.retailers));
+    const now = new Set(presets.flatMap((p) => p.retailers));
+    return {
+      added: [...now].filter((s) => !was.has(s)).sort(),
+      removed: [...was].filter((s) => !now.has(s)).sort(),
+    };
   });
 }
 
@@ -144,7 +164,11 @@ export async function saveShoppingList(
   });
 }
 
-async function replaceShoppingList(tx: Tx, userId: string, items: ShoppingItem[]): Promise<void> {
+export async function replaceShoppingList(
+  tx: Tx,
+  userId: string,
+  items: ShoppingItem[],
+): Promise<void> {
   await tx.delete(volantiniShoppingItems).where(eq(volantiniShoppingItems.userId, userId));
   if (items.length === 0) return;
   await tx.insert(volantiniShoppingItems).values(
@@ -169,7 +193,7 @@ async function replaceShoppingList(tx: Tx, userId: string, items: ShoppingItem[]
 }
 
 /**
- * Nessun preset, nessun prodotto in lista, nessuna località salvata.
+ * Nessun preset, nessun prodotto in lista, nessun acquisto, nessuna località salvata.
  * Le query vanno una dopo l'altra: importData la chiama dentro una
  * transazione, cioè su un solo client, dove pg non accetta query sovrapposte.
  */
@@ -184,6 +208,11 @@ export async function isEmpty(db: Executor, userId: string): Promise<boolean> {
     .from(volantiniShoppingItems)
     .where(eq(volantiniShoppingItems.userId, userId));
   if ((items?.n ?? 0) > 0) return false;
+  const [purchases] = await db
+    .select({ n: count() })
+    .from(volantiniPurchases)
+    .where(eq(volantiniPurchases.userId, userId));
+  if ((purchases?.n ?? 0) > 0) return false;
   const [settings] = await db
     .select({ place: volantiniSettings.place })
     .from(volantiniSettings)

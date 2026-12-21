@@ -5,19 +5,25 @@ import type { ApiClient } from '@rc/api-client';
 import {
   applyDraft,
   createPreset as buildPreset,
+  type CloseLine,
+  closeShop,
   DEFAULT_PLACE,
   itemKey,
   keepKnown,
+  localDay,
   mostRecent,
   type Place,
   type Preset,
   type PresetDraft,
+  type ProductQuery,
+  type Purchase,
+  type PurchasePatch,
   type RowData,
   resolveLegacyRetailers,
+  type SavedFlyer,
   type ShoppingItem,
   toBuyCount,
   toggleItem,
-  withoutExpired,
   withoutItem,
   withoutPurchased,
   withPurchased,
@@ -33,15 +39,29 @@ import {
 } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
-import { downloadedIds } from './flyers.ts';
 import { knownRetailers, toSelection } from './retailers.ts';
 import { createSaver, type SaveState } from './saver.ts';
 import { shouldRepeat } from './search.ts';
 import { searchBlocker } from './searchBlocker.ts';
 import { type CatalogState, useCatalog } from './useCatalog.ts';
 import { type FlyersState, useFlyers } from './useFlyers.ts';
-import { type EditorOpeners, type PresetDialogs, usePresetEditor } from './usePresetEditor.ts';
 import { useSearch } from './useSearch.ts';
+
+export type Purchases = {
+  /** null finché non si sono letti. */
+  list: Purchase[] | null;
+  /** Perché l'ultima chiusura, correzione o cancellazione non è riuscita. */
+  error: string | null;
+  /**
+   * Chiude la lista di un'insegna (`forced`: chiusura d'obbligo, con la data di
+   * fine dei volantini). `closingId` resta lo stesso nei tentativi di una stessa
+   * chiusura: gli id degli acquisti ne derivano, così riprovare non li duplica.
+   * true se è andata.
+   */
+  close(shop: string, lines: CloseLine[], forced: boolean, closingId: string): Promise<boolean>;
+  update(id: string, patch: PurchasePatch): Promise<boolean>;
+  remove(id: string): Promise<boolean>;
+};
 
 export type Volantini = {
   ready: boolean;
@@ -63,20 +83,23 @@ export type Volantini = {
     setPurchased(key: string, v: boolean): void;
     remove(key: string): void;
     removePurchased(retailer: string | null): void;
-    removeExpired(retailer: string | null): void;
   };
+  purchases: Purchases;
   place: Place;
   setPlace(p: Place): void;
-  /** The flyers found for the active preset's place and retailers. */
+  /** The flyers of the place for the retailers of every preset: the queue reads them all. */
   flyers: FlyersState;
+  /** The flyers of the active preset's retailers. */
+  activeFlyers: SavedFlyer[];
   search: ReturnType<typeof useSearch>;
   searchBlocker: string | null;
   /** Downloaded flyers near the place; null until they are known. */
   downloaded: number | null;
   startSearch(): void;
+  /** How many offers a rule finds among the active preset's read flyers; null when it can't tell. */
+  previewRule(rule: ProductQuery): Promise<number | null>;
   /** Rilegge lo stato dal server (dopo un'importazione), senza salvare nulla. */
   reload(): Promise<void>;
-  editor: EditorOpeners;
 };
 
 /** Preset attivo e località come si salvano: località null finché non se ne sceglie una. */
@@ -163,11 +186,100 @@ function useSavers(client: ApiClient) {
   return { savers, save };
 }
 
+/** Il motivo da mostrare: fetch rifiuta con un TypeError (in inglese) quando la rete è giù. */
+const failure = (err: unknown) =>
+  err instanceof TypeError ? UNREACHABLE : err instanceof Error ? err.message : String(err);
+
+/** Gli acquisti: letti all'apertura, scritti chiudendo una lista, corretti uno per uno. */
+function usePurchases(
+  client: ApiClient,
+  items: ShoppingItem[],
+  shoppingSaver: { idle(): Promise<void> },
+  loadItems: (items: ShoppingItem[]) => void,
+): Purchases {
+  const [list, setList] = useState<Purchase[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const read = async () => {
+    try {
+      const { data, response } = await client.GET('/api/volantini/purchases');
+      if (!response.ok || !data) throw new Error(`il server ha risposto ${response.status}`);
+      setList(data.purchases);
+    } catch (err) {
+      // Restano quelli di prima; la prossima chiusura li rilegge.
+      setError(`Acquisti non letti: ${failure(err)}`);
+    }
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: si leggono una volta per client
+  useEffect(() => {
+    void read();
+  }, [client]);
+
+  const close = async (shop: string, lines: CloseLine[], forced: boolean, closingId: string) => {
+    // Un salvataggio della lista ancora in corso arriverebbe dopo e rimetterebbe le voci comprate.
+    await shoppingSaver.idle();
+    const now = new Date();
+    // L'id di un acquisto dipende dalla riga della finestra, non dall'ordine delle spunte:
+    // la stessa voce ha lo stesso id a ogni tentativo.
+    const row = new Map(lines.map((l, i) => [l.key, i]));
+    const { purchases: made, keep } = closeShop(items, shop, lines, {
+      day: forced ? null : localDay(now),
+      now,
+      newId: (key) => `${closingId}-${row.get(key) ?? key}`,
+    });
+    try {
+      await put(
+        client.POST('/api/volantini/purchases/close', {
+          body: { purchases: made, shoppingList: keep },
+        }),
+      );
+    } catch (err) {
+      setError(`Spesa non registrata: ${failure(err)}`);
+      return false;
+    }
+    setError(null);
+    // La chiusura ha già salvato la lista nuova: si carica senza rimandarla.
+    loadItems(keep);
+    await read();
+    return true;
+  };
+
+  const update = async (id: string, patch: PurchasePatch) => {
+    try {
+      const { data, response } = await client.PATCH('/api/volantini/purchases/{id}', {
+        params: { path: { id } },
+        body: patch,
+      });
+      if (!response.ok || !data) throw new Error(`il server ha risposto ${response.status}`);
+      setList((prev) => prev?.map((p) => (p.id === id ? data : p)) ?? null);
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(`Acquisto non corretto: ${failure(err)}`);
+      return false;
+    }
+  };
+
+  const remove = async (id: string) => {
+    try {
+      await put(client.DELETE('/api/volantini/purchases/{id}', { params: { path: { id } } }));
+      setList((prev) => prev?.filter((p) => p.id !== id) ?? null);
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(`Acquisto non cancellato: ${failure(err)}`);
+      return false;
+    }
+  };
+
+  return { list, error, close, update, remove };
+}
+
 /** Il preset attivo salvato se esiste ancora, altrimenti il più recente. */
 const initialActiveId = (presets: readonly Preset[], stored: string | null): string | null =>
   presets.some((p) => p.id === stored) ? stored : (mostRecent(presets)?.id ?? null);
 
-function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: PresetDialogs } {
+function useVolantiniState(client: ApiClient): Volantini {
   const catalog = useCatalog(client);
   const search = useSearch(client);
   const { savers, save } = useSavers(client);
@@ -278,12 +390,6 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
     }
   };
 
-  const { editor, dialogs } = usePresetEditor(presets, {
-    create: createPreset,
-    update: updatePreset,
-    remove: removePreset,
-  });
-
   // ---- shopping list (useShoppingList) ----
 
   // Asked once per result row on every render: a set, not a scan.
@@ -296,8 +402,11 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
     setPurchased: (key, purchased) => changeItems((prev) => withPurchased(prev, key, purchased)),
     remove: (key) => changeItems((prev) => withoutItem(prev, key)),
     removePurchased: (retailer) => changeItems((prev) => withoutPurchased(prev, retailer)),
-    removeExpired: (retailer) => changeItems((prev) => withoutExpired(prev, new Date(), retailer)),
   };
+
+  // ---- purchases ----
+
+  const purchases = usePurchases(client, items, savers.shopping, loadItems);
 
   // ---- place ----
 
@@ -312,15 +421,21 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
   // ---- flyers ----
 
   // Nothing to read until the preset's retailers are known to the catalog.
-  const flyerRetailers = active ? knownRetailers(active.retailers, catalog.bySlug) : [];
+  const allSlugs = useMemo(() => [...new Set(presets.flatMap((p) => p.retailers))], [presets]);
+  const flyerRetailers = knownRetailers(allSlugs, catalog.bySlug);
   const flyers = useFlyers(
     client,
     flyerRetailers.length > 0 ? { place, retailers: flyerRetailers.map(toSelection) } : null,
   );
 
-  // ---- search ----
-
-  const downloadedFlyers = downloadedIds(flyers.data);
+  // Offerte guarda solo le insegne del preset attivo.
+  const activeSlugs = new Set(active?.retailers ?? []);
+  const activeFlyers = (flyers.data?.flyers ?? []).filter(
+    (f) => f.retailerSlug !== null && activeSlugs.has(f.retailerSlug),
+  );
+  const downloadedFlyers = flyers.data
+    ? activeFlyers.filter((f) => f.status === 'downloaded').map((f) => f.id)
+    : null;
   const downloaded = downloadedFlyers?.length ?? null;
   const blocker = searchBlocker(active, catalog, downloaded);
 
@@ -344,6 +459,24 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
   };
   const startSearch = () => run(false);
 
+  const previewRule = async (rule: ProductQuery): Promise<number | null> => {
+    const retailers = active ? knownRetailers(active.retailers, catalog.bySlug) : [];
+    if (retailers.length === 0 || !downloaded) return null;
+    try {
+      const { data, response } = await client.POST('/api/volantini/search', {
+        body: {
+          place: { ...place },
+          retailers: retailers.map((r) => ({ ...toSelection(r) })),
+          products: [{ ...rule }],
+        },
+      });
+      if (!response.ok || !data) return null;
+      return data.flyers.reduce((n, f) => n + (f.products?.length ?? 0), 0);
+    } catch {
+      return null;
+    }
+  };
+
   // A flyer that finishes downloading (or goes away) changes what a search
   // finds, even while it runs: once the search is done it repeats by itself,
   // keeping the filters.
@@ -353,36 +486,33 @@ function useVolantiniState(client: ApiClient): { volantini: Volantini; dialogs: 
   }, [downloadedKey, search.phase]);
 
   return {
-    volantini: {
-      ready,
-      loadError,
-      save,
-      catalog,
-      presets,
-      active,
-      activeId,
-      selectPreset,
-      createPreset,
-      updatePreset,
-      removePreset,
-      shopping,
-      place,
-      setPlace,
-      flyers,
-      search,
-      searchBlocker: blocker,
-      downloaded,
-      startSearch,
-      reload,
-      editor,
-    },
-    dialogs,
+    ready,
+    loadError,
+    save,
+    catalog,
+    presets,
+    active,
+    activeId,
+    selectPreset,
+    createPreset,
+    updatePreset,
+    removePreset,
+    shopping,
+    purchases,
+    place,
+    setPlace,
+    flyers,
+    activeFlyers,
+    search,
+    searchBlocker: blocker,
+    downloaded,
+    startSearch,
+    previewRule,
+    reload,
   };
 }
 
-const VolantiniContext = createContext<{ volantini: Volantini; dialogs: PresetDialogs } | null>(
-  null,
-);
+const VolantiniContext = createContext<Volantini | null>(null);
 
 /**
  * Monta il client API (una sola volta) e lo stato di Volantini. Sta nel layout:
@@ -394,17 +524,8 @@ export function VolantiniProvider({ children }: { children: ReactNode }) {
   return <VolantiniContext.Provider value={state}>{children}</VolantiniContext.Provider>;
 }
 
-const useVolantiniContext = () => {
+export function useVolantini(): Volantini {
   const ctx = useContext(VolantiniContext);
   if (!ctx) throw new Error('useVolantini fuori da VolantiniProvider');
   return ctx;
-};
-
-export function useVolantini(): Volantini {
-  return useVolantiniContext().volantini;
-}
-
-/** Lo stato dell'editor dei preset e della conferma di eliminazione, per il layout. */
-export function usePresetDialogs(): PresetDialogs {
-  return useVolantiniContext().dialogs;
 }

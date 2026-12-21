@@ -74,4 +74,23 @@ describe('createSaver', () => {
     expect(save).not.toHaveBeenCalled();
     expect(states).toEqual([]);
   });
+
+  it('idle aspetta che finisca il salvataggio in corso e quello in attesa', async () => {
+    const { calls, save, finish } = slowSave();
+    const saver = createSaver(save, () => {});
+    let idle = false;
+    await saver.idle();
+    saver.push(1);
+    saver.push(2);
+    void saver.idle().then(() => {
+      idle = true;
+    });
+    await flush();
+    expect(idle).toBe(false);
+    await finish();
+    expect(calls).toEqual([1, 2]);
+    expect(idle).toBe(false);
+    await finish();
+    expect(idle).toBe(true);
+  });
 });

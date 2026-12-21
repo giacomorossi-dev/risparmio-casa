@@ -7,7 +7,7 @@ import type { UserContext } from '../../lib/user.ts';
 import { describeWithTestDb, newTestUser, testDb } from '../../test/db.ts';
 import { volantiniRouter } from './router.ts';
 import { fakeDeps } from './test-app.ts';
-import { isEmpty, saveSettings } from './user-data.ts';
+import { isEmpty, savePresets, saveSettings } from './user-data.ts';
 
 const place = { name: 'Rimini', zip: '47921', lat: 44.06, lng: 12.57 };
 
@@ -15,7 +15,11 @@ const preset = (id: string, createdAt: number): Preset => ({
   id,
   name: `Preset ${id}`,
   retailers: ['conad', 'lidl'],
-  products: [{ name: 'latte', maxPrice: 1.5 }, { name: 'pane' }],
+  products: [
+    { name: 'latte', maxPrice: 1.5 },
+    { name: 'pane' },
+    { name: 'pizza', expression: 'pizza or regina -buitoni' },
+  ],
   createdAt,
   updatedAt: createdAt + 1000,
 });
@@ -49,7 +53,12 @@ describeWithTestDb('volantini: dati dell’utente', () => {
   app.route(
     '/',
     volantiniRouter(
-      () => fakeDeps(),
+      // Cambiare le insegne dei preset tocca coda e ricerca automatica: qui non contano.
+      () =>
+        fakeDeps({
+          queue: { ...fakeDeps().queue, dequeueRetailers: async () => {} },
+          autoScan: { ...fakeDeps().autoScan, retailersAdded: async () => {} },
+        }),
       () => testDb(),
     ),
   );
@@ -113,6 +122,23 @@ describeWithTestDb('volantini: dati dell’utente', () => {
       'Prodotto 1',
       'Prodotto 2',
     ]);
+  });
+
+  it("savePresets dice quali insegne entrano ed escono dall'unione dei preset", async () => {
+    const user = await newTestUser(testDb());
+    const with_ = (id: string, retailers: string[]) => ({ ...preset(id, 1), retailers });
+    expect(await savePresets(testDb(), user, [with_('a', ['lidl', 'conad'])])).toEqual({
+      added: ['conad', 'lidl'],
+      removed: [],
+    });
+    // Conad esce da "a" ma resta in "b": né entra né esce.
+    expect(
+      await savePresets(testDb(), user, [with_('a', ['lidl']), with_('b', ['conad', 'coop'])]),
+    ).toEqual({ added: ['coop'], removed: [] });
+    expect(await savePresets(testDb(), user, [with_('b', ['coop'])])).toEqual({
+      added: [],
+      removed: ['conad', 'lidl'],
+    });
   });
 
   it('salvare di nuovo sostituisce, non aggiunge', async () => {

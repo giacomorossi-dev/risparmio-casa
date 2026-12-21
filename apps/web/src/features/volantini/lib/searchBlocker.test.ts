@@ -60,7 +60,7 @@ describe('searchBlocker', () => {
 
   it('senza volantini scaricati lo dice; con il numero ancora ignoto non blocca', () => {
     expect(searchBlocker(preset(), catalog(), 0)).toBe(
-      'Nessun volantino scaricato: premi Scansiona, poi Scarica',
+      'Nessun volantino ancora letto per questi negozi',
     );
     expect(searchBlocker(preset(), catalog(), null)).toBeNull();
   });
