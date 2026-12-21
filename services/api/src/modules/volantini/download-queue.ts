@@ -3,7 +3,13 @@
 // qui restano lo stato della coda (attiva, in pausa, ferma) e il volantino in lettura.
 import { readFile } from 'node:fs/promises';
 import { freemem } from 'node:os';
-import { DOWNLOAD_LEVELS, type DownloadLevel, isPastExpiry, type QueueState } from '@rc/dc/model';
+import {
+  DOWNLOAD_LEVELS,
+  type DownloadLevel,
+  isPastExpiry,
+  type QueueActivity,
+  type QueueState,
+} from '@rc/dc/model';
 import { type FlyerMeta, HttpError, type PageImage } from '@rc/dc/server';
 import { OllamaUnavailable, type PageContext, type PageReading } from '@rc/reader';
 
@@ -86,6 +92,8 @@ export interface DownloadQueue {
    */
   hold(reason: string): Promise<void>;
   state(): QueueState;
+  /** Il volantino in lettura e quanti aspettano, di tutte le località. */
+  activity(): Promise<QueueActivity>;
   level(): Promise<DownloadLevel>;
   /** Vale dalla pagina successiva. */
   setLevel(level: DownloadLevel): Promise<void>;
@@ -370,6 +378,7 @@ export function createDownloadQueue(store: DownloadStore, deps: ReaderDeps): Dow
     },
 
     state: () => current,
+    activity: () => store.activity(),
     level: () => store.level(),
     setLevel: (level) => store.setLevel(level),
     onlyGroceries: () => store.onlyGroceries(),

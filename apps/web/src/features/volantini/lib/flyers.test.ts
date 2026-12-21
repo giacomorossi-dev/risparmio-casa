@@ -29,6 +29,7 @@ const place = (over: Partial<PlaceFlyers> = {}): PlaceFlyers => ({
   queue: { state: 'active' },
   level: 'medium',
   searching: false,
+  activity: { reading: null, waiting: 0 },
   ...over,
 });
 
@@ -94,6 +95,12 @@ describe('isBusy', () => {
   test('a paused queue is busy even with nothing in it', () => {
     const queue: QueueState = { state: 'paused', availableGb: 5, neededGb: 8 };
     expect(isBusy(place({ queue }))).toBe(true);
+  });
+
+  test('the queue reading or waiting elsewhere is busy too', () => {
+    const reading = { retailerName: 'PENNY', title: null, pagesRead: 1, pagesTotal: 9 };
+    expect(isBusy(place({ activity: { reading, waiting: 0 } }))).toBe(true);
+    expect(isBusy(place({ activity: { reading: null, waiting: 2 } }))).toBe(true);
   });
 
   test('a stopped queue is not', () => {

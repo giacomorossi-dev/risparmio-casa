@@ -75,12 +75,18 @@ export function SearchSetup({
             Scegli i negozi
           </Button>
         ) : (
-          <ul aria-labelledby={ids.shops} className="flex flex-wrap gap-x-5 gap-y-2 sm:pt-1">
+          <ul
+            aria-labelledby={ids.shops}
+            className="flex flex-wrap gap-x-3.5 gap-y-2 sm:gap-x-5 sm:pt-1"
+          >
             {retailers.map((r) => (
-              <li key={r.slug} className="inline-flex items-center gap-2 text-sm">
-                <RetailerLogo r={r} className="size-6" />
-                {/* Sul telefono solo i loghi; il nome resta per i lettori di schermo. */}
-                <span className="sr-only sm:not-sr-only">{r.name}</span>
+              <li
+                key={r.slug}
+                className="inline-flex items-center gap-1.5 text-xs sm:gap-2 sm:text-sm"
+              >
+                <RetailerLogo r={r} className="size-5 sm:size-6" />
+                {/* Anche sul telefono: Conad e Conad City hanno loghi quasi uguali. */}
+                <span>{r.name}</span>
               </li>
             ))}
           </ul>

@@ -19,10 +19,15 @@ export function actionFor(f: SavedFlyer): 'download' | 'cancel' | 'retry' | 'rea
 export const toDownload = (flyers: readonly SavedFlyer[]): string[] =>
   flyers.filter((f) => f.status === 'idle' && !f.expired && !f.cancelled).map((f) => f.id);
 
-/** Something is queued, downloading, waiting for memory, or being searched for: worth polling. */
+/**
+ * Something is queued, downloading (here or anywhere: the queue reads every
+ * place), waiting for memory, or being searched for: worth polling.
+ */
 export const isBusy = (data: PlaceFlyers): boolean =>
   data.searching ||
   data.queue.state === 'paused' ||
+  data.activity.reading !== null ||
+  data.activity.waiting > 0 ||
   data.flyers.some((f) => f.status === 'queued' || f.status === 'downloading');
 
 export function queueNotice(queue: QueueState): string | null {

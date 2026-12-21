@@ -32,6 +32,7 @@ import {
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -66,6 +67,8 @@ export type Purchases = {
     closingId: string,
   ): Promise<string | null>;
   update(id: string, patch: PurchasePatch): Promise<boolean>;
+  /** Rilegge gli acquisti (un'altra scheda li ha cambiati). */
+  reload(): Promise<void>;
   remove(id: string): Promise<boolean>;
 };
 
@@ -160,7 +163,7 @@ function useSavedState<T>(initial: T, saver: { push(value: T): void }) {
 type SaveKey = 'presets' | 'settings' | 'shopping';
 const SAVED: SaveState = { saving: false, error: null };
 
-function useSavers(client: ApiClient) {
+function useSavers(client: ApiClient, announce: () => void) {
   const [states, setStates] = useState<Record<SaveKey, SaveState>>({
     presets: SAVED,
     settings: SAVED,
@@ -170,16 +173,18 @@ function useSavers(client: ApiClient) {
     const track = (key: SaveKey) => (s: SaveState) => setStates((prev) => ({ ...prev, [key]: s }));
     return {
       presets: createSaver<Preset[]>(
-        (presets) => put(client.PUT('/api/volantini/presets', { body: { presets } })),
+        (presets) =>
+          put(client.PUT('/api/volantini/presets', { body: { presets } })).then(announce),
         track('presets'),
       ),
       // place null: nessuna località scelta (si mostra DEFAULT_PLACE).
       settings: createSaver<Settings>(
-        (s) => put(client.PUT('/api/volantini/settings', { body: s })),
+        (s) => put(client.PUT('/api/volantini/settings', { body: s })).then(announce),
         track('settings'),
       ),
       shopping: createSaver<ShoppingItem[]>(
-        (items) => put(client.PUT('/api/volantini/shopping-list', { body: { items } })),
+        (items) =>
+          put(client.PUT('/api/volantini/shopping-list', { body: { items } })).then(announce),
         track('shopping'),
       ),
     };
@@ -202,6 +207,7 @@ function usePurchases(
   items: ShoppingItem[],
   shoppingSaver: { idle(): Promise<void>; saved(): void },
   loadItems: (items: ShoppingItem[]) => void,
+  announce: () => void,
 ): Purchases {
   const [list, setList] = useState<Purchase[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -246,6 +252,7 @@ function usePurchases(
     // «Non salvato» della lista di prima non vale più.
     loadItems(keep);
     shoppingSaver.saved();
+    announce();
     await read();
     return null;
   };
@@ -259,6 +266,7 @@ function usePurchases(
       if (!response.ok || !data) throw new Error(`il server ha risposto ${response.status}`);
       setList((prev) => prev?.map((p) => (p.id === id ? data : p)) ?? null);
       setError(null);
+      announce();
       return true;
     } catch (err) {
       setError(`Acquisto non corretto: ${failure(err)}`);
@@ -271,6 +279,7 @@ function usePurchases(
       await put(client.DELETE('/api/volantini/purchases/{id}', { params: { path: { id } } }));
       setList((prev) => prev?.filter((p) => p.id !== id) ?? null);
       setError(null);
+      announce();
       return true;
     } catch (err) {
       setError(`Acquisto non cancellato: ${failure(err)}`);
@@ -278,7 +287,36 @@ function usePurchases(
     }
   };
 
-  return { list, error, close, update, remove };
+  return { list, error, close, update, remove, reload: read };
+}
+
+/**
+ * Le altre schede di Volantini nello stesso browser. Restituisce `announce`, da
+ * chiamare dopo un salvataggio: le altre chiamano `onChange` e rileggono. Lo
+ * chiama anche il ritorno in vista della scheda (cambi fatti da un altro browser).
+ */
+function useOtherTabs(onChange: () => void): () => void {
+  const channel = useRef<BroadcastChannel | null>(null);
+  const handler = useRef(onChange);
+  useEffect(() => {
+    handler.current = onChange;
+  });
+  useEffect(() => {
+    const visible = () => {
+      if (document.visibilityState === 'visible') handler.current();
+    };
+    document.addEventListener('visibilitychange', visible);
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel.current = new BroadcastChannel('rc-volantini');
+      channel.current.onmessage = () => handler.current();
+    }
+    return () => {
+      document.removeEventListener('visibilitychange', visible);
+      channel.current?.close();
+      channel.current = null;
+    };
+  }, []);
+  return useCallback(() => channel.current?.postMessage('salvato'), []);
 }
 
 /** Il preset attivo salvato se esiste ancora, altrimenti il più recente. */
@@ -288,37 +326,58 @@ const initialActiveId = (presets: readonly Preset[], stored: string | null): str
 function useVolantiniState(client: ApiClient): Volantini {
   const catalog = useCatalog(client);
   const search = useSearch(client);
-  const { savers, save } = useSavers(client);
-  const [stored, changePresets, loadPresets, disarmPresets] = useSavedState<Preset[]>(
+  // Le altre schede aperte: quando salvano, questa rilegge (e quando torna in vista).
+  const announce = useOtherTabs(() => void refresh());
+  const { savers, save } = useSavers(client, announce);
+  const [stored, savePresets, loadPresets, disarmPresets] = useSavedState<Preset[]>(
     [],
     savers.presets,
   );
-  const [settings, changeSettings, loadSettings, disarmSettings] = useSavedState<Settings>(
+  const [settings, saveSettings, loadSettings, disarmSettings] = useSavedState<Settings>(
     { activePresetId: null, place: null },
     savers.settings,
   );
-  const [items, changeItems, loadItems, disarmItems] = useSavedState<ShoppingItem[]>(
+  const [items, saveItems, loadItems, disarmItems] = useSavedState<ShoppingItem[]>(
     [],
     savers.shopping,
   );
+  // I cambiamenti fatti qui: una rilettura partita prima di uno di questi non lo cancella.
+  const localChanges = useRef(0);
+  const counted =
+    <T,>(change: (update: (prev: T) => T) => T) =>
+    (update: (prev: T) => T): T => {
+      localChanges.current += 1;
+      return change(update);
+    };
+  const changePresets = counted(savePresets);
+  const changeSettings = counted(saveSettings);
+  const changeItems = counted(saveItems);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  /** GET /state e lo mette nello stato senza rimandarlo ai saver; true se è andato a buon fine. */
-  const loadState = async (): Promise<boolean> => {
+  /** GET /state; null se non è andato a buon fine. */
+  const fetchState = async () => {
     try {
       const { data, response } = await client.GET('/api/volantini/state');
-      if (!response.ok || !data) return false;
-      loadPresets(data.presets);
-      loadSettings({
-        activePresetId: initialActiveId(data.presets, data.activePresetId),
-        place: data.place,
-      });
-      loadItems(data.shoppingList);
-      return true;
+      return response.ok && data ? data : null;
     } catch {
-      return false;
+      return null;
     }
+  };
+  /** Mette lo stato letto senza rimandarlo ai saver. */
+  const applyState = (data: NonNullable<Awaited<ReturnType<typeof fetchState>>>) => {
+    loadPresets(data.presets);
+    loadSettings({
+      activePresetId: initialActiveId(data.presets, data.activePresetId),
+      place: data.place,
+    });
+    loadItems(data.shoppingList);
+  };
+  /** GET /state e lo mette nello stato; true se è andato a buon fine. */
+  const loadState = async (): Promise<boolean> => {
+    const data = await fetchState();
+    if (data) applyState(data);
+    return data !== null;
   };
   const mounted = useRef(true);
 
@@ -412,7 +471,20 @@ function useVolantiniState(client: ApiClient): Volantini {
 
   // ---- purchases ----
 
-  const purchases = usePurchases(client, items, savers.shopping, loadItems);
+  const purchases = usePurchases(client, items, savers.shopping, loadItems, announce);
+
+  /**
+   * Quello che un'altra scheda ha salvato. Si rilegge a salvataggi finiti, e si
+   * scarta se nel frattempo qui è cambiato qualcosa: vale l'ultimo cambiamento.
+   */
+  const refresh = async () => {
+    if (!ready) return;
+    await Promise.all([savers.presets.idle(), savers.settings.idle(), savers.shopping.idle()]);
+    const before = localChanges.current;
+    const data = await fetchState();
+    if (data && mounted.current && localChanges.current === before) applyState(data);
+    await purchases.reload();
+  };
 
   // ---- place ----
 

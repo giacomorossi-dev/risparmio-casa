@@ -1,9 +1,10 @@
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import type { Schemas } from '@rc/api-client';
 import type {
   CatalogStatus,
   PlaceFlyers,
   Purchase,
+  QueueActivity,
   Retailer,
   SavedFlyer,
   ScanResult,
@@ -61,7 +62,26 @@ export const MD = savedFlyer({
 });
 
 /** The five flyers of the sketch: downloaded, downloading, queued, idle, failed. */
-export const FLYERS: PlaceFlyers = {
+/** Senza `activity` il mock la ricava dall'elenco, come se tutta la coda fosse qui. */
+type FlyersFixture = Omit<PlaceFlyers, 'activity'> & { activity?: QueueActivity };
+
+const served = <T extends FlyersFixture>(p: T): T & PlaceFlyers => {
+  const reading = p.flyers.find((f) => f.status === 'downloading');
+  const activity = p.activity ?? {
+    reading: reading
+      ? {
+          retailerName: reading.retailerName,
+          title: reading.title,
+          pagesRead: reading.pagesRead,
+          pagesTotal: reading.pagesTotal,
+        }
+      : null,
+    waiting: p.flyers.filter((f) => f.status === 'queued').length,
+  };
+  return { ...p, activity };
+};
+
+export const FLYERS: FlyersFixture = {
   scannedAt: new Date().toISOString(),
   flyers: [LIDL, COOP, CONAD, EUROSPIN, MD],
   queue: { state: 'active' },
@@ -76,6 +96,8 @@ export type Mock = {
   posts: { path: string; body: unknown }[];
   patches: { path: string; body: unknown }[];
   deletes: string[];
+  /** Lo stato che GET /state restituisce: un test può cambiarlo, come un'altra scheda. */
+  state: VolantiniState;
 };
 
 const CATEGORIES = {
@@ -187,7 +209,8 @@ const bodyOf = (data: string | null): unknown => {
 
 /** Intercetta nel browser ogni richiesta a **\/api/volantini/** con dati fissi. */
 export async function mockVolantiniApi(
-  page: Page,
+  /** Un contesto: tutte le sue pagine parlano con lo stesso server finto. */
+  page: Page | BrowserContext,
   opts: {
     state?: Partial<VolantiniState>;
     /** The answer of Cerca; with a list, each search gives the next and the last repeats. */
@@ -200,11 +223,11 @@ export async function mockVolantiniApi(
     /** I PUT rispondono 500 (API in errore). */
     failPuts?: boolean;
     /** I volantini della località; con una lista, ogni lettura dà la successiva e l'ultima si ripete. */
-    flyers?: PlaceFlyers | PlaceFlyers[];
+    flyers?: FlyersFixture | FlyersFixture[];
     /** Le letture dei volantini oltre la prima arrivano solo dopo la prima risposta di Cerca. */
     holdFlyersUntilSearched?: boolean;
     /** La risposta di Scansiona (default: i primi volantini, senza errori). */
-    scan?: ScanResult;
+    scan?: Omit<ScanResult, 'activity'> & { activity?: QueueActivity };
     /** L'elenco insegne: stato e insegne (default: Conad e Lidl, aggiornato). */
     catalog?: { status?: Partial<CatalogStatus>; retailers?: Retailer[] };
     /** Gli acquisti salvati (default: nessuno). */
@@ -213,16 +236,18 @@ export async function mockVolantiniApi(
     failCloses?: number;
     /** Il PUT dei preset risponde dopo tanti ms (e lo scrive in `log`). */
     slowPresetsMs?: number;
+    /** I PUT di preset, impostazioni e lista cambiano lo stato che GET /state restituisce. */
+    applyPuts?: boolean;
     /** Il PUT della lista della spesa risponde dopo tanti ms (e lo scrive in `log`). */
     slowShoppingMs?: number;
     /** Lo stato della ricerca automatica (default: accesa, mai girata). */
     autoScan?: { enabled?: boolean; ranAt?: string | null; queued?: number; errors?: string[] };
   } = {},
 ): Promise<Mock> {
-  const mock: Mock = { log: [], puts: [], posts: [], patches: [], deletes: [] };
   let purchases: Purchase[] = opts.purchases ?? [];
   let closesToFail = opts.failCloses ?? 0;
   const state: VolantiniState = { ...STATE, ...opts.state };
+  const mock: Mock = { log: [], puts: [], posts: [], patches: [], deletes: [], state };
   const searches = Array.isArray(opts.search) ? opts.search : [opts.search ?? SEARCH];
   let searched = 0;
   const flyerReads = Array.isArray(opts.flyers) ? opts.flyers : [opts.flyers ?? FLYERS];
@@ -257,8 +282,20 @@ export async function mockVolantiniApi(
     return path in routes ? json(routes[path]) : empty(404);
   };
 
+  /** Con `applyPuts`: il PUT cambia lo stato, come farebbe il server. */
+  const apply = (path: string, body: unknown) => {
+    const b = body as Partial<VolantiniState> & { items?: VolantiniState['shoppingList'] };
+    if (path === '/api/volantini/shopping-list' && b.items) state.shoppingList = b.items;
+    if (path === '/api/volantini/presets' && b.presets) state.presets = b.presets;
+    if (path === '/api/volantini/settings') {
+      if (b.activePresetId !== undefined) state.activePresetId = b.activePresetId;
+      if (b.place !== undefined) state.place = b.place;
+    }
+  };
+
   const put = (path: string, body: unknown) => {
     mock.puts.push({ path, body });
+    if (opts.applyPuts && !opts.failPuts) apply(path, body);
     if (path === '/api/volantini/queue/level') return empty(204);
     if (!opts.failPuts) return empty(204);
     return {
@@ -285,11 +322,10 @@ export async function mockVolantiniApi(
       searched += 1;
       return json(next);
     }
-    if (path === '/api/volantini/flyers') {
-      const next = nextFlyers();
-      return json(next);
+    if (path === '/api/volantini/flyers') return json(served(nextFlyers()));
+    if (path === '/api/volantini/scan') {
+      return json(served(opts.scan ?? { ...flyerReads[0], errors: [] }));
     }
-    if (path === '/api/volantini/scan') return json(opts.scan ?? { ...flyerReads[0], errors: [] });
     const actions = ['/flyers/download', '/flyers/cancel', '/flyers/read-all', '/queue/resume'];
     return actions.some((a) => path === `/api/volantini${a}`) ? empty(204) : null;
   };

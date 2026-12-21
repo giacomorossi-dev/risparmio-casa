@@ -131,6 +131,56 @@ test.describe('volantini', () => {
     await expect(tab(page, 'Volantini')).toHaveAttribute('aria-selected', 'true');
   });
 
+  test("la lettura si vede anche se il volantino non è nell'elenco", async ({ page }) => {
+    // Un volantino di un'altra località, o di un'insegna tolta dai preset.
+    await mockVolantiniApi(page, {
+      flyers: {
+        ...FLYERS,
+        flyers: [],
+        activity: {
+          reading: { retailerName: 'PENNY', title: 'Natale', pagesRead: 3, pagesTotal: 10 },
+          waiting: 2,
+        },
+      },
+    });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Lettura 3/10, 2 in coda' }).click();
+    await expect(page.getByRole('tabpanel')).toContainText(
+      'Sto leggendo PENNY, Natale: pagina 3 di 10. Poi 2 in coda.',
+    );
+  });
+
+  test('il numero sulla scheda Volantini è quello dei letti', async ({ page }) => {
+    // Lidl letto; un saltato perché non è spesa non conta.
+    const saltato = { ...LIDL, id: 'iper', retailerName: 'Ipercoop', skippedFromPage: 3 };
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [...FLYERS.flyers, saltato] } });
+    await page.goto('/volantini');
+    await expect(page.getByRole('tab', { name: 'Volantini (1 letto)' })).toBeVisible();
+  });
+
+  test('togliere un prodotto si può annullare, con la sua ricerca', async ({ page }) => {
+    const rules = [{ name: 'latte', expression: 'latte -soia', maxPrice: 2 }, { name: 'pasta' }];
+    const mock = await mockVolantiniApi(page, { applyPuts: true });
+    mock.state.presets = mock.state.presets.map((p) => ({ ...p, products: rules }));
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Togli latte' }).click();
+    await expect(page.getByRole('button', { name: 'Rifinisci latte' })).toHaveCount(0);
+    await expect(page.getByText('Tolto «latte».')).toBeVisible();
+    await page.getByRole('button', { name: 'Rimettilo' }).click();
+    await expect.poll(() => mock.state.presets[0]?.products).toEqual(rules);
+    await expect(page.getByText('Tolto «latte».')).toHaveCount(0);
+  });
+
+  test('sul telefono i negozi del preset hanno anche il nome', async ({ page }) => {
+    // Conad e Conad City hanno loghi quasi uguali: il nome li distingue.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const name = page.getByRole('list', { name: 'Negozi' }).getByText('Conad', { exact: true });
+    // Non basta toBeVisible: un testo solo per i lettori di schermo è largo 1 pixel.
+    await expect.poll(async () => (await name.boundingBox())?.width ?? 0).toBeGreaterThan(20);
+  });
+
   test('cerca da solo e mostra una sezione per regola', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
@@ -714,6 +764,43 @@ test.describe('volantini', () => {
     await expect(dialog.getByRole('button', { name: 'Registra la spesa' })).toBeEnabled();
   });
 
+  test('il prezzo si scrive anche con €, zero è un omaggio, il totale arrotonda come lo scontrino', async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page, { state: { shoppingList: [LATTE, PANE] } });
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await dialog.getByLabel('Quantità di Latte intero 1 l').fill('1,5');
+    await dialog.getByLabel('Prezzo a pezzo di Latte intero 1 l').fill('0,85 €');
+    await dialog.getByLabel('Prezzo a pezzo di Pane').fill('0');
+    // 1,5 × 0,85 = 1,275: sullo scontrino 1,28; il pane in omaggio non conta.
+    await expect(dialog).toContainText('1,28 €');
+    await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
+    await expect(dialog).toBeHidden();
+    const close = mock.posts.find((p) => p.path === '/api/volantini/purchases/close')?.body as {
+      purchases: Record<string, unknown>[];
+    };
+    expect(close.purchases.map((p) => [p.productName, p.quantity, p.paidPrice])).toEqual([
+      ['Latte intero 1 l', 1.5, 0.85],
+      ['Pane', 1, 0],
+    ]);
+  });
+
+  test('senza niente di preso la spesa non si registra, e lo dice', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [LATTE] } });
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    const register = dialog.getByRole('button', { name: 'Registra la spesa' });
+    await expect(register).toBeDisabled();
+    await expect(dialog).toContainText('Spunta quello che hai preso.');
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await expect(register).toBeEnabled();
+    await expect(dialog).not.toContainText('Spunta quello che hai preso.');
+  });
+
   test("se la chiusura non riesce la lista resta com'era", async ({ page }) => {
     const mock = await mockVolantiniApi(page, {
       state: { shoppingList: [LATTE] },
@@ -794,6 +881,43 @@ test.describe('volantini', () => {
     await page.waitForTimeout(500);
     expect(mock.puts).toHaveLength(0);
     expect(mock.posts.filter((p) => p.path === '/api/volantini/purchases/close')).toHaveLength(0);
+  });
+
+  test("due schede: quello che si fa in una si vede nell'altra e non si perde", async ({
+    context,
+  }) => {
+    const mock = await mockVolantiniApi(context, {
+      state: { shoppingList: [LATTE, PANE] },
+      applyPuts: true,
+    });
+    const one = await context.newPage();
+    const two = await context.newPage();
+    const lista = (p: Page) => p.getByRole('region', { name: 'Lista Conad' });
+    await one.goto('/volantini?scheda=lista');
+    await two.goto('/volantini?scheda=lista');
+    await expect(lista(two)).toBeVisible();
+    await lista(one).getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    // La seconda scheda rilegge da sola: togliendo il pane non rimette il latte com'era.
+    await expect(
+      lista(two).getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }),
+    ).toBeChecked();
+    await lista(two)
+      .getByRole('button', { name: /^Togli Pane/ })
+      .click();
+    await expect
+      .poll(() => mock.state.shoppingList.map((i) => [i.productName, i.purchased]))
+      .toEqual([['Latte intero 1 l', true]]);
+  });
+
+  test('tornando sulla scheda rilegge quello che è cambiato altrove', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { state: { shoppingList: [LATTE] } });
+    await page.goto('/volantini?scheda=lista');
+    await expect(page.getByRole('region', { name: 'Lista Conad' })).toBeVisible();
+    // Un altro browser ha aggiunto il pane.
+    mock.state.shoppingList = [LATTE, PANE];
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByRole('region', { name: 'Lista Conad' })).toContainText('Pane');
+    expect(mock.puts).toHaveLength(0);
   });
 
   test("a mezzanotte, con la pagina aperta, arriva la chiusura d'obbligo", async ({ page }) => {
@@ -940,9 +1064,25 @@ test.describe('volantini', () => {
     await conad.getByLabel('Quantità').fill('0');
     await expect(conad.getByLabel('Quantità')).toHaveAttribute('aria-invalid', 'true');
     await expect(conad.getByRole('button', { name: 'Salva' })).toBeDisabled();
+    await conad.getByLabel('Quantità').fill('1');
+    // Una spesa non si fa domani.
+    await conad.getByLabel('Data').fill(day(1));
+    await expect(conad.getByLabel('Data')).toHaveAttribute('aria-invalid', 'true');
+    await expect(conad).toContainText('La data non può essere dopo oggi.');
+    await expect(conad.getByRole('button', { name: 'Salva' })).toBeDisabled();
     await conad.getByRole('button', { name: 'Annulla' }).click();
     await expect(conad.getByLabel('Quantità')).toHaveCount(0);
     expect(mock.patches).toHaveLength(0);
+  });
+
+  test('un prezzo con tre decimali si vede intero accanto alla quantità', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      purchases: [purchase({ id: 'p1', productName: 'Latte', paidPrice: 0.795, quantity: 2 })],
+    });
+    await page.goto('/volantini?scheda=acquisti');
+    const conad = trips(page).first();
+    await expect(conad).toContainText('2 × 0,795 €');
+    await expect(conad).toContainText(/Totale.*1,59 €/);
   });
 
   test('cancellare un acquisto chiede conferma', async ({ page }) => {

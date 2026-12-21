@@ -88,8 +88,8 @@ function Progress({ value, total, label }: { value: number; total: number | null
 
 /** Cosa sta leggendo la coda, quanti ne aspettano, e se è ferma perché. */
 function QueueBar({ data, flyers }: { data: PlaceFlyers; flyers: FlyersState }) {
-  const reading = data.flyers.find((f) => f.status === 'downloading');
-  const waiting = data.flyers.filter((f) => f.status === 'queued').length;
+  // Tutta la coda, non solo i volantini di questo elenco.
+  const { reading, waiting } = data.activity;
   const notice = queueNotice(data.queue);
   if (!reading && waiting === 0 && !notice) return null;
   return (

@@ -103,6 +103,20 @@ export const VolantiniQueueStateSchema = z
   ])
   .openapi('VolantiniQueueState');
 
+export const VolantiniQueueActivitySchema = z
+  .object({
+    reading: z
+      .object({
+        retailerName: z.string(),
+        title: z.string().nullable(),
+        pagesRead: z.number().int(),
+        pagesTotal: z.number().int().nullable(),
+      })
+      .nullable(),
+    waiting: z.number().int(),
+  })
+  .openapi('VolantiniQueueActivity');
+
 export const VolantiniPlaceFlyersSchema = z
   .object({
     scannedAt: z.string().nullable(),
@@ -110,6 +124,7 @@ export const VolantiniPlaceFlyersSchema = z
     queue: VolantiniQueueStateSchema,
     level: downloadLevelSchema,
     searching: z.boolean(),
+    activity: VolantiniQueueActivitySchema,
   })
   .openapi('VolantiniPlaceFlyers');
 
@@ -120,6 +135,7 @@ export const VolantiniScanResultSchema = z
     queue: VolantiniQueueStateSchema,
     level: downloadLevelSchema,
     searching: z.boolean(),
+    activity: VolantiniQueueActivitySchema,
     errors: z.array(z.string()),
   })
   .openapi('VolantiniScanResult');
@@ -131,6 +147,10 @@ export const VolantiniAutoScanSchema = z
     ranAt: z.string().nullable(),
     queued: z.number().int(),
     errors: z.array(z.string()),
+    /** L'ultima ricerca dei negozi appena aggiunti a un preset, se più recente di un riavvio. */
+    added: z
+      .object({ ranAt: z.string(), queued: z.number().int(), errors: z.array(z.string()) })
+      .nullable(),
   })
   .openapi('VolantiniAutoScan');
 

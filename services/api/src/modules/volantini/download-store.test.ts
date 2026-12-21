@@ -148,6 +148,23 @@ describeWithTestDb('volantini: archivio della coda', () => {
     expect(await flyerRow(id)).toMatchObject({ status: 'queued', cancelledAt: null });
   });
 
+  it('activity: il volantino in lettura e quanti ne aspettano, di qualunque località', async () => {
+    expect(await store.activity()).toEqual({ reading: null, waiting: 0 });
+    await insertFlyer('a', { status: 'queued' });
+    await insertFlyer('b', { status: 'queued' });
+    await insertFlyer('c', {
+      status: 'downloading',
+      title: 'Natale',
+      pagesRead: 3,
+      pagesTotal: 10,
+    });
+    await insertFlyer('d', { status: 'downloaded' });
+    expect(await store.activity()).toEqual({
+      reading: { retailerName: 'Insegna c', title: 'Natale', pagesRead: 3, pagesTotal: 10 },
+      waiting: 2,
+    });
+  });
+
   it('dequeueRetailers toglie dalla coda solo i volantini non iniziati di quelle insegne', async () => {
     const queued = await insertFlyer('a', { status: 'queued', retailerSlug: 'conad' });
     const reading = await insertFlyer('b', { status: 'downloading', retailerSlug: 'conad' });

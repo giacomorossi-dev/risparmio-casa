@@ -1070,6 +1070,9 @@
           "searching": {
             "type": "boolean"
           },
+          "activity": {
+            "$ref": "#/components/schemas/VolantiniQueueActivity"
+          },
           "errors": {
             "type": "array",
             "items": {
@@ -1083,6 +1086,7 @@
           "queue",
           "level",
           "searching",
+          "activity",
           "errors"
         ]
       },
@@ -1246,6 +1250,50 @@
           }
         ]
       },
+      "VolantiniQueueActivity": {
+        "type": "object",
+        "properties": {
+          "reading": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "retailerName": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pagesRead": {
+                "type": "integer"
+              },
+              "pagesTotal": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "retailerName",
+              "title",
+              "pagesRead",
+              "pagesTotal"
+            ]
+          },
+          "waiting": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reading",
+          "waiting"
+        ]
+      },
       "VolantiniAutoScan": {
         "type": "object",
         "properties": {
@@ -1266,13 +1314,39 @@
             "items": {
               "type": "string"
             }
+          },
+          "added": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "ranAt": {
+                "type": "string"
+              },
+              "queued": {
+                "type": "integer"
+              },
+              "errors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "ranAt",
+              "queued",
+              "errors"
+            ]
           }
         },
         "required": [
           "enabled",
           "ranAt",
           "queued",
-          "errors"
+          "errors",
+          "added"
         ]
       },
       "VolantiniPlaceFlyers": {
@@ -1303,6 +1377,9 @@
           },
           "searching": {
             "type": "boolean"
+          },
+          "activity": {
+            "$ref": "#/components/schemas/VolantiniQueueActivity"
           }
         },
         "required": [
@@ -1310,7 +1387,8 @@
           "flyers",
           "queue",
           "level",
-          "searching"
+          "searching",
+          "activity"
         ]
       },
       "VolantiniLevel": {

@@ -215,7 +215,14 @@ describeWithTestDb('volantini: ricerca automatica', () => {
     const stop = auto.start();
     const startedAt = now.toISOString();
     now = new Date('2026-12-20T11:00:00Z');
+    expect((await auto.status()).added).toBeNull();
     await auto.retailersAdded(['coop']);
+    // Non è la ricerca della notte, ma la scheda Volantini la mostra.
+    expect((await auto.status()).added).toEqual({
+      ranAt: '2026-12-20T11:00:00.000Z',
+      queued: 1,
+      errors: [],
+    });
     stop();
     expect(enqueue).toHaveBeenLastCalledWith([await idOf(7)]);
     expect((await store().get()).ranAt).toBe(startedAt);

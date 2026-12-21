@@ -45,9 +45,10 @@ describe('searchBlocker', () => {
     );
   });
 
-  it('un preset senza insegne in elenco o senza prodotti non si cerca', () => {
+  it('un preset senza negozi in elenco o senza prodotti non si cerca', () => {
+    // «Negozi», come nella pagina.
     expect(searchBlocker(preset({ retailers: ['sparita'] }), catalog(), null)).toBe(
-      'Il preset non ha insegne',
+      'Il preset non ha negozi',
     );
     expect(searchBlocker(preset({ products: [] }), catalog(), null)).toBe(
       'Il preset non ha prodotti',
