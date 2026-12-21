@@ -19,6 +19,7 @@ const flyer = (over: Partial<SavedFlyer> = {}): SavedFlyer => ({
   pagesTotal: null,
   expired: false,
   skippedFromPage: null,
+  cancelled: false,
   ...over,
 });
 
@@ -52,6 +53,12 @@ describe('actionFor', () => {
 });
 
 describe('toDownload', () => {
+  test('non quelli annullati a mano: si rileggono uno per uno', () => {
+    expect(
+      toDownload([flyer({ id: 'a' }), flyer({ id: 'b', cancelled: true }), flyer({ id: 'c' })]),
+    ).toEqual(['a', 'c']);
+  });
+
   test('only the idle flyers that are not expired', () => {
     const flyers = [
       flyer({ id: 'a', status: 'idle' }),

@@ -206,6 +206,23 @@ describeWithTestDb('volantini: flyer store', () => {
     expect(await store.toQueue('a', [lidl])).toEqual([idOf(1), idOf(2)]);
   });
 
+  it('listForPlace dice quali sono annullati a mano', async () => {
+    await store.saveScan({
+      placeKey: 'a',
+      retailers: [lidl],
+      found: found([flyer('lidl', 1), flyer('lidl', 2)]),
+    });
+    await db()
+      .update(schema.volantiniFlyers)
+      .set({ cancelledAt: now })
+      .where(eq(schema.volantiniFlyers.dcFlyerId, '1'));
+    const list = await store.listForPlace('a', [lidl]);
+    expect(Object.fromEntries(list.flyers.map((f) => [f.title, f.cancelled]))).toEqual({
+      'Titolo 1': true,
+      'Titolo 2': false,
+    });
+  });
+
   it('listForPlace espone skippedFromPage', async () => {
     await store.saveScan({
       placeKey: 'a',

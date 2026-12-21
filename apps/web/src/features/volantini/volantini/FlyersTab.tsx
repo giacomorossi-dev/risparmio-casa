@@ -58,6 +58,7 @@ function coverLabel(f: SavedFlyer): string | null {
   if (skipped(f)) return 'Non è spesa';
   if (f.status === 'downloaded') return null;
   if (f.status === 'error') return 'Lettura non riuscita';
+  if (f.cancelled) return 'Annullato';
   return 'Da leggere';
 }
 

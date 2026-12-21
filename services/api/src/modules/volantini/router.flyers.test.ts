@@ -28,6 +28,7 @@ const saved: SavedFlyer = {
   pagesTotal: null,
   expired: false,
   skippedFromPage: null,
+  cancelled: false,
 };
 
 const post = (

@@ -1043,6 +1043,19 @@ test.describe('volantini', () => {
     ).toBeVisible();
   });
 
+  test('un volantino annullato a mano non conta fra i nuovi e lo dice', async ({ page }) => {
+    const annullato = { ...EUROSPIN, id: 'aldi', retailerName: 'Aldi', cancelled: true };
+    const mock = await mockVolantiniApi(page, {
+      flyers: { ...FLYERS, flyers: [...FLYERS.flyers, annullato] },
+    });
+    await page.goto('/volantini?scheda=volantini');
+    await expect(page.getByText('Annullato', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Leggi il nuovo' }).click();
+    await expect
+      .poll(() => mock.posts.find((p) => p.path === '/api/volantini/flyers/download')?.body)
+      .toEqual({ ids: [EUROSPIN.id] });
+  });
+
   test('Leggi il nuovo mette in coda quelli da leggere', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=volantini');

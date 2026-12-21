@@ -33,6 +33,7 @@ export const savedFlyer = (
   pagesTotal: null,
   expired: false,
   skippedFromPage: null,
+  cancelled: false,
   ...over,
 });
 

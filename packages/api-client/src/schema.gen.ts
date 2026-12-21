@@ -2332,6 +2332,7 @@ export interface components {
             pagesTotal: number | null;
             expired: boolean;
             skippedFromPage: number | null;
+            cancelled: boolean;
         };
         VolantiniQueueState: {
             /** @enum {string} */

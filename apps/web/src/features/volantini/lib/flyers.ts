@@ -12,9 +12,12 @@ export function actionFor(f: SavedFlyer): 'download' | 'cancel' | 'retry' | 'rea
   return null;
 }
 
-/** The ids "Scarica tutti" queues: idle flyers that are not expired. */
+/**
+ * The ids "Leggi i nuovi" queues: idle flyers that are not expired and were not
+ * cancelled by hand (those go back one by one, with their own "Leggi").
+ */
 export const toDownload = (flyers: readonly SavedFlyer[]): string[] =>
-  flyers.filter((f) => f.status === 'idle' && !f.expired).map((f) => f.id);
+  flyers.filter((f) => f.status === 'idle' && !f.expired && !f.cancelled).map((f) => f.id);
 
 /** Something is queued, downloading, or waiting for memory: worth polling. */
 export const isBusy = (data: PlaceFlyers): boolean =>

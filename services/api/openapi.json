@@ -1160,6 +1160,9 @@
               "integer",
               "null"
             ]
+          },
+          "cancelled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1177,7 +1180,8 @@
           "pagesRead",
           "pagesTotal",
           "expired",
-          "skippedFromPage"
+          "skippedFromPage",
+          "cancelled"
         ]
       },
       "VolantiniQueueState": {

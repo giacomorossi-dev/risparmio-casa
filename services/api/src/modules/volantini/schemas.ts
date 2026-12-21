@@ -88,6 +88,7 @@ export const VolantiniSavedFlyerSchema = z
     pagesTotal: z.number().int().nullable(),
     expired: z.boolean(),
     skippedFromPage: z.number().int().nullable(),
+    cancelled: z.boolean(),
   })
   .openapi('VolantiniSavedFlyer');
 
