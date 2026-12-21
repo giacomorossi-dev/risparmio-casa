@@ -24,6 +24,7 @@ import {
   type ShoppingItem,
   toBuyCount,
   toggleItem,
+  toSelection,
   withoutItem,
   withoutPurchased,
   withPurchased,
@@ -39,7 +40,7 @@ import {
 } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
-import { knownRetailers, toSelection } from './retailers.ts';
+import { knownRetailers } from './retailers.ts';
 import { createSaver, type SaveState } from './saver.ts';
 import { shouldRepeat } from './search.ts';
 import { searchBlocker } from './searchBlocker.ts';
@@ -426,6 +427,8 @@ function useVolantiniState(client: ApiClient): Volantini {
   const flyers = useFlyers(
     client,
     flyerRetailers.length > 0 ? { place, retailers: flyerRetailers.map(toSelection) } : null,
+    // Un'insegna nuova: il server la cerca quando ha salvato i preset.
+    savers.presets.idle,
   );
 
   // Offerte guarda solo le insegne del preset attivo.

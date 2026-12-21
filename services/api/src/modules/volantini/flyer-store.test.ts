@@ -4,8 +4,18 @@ import type { FoundFlyers } from '@rc/dc/server';
 import { eq } from 'drizzle-orm';
 import { beforeEach, expect, it } from 'vitest';
 
-import { describeWithTestDb, resetCommonTables, testDb } from '../../test/db.ts';
+import { describeWithTestDb, newTestUser, resetCommonTables, testDb } from '../../test/db.ts';
 import { createFlyerStore, type FlyerStore } from './flyer-store.ts';
+import { savePresets } from './user-data.ts';
+
+const preset = (retailers: string[]) => ({
+  id: 'p',
+  name: 'Spesa',
+  retailers,
+  products: [{ name: 'latte' }],
+  createdAt: 1_700_000_000_000,
+  updatedAt: 1_700_000_000_000,
+});
 
 const iper = CATEGORIES[0] as (typeof CATEGORIES)[number];
 const discount = CATEGORIES[1] as (typeof CATEGORIES)[number];
@@ -203,7 +213,22 @@ describeWithTestDb('volantini: flyer store', () => {
     await set(4, { expiresOn: '2026-12-01' });
     await set(5, { status: 'downloaded' });
     await set(6, { status: 'queued' });
-    expect(await store.toQueue('a', [lidl])).toEqual([idOf(1), idOf(2)]);
+    const user = await newTestUser(db());
+    await savePresets(db(), user, [preset(['lidl'])]);
+    expect(await store.toQueue('a', [lidl], user)).toEqual([idOf(1), idOf(2)]);
+  });
+
+  it("toQueue: non le insegne che nessun preset dell'utente usa più", async () => {
+    await store.saveScan({
+      placeKey: 'a',
+      retailers: [lidl, coop],
+      found: found([flyer('lidl', 1), flyer('coop', 2)]),
+    });
+    const user = await newTestUser(db());
+    // Lidl è appena uscita dai preset (la ricerca era già partita con lei).
+    await savePresets(db(), user, [preset(['coop'])]);
+    const { flyers } = await store.listForPlace('a', [coop]);
+    expect(await store.toQueue('a', [lidl, coop], user)).toEqual(flyers.map((f) => f.id));
   });
 
   it('listForPlace dice quali sono annullati a mano', async () => {

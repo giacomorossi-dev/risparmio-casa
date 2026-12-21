@@ -108,6 +108,7 @@ export const VolantiniPlaceFlyersSchema = z
     flyers: z.array(VolantiniSavedFlyerSchema),
     queue: VolantiniQueueStateSchema,
     level: downloadLevelSchema,
+    searching: z.boolean(),
   })
   .openapi('VolantiniPlaceFlyers');
 
@@ -117,6 +118,7 @@ export const VolantiniScanResultSchema = z
     flyers: z.array(VolantiniSavedFlyerSchema),
     queue: VolantiniQueueStateSchema,
     level: downloadLevelSchema,
+    searching: z.boolean(),
     errors: z.array(z.string()),
   })
   .openapi('VolantiniScanResult');

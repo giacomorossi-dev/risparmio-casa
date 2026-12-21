@@ -1,4 +1,4 @@
-import { schema } from '@rc/db';
+import { type Database, schema } from '@rc/db';
 import { CATEGORIES, type Flyer, type Place, type Preset, type Retailer } from '@rc/dc/model';
 import type { NearbyFlyers } from '@rc/dc/server';
 import { eq } from 'drizzle-orm';
@@ -11,25 +11,65 @@ import { createFlyerStore } from './flyer-store.ts';
 import { savePresets, saveSettings } from './user-data.ts';
 
 const iper = CATEGORIES[0] as (typeof CATEGORIES)[number];
-const NONE = { ranAt: null, succeededAt: null, queued: 0, errors: [] };
+const NONE = { ranAt: null, succeededAt: null, queued: 0, errors: [], attempts: 0 };
 
 describe('dueToRun', () => {
   const now = new Date('2026-12-20T10:00:00Z'); // ultima mezzanotte: 2026-12-19T23:00Z
-  const before = '2026-12-19T22:30:00.000Z';
-  const after = '2026-12-19T23:03:00.000Z';
+  const yesterday = '2026-12-19T22:30:00.000Z';
+  const tonight = '2026-12-19T23:03:00.000Z';
+  const anHourAgo = '2026-12-20T09:00:00.000Z';
+  const justNow = '2026-12-20T09:30:00.000Z';
+  const failed = (ranAt: string, attempts: number) => ({
+    ...NONE,
+    ranAt,
+    succeededAt: yesterday,
+    attempts,
+  });
 
-  it("all'avvio: sì se l'ultima riuscita è di prima dell'ultima mezzanotte", () => {
-    expect(dueToRun({ ...NONE, ranAt: after, succeededAt: before }, 'startup', now)).toBe(true);
-  });
-  it("all'avvio: no se è riuscita dopo l'ultima mezzanotte", () => {
-    expect(dueToRun({ ...NONE, ranAt: after, succeededAt: after }, 'startup', now)).toBe(false);
-  });
-  it('ogni 5 minuti: no se ha già girato dopo mezzanotte, anche se non è riuscita', () => {
-    expect(dueToRun({ ...NONE, ranAt: after, succeededAt: before }, 'tick', now)).toBe(false);
-  });
   it('mai girata: sì', () => {
-    expect(dueToRun(NONE, 'startup', now)).toBe(true);
-    expect(dueToRun(NONE, 'tick', now)).toBe(true);
+    expect(dueToRun(NONE, now)).toBe(true);
+  });
+  it("girata prima dell'ultima mezzanotte, riuscita o no: sì", () => {
+    expect(dueToRun({ ...NONE, ranAt: yesterday, succeededAt: yesterday, attempts: 1 }, now)).toBe(
+      true,
+    );
+    expect(dueToRun(failed(yesterday, 4), now)).toBe(true);
+  });
+  it('riuscita dopo mezzanotte: no', () => {
+    expect(dueToRun({ ...NONE, ranAt: tonight, succeededAt: tonight, attempts: 1 }, now)).toBe(
+      false,
+    );
+  });
+  it("non riuscita: si riprova dopo un'ora", () => {
+    expect(dueToRun(failed(justNow, 1), now)).toBe(false);
+    expect(dueToRun(failed(anHourAgo, 1), now)).toBe(true);
+  });
+  it('non riuscita: al più 4 esecuzioni al giorno', () => {
+    expect(dueToRun(failed(anHourAgo, 3), now)).toBe(true);
+    expect(dueToRun(failed(anHourAgo, 4), now)).toBe(false);
+  });
+});
+
+describe('controllo della ricerca automatica', () => {
+  it('un errore prima di cominciare (DB giù) finisce nel log, non sparisce', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const down = new Error('DB giù');
+    const auto = createAutoScan({
+      db: undefined as unknown as Database,
+      userId: async () => 'u',
+      catalog: { getCatalog: async () => [] },
+      flyers: { saveScan: async () => '', toQueue: async () => [] },
+      queue: { enqueue: async () => {} },
+      nearbyFlyers: async () => [],
+      store: {
+        get: () => Promise.reject(down),
+        record: async () => {},
+      },
+      now: () => new Date('2026-12-20T10:00:00Z'),
+    });
+    await expect(auto.check()).resolves.toBeUndefined();
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('ricerca automatica'), down);
+    logged.mockRestore();
   });
 });
 
@@ -104,7 +144,7 @@ describeWithTestDb('volantini: ricerca automatica', () => {
 
   it('senza località non fa niente e non registra', async () => {
     await savePresets(db(), user, [preset('p', ['lidl'])]);
-    await auto.check('startup');
+    await auto.check();
     expect(nearby).not.toHaveBeenCalled();
     expect(await store().get()).toEqual(NONE);
   });
@@ -112,40 +152,61 @@ describeWithTestDb('volantini: ricerca automatica', () => {
   it('mette in coda i nuovi e quelli in errore, non gli annullati a mano', async () => {
     await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
     await savePresets(db(), user, [preset('p', ['lidl'])]);
-    await auto.check('startup');
+    await auto.check();
     expect(enqueue).toHaveBeenLastCalledWith(await Promise.all([1, 2, 3, 4].map((n) => idOf(n))));
 
     await set(2, { status: 'error', error: 'rete' });
     await set(3, { cancelledAt: now });
     await set(4, { status: 'downloaded' });
     now = new Date('2026-12-20T23:03:00Z'); // la mezzanotte dopo
-    await auto.check('tick');
+    await auto.check();
     expect(enqueue).toHaveBeenLastCalledWith([await idOf(1), await idOf(2)]);
     expect(await store().get()).toEqual({
       ranAt: now.toISOString(),
       succeededAt: now.toISOString(),
       queued: 2,
       errors: [],
+      // La prima del giorno: quella di prima era del 20, prima della mezzanotte.
+      attempts: 1,
     });
   });
 
-  it('un errore si registra e non si ripete fino alla notte dopo', async () => {
+  it("un errore si riprova dopo un'ora, al più 4 volte al giorno, e di nuovo la notte dopo", async () => {
     await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
     await savePresets(db(), user, [preset('p', ['lidl'])]);
     nearby.mockRejectedValue(new Error('dc giù'));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await auto.check('startup');
+    const at = async (iso: string) => {
+      now = new Date(iso);
+      await auto.check();
+      return nearby.mock.calls.length;
+    };
+    expect(await at('2026-12-20T10:00:00Z')).toBe(1);
     const after = await store().get();
     expect(after.errors).not.toEqual([]);
     expect(after.succeededAt).toBeNull();
-    expect(nearby).toHaveBeenCalledTimes(1);
+    expect(after.attempts).toBe(1);
+    // Né i controlli né un riavvio la ripetono prima di un'ora.
+    expect(await at('2026-12-20T10:05:00Z')).toBe(1);
+    expect(await at('2026-12-20T10:59:00Z')).toBe(1);
+    expect(await at('2026-12-20T11:00:00Z')).toBe(2);
+    expect(await at('2026-12-20T12:00:00Z')).toBe(3);
+    expect(await at('2026-12-20T13:00:00Z')).toBe(4);
+    expect(await at('2026-12-20T14:00:00Z')).toBe(4);
+    expect(await at('2026-12-20T23:01:00Z')).toBe(5);
+    expect((await store().get()).attempts).toBe(1);
+  });
 
-    now = new Date('2026-12-20T10:05:00Z');
-    await auto.check('tick');
-    expect(nearby).toHaveBeenCalledTimes(1);
-    // Riavviando l'API si riprova: l'ultima riuscita è di prima della mezzanotte.
-    await auto.check('startup');
-    expect(nearby).toHaveBeenCalledTimes(2);
+  it("un'insegna tolta dai preset durante la ricerca non entra in coda", async () => {
+    await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
+    await savePresets(db(), user, [preset('p', ['lidl'])]);
+    nearby.mockImplementation(async () => {
+      // Mentre dc risponde, l'utente toglie Lidl dal preset.
+      await savePresets(db(), user, [preset('p', ['coop'])]);
+      return cards;
+    });
+    await auto.check();
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it('retailersAdded cerca solo le insegne nuove e non registra', async () => {
@@ -158,6 +219,31 @@ describeWithTestDb('volantini: ricerca automatica', () => {
     stop();
     expect(enqueue).toHaveBeenLastCalledWith([await idOf(7)]);
     expect((await store().get()).ranAt).toBe(startedAt);
+  });
+
+  it('searching è vero mentre una ricerca è in corso o aspetta il suo turno', async () => {
+    await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
+    await savePresets(db(), user, [preset('p', ['lidl', 'coop'])]);
+    let release = () => {};
+    nearby.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(cards);
+        }),
+    );
+    expect(auto.searching()).toBe(false);
+    const stop = auto.start();
+    await vi.waitFor(() => expect(nearby).toHaveBeenCalled());
+    expect(auto.searching()).toBe(true);
+    // Un'insegna aggiunta ora aspetta che finisca la ricerca della notte: conta già.
+    const added = auto.retailersAdded(['coop']);
+    release();
+    await vi.waitFor(() => expect(nearby.mock.calls.length).toBeGreaterThan(1));
+    expect(auto.searching()).toBe(true);
+    release();
+    await added;
+    stop();
+    expect(auto.searching()).toBe(false);
   });
 
   it('prima di start retailersAdded non fa niente', async () => {

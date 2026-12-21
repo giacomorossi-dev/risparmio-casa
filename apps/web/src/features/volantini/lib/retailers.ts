@@ -1,12 +1,4 @@
-import type { Flyer, Retailer } from '@rc/dc/model';
-
-/** A retailer as POST /api/volantini/search expects it. */
-export const toSelection = ({ name, slug, imageUrl, category }: Retailer): Flyer => ({
-  name,
-  slug,
-  imageUrl,
-  category,
-});
+import type { Retailer } from '@rc/dc/model';
 
 /** For a logo that doesn't load: "Conad City" → "CC". */
 export const retailerInitials = (name: string): string =>

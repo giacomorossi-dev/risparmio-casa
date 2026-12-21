@@ -1067,6 +1067,9 @@
               "high"
             ]
           },
+          "searching": {
+            "type": "boolean"
+          },
           "errors": {
             "type": "array",
             "items": {
@@ -1079,6 +1082,7 @@
           "flyers",
           "queue",
           "level",
+          "searching",
           "errors"
         ]
       },
@@ -1296,13 +1300,17 @@
               "medium",
               "high"
             ]
+          },
+          "searching": {
+            "type": "boolean"
           }
         },
         "required": [
           "scannedAt",
           "flyers",
           "queue",
-          "level"
+          "level",
+          "searching"
         ]
       },
       "VolantiniLevel": {

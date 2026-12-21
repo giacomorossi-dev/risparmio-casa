@@ -2313,6 +2313,7 @@ export interface components {
             queue: components["schemas"]["VolantiniQueueState"];
             /** @enum {string} */
             level: "low" | "medium" | "high";
+            searching: boolean;
             errors: string[];
         };
         VolantiniSavedFlyer: {
@@ -2359,6 +2360,7 @@ export interface components {
             queue: components["schemas"]["VolantiniQueueState"];
             /** @enum {string} */
             level: "low" | "medium" | "high";
+            searching: boolean;
         };
         VolantiniLevel: {
             /** @enum {string} */

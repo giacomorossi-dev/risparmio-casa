@@ -64,6 +64,13 @@
       "when": 1797807808199,
       "tag": "0008_volantini_scansione",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797841600062,
+      "tag": "0009_volantini_tentativi",
+      "breakpoints": true
     }
   ]
 }

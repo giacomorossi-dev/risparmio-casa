@@ -57,11 +57,17 @@ const keyOf = ({ place, retailers }: Request): string =>
 
 /**
  * The flyers saved for the preset's place and retailers, and what to do with
- * them. Read when the place or retailers change and after every action; polled
- * every 3 s only while something is queued, downloading or paused. Answers that
- * belong to an older request, or are older than another read, are dropped.
+ * them. Read when the place or retailers change (once `saved` resolves: the
+ * server looks for a new retailer's flyers only after the presets are saved)
+ * and after every action; polled every 3 s only while something is queued,
+ * downloading, paused or being searched for. Answers that belong to an older
+ * request, or are older than another read, are dropped.
  */
-export function useFlyers(client: ApiClient, request: Request | null): FlyersState {
+export function useFlyers(
+  client: ApiClient,
+  request: Request | null,
+  saved: () => Promise<void> = () => Promise.resolve(),
+): FlyersState {
   const [data, setData] = useState<PlaceFlyers | null>(null);
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +105,7 @@ export function useFlyers(client: ApiClient, request: Request | null): FlyersSta
     setError(null);
     setScanErrors([]);
     setScanning(false);
-    void read();
+    void saved().then(read);
   }, [client, key]);
 
   const busy = data !== null && isBusy(data);
