@@ -1,6 +1,7 @@
 import type { RowData } from '@rc/dc/model';
 import { describe, expect, test } from 'vitest';
 import { calmTitle, isSameProduct, sameProducts } from './sameProduct.ts';
+import { cpuMs } from './test-cpu.ts';
 
 const row = (productName: string, flyerName: string, price: number | null): RowData => ({
   productName,
@@ -72,9 +73,12 @@ describe('sameProducts con molte offerte', () => {
   test('2000 offerte si raggruppano in poco tempo', () => {
     const all = names(2000);
     const rows = all.map((n, i) => row(n, `Negozio ${i % 7}`, 1 + (i % 10)));
-    const started = performance.now();
-    const products = sameProducts(rows);
-    expect(performance.now() - started).toBeLessThan(1500);
+    let products: ReturnType<typeof sameProducts> = [];
+    const ms = cpuMs(() => {
+      products = sameProducts(rows);
+    });
+    // Da solo ~450 ms; prima, confrontando tutte le coppie, ~4 s.
+    expect(ms).toBeLessThan(1500);
     // Nomi a caso: quasi tutti restano prodotti diversi.
     expect(products.length).toBeGreaterThan(new Set(all).size * 0.95);
   });

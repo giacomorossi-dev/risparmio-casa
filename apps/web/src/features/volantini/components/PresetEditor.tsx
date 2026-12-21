@@ -15,7 +15,7 @@ import { Label } from '@rc/ui/components/label';
 import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
 import { Plus, RefreshCw, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { CatalogState } from '../lib/useCatalog.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { RuleBar } from '../offerte/RuleBar.tsx';
@@ -39,6 +39,15 @@ function RetailerPicker({
 }) {
   const { catalog } = useVolantini();
   const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  /**
+   * Il pulsante cliccato sparisce (il negozio cambia elenco): senza, il fuoco
+   * finirebbe sulla finestra e chi usa la tastiera perderebbe il punto.
+   */
+  const pick = (next: string[]) => {
+    searchRef.current?.focus();
+    onChange(next);
+  };
   const chosen = new Set(value);
   const selected = value.flatMap((s) => catalog.bySlug.get(s) ?? []);
   const q = fold(query.trim());
@@ -61,7 +70,7 @@ function RetailerPicker({
             <button
               type="button"
               aria-label={`Togli ${r.name}`}
-              onClick={() => onChange(value.filter((s) => s !== r.slug))}
+              onClick={() => pick(value.filter((s) => s !== r.slug))}
               className={cn('hover:bg-background rounded-full p-1', FOCUS)}
             >
               <X className="size-3.5" />
@@ -73,6 +82,7 @@ function RetailerPicker({
         )}
       </ul>
       <Input
+        ref={searchRef}
         aria-label="Cerca un negozio da aggiungere"
         placeholder="Cerca un negozio da aggiungere, per esempio Esselunga"
         value={query}
@@ -96,7 +106,7 @@ function RetailerPicker({
             <li key={r.slug}>
               <button
                 type="button"
-                onClick={() => onChange([...value, r.slug])}
+                onClick={() => pick([...value, r.slug])}
                 className={cn(
                   'hover:bg-accent inline-flex items-center gap-1.5 rounded-full border border-dashed py-1 pr-3 pl-1.5 text-sm',
                   FOCUS,

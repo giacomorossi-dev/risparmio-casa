@@ -2,6 +2,7 @@ import type { Purchase } from '@rc/dc/model';
 import { describe, expect, it } from 'vitest';
 
 import { lastPurchaseLike } from './lastPurchase.ts';
+import { cpuMs } from './test-cpu.ts';
 
 const purchase = (over: Partial<Purchase> & Pick<Purchase, 'id' | 'productName'>): Purchase => ({
   day: '2026-12-10',
@@ -60,11 +61,13 @@ describe('lastPurchaseLike con un anno di acquisti', () => {
   );
 
   it('300 offerte, rilette a ogni aggiornamento della pagina, restano veloci', () => {
-    const started = performance.now();
-    // Dieci aggiornamenti della pagina con gli stessi acquisti.
-    for (let render = 0; render < 10; render++) {
-      for (const name of offers) lastPurchaseLike(name, purchases);
-    }
-    expect(performance.now() - started).toBeLessThan(400);
+    const ms = cpuMs(() => {
+      // Dieci aggiornamenti della pagina con gli stessi acquisti.
+      for (let render = 0; render < 10; render++) {
+        for (const name of offers) lastPurchaseLike(name, purchases);
+      }
+    });
+    // Da solo ~85 ms; prima dell'indice ~660.
+    expect(ms).toBeLessThan(300);
   });
 });

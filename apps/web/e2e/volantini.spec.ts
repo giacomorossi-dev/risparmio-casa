@@ -518,6 +518,21 @@ test.describe('volantini', () => {
     expect(primary).toMatch(/\.205\s+28/);
   });
 
+  test('aggiungendo o togliendo un negozio il fuoco torna alla ricerca dei negozi', async ({
+    page,
+  }) => {
+    // Il pulsante cliccato sparisce: senza, il fuoco finirebbe sulla finestra.
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Nuovo preset' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo preset' });
+    const search = dialog.getByRole('textbox', { name: 'Cerca un negozio da aggiungere' });
+    await dialog.getByRole('button', { name: /Conad/ }).click();
+    await expect(search).toBeFocused();
+    await dialog.getByRole('button', { name: 'Togli Conad' }).click();
+    await expect(search).toBeFocused();
+  });
+
   test('crea un preset e lo rende attivo', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini');
