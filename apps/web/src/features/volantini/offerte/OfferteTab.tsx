@@ -1,5 +1,6 @@
-// La scheda Offerte: "Cosa cerco" in alto; sotto, per ogni regola del preset
-// attivo, le offerte dei volantini già letti. La ricerca riparte da sola.
+// La scheda Offerte: "Cosa cerco" in alto; sotto, le offerte dei volantini già
+// letti in una tabella, per prodotto del preset o per insegna, con i filtri
+// fermi in alto. La ricerca riparte da sola.
 
 import { type Flyer, placeKey, type RowData } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
@@ -9,10 +10,11 @@ import { Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { filterOffers, NO_OFFER_FILTER, type OfferFilter, shopsOf } from '../lib/offerFilters.ts';
+import { type Grouping, offerSections, type SortKey } from '../lib/offerTable.ts';
 import { groupByQuery } from '../lib/results.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { OfferFilters } from './OfferFilters.tsx';
-import { RuleResults } from './RuleResults.tsx';
+import { OffersTable } from './OffersTable.tsx';
 import { SearchSetup } from './SearchSetup.tsx';
 
 const rowsOf = (flyers: readonly Flyer[]): RowData[] =>
@@ -135,9 +137,11 @@ export function OfferteTab({
   const filtering =
     filter.text.trim() !== '' || filter.hiddenShops.size > 0 || filter.validUntil !== null;
   const names = useMemo(() => active?.products.map((p) => p.name) ?? [], [active]);
-  const groups = useMemo(
-    () => groupByQuery(filterOffers(rows, filter), names),
-    [rows, filter, names],
+  const [grouping, setGrouping] = useState<Grouping>('ricerca');
+  const [sort, setSort] = useState<SortKey>('prezzo');
+  const sections = useMemo(
+    () => offerSections(groupByQuery(filterOffers(rows, filter), names), grouping, sort),
+    [rows, filter, names, grouping, sort],
   );
 
   if (!active)
@@ -158,26 +162,46 @@ export function OfferteTab({
       </div>
     );
 
+  const results = searchBlocker === null && shown.answered;
   return (
-    <div className="grid max-w-4xl gap-8">
-      <SearchSetup onEditPreset={onEditPreset} onNewPreset={onNewPreset} />
+    <div className="grid gap-8">
+      <div className="max-w-4xl">
+        <SearchSetup onEditPreset={onEditPreset} onNewPreset={onNewPreset} />
+      </div>
       {active.products.length === 0 ? (
         <p className="text-muted-foreground">
           Aggiungi un prodotto qui sopra per vedere le offerte nei volantini.
         </p>
       ) : (
-        <div className="grid gap-10">
-          <div className="grid gap-4">
-            <SearchStatus shown={shown} onGoToFlyers={onGoToFlyers} />
-            {searchBlocker === null && rows.length > 0 && (
-              <OfferFilters shops={shops} filter={filter} onChange={setFilter} />
-            )}
-          </div>
-          {searchBlocker === null &&
-            shown.answered &&
-            groups.map((g) => (
-              <RuleResults key={g.query} query={g.query} rows={g.rows} filtering={filtering} />
-            ))}
+        <div className="grid gap-3">
+          <SearchStatus shown={shown} onGoToFlyers={onGoToFlyers} />
+          {searchBlocker === null && rows.length > 0 && (
+            <OfferFilters
+              shops={shops}
+              filter={filter}
+              onChange={setFilter}
+              grouping={grouping}
+              onGrouping={setGrouping}
+              sort={sort}
+              onSort={setSort}
+            />
+          )}
+          {results && sections.length === 0 && (
+            <p className="text-muted-foreground py-3 text-sm">
+              {filtering
+                ? 'Nessuna offerta con questi filtri.'
+                : 'Nessuna offerta nei volantini letti di questi negozi.'}
+            </p>
+          )}
+          {results && (
+            <OffersTable
+              sections={sections}
+              grouping={grouping}
+              sort={sort}
+              onSort={setSort}
+              filtering={filtering}
+            />
+          )}
         </div>
       )}
     </div>
