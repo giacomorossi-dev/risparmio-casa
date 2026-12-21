@@ -575,13 +575,17 @@
             "items": {
               "$ref": "#/components/schemas/VolantiniShoppingItem"
             }
+          },
+          "categories": {
+            "$ref": "#/components/schemas/VolantiniProductCategories"
           }
         },
         "required": [
           "presets",
           "activePresetId",
           "place",
-          "shoppingList"
+          "shoppingList",
+          "categories"
         ]
       },
       "VolantiniPreset": {
@@ -698,6 +702,125 @@
           "validUntil",
           "addedAt",
           "purchased"
+        ]
+      },
+      "VolantiniProductCategories": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VolantiniProductCategory"
+            },
+            "maxItems": 50
+          },
+          "byProduct": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "list",
+          "byProduct"
+        ]
+      },
+      "VolantiniProductCategory": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "tag",
+              "shopping-basket",
+              "carrot",
+              "apple",
+              "banana",
+              "cherry",
+              "grape",
+              "citrus",
+              "salad",
+              "beef",
+              "drumstick",
+              "ham",
+              "fish",
+              "egg",
+              "milk",
+              "croissant",
+              "wheat",
+              "sandwich",
+              "pizza",
+              "soup",
+              "cooking-pot",
+              "utensils",
+              "cookie",
+              "candy",
+              "cake-slice",
+              "ice-cream-cone",
+              "popcorn",
+              "snowflake",
+              "coffee",
+              "cup-soda",
+              "glass-water",
+              "beer",
+              "wine",
+              "baby",
+              "dog",
+              "cat",
+              "paw-print",
+              "spray-can",
+              "washing-machine",
+              "brush-cleaning",
+              "sparkles",
+              "droplets",
+              "bath",
+              "shower-head",
+              "toilet",
+              "pill",
+              "heart-pulse",
+              "shirt",
+              "house",
+              "lightbulb",
+              "battery",
+              "package",
+              "gift",
+              "leaf",
+              "flower"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "rosa",
+              "pesca",
+              "albicocca",
+              "limone",
+              "menta",
+              "salvia",
+              "acqua",
+              "cielo",
+              "pervinca",
+              "lavanda",
+              "sabbia",
+              "grigio"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "icon",
+          "color"
         ]
       },
       "VolantiniSettings": {
@@ -2428,6 +2551,35 @@
         "responses": {
           "204": {
             "description": "Preset attivo e località salvati"
+          },
+          "400": {
+            "description": "Corpo non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolantiniError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volantini/categories": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VolantiniProductCategories"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Categorie dei prodotti salvate (sostituiscono le precedenti)"
           },
           "400": {
             "description": "Corpo non valido",

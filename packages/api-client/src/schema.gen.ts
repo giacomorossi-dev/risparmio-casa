@@ -1189,6 +1189,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/volantini/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VolantiniProductCategories"];
+                };
+            };
+            responses: {
+                /** @description Categorie dei prodotti salvate (sostituiscono le precedenti) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Corpo non valido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VolantiniError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/volantini/shopping-list": {
         parameters: {
             query?: never;
@@ -2216,6 +2262,7 @@ export interface components {
             activePresetId: string | null;
             place: components["schemas"]["VolantiniPlace"] | null;
             shoppingList: components["schemas"]["VolantiniShoppingItem"][];
+            categories: components["schemas"]["VolantiniProductCategories"];
         };
         VolantiniPreset: {
             id: string;
@@ -2243,6 +2290,20 @@ export interface components {
             page?: number;
             addedAt: number;
             purchased: boolean;
+        };
+        VolantiniProductCategories: {
+            list: components["schemas"]["VolantiniProductCategory"][];
+            byProduct: {
+                [key: string]: string;
+            };
+        };
+        VolantiniProductCategory: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            icon: "tag" | "shopping-basket" | "carrot" | "apple" | "banana" | "cherry" | "grape" | "citrus" | "salad" | "beef" | "drumstick" | "ham" | "fish" | "egg" | "milk" | "croissant" | "wheat" | "sandwich" | "pizza" | "soup" | "cooking-pot" | "utensils" | "cookie" | "candy" | "cake-slice" | "ice-cream-cone" | "popcorn" | "snowflake" | "coffee" | "cup-soda" | "glass-water" | "beer" | "wine" | "baby" | "dog" | "cat" | "paw-print" | "spray-can" | "washing-machine" | "brush-cleaning" | "sparkles" | "droplets" | "bath" | "shower-head" | "toilet" | "pill" | "heart-pulse" | "shirt" | "house" | "lightbulb" | "battery" | "package" | "gift" | "leaf" | "flower";
+            /** @enum {string} */
+            color: "rosa" | "pesca" | "albicocca" | "limone" | "menta" | "salvia" | "acqua" | "cielo" | "pervinca" | "lavanda" | "sabbia" | "grigio";
         };
         VolantiniSettings: {
             activePresetId: string | null;

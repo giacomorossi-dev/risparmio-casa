@@ -36,6 +36,7 @@ import {
   VolantiniPlaceSuggestionSchema,
   VolantiniPlacesQuerySchema,
   VolantiniPresetsBodySchema,
+  VolantiniProductCategoriesSchema,
   VolantiniPurchaseIdSchema,
   VolantiniPurchasePatchSchema,
   VolantiniPurchaseSchema,
@@ -55,6 +56,7 @@ import {
   isEmpty,
   loadState,
   NotEmptyError,
+  saveCategories,
   savePresets,
   saveSettings,
   saveShoppingList,
@@ -137,6 +139,16 @@ const settingsRoute = createRoute({
   request: { body: body(VolantiniSettingsSchema) },
   responses: {
     204: { description: 'Preset attivo e località salvati' },
+    400: errorResponse('Corpo non valido'),
+  },
+});
+
+const categoriesRoute = createRoute({
+  method: 'put',
+  path: '/categories',
+  request: { body: body(VolantiniProductCategoriesSchema) },
+  responses: {
+    204: { description: 'Categorie dei prodotti salvate (sostituiscono le precedenti)' },
     400: errorResponse('Corpo non valido'),
   },
 });
@@ -429,6 +441,10 @@ export const volantiniRouter = (
   });
   router.openapi(settingsRoute, async (c) => {
     await saveSettings(getDatabase(), c.get('userId'), c.req.valid('json'));
+    return c.body(null, 204);
+  });
+  router.openapi(categoriesRoute, async (c) => {
+    await saveCategories(getDatabase(), c.get('userId'), c.req.valid('json'));
     return c.body(null, 204);
   });
   router.openapi(shoppingListRoute, async (c) => {

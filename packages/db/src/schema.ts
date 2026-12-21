@@ -135,6 +135,8 @@ export type NewDispensaStockMovement = typeof dispensaStockMovements.$inferInser
 // --- Volantini -------------------------------------------------------------
 // Tipi strutturali minimi dei jsonb: @rc/db non dipende dal codice di dove-conviene.
 type JsonPlace = { name: string; zip: string | null; lat: number; lng: number };
+/** Icona e colore sono nomi controllati dall'API (`CATEGORY_ICONS`, `CATEGORY_COLORS`). */
+type JsonProductCategory = { id: string; name: string; icon: string; color: string };
 type JsonProductQuery = {
   name: string;
   expression?: string | undefined;
@@ -324,6 +326,19 @@ export const volantiniSettings = pgTable('volantini_settings', {
     .references(() => users.id, { onDelete: 'cascade' }),
   activePresetId: text('active_preset_id'),
   place: jsonb('place').$type<JsonPlace>(),
+});
+
+/**
+ * Le categorie dei prodotti dell'utente e a quali prodotti (per nome) vanno:
+ * una riga, salvata intera come i preset. Vedi `product-categories.ts` in @rc/dc.
+ */
+export const volantiniCategories = pgTable('volantini_categories', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  list: jsonb('list').$type<JsonProductCategory[]>().notNull().default([]),
+  byProduct: jsonb('by_product').$type<Record<string, string>>().notNull().default({}),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export type VolantiniRetailer = typeof volantiniRetailers.$inferSelect;

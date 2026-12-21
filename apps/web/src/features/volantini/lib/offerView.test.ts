@@ -14,6 +14,13 @@ describe('parseOfferView', () => {
     });
   });
 
+  test('rilegge anche il raggruppamento per categoria', () => {
+    expect(parseOfferView('{"grouping":"categoria","sort":"prezzo"}')).toEqual({
+      grouping: 'categoria',
+      sort: 'prezzo',
+    });
+  });
+
   test('un valore rovinato o di una versione vecchia vale quello di partenza, campo per campo', () => {
     expect(parseOfferView('non json')).toEqual(DEFAULT_VIEW);
     expect(parseOfferView('[1,2]')).toEqual(DEFAULT_VIEW);

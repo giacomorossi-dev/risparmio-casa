@@ -4,7 +4,14 @@
 // modello e `Date` nelle colonne: la conversione sta tutta in questo file.
 
 import { type Database, schema } from '@rc/db';
-import type { DoveConvieneData, Place, Preset, ShoppingItem } from '@rc/dc/model';
+import {
+  type DoveConvieneData,
+  NO_CATEGORIES,
+  type Place,
+  type Preset,
+  type ProductCategories,
+  type ShoppingItem,
+} from '@rc/dc/model';
 import { count, eq, sql } from 'drizzle-orm';
 
 export interface VolantiniState {
@@ -12,6 +19,7 @@ export interface VolantiniState {
   activePresetId: string | null;
   place: Place | null;
   shoppingList: ShoppingItem[];
+  categories: ProductCategories;
 }
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -36,10 +44,16 @@ export async function lockUserData(tx: Tx, userId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`volantini:${userId}`}))`);
 }
 
-const { volantiniPresets, volantiniShoppingItems, volantiniSettings, volantiniPurchases } = schema;
+const {
+  volantiniPresets,
+  volantiniShoppingItems,
+  volantiniSettings,
+  volantiniPurchases,
+  volantiniCategories,
+} = schema;
 
 export async function loadState(db: Database, userId: string): Promise<VolantiniState> {
-  const [presetRows, itemRows, settings] = await Promise.all([
+  const [presetRows, itemRows, settings, categoryRows] = await Promise.all([
     db.select().from(volantiniPresets).where(eq(volantiniPresets.userId, userId)),
     db
       .select()
@@ -47,6 +61,7 @@ export async function loadState(db: Database, userId: string): Promise<Volantini
       .where(eq(volantiniShoppingItems.userId, userId))
       .orderBy(volantiniShoppingItems.position),
     db.select().from(volantiniSettings).where(eq(volantiniSettings.userId, userId)),
+    db.select().from(volantiniCategories).where(eq(volantiniCategories.userId, userId)),
   ]);
 
   const presets: Preset[] = presetRows
@@ -87,6 +102,13 @@ export async function loadState(db: Database, userId: string): Promise<Volantini
     activePresetId: s?.activePresetId ?? null,
     place: s?.place ?? null,
     shoppingList,
+    // Icona e colore li ha controllati lo schema dell'API al salvataggio.
+    categories: categoryRows[0]
+      ? ({
+          list: categoryRows[0].list,
+          byProduct: categoryRows[0].byProduct,
+        } as ProductCategories)
+      : NO_CATEGORIES,
   };
 }
 
@@ -150,6 +172,19 @@ export async function saveSettings(
       target: volantiniSettings.userId,
       set: { activePresetId: s.activePresetId, place: s.place },
     });
+}
+
+/** Sostituisce categorie e assegnazioni: un solo INSERT … ON CONFLICT, atomico. */
+export async function saveCategories(
+  db: Executor,
+  userId: string,
+  c: ProductCategories,
+): Promise<void> {
+  const values = { list: c.list, byProduct: c.byProduct, updatedAt: new Date() };
+  await db
+    .insert(volantiniCategories)
+    .values({ userId, ...values })
+    .onConflictDoUpdate({ target: volantiniCategories.userId, set: values });
 }
 
 /** Sostituisce tutta la lista, in transazione; la posizione è l'indice. */

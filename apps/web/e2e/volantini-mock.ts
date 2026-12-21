@@ -149,6 +149,7 @@ const STATE: VolantiniState = {
   activePresetId: 'spesa',
   place: RIMINI,
   shoppingList: [],
+  categories: { list: [], byProduct: {} },
 };
 
 /** Tra una settimana: i prodotti non risultano scaduti. */
@@ -295,7 +296,11 @@ export async function mockVolantiniApi(
 
   const put = (path: string, body: unknown) => {
     mock.puts.push({ path, body });
-    if (opts.applyPuts && !opts.failPuts) apply(path, body);
+    if (opts.applyPuts && !opts.failPuts) {
+      if (path === '/api/volantini/categories')
+        state.categories = body as VolantiniState['categories'];
+      else apply(path, body);
+    }
     if (path === '/api/volantini/queue/level') return empty(204);
     if (!opts.failPuts) return empty(204);
     return {

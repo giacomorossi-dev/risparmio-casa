@@ -4,6 +4,7 @@ export * from './downloads.ts';
 export * from './format.ts';
 export * from './places.ts';
 export * from './presets.ts';
+export * from './product-categories.ts';
 export * from './purchases.ts';
 export * from './retailers.ts';
 export * from './rules.ts';

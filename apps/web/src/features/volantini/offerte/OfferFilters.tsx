@@ -30,6 +30,7 @@ const SORTS: { value: SortKey; label: string }[] = [
 const GROUPINGS: { value: Grouping; label: string }[] = [
   { value: 'ricerca', label: 'Prodotto' },
   { value: 'negozio', label: 'Negozio' },
+  { value: 'categoria', label: 'Categoria' },
 ];
 
 /** Le insegne da mostrare, con le spunte; il pulsante dice quante sono. */
@@ -97,6 +98,7 @@ export function OfferFilters({
   onChange,
   grouping,
   onGrouping,
+  withCategories,
   sort,
   onSort,
 }: {
@@ -106,6 +108,8 @@ export function OfferFilters({
   onChange: (next: OfferFilter) => void;
   grouping: Grouping;
   onGrouping: (g: Grouping) => void;
+  /** Senza categorie create, il raggruppamento per categoria non c'è. */
+  withCategories: boolean;
   sort: SortKey;
   onSort: (s: SortKey) => void;
 }) {
@@ -155,14 +159,14 @@ export function OfferFilters({
           </Button>
         )}
       </div>
-      <div className="flex items-center gap-3 sm:ml-auto">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:ml-auto">
         {/* biome-ignore lint/a11y/useSemanticElements: un gruppo di pulsanti, non un modulo da inviare. */}
         <div role="group" aria-label="Raggruppa per" className="flex items-center gap-1 text-sm">
           <span aria-hidden className="text-muted-foreground mr-1 whitespace-nowrap">
             <span className="sm:hidden">Per</span>
             <span className="max-sm:hidden">Raggruppa per</span>
           </span>
-          {GROUPINGS.map((g) => (
+          {GROUPINGS.filter((g) => withCategories || g.value !== 'categoria').map((g) => (
             <Button
               key={g.value}
               size="sm"

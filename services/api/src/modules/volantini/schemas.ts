@@ -1,5 +1,14 @@
 import { z } from '@hono/zod-openapi';
-import { MAX_PAID_PRICE, MAX_QUANTITY } from '@rc/dc/model';
+import {
+  CATEGORY_COLORS,
+  CATEGORY_ICONS,
+  MAX_CATEGORIES,
+  MAX_CATEGORY_ASSIGNMENTS,
+  MAX_CATEGORY_NAME,
+  MAX_PAID_PRICE,
+  MAX_QUANTITY,
+  productKey,
+} from '@rc/dc/model';
 
 export const VolantiniPlaceSchema = z
   .object({
@@ -230,12 +239,46 @@ export const VolantiniSettingsSchema = z
   })
   .openapi('VolantiniSettings');
 
+export const VolantiniProductCategorySchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().trim().min(1).max(MAX_CATEGORY_NAME),
+    icon: z.enum(CATEGORY_ICONS),
+    color: z.enum(CATEGORY_COLORS),
+  })
+  .openapi('VolantiniProductCategory');
+
+/** Categorie e assegnazioni (nome del prodotto normalizzato → id), salvate intere. */
+export const VolantiniProductCategoriesSchema = z
+  .object({
+    list: z
+      .array(VolantiniProductCategorySchema)
+      .max(MAX_CATEGORIES)
+      .refine((l) => new Set(l.map((c) => c.id)).size === l.length, {
+        message: 'id delle categorie duplicati',
+      })
+      .refine((l) => new Set(l.map((c) => productKey(c.name))).size === l.length, {
+        message: 'nomi delle categorie duplicati',
+      }),
+    byProduct: z
+      .record(z.string(), z.string())
+      .refine((m) => Object.keys(m).length <= MAX_CATEGORY_ASSIGNMENTS, {
+        message: `al più ${MAX_CATEGORY_ASSIGNMENTS} assegnazioni`,
+      }),
+  })
+  .refine((c) => Object.values(c.byProduct).every((id) => c.list.some((x) => x.id === id)), {
+    message: 'assegnazione a una categoria che non c’è',
+    path: ['byProduct'],
+  })
+  .openapi('VolantiniProductCategories');
+
 export const VolantiniStateSchema = z
   .object({
     presets: z.array(VolantiniPresetSchema),
     activePresetId: z.string().nullable(),
     place: nullablePlace(),
     shoppingList: z.array(VolantiniShoppingItemSchema),
+    categories: VolantiniProductCategoriesSchema,
   })
   .openapi('VolantiniState');
 

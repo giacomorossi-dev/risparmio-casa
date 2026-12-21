@@ -1,14 +1,17 @@
 // I prodotti cercati: una pastiglia per regola (toccandola si rifinisce, la ×
 // la toglie, e si può rimettere) e un campo per aggiungerne scrivendo il nome.
 
-import { type ProductQuery, sameRuleName } from '@rc/dc/model';
+import { categoryOf, type ProductQuery, sameRuleName } from '@rc/dc/model';
 import { Input } from '@rc/ui/components/input';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rc/ui/components/popover';
 import { cn } from '@rc/ui/lib/utils';
 import { X } from 'lucide-react';
 import { useId, useState } from 'react';
 
+import { CategoriesDialog } from '../components/CategoriesDialog.tsx';
+import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import { euro } from '../lib/price.ts';
+import { useVolantini } from '../lib/useVolantini.tsx';
 import { NAME_TAKEN, RuleEditor } from './RuleEditor.tsx';
 
 const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -18,26 +21,31 @@ function RuleChip({
   others,
   onChange,
   onRemove,
+  onManageCategories,
   previewable,
 }: {
   rule: ProductQuery;
   others: readonly ProductQuery[];
   onChange: (next: ProductQuery) => void;
   onRemove: () => void;
+  onManageCategories: () => void;
   previewable: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const category = categoryOf(useVolantini().categories, rule.name);
   const refined = rule.expression !== undefined && rule.expression.trim() !== '';
   return (
     <li className="bg-background inline-flex items-center rounded-full border text-sm">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
-          aria-label={`Rifinisci ${rule.name}`}
+          aria-label={`Rifinisci ${rule.name}${category ? `, categoria ${category.name}` : ''}`}
           className={cn(
-            'hover:bg-muted inline-flex items-center gap-1.5 rounded-l-full py-1 pr-1 pl-3',
+            'hover:bg-muted inline-flex items-center gap-1.5 rounded-l-full py-1 pr-1',
+            category ? 'pl-1' : 'pl-3',
             FOCUS,
           )}
         >
+          {category && <CategoryBadge category={category} />}
           <span className="font-medium">{rule.name}</span>
           {refined && <span className="text-muted-foreground">· {rule.expression}</span>}
           {rule.maxPrice !== undefined && (
@@ -60,6 +68,10 @@ function RuleChip({
                 onRemove();
               }}
               onCancel={() => setOpen(false)}
+              onManageCategories={() => {
+                setOpen(false);
+                onManageCategories();
+              }}
             />
           )}
         </PopoverContent>
@@ -92,6 +104,7 @@ export function RuleBar({
   const [taken, setTaken] = useState(false);
   // L'ultima regola tolta e dov'era: con la sua ricerca e il prezzo massimo, si rimette uguale.
   const [removed, setRemoved] = useState<{ rule: ProductQuery; at: number } | null>(null);
+  const [managing, setManaging] = useState(false);
   const hintId = useId();
   const remove = (at: number) => {
     const rule = rules[at];
@@ -129,6 +142,7 @@ export function RuleBar({
             previewable={previewable}
             onChange={(next) => onChange(rules.map((x, j) => (j === i ? next : x)))}
             onRemove={() => remove(i)}
+            onManageCategories={() => setManaging(true)}
           />
         ))}
         <li className="min-w-48 flex-1">
@@ -173,6 +187,7 @@ export function RuleBar({
           </>
         )}
       </p>
+      <CategoriesDialog open={managing} onOpenChange={setManaging} />
     </div>
   );
 }

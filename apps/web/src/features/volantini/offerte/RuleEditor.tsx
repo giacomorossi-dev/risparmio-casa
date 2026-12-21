@@ -2,6 +2,8 @@
 // la regola in chiaro e quante offerte trova mentre si scrive.
 
 import {
+  assignCategory,
+  categoryOf,
   describeRule,
   type ProductQuery,
   parseRule,
@@ -13,6 +15,7 @@ import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
 import { useEffect, useId, useState } from 'react';
 
+import { CategorySelect } from '../components/CategoriesDialog.tsx';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
 export const NAME_TAKEN = "C'è già un prodotto con questo nome";
@@ -69,12 +72,33 @@ function usePreview(rule: ProductQuery, enabled: boolean): number | null | 'wait
   return count;
 }
 
+/**
+ * La categoria nell'editor. Finché non la si sceglie è quella del nome scritto
+ * o, se non ne ha, quella del nome di prima (rinominando, segue il prodotto).
+ * Le categorie valgono per tutti i preset: `saveCategory` salva subito quella
+ * che il menu mostra, anche se poi la finestra del preset si annulla.
+ */
+function useRuleCategory(original: string, name: string) {
+  const { categories, changeCategories } = useVolantini();
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  const category =
+    chosen !== undefined
+      ? chosen
+      : (categoryOf(categories, name)?.id ?? categoryOf(categories, original)?.id ?? null);
+  const saveCategory = (savedName: string) => {
+    if (category !== (categoryOf(categories, savedName)?.id ?? null))
+      changeCategories((c) => assignCategory(c, savedName, category));
+  };
+  return { category, choose: setChosen, saveCategory };
+}
+
 export function RuleEditor({
   rule,
   others,
   onSave,
   onRemove,
   onCancel,
+  onManageCategories,
   previewable = true,
 }: {
   rule: ProductQuery;
@@ -85,9 +109,18 @@ export function RuleEditor({
   onSave: (next: ProductQuery) => void;
   onRemove: () => void;
   onCancel: () => void;
+  /** Apre la finestra delle categorie (chiudendo questo editor). */
+  onManageCategories?: () => void;
 }) {
-  const ids = { name: useId(), expression: useId(), price: useId(), hint: useId() };
+  const ids = {
+    name: useId(),
+    expression: useId(),
+    price: useId(),
+    hint: useId(),
+    category: useId(),
+  };
   const [name, setName] = useState(rule.name);
+  const { category, choose, saveCategory } = useRuleCategory(rule.name, name);
   // Parte dal nome: rinominando, cosa cerca resta quello (si salva solo se è diverso dal nome).
   const [expression, setExpression] = useState(rule.expression ?? rule.name);
   const [price, setPrice] = useState(
@@ -116,7 +149,10 @@ export function RuleEditor({
         // Il popover sta in un portale, ma gli eventi di React risalgono lo stesso:
         // nell'editor del preset arriverebbero al form del preset e lo salverebbero.
         e.stopPropagation();
-        if (valid) onSave(ruleOf(name, expression, maxPrice ?? undefined));
+        if (!valid) return;
+        const next = ruleOf(name, expression, maxPrice ?? undefined);
+        saveCategory(next.name);
+        onSave(next);
       }}
     >
       <div className="grid gap-1.5">
@@ -151,6 +187,23 @@ export function RuleEditor({
         {maxPrice === null && (
           <p className="text-destructive text-xs">Scrivi un prezzo, per esempio 3,50</p>
         )}
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={ids.category}>Categoria</Label>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <CategorySelect
+            id={ids.category}
+            label="Categoria"
+            size="default"
+            value={category}
+            onChange={choose}
+          />
+          {onManageCategories && (
+            <Button type="button" variant="link" className="px-0" onClick={onManageCategories}>
+              Gestisci le categorie…
+            </Button>
+          )}
+        </div>
       </div>
       <div aria-live="polite" className="bg-muted grid gap-0.5 rounded-md px-3 py-2 text-sm">
         <p className={empty ? 'text-destructive' : undefined}>{describeRule(parsed)}</p>

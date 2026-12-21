@@ -1,13 +1,13 @@
 // Preset, impostazioni e lista della spesa su un Postgres vero (database di test).
 import { OpenAPIHono } from '@hono/zod-openapi';
-import type { Preset, ShoppingItem } from '@rc/dc/model';
+import type { Preset, ProductCategories, ProductCategory, ShoppingItem } from '@rc/dc/model';
 import { beforeAll, expect, it } from 'vitest';
 
 import type { UserContext } from '../../lib/user.ts';
 import { describeWithTestDb, newTestUser, testDb } from '../../test/db.ts';
 import { volantiniRouter } from './router.ts';
 import { fakeDeps } from './test-app.ts';
-import { isEmpty, savePresets, saveSettings } from './user-data.ts';
+import { isEmpty, saveCategories, savePresets, saveSettings } from './user-data.ts';
 
 const place = { name: 'Rimini', zip: '47921', lat: 44.06, lng: 12.57 };
 
@@ -23,6 +23,21 @@ const preset = (id: string, createdAt: number): Preset => ({
   createdAt,
   updatedAt: createdAt + 1000,
 });
+
+const cat = (id: string, name: string): ProductCategory => ({
+  id,
+  name,
+  icon: 'carrot',
+  color: 'menta',
+});
+
+const categories: ProductCategories = {
+  list: [
+    cat('c1', 'Alimenti'),
+    { id: 'c2', name: 'Pulizia casa', icon: 'spray-can', color: 'lavanda' },
+  ],
+  byProduct: { latte: 'c1', 'pril piatti': 'c2' },
+};
 
 const item = (n: number, full: boolean): ShoppingItem => ({
   productName: `Prodotto ${n}`,
@@ -84,6 +99,7 @@ describeWithTestDb('volantini: dati dell’utente', () => {
       activePresetId: null,
       place: null,
       shoppingList: [],
+      categories: { list: [], byProduct: {} },
     });
   });
 
@@ -99,6 +115,7 @@ describeWithTestDb('volantini: dati dell’utente', () => {
       activePresetId: 'b',
       place,
       shoppingList: items,
+      categories: { list: [], byProduct: {} },
     });
   });
 
@@ -161,6 +178,7 @@ describeWithTestDb('volantini: dati dell’utente', () => {
       activePresetId: null,
       place: null,
       shoppingList: [],
+      categories: { list: [], byProduct: {} },
     });
     expect(((await state(alice)) as { presets: unknown[] }).presets).toHaveLength(1);
   });
@@ -218,5 +236,41 @@ describeWithTestDb('volantini: dati dell’utente', () => {
 
     await saveSettings(db, user, { activePresetId: null, place });
     expect(await isEmpty(db, user)).toBe(false);
+  });
+
+  it("isEmpty: le categorie non contano, l'importazione non le tocca", async () => {
+    const db = testDb();
+    const user = await newTestUser(db);
+    await saveCategories(db, user, categories);
+    expect(await isEmpty(db, user)).toBe(true);
+  });
+
+  it('le categorie salvate si rileggono uguali; salvare di nuovo sostituisce', async () => {
+    const user = await newTestUser(testDb());
+    expect((await call(user, 'PUT', '/categories', categories)).status).toBe(204);
+    expect(((await state(user)) as { categories: unknown }).categories).toEqual(categories);
+    const after: ProductCategories = { list: [cat('c2', 'Bevande')], byProduct: {} };
+    expect((await call(user, 'PUT', '/categories', after)).status).toBe(204);
+    expect(((await state(user)) as { categories: unknown }).categories).toEqual(after);
+  });
+
+  const many = Array.from({ length: 51 }, (_, i) => cat(`c${i}`, `Categoria ${i}`));
+  it.each([
+    ['id doppi', { list: [cat('c1', 'Alimenti'), cat('c1', 'Bevande')], byProduct: {} }],
+    [
+      'nomi uguali senza accenti',
+      { list: [cat('c1', 'Pulizia'), cat('c2', 'pulìzia')], byProduct: {} },
+    ],
+    ['icona sconosciuta', { list: [{ ...cat('c1', 'Alimenti'), icon: 'razzo' }], byProduct: {} }],
+    ['colore sconosciuto', { list: [{ ...cat('c1', 'Alimenti'), color: 'nero' }], byProduct: {} }],
+    ['nome vuoto', { list: [cat('c1', '  ')], byProduct: {} }],
+    ['nome di 41 caratteri', { list: [cat('c1', 'a'.repeat(41))], byProduct: {} }],
+    ['51 categorie', { list: many, byProduct: {} }],
+    [
+      'assegnazione a un id che non c’è',
+      { list: [cat('c1', 'Alimenti')], byProduct: { latte: 'c9' } },
+    ],
+  ])('PUT /categories rifiuta: %s', async (_why, body) => {
+    expect((await call(alice, 'PUT', '/categories', body)).status).toBe(400);
   });
 });
