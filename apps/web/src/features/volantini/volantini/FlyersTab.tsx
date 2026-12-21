@@ -297,7 +297,10 @@ export function FlyersTab() {
   const shops = [...new Set(data.flyers.map((f) => f.retailerName))].sort((a, b) =>
     a.localeCompare(b, 'it'),
   );
-  const ofShop = data.flyers.filter((f) => shop === ALL_SHOPS || f.retailerName === shop);
+  // Un negozio sparito dall'elenco (cambio di località, volantini cancellati) torna a tutti:
+  // con un negozio solo il menu non c'è e la griglia resterebbe vuota.
+  const chosen = shops.includes(shop) ? shop : ALL_SHOPS;
+  const ofShop = data.flyers.filter((f) => chosen === ALL_SHOPS || f.retailerName === chosen);
   // Solo quelli del negozio scelto: il pulsante parla di quello che si vede.
   const idle = toDownload(ofShop);
   const counts = new Map(FILTERS.map((x) => [x.key, ofShop.filter(x.test).length]));
@@ -307,7 +310,7 @@ export function FlyersTab() {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {shops.length > 1 && <ShopFilter shops={shops} value={shop} onChange={setShop} />}
+          {shops.length > 1 && <ShopFilter shops={shops} value={chosen} onChange={setShop} />}
           <fieldset className="flex flex-wrap gap-1">
             <legend className="sr-only">Mostra</legend>
             {FILTERS.filter((x) => x.key === 'all' || (counts.get(x.key) ?? 0) > 0).map((x) => (

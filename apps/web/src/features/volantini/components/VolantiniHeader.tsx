@@ -49,8 +49,8 @@ function CoverFan({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`Vedi i ${active.length} volantini`}
-      className="vl-fan focus-visible:ring-ring hidden shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-offset-4 sm:block"
+      aria-label={active.length === 1 ? 'Vedi il volantino' : `Vedi i ${active.length} volantini`}
+      className="vl-fan focus-visible:ring-ring hidden shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-offset-4 md:block"
       style={style}
     >
       {covers.map((f, i) => (

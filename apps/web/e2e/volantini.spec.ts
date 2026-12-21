@@ -1293,4 +1293,43 @@ test.describe('volantini', () => {
     await expect(flyerCard(page, 'Lidl')).toBeVisible();
     await expect(flyerCard(page, 'Conad')).toHaveCount(0);
   });
+
+  test('un negozio scelto nel filtro che sparisce torna a tutti i negozi', async ({ page }) => {
+    // Coop è in lettura: la scheda rilegge l'elenco, e la seconda volta resta solo Lidl.
+    // Con un negozio solo il menu non c'è: senza tornare a tutti, la griglia resterebbe vuota.
+    const read = { ...COOP, status: 'downloaded' as const, pagesRead: 40 };
+    await mockVolantiniApi(page, {
+      flyers: [
+        { ...FLYERS, flyers: [LIDL, COOP, MD] },
+        { ...FLYERS, flyers: [{ ...LIDL }, { ...read, retailerName: 'Lidl' }] },
+      ],
+    });
+    await page.goto('/volantini?scheda=volantini');
+    await page.getByRole('combobox', { name: 'Negozio' }).click();
+    await page.getByRole('option', { name: 'MD' }).click();
+    await expect(flyerCard(page, 'Lidl')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Negozio' })).toBeHidden({ timeout: 10_000 });
+    await expect(flyerCard(page, 'Lidl')).toHaveCount(2);
+  });
+
+  test('un volantino senza slug si filtra per nome del negozio', async ({ page }) => {
+    const mercato = {
+      ...EUROSPIN,
+      id: 'mercato',
+      retailerSlug: null,
+      retailerName: 'Mercato Rossi',
+    };
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [LIDL, mercato] } });
+    await page.goto('/volantini?scheda=volantini');
+    await page.getByRole('combobox', { name: 'Negozio' }).click();
+    await page.getByRole('option', { name: 'Mercato Rossi' }).click();
+    await expect(flyerCard(page, 'Mercato Rossi')).toBeVisible();
+    await expect(flyerCard(page, 'Lidl')).toHaveCount(0);
+  });
+
+  test('con un volantino solo il ventaglio dice «Vedi il volantino»', async ({ page }) => {
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [LIDL] } });
+    await page.goto('/volantini');
+    await expect(page.getByRole('button', { name: 'Vedi il volantino' })).toBeVisible();
+  });
 });
