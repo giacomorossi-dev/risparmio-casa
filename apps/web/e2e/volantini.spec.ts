@@ -629,6 +629,32 @@ test.describe('volantini', () => {
     await expect.poll(order).toEqual(['Latte di capra', 'Latte intero']);
   });
 
+  test('raggruppamento e ordinamento si ricordano anche ricaricando la pagina', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page, { search: ricca() });
+    await page.goto('/volantini');
+    const by = page.getByRole('group', { name: 'Raggruppa per' });
+    await by.getByRole('button', { name: 'Negozio' }).click();
+    await page.getByRole('columnheader', { name: 'Prodotto' }).getByRole('button').click();
+    await expect(page.getByRole('columnheader', { name: 'Prodotto' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    await page.reload();
+    await expect(by.getByRole('button', { name: 'Negozio' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByRole('columnheader', { name: 'Prodotto' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    await expect(page.getByRole('table').getByRole('heading').first()).toHaveAccessibleName(
+      'Conad 2 offerte',
+    );
+  });
+
   test('una sezione si chiude e si riapre dal suo titolo', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
