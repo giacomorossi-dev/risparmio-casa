@@ -796,6 +796,43 @@ test.describe('volantini', () => {
     expect(mock.posts.filter((p) => p.path === '/api/volantini/purchases/close')).toHaveLength(0);
   });
 
+  test("due schede: quello che si fa in una si vede nell'altra e non si perde", async ({
+    context,
+  }) => {
+    const mock = await mockVolantiniApi(context, {
+      state: { shoppingList: [LATTE, PANE] },
+      applyPuts: true,
+    });
+    const one = await context.newPage();
+    const two = await context.newPage();
+    const lista = (p: Page) => p.getByRole('region', { name: 'Lista Conad' });
+    await one.goto('/volantini?scheda=lista');
+    await two.goto('/volantini?scheda=lista');
+    await expect(lista(two)).toBeVisible();
+    await lista(one).getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    // La seconda scheda rilegge da sola: togliendo il pane non rimette il latte com'era.
+    await expect(
+      lista(two).getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }),
+    ).toBeChecked();
+    await lista(two)
+      .getByRole('button', { name: /^Togli Pane/ })
+      .click();
+    await expect
+      .poll(() => mock.state.shoppingList.map((i) => [i.productName, i.purchased]))
+      .toEqual([['Latte intero 1 l', true]]);
+  });
+
+  test('tornando sulla scheda rilegge quello che è cambiato altrove', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { state: { shoppingList: [LATTE] } });
+    await page.goto('/volantini?scheda=lista');
+    await expect(page.getByRole('region', { name: 'Lista Conad' })).toBeVisible();
+    // Un altro browser ha aggiunto il pane.
+    mock.state.shoppingList = [LATTE, PANE];
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByRole('region', { name: 'Lista Conad' })).toContainText('Pane');
+    expect(mock.puts).toHaveLength(0);
+  });
+
   test("a mezzanotte, con la pagina aperta, arriva la chiusura d'obbligo", async ({ page }) => {
     // Il volantino finisce oggi: alle 23:59 vale ancora, dopo mezzanotte è scaduto.
     const now = new Date(2026, 11, 21, 23, 59, 0);
