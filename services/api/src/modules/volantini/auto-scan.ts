@@ -63,6 +63,13 @@ export async function scanAndQueue(
   return { scannedAt, queued, errors: found.errors };
 }
 
+/** L'ultima ricerca dei negozi appena aggiunti a un preset (in memoria: dopo un riavvio, null). */
+export interface AddedSearch {
+  ranAt: string;
+  queued: number;
+  errors: string[];
+}
+
 export interface AutoScan {
   /** Accende la ricerca automatica: controllo subito e poi ogni 5 minuti. Ritorna lo stop. */
   start(): () => void;
@@ -72,7 +79,7 @@ export interface AutoScan {
   retailersAdded(slugs: string[]): Promise<void>;
   /** Una ricerca è in corso o aspetta il suo turno: l'elenco dei volantini può cambiare da solo. */
   searching(): boolean;
-  status(): Promise<AutoScanStatus & { enabled: boolean }>;
+  status(): Promise<AutoScanStatus & { enabled: boolean; added: AddedSearch | null }>;
 }
 
 export interface AutoScanDeps extends ScanDeps {
@@ -85,6 +92,7 @@ export interface AutoScanDeps extends ScanDeps {
 
 export function createAutoScan(deps: AutoScanDeps): AutoScan {
   let started = false;
+  let added: AddedSearch | null = null;
   /** Le ricerche in corso o in attesa del loro turno. */
   let pending = 0;
   // Un'esecuzione alla volta: le altre aspettano il loro turno.
@@ -173,13 +181,16 @@ export function createAutoScan(deps: AutoScanDeps): AutoScan {
       // Conta da subito: chi legge l'elenco ora sa che sta per cambiare.
       pending += 1;
       return serial(async () => {
+        const ranAt = deps.now().toISOString();
         try {
           const t = await target(slugs);
           if (!t) return;
-          const { errors } = await scanAndQueue(deps, t.place, t.retailers, t.userId);
+          const { queued, errors } = await scanAndQueue(deps, t.place, t.retailers, t.userId);
+          added = { ranAt, queued: queued.length, errors };
           if (errors.length > 0)
             console.warn('Volantini: insegne nuove cercate con errori', errors);
         } catch (err) {
+          added = { ranAt, queued: 0, errors: [String(err)] };
           console.error('Volantini: ricerca delle insegne nuove non riuscita', err);
         } finally {
           pending -= 1;
@@ -190,7 +201,7 @@ export function createAutoScan(deps: AutoScanDeps): AutoScan {
     searching: () => pending > 0,
 
     async status() {
-      return { ...(await deps.store.get()), enabled: started };
+      return { ...(await deps.store.get()), enabled: started, added };
     },
   };
 }

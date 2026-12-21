@@ -173,6 +173,7 @@ describe('route dei volantini', () => {
             queued: 2,
             errors: ['Categoria Discount non letta'],
             attempts: 1,
+            added: { ranAt: '2026-12-21T09:32:00.000Z', queued: 6, errors: [] },
           }),
         },
       }),
@@ -184,6 +185,7 @@ describe('route dei volantini', () => {
       ranAt: '2026-12-20T23:03:00.000Z',
       queued: 2,
       errors: ['Categoria Discount non letta'],
+      added: { ranAt: '2026-12-21T09:32:00.000Z', queued: 6, errors: [] },
     });
   });
 

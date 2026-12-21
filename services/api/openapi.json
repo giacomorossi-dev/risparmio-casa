@@ -1314,13 +1314,39 @@
             "items": {
               "type": "string"
             }
+          },
+          "added": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "ranAt": {
+                "type": "string"
+              },
+              "queued": {
+                "type": "integer"
+              },
+              "errors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "ranAt",
+              "queued",
+              "errors"
+            ]
           }
         },
         "required": [
           "enabled",
           "ranAt",
           "queued",
-          "errors"
+          "errors",
+          "added"
         ]
       },
       "VolantiniPlaceFlyers": {

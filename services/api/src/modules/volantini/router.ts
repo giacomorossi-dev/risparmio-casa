@@ -518,8 +518,8 @@ export const volantiniRouter = (
     );
   });
   router.openapi(autoScanRoute, async (c) => {
-    const { enabled, ranAt, queued, errors } = await getDeps().autoScan.status();
-    return c.json({ enabled, ranAt, queued, errors }, 200);
+    const { enabled, ranAt, queued, errors, added } = await getDeps().autoScan.status();
+    return c.json({ enabled, ranAt, queued, errors, added }, 200);
   });
   router.openapi(flyersRoute, async (c) => {
     const { place, retailers } = c.req.valid('json');

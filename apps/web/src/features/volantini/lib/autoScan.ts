@@ -1,5 +1,6 @@
 // La riga della scheda Volantini sulla ricerca automatica dei volantini nuovi:
-// quando ha girato l'ultima volta (giorno e ora di Roma) e quanti ne ha messi in coda.
+// quando ha girato l'ultima volta (giorno e ora di Roma) e quanti ne ha messi in
+// coda; poi, se è più recente, la ricerca dei negozi appena aggiunti a un preset.
 import { romeDay } from '@rc/dc/model';
 
 const romeTime = new Intl.DateTimeFormat('it-IT', {
@@ -23,20 +24,37 @@ const found = (n: number): string =>
       ? '1 volantino messo in coda'
       : `${n} volantini messi in coda`;
 
-export function autoScanText(
-  s: { enabled: boolean; ranAt: string | null; queued: number },
-  now: Date,
-): string {
-  if (!s.enabled) return 'Ricerca automatica spenta (VOLANTINI_JOBS=off).';
-  if (!s.ranAt) return 'Ogni notte a mezzanotte cerco da solo i volantini nuovi.';
-  const at = new Date(s.ranAt);
+/** "oggi alle 00:03", "ieri alle 00:03", "il 11/12 alle 00:03", all'ora di Roma. */
+function when(iso: string, now: Date): string {
+  const at = new Date(iso);
   const day = romeDay(at);
   const today = romeDay(now);
-  const when =
+  const date =
     day === today
       ? 'oggi'
       : day === dayBefore(today)
         ? 'ieri'
         : `il ${day.slice(8, 10)}/${day.slice(5, 7)}`;
-  return `Ultima ricerca automatica: ${when} alle ${romeTime.format(at)}, ${found(s.queued)}.`;
+  return `${date} alle ${romeTime.format(at)}`;
+}
+
+export function autoScanText(
+  s: {
+    enabled: boolean;
+    ranAt: string | null;
+    queued: number;
+    /** La ricerca dei negozi appena aggiunti a un preset: si dice se è dopo quella della notte. */
+    added?: { ranAt: string; queued: number } | null | undefined;
+  },
+  now: Date,
+): string {
+  if (!s.enabled) return 'Ricerca automatica spenta (VOLANTINI_JOBS=off).';
+  const nightly = s.ranAt
+    ? `Ultima ricerca automatica: ${when(s.ranAt, now)}, ${found(s.queued)}.`
+    : 'Ogni notte a mezzanotte cerco da solo i volantini nuovi.';
+  const added =
+    s.added && (s.ranAt === null || new Date(s.added.ranAt) > new Date(s.ranAt))
+      ? ` Negozi appena aggiunti cercati ${when(s.added.ranAt, now)}, ${found(s.added.queued)}.`
+      : '';
+  return nightly + added;
 }

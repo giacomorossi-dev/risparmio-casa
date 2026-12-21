@@ -147,6 +147,10 @@ export const VolantiniAutoScanSchema = z
     ranAt: z.string().nullable(),
     queued: z.number().int(),
     errors: z.array(z.string()),
+    /** L'ultima ricerca dei negozi appena aggiunti a un preset, se più recente di un riavvio. */
+    added: z
+      .object({ ranAt: z.string(), queued: z.number().int(), errors: z.array(z.string()) })
+      .nullable(),
   })
   .openapi('VolantiniAutoScan');
 
