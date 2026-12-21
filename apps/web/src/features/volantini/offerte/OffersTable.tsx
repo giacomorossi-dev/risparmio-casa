@@ -19,7 +19,7 @@ import { useVolantini } from '../lib/useVolantini.tsx';
 import { useWide } from '../lib/useWide.ts';
 import { AddButton, Change, canAdd, LastPaid, Until } from './OfferBits.tsx';
 
-const FIRST_PRODUCTS = 6;
+const FIRST_PRODUCTS = 10;
 const FOCUS = 'focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2';
 
 interface Props {
