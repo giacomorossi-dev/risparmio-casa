@@ -43,3 +43,28 @@ describe('lastPurchaseLike', () => {
     expect(lastPurchaseLike('Latte intero 1 l', [])).toBeNull();
   });
 });
+
+describe('lastPurchaseLike con un anno di acquisti', () => {
+  // Un anno di spese: 1000 acquisti, tutti con lo stesso formato (il caso peggiore).
+  /** "baa", "bab"…: nomi diversi, solo lettere, per non distinguerli dai numeri. */
+  const letters = (n: number) =>
+    [n % 26, Math.floor(n / 26) % 26, Math.floor(n / 676) % 26]
+      .map((d) => String.fromCharCode(97 + d))
+      .join('');
+  const purchases = Array.from({ length: 1000 }, (_, i) =>
+    purchase({ id: `p${i}`, productName: `Prodotto ${letters(i * 7)} confezione 500 g` }),
+  );
+  const offers = Array.from(
+    { length: 300 },
+    (_, i) => `Offerta ${letters(i * 11)} confezione 500 g`,
+  );
+
+  it('300 offerte, rilette a ogni aggiornamento della pagina, restano veloci', () => {
+    const started = performance.now();
+    // Dieci aggiornamenti della pagina con gli stessi acquisti.
+    for (let render = 0; render < 10; render++) {
+      for (const name of offers) lastPurchaseLike(name, purchases);
+    }
+    expect(performance.now() - started).toBeLessThan(400);
+  });
+});
