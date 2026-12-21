@@ -78,3 +78,58 @@
     animation: vl-bump 360ms ease-out;
   }
 }
+
+/* I pastelli delle categorie dei prodotti: sfondo e segno, chiaro e scuro.
+   Su :root e non sul tema, perché finestre e menu stanno in un portale. */
+:root {
+  --vl-cat-rosa-bg: oklch(0.92 0.06 355);
+  --vl-cat-rosa-fg: oklch(0.38 0.096 355);
+  --vl-cat-pesca-bg: oklch(0.92 0.06 35);
+  --vl-cat-pesca-fg: oklch(0.38 0.096 35);
+  --vl-cat-albicocca-bg: oklch(0.92 0.07 65);
+  --vl-cat-albicocca-fg: oklch(0.38 0.112 65);
+  --vl-cat-limone-bg: oklch(0.92 0.08 100);
+  --vl-cat-limone-fg: oklch(0.38 0.128 100);
+  --vl-cat-menta-bg: oklch(0.92 0.06 165);
+  --vl-cat-menta-fg: oklch(0.38 0.096 165);
+  --vl-cat-salvia-bg: oklch(0.92 0.045 135);
+  --vl-cat-salvia-fg: oklch(0.38 0.072 135);
+  --vl-cat-acqua-bg: oklch(0.92 0.05 195);
+  --vl-cat-acqua-fg: oklch(0.38 0.08 195);
+  --vl-cat-cielo-bg: oklch(0.92 0.055 235);
+  --vl-cat-cielo-fg: oklch(0.38 0.088 235);
+  --vl-cat-pervinca-bg: oklch(0.92 0.06 270);
+  --vl-cat-pervinca-fg: oklch(0.38 0.096 270);
+  --vl-cat-lavanda-bg: oklch(0.92 0.06 305);
+  --vl-cat-lavanda-fg: oklch(0.38 0.096 305);
+  --vl-cat-sabbia-bg: oklch(0.92 0.035 80);
+  --vl-cat-sabbia-fg: oklch(0.38 0.056 80);
+  --vl-cat-grigio-bg: oklch(0.92 0.01 260);
+  --vl-cat-grigio-fg: oklch(0.38 0.016 260);
+}
+.dark {
+  --vl-cat-rosa-bg: oklch(0.37 0.066 355);
+  --vl-cat-rosa-fg: oklch(0.93 0.06 355);
+  --vl-cat-pesca-bg: oklch(0.37 0.066 35);
+  --vl-cat-pesca-fg: oklch(0.93 0.06 35);
+  --vl-cat-albicocca-bg: oklch(0.37 0.077 65);
+  --vl-cat-albicocca-fg: oklch(0.93 0.07 65);
+  --vl-cat-limone-bg: oklch(0.37 0.088 100);
+  --vl-cat-limone-fg: oklch(0.93 0.08 100);
+  --vl-cat-menta-bg: oklch(0.37 0.066 165);
+  --vl-cat-menta-fg: oklch(0.93 0.06 165);
+  --vl-cat-salvia-bg: oklch(0.37 0.05 135);
+  --vl-cat-salvia-fg: oklch(0.93 0.045 135);
+  --vl-cat-acqua-bg: oklch(0.37 0.055 195);
+  --vl-cat-acqua-fg: oklch(0.93 0.05 195);
+  --vl-cat-cielo-bg: oklch(0.37 0.061 235);
+  --vl-cat-cielo-fg: oklch(0.93 0.055 235);
+  --vl-cat-pervinca-bg: oklch(0.37 0.066 270);
+  --vl-cat-pervinca-fg: oklch(0.93 0.06 270);
+  --vl-cat-lavanda-bg: oklch(0.37 0.066 305);
+  --vl-cat-lavanda-fg: oklch(0.93 0.06 305);
+  --vl-cat-sabbia-bg: oklch(0.37 0.039 80);
+  --vl-cat-sabbia-fg: oklch(0.93 0.035 80);
+  --vl-cat-grigio-bg: oklch(0.37 0.011 260);
+  --vl-cat-grigio-fg: oklch(0.93 0.01 260);
+}

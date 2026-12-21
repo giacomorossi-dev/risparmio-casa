@@ -9,9 +9,10 @@ import {
   SelectValue,
 } from '@rc/ui/components/select';
 import { cn } from '@rc/ui/lib/utils';
-import { Pencil, Plus } from 'lucide-react';
-import { type ReactNode, useId } from 'react';
+import { Pencil, Plus, Tags } from 'lucide-react';
+import { type ReactNode, useId, useState } from 'react';
 
+import { CategoriesDialog } from '../components/CategoriesDialog.tsx';
 import { DISPLAY } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { knownRetailers } from '../lib/retailers.ts';
@@ -39,6 +40,7 @@ export function SearchSetup({
 }) {
   const v = useVolantini();
   const ids = { preset: useId(), shops: useId(), products: useId() };
+  const [managing, setManaging] = useState(false);
   const active = v.active;
   if (!active) return null;
   const retailers = knownRetailers(active.retailers, v.catalog.bySlug);
@@ -93,13 +95,28 @@ export function SearchSetup({
         )}
       </SetupRow>
       <SetupRow label="Prodotti" id={ids.products}>
-        <RuleBar
-          labelledBy={ids.products}
-          rules={active.products}
-          onChange={(products) =>
-            v.updatePreset(active.id, { name: active.name, retailers: active.retailers, products })
-          }
-        />
+        <div className="grid gap-2">
+          <RuleBar
+            labelledBy={ids.products}
+            rules={active.products}
+            onChange={(products) =>
+              v.updatePreset(active.id, {
+                name: active.name,
+                retailers: active.retailers,
+                products,
+              })
+            }
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="justify-self-start"
+            onClick={() => setManaging(true)}
+          >
+            <Tags /> Categorie
+          </Button>
+          <CategoriesDialog open={managing} onOpenChange={setManaging} />
+        </div>
       </SetupRow>
     </section>
   );

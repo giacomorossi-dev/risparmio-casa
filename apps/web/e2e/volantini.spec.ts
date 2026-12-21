@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import type { Purchase, ShoppingItem } from '@rc/dc/model';
+import type { ProductCategories, Purchase, ShoppingItem } from '@rc/dc/model';
 
 import {
   BOLOGNA,
@@ -1792,5 +1792,121 @@ test.describe('volantini', () => {
     await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [LIDL] } });
     await page.goto('/volantini');
     await expect(page.getByRole('button', { name: 'Vedi il volantino' })).toBeVisible();
+  });
+});
+
+test.describe('volantini: categorie', () => {
+  const ALIMENTI = { id: 'cat-alimenti', name: 'Alimenti', icon: 'carrot', color: 'menta' } as const;
+  const PULIZIA = {
+    id: 'cat-pulizia',
+    name: 'Pulizia casa',
+    icon: 'spray-can',
+    color: 'lavanda',
+  } as const;
+  const lastCategories = (mock: { puts: { path: string; body: unknown }[] }) =>
+    mock.puts.filter((p) => p.path === '/api/volantini/categories').at(-1)?.body as
+      | ProductCategories
+      | undefined;
+
+  test('categorie di esempio e assegnazione dalla finestra', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Categorie', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Categorie' });
+    await dialog.getByRole('button', { name: 'Aggiungi le categorie di esempio' }).click();
+    await expect(
+      dialog.getByRole('list', { name: 'Le tue categorie' }).getByRole('listitem'),
+    ).toHaveCount(6);
+    await dialog.getByRole('combobox', { name: 'Categoria di latte' }).click();
+    await page.getByRole('option', { name: 'Alimenti' }).click();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Rifinisci latte' })).toHaveAccessibleName(
+      'Rifinisci latte, categoria Alimenti',
+    );
+    await expect.poll(() => lastCategories(mock)?.byProduct.latte).toBeTruthy();
+    const saved = lastCategories(mock);
+    const alimenti = saved?.list.find((c) => c.name === 'Alimenti');
+    expect(saved?.byProduct.latte).toBe(alimenti?.id);
+  });
+
+  test('una categoria nuova con nome, icona e colore; un nome già usato non si salva', async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Categorie', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Categorie' });
+    await dialog.getByRole('button', { name: 'Nuova categoria' }).click();
+    await dialog.getByLabel('Nome').fill('Pulizia');
+    await dialog.getByRole('radio', { name: 'spray' }).check();
+    await dialog.getByRole('radio', { name: 'Lavanda' }).check();
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect.poll(() => lastCategories(mock)?.list).toEqual([
+      expect.objectContaining({ name: 'Pulizia', icon: 'spray-can', color: 'lavanda' }),
+    ]);
+    await dialog.getByRole('button', { name: 'Nuova categoria' }).click();
+    await dialog.getByLabel('Nome').fill('pulìzia');
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect(dialog.getByText("C'è già una categoria con questo nome.")).toBeVisible();
+    expect(lastCategories(mock)?.list).toHaveLength(1);
+  });
+
+  test('la categoria si sceglie anche dal prodotto e lo segue quando si rinomina', async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: { categories: { list: [ALIMENTI, PULIZIA], byProduct: {} } },
+    });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'latte' });
+    await editor.getByRole('combobox', { name: 'Categoria' }).click();
+    await page.getByRole('option', { name: 'Alimenti' }).click();
+    await editor.getByLabel('Nome').fill('latte intero');
+    await editor.getByRole('button', { name: 'Salva' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Rifinisci latte intero' }),
+    ).toHaveAccessibleName('Rifinisci latte intero, categoria Alimenti');
+    await expect.poll(() => lastCategories(mock)?.byProduct['latte intero']).toBe(ALIMENTI.id);
+  });
+
+  test('cancellare una categoria la toglie ai prodotti', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: { categories: { list: [ALIMENTI, PULIZIA], byProduct: { latte: ALIMENTI.id } } },
+    });
+    await page.goto('/volantini');
+    await expect(page.getByRole('button', { name: 'Rifinisci latte' })).toHaveAccessibleName(
+      'Rifinisci latte, categoria Alimenti',
+    );
+    await page.getByRole('button', { name: 'Categorie', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Categorie' });
+    await dialog.getByRole('button', { name: 'Cancella Alimenti' }).click();
+    await expect(
+      dialog.getByText('Cancellare «Alimenti»? I suoi prodotti restano senza categoria.'),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Sì, cancella' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Rifinisci latte' })).toHaveAccessibleName(
+      'Rifinisci latte',
+    );
+    await expect.poll(() => lastCategories(mock)).toEqual({ list: [PULIZIA], byProduct: {} });
+  });
+
+  test("due schede: una categoria creata in una si vede nell'altra", async ({ context }) => {
+    await mockVolantiniApi(context, { applyPuts: true });
+    const one = await context.newPage();
+    const two = await context.newPage();
+    await one.goto('/volantini');
+    await two.goto('/volantini');
+    await expect(two.getByRole('button', { name: 'Rifinisci latte' })).toBeVisible();
+    await one.getByRole('button', { name: 'Categorie', exact: true }).click();
+    const dialog = one.getByRole('dialog', { name: 'Categorie' });
+    await dialog.getByRole('button', { name: 'Aggiungi le categorie di esempio' }).click();
+    await dialog.getByRole('combobox', { name: 'Categoria di latte' }).click();
+    await one.getByRole('option', { name: 'Alimenti' }).click();
+    await expect(two.getByRole('button', { name: 'Rifinisci latte' })).toHaveAccessibleName(
+      'Rifinisci latte, categoria Alimenti',
+    );
   });
 });

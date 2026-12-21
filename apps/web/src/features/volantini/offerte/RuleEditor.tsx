@@ -2,9 +2,12 @@
 // la regola in chiaro e quante offerte trova mentre si scrive.
 
 import {
+  assignCategory,
+  categoryOf,
   describeRule,
   type ProductQuery,
   parseRule,
+  renameProduct,
   ruleExpression,
   sameRuleName,
 } from '@rc/dc/model';
@@ -13,6 +16,7 @@ import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
 import { useEffect, useId, useState } from 'react';
 
+import { CategorySelect } from '../components/CategoriesDialog.tsx';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
 export const NAME_TAKEN = "C'è già un prodotto con questo nome";
@@ -75,6 +79,7 @@ export function RuleEditor({
   onSave,
   onRemove,
   onCancel,
+  onManageCategories,
   previewable = true,
 }: {
   rule: ProductQuery;
@@ -85,8 +90,19 @@ export function RuleEditor({
   onSave: (next: ProductQuery) => void;
   onRemove: () => void;
   onCancel: () => void;
+  /** Apre la finestra delle categorie (chiudendo questo editor). */
+  onManageCategories?: () => void;
 }) {
-  const ids = { name: useId(), expression: useId(), price: useId(), hint: useId() };
+  const ids = {
+    name: useId(),
+    expression: useId(),
+    price: useId(),
+    hint: useId(),
+    category: useId(),
+  };
+  const { categories, changeCategories } = useVolantini();
+  const current = categoryOf(categories, rule.name)?.id ?? null;
+  const [category, setCategory] = useState(current);
   const [name, setName] = useState(rule.name);
   // Parte dal nome: rinominando, cosa cerca resta quello (si salva solo se è diverso dal nome).
   const [expression, setExpression] = useState(rule.expression ?? rule.name);
@@ -116,7 +132,18 @@ export function RuleEditor({
         // Il popover sta in un portale, ma gli eventi di React risalgono lo stesso:
         // nell'editor del preset arriverebbero al form del preset e lo salverebbero.
         e.stopPropagation();
-        if (valid) onSave(ruleOf(name, expression, maxPrice ?? undefined));
+        if (!valid) return;
+        const next = ruleOf(name, expression, maxPrice ?? undefined);
+        // Le categorie valgono per tutti i preset: si salvano subito, anche se poi
+        // la finestra del preset si annulla. Rinominando, la categoria segue il nome.
+        const touched = category !== current;
+        if (touched || next.name !== rule.name) {
+          changeCategories((c) => {
+            const renamed = renameProduct(c, rule.name, next.name);
+            return touched ? assignCategory(renamed, next.name, category) : renamed;
+          });
+        }
+        onSave(next);
       }}
     >
       <div className="grid gap-1.5">
@@ -151,6 +178,23 @@ export function RuleEditor({
         {maxPrice === null && (
           <p className="text-destructive text-xs">Scrivi un prezzo, per esempio 3,50</p>
         )}
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={ids.category}>Categoria</Label>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <CategorySelect
+            id={ids.category}
+            label="Categoria"
+            size="default"
+            value={category}
+            onChange={setCategory}
+          />
+          {onManageCategories && (
+            <Button type="button" variant="link" className="px-0" onClick={onManageCategories}>
+              Gestisci le categorie…
+            </Button>
+          )}
+        </div>
       </div>
       <div aria-live="polite" className="bg-muted grid gap-0.5 rounded-md px-3 py-2 text-sm">
         <p className={empty ? 'text-destructive' : undefined}>{describeRule(parsed)}</p>
