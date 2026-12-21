@@ -10,7 +10,8 @@ import { Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { filterOffers, NO_OFFER_FILTER, type OfferFilter, shopsOf } from '../lib/offerFilters.ts';
-import { type Grouping, offerSections, type SortKey } from '../lib/offerTable.ts';
+import { offerSections } from '../lib/offerTable.ts';
+import { useOfferView } from '../lib/offerView.ts';
 import { groupByQuery } from '../lib/results.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { OfferFilters } from './OfferFilters.tsx';
@@ -137,8 +138,7 @@ export function OfferteTab({
   const filtering =
     filter.text.trim() !== '' || filter.hiddenShops.size > 0 || filter.validUntil !== null;
   const names = useMemo(() => active?.products.map((p) => p.name) ?? [], [active]);
-  const [grouping, setGrouping] = useState<Grouping>('ricerca');
-  const [sort, setSort] = useState<SortKey>('prezzo');
+  const [{ grouping, sort }, setView] = useOfferView();
   const sections = useMemo(
     () => offerSections(groupByQuery(filterOffers(rows, filter), names), grouping, sort),
     [rows, filter, names, grouping, sort],
@@ -181,9 +181,9 @@ export function OfferteTab({
               filter={filter}
               onChange={setFilter}
               grouping={grouping}
-              onGrouping={setGrouping}
+              onGrouping={(g) => setView({ grouping: g, sort })}
               sort={sort}
-              onSort={setSort}
+              onSort={(s) => setView({ grouping, sort: s })}
             />
           )}
           {results && sections.length === 0 && (
@@ -198,7 +198,7 @@ export function OfferteTab({
               sections={sections}
               grouping={grouping}
               sort={sort}
-              onSort={setSort}
+              onSort={(s) => setView({ grouping, sort: s })}
               filtering={filtering}
             />
           )}
