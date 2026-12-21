@@ -4,6 +4,7 @@ import type {
   CatalogStatus,
   PlaceFlyers,
   Purchase,
+  QueueActivity,
   Retailer,
   SavedFlyer,
   ScanResult,
@@ -61,7 +62,26 @@ export const MD = savedFlyer({
 });
 
 /** The five flyers of the sketch: downloaded, downloading, queued, idle, failed. */
-export const FLYERS: PlaceFlyers = {
+/** Senza `activity` il mock la ricava dall'elenco, come se tutta la coda fosse qui. */
+type FlyersFixture = Omit<PlaceFlyers, 'activity'> & { activity?: QueueActivity };
+
+const served = <T extends FlyersFixture>(p: T): T & PlaceFlyers => {
+  const reading = p.flyers.find((f) => f.status === 'downloading');
+  const activity = p.activity ?? {
+    reading: reading
+      ? {
+          retailerName: reading.retailerName,
+          title: reading.title,
+          pagesRead: reading.pagesRead,
+          pagesTotal: reading.pagesTotal,
+        }
+      : null,
+    waiting: p.flyers.filter((f) => f.status === 'queued').length,
+  };
+  return { ...p, activity };
+};
+
+export const FLYERS: FlyersFixture = {
   scannedAt: new Date().toISOString(),
   flyers: [LIDL, COOP, CONAD, EUROSPIN, MD],
   queue: { state: 'active' },
@@ -203,11 +223,11 @@ export async function mockVolantiniApi(
     /** I PUT rispondono 500 (API in errore). */
     failPuts?: boolean;
     /** I volantini della località; con una lista, ogni lettura dà la successiva e l'ultima si ripete. */
-    flyers?: PlaceFlyers | PlaceFlyers[];
+    flyers?: FlyersFixture | FlyersFixture[];
     /** Le letture dei volantini oltre la prima arrivano solo dopo la prima risposta di Cerca. */
     holdFlyersUntilSearched?: boolean;
     /** La risposta di Scansiona (default: i primi volantini, senza errori). */
-    scan?: ScanResult;
+    scan?: Omit<ScanResult, 'activity'> & { activity?: QueueActivity };
     /** L'elenco insegne: stato e insegne (default: Conad e Lidl, aggiornato). */
     catalog?: { status?: Partial<CatalogStatus>; retailers?: Retailer[] };
     /** Gli acquisti salvati (default: nessuno). */
@@ -302,11 +322,10 @@ export async function mockVolantiniApi(
       searched += 1;
       return json(next);
     }
-    if (path === '/api/volantini/flyers') {
-      const next = nextFlyers();
-      return json(next);
+    if (path === '/api/volantini/flyers') return json(served(nextFlyers()));
+    if (path === '/api/volantini/scan') {
+      return json(served(opts.scan ?? { ...flyerReads[0], errors: [] }));
     }
-    if (path === '/api/volantini/scan') return json(opts.scan ?? { ...flyerReads[0], errors: [] });
     const actions = ['/flyers/download', '/flyers/cancel', '/flyers/read-all', '/queue/resume'];
     return actions.some((a) => path === `/api/volantini${a}`) ? empty(204) : null;
   };

@@ -511,6 +511,7 @@ export const volantiniRouter = (
         queue: deps.queue.state(),
         level: await deps.queue.level(),
         searching: deps.autoScan.searching(),
+        activity: await deps.queue.activity(),
         errors,
       },
       200,
@@ -534,6 +535,7 @@ export const volantiniRouter = (
         queue: deps.queue.state(),
         level: await deps.queue.level(),
         searching: deps.autoScan.searching(),
+        activity: await deps.queue.activity(),
       },
       200,
     );

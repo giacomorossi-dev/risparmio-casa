@@ -31,6 +31,20 @@ export type QueueState =
   | { state: 'paused'; availableGb: number; neededGb: number }
   | { state: 'stopped'; reason: string };
 
+/**
+ * What the queue is doing, wherever the flyers are: the one being read and how
+ * many wait, also from another place or from shops no preset uses any more.
+ */
+export interface QueueActivity {
+  reading: {
+    retailerName: string;
+    title: string | null;
+    pagesRead: number;
+    pagesTotal: number | null;
+  } | null;
+  waiting: number;
+}
+
 export type DownloadLevel = 'low' | 'medium' | 'high';
 
 export interface LevelRules {
@@ -58,6 +72,7 @@ export interface PlaceFlyers {
   level: DownloadLevel;
   /** La ricerca automatica sta cercando volantini nuovi: l'elenco può cambiare da solo. */
   searching: boolean;
+  activity: QueueActivity;
 }
 
 export interface ScanResult extends PlaceFlyers {

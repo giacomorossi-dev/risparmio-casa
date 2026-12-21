@@ -2,10 +2,10 @@
 // (volantini_flyers), prodotti letti (volantini_flyer_products) e livello delle
 // risorse con la spunta "solo spesa" (volantini_download_settings, una riga sola).
 import { type Database, schema } from '@rc/db';
-import { DEFAULT_LEVEL, type DownloadLevel, romeDay } from '@rc/dc/model';
+import { DEFAULT_LEVEL, type DownloadLevel, type QueueActivity, romeDay } from '@rc/dc/model';
 import type { FlyerMeta } from '@rc/dc/server';
 import type { ReadProduct } from '@rc/reader';
-import { and, asc, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 
 const { volantiniFlyers, volantiniFlyerProducts, volantiniDownloadSettings } = schema;
 
@@ -41,6 +41,8 @@ export interface DownloadStore {
   requeueInterrupted(): Promise<void>;
   /** C'è almeno un volantino in coda. */
   hasQueued(): Promise<boolean>;
+  /** Il volantino in lettura e quanti sono in coda, di tutte le località. */
+  activity(): Promise<QueueActivity>;
   /** Il queued più vecchio (queued_at, poi id), passato a downloading in una sola istruzione SQL; null se non ce n'è. */
   next(): Promise<QueuedFlyer | null>;
   saveMeta(id: string, meta: FlyerMeta): Promise<void>;
@@ -149,6 +151,24 @@ export function createDownloadStore(
         .where(eq(volantiniFlyers.status, 'queued'))
         .limit(1);
       return rows.length > 0;
+    },
+
+    async activity() {
+      const [reading] = await db
+        .select({
+          retailerName: volantiniFlyers.retailerName,
+          title: volantiniFlyers.title,
+          pagesRead: volantiniFlyers.pagesRead,
+          pagesTotal: volantiniFlyers.pagesTotal,
+        })
+        .from(volantiniFlyers)
+        .where(eq(volantiniFlyers.status, 'downloading'))
+        .limit(1);
+      const [queued] = await db
+        .select({ n: count() })
+        .from(volantiniFlyers)
+        .where(eq(volantiniFlyers.status, 'queued'));
+      return { reading: reading ?? null, waiting: queued?.n ?? 0 };
     },
 
     async next() {

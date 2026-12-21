@@ -131,6 +131,25 @@ test.describe('volantini', () => {
     await expect(tab(page, 'Volantini')).toHaveAttribute('aria-selected', 'true');
   });
 
+  test("la lettura si vede anche se il volantino non è nell'elenco", async ({ page }) => {
+    // Un volantino di un'altra località, o di un'insegna tolta dai preset.
+    await mockVolantiniApi(page, {
+      flyers: {
+        ...FLYERS,
+        flyers: [],
+        activity: {
+          reading: { retailerName: 'PENNY', title: 'Natale', pagesRead: 3, pagesTotal: 10 },
+          waiting: 2,
+        },
+      },
+    });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Lettura 3/10, 2 in coda' }).click();
+    await expect(page.getByRole('tabpanel')).toContainText(
+      'Sto leggendo PENNY, Natale: pagina 3 di 10. Poi 2 in coda.',
+    );
+  });
+
   test('cerca da solo e mostra una sezione per regola', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');

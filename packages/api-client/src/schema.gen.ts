@@ -2314,6 +2314,7 @@ export interface components {
             /** @enum {string} */
             level: "low" | "medium" | "high";
             searching: boolean;
+            activity: components["schemas"]["VolantiniQueueActivity"];
             errors: string[];
         };
         VolantiniSavedFlyer: {
@@ -2348,6 +2349,15 @@ export interface components {
             state: "stopped";
             reason: string;
         };
+        VolantiniQueueActivity: {
+            reading: {
+                retailerName: string;
+                title: string | null;
+                pagesRead: number;
+                pagesTotal: number | null;
+            } | null;
+            waiting: number;
+        };
         VolantiniAutoScan: {
             enabled: boolean;
             ranAt: string | null;
@@ -2361,6 +2371,7 @@ export interface components {
             /** @enum {string} */
             level: "low" | "medium" | "high";
             searching: boolean;
+            activity: components["schemas"]["VolantiniQueueActivity"];
         };
         VolantiniLevel: {
             /** @enum {string} */

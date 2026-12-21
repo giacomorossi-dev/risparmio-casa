@@ -9,12 +9,15 @@ import { useVolantini } from '../lib/useVolantini.tsx';
 import { LocationPicker } from './LocationPicker.tsx';
 import { DISPLAY } from './Price.tsx';
 
-/** "Lettura 12/52, 3 in coda": sempre in vista mentre la coda lavora. */
+/**
+ * "Lettura 12/52, 3 in coda": sempre in vista mentre la coda lavora, anche su
+ * volantini che qui non si vedono (un'altra località, insegne tolte dai preset).
+ */
 function QueueStatus({ onOpen }: { onOpen: () => void }) {
   const { flyers } = useVolantini();
-  const list = flyers.data?.flyers ?? [];
-  const reading = list.find((f) => f.status === 'downloading');
-  const waiting = list.filter((f) => f.status === 'queued').length;
+  const activity = flyers.data?.activity;
+  if (!activity) return null;
+  const { reading, waiting } = activity;
   if (!reading && waiting === 0) return null;
   return (
     <button

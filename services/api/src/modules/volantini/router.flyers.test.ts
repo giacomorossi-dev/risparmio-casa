@@ -52,6 +52,7 @@ const fakeQueue = (calls: unknown[] = []): DownloadQueue => ({
   start: () => void calls.push(['start']),
   hold: async (reason) => void calls.push(['hold', reason]),
   state: () => ({ state: 'active' }),
+  activity: async () => ({ reading: null, waiting: 0 }),
   level: async () => 'medium',
   setLevel: async (level) => void calls.push(['setLevel', level]),
   readAll: async (id) => void calls.push(['readAll', id]),
@@ -87,6 +88,7 @@ describe('route dei volantini', () => {
       queue: { state: 'active' },
       level: 'medium',
       searching: false,
+      activity: { reading: null, waiting: 0 },
       errors: [],
     });
     expect(saves).toEqual([
@@ -200,6 +202,10 @@ describe('route dei volantini', () => {
           ...fakeQueue(),
           state: () => ({ state: 'stopped', reason: 'Ollama spento' }),
           level: async () => 'low',
+          activity: async () => ({
+            reading: { retailerName: 'PENNY', title: null, pagesRead: 1, pagesTotal: null },
+            waiting: 4,
+          }),
         },
       }),
     );
@@ -211,6 +217,10 @@ describe('route dei volantini', () => {
       queue: { state: 'stopped', reason: 'Ollama spento' },
       level: 'low',
       searching: false,
+      activity: {
+        reading: { retailerName: 'PENNY', title: null, pagesRead: 1, pagesTotal: null },
+        waiting: 4,
+      },
     });
     expect(asked).toEqual([['44.063,12.565', [conad]]]);
   });
