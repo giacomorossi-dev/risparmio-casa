@@ -1032,7 +1032,7 @@ test.describe('volantini', () => {
     await page.goto('/volantini?scheda=volantini');
     await expect(
       page.getByText(
-        /^Ultima ricerca automatica: (oggi|ieri) alle \d\d:\d\d, 2 volantini nuovi\.$/,
+        /^Ultima ricerca automatica: (oggi|ieri) alle \d\d:\d\d, 2 volantini messi in coda\.$/,
       ),
     ).toBeVisible();
     // In rosso: dentro l'elenco degli errori.

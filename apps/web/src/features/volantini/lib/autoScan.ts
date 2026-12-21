@@ -15,8 +15,13 @@ const dayBefore = (day: string): string => {
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 };
 
+/** Quanti ne ha messi in coda: i nuovi, ma anche quelli riprovati dopo un errore. */
 const found = (n: number): string =>
-  n === 0 ? 'nessun volantino nuovo' : n === 1 ? '1 volantino nuovo' : `${n} volantini nuovi`;
+  n === 0
+    ? 'nessun volantino messo in coda'
+    : n === 1
+      ? '1 volantino messo in coda'
+      : `${n} volantini messi in coda`;
 
 export function autoScanText(
   s: { enabled: boolean; ranAt: string | null; queued: number },

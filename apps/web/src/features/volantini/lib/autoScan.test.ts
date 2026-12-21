@@ -15,17 +15,17 @@ describe('autoScanText', () => {
   });
   test('oggi, ora di Roma', () => {
     expect(text('2026-12-19T23:03:00Z', 2)).toBe(
-      'Ultima ricerca automatica: oggi alle 00:03, 2 volantini nuovi.',
+      'Ultima ricerca automatica: oggi alle 00:03, 2 volantini messi in coda.',
     );
   });
   test('ieri', () => {
     expect(text('2026-12-18T23:03:00Z', 1)).toBe(
-      'Ultima ricerca automatica: ieri alle 00:03, 1 volantino nuovo.',
+      'Ultima ricerca automatica: ieri alle 00:03, 1 volantino messo in coda.',
     );
   });
   test('un altro giorno', () => {
     expect(text('2026-12-10T23:03:00Z', 0)).toBe(
-      'Ultima ricerca automatica: il 11/12 alle 00:03, nessun volantino nuovo.',
+      'Ultima ricerca automatica: il 11/12 alle 00:03, nessun volantino messo in coda.',
     );
   });
 });
