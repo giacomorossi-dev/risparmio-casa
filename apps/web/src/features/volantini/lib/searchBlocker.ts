@@ -19,7 +19,7 @@ export function searchBlocker(
       : 'Elenco delle insegne non ancora caricato';
   }
   if (knownRetailers(active.retailers, catalog.bySlug).length === 0) {
-    return 'Il preset non ha insegne';
+    return 'Il preset non ha negozi';
   }
   if (active.products.length === 0) return 'Il preset non ha prodotti';
   if (downloaded === 0) return 'Nessun volantino ancora letto per questi negozi';

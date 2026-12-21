@@ -1,5 +1,5 @@
 // I prodotti cercati: una pastiglia per regola (toccandola si rifinisce, la ×
-// la toglie) e un campo per aggiungerne scrivendo il nome.
+// la toglie, e si può rimettere) e un campo per aggiungerne scrivendo il nome.
 
 import { type ProductQuery, sameRuleName } from '@rc/dc/model';
 import { Input } from '@rc/ui/components/input';
@@ -90,7 +90,22 @@ export function RuleBar({
 }) {
   const [text, setText] = useState('');
   const [taken, setTaken] = useState(false);
+  // L'ultima regola tolta e dov'era: con la sua ricerca e il prezzo massimo, si rimette uguale.
+  const [removed, setRemoved] = useState<{ rule: ProductQuery; at: number } | null>(null);
   const hintId = useId();
+  const remove = (at: number) => {
+    const rule = rules[at];
+    if (!rule) return;
+    setRemoved({ rule, at });
+    onChange(rules.filter((_, j) => j !== at));
+  };
+  const restore = () => {
+    if (!removed) return;
+    setRemoved(null);
+    // Nel frattempo è stata aggiunta una regola con lo stesso nome: resta quella.
+    if (rules.some((r) => sameRuleName(r.name, removed.rule.name))) return;
+    onChange(rules.toSpliced(Math.min(removed.at, rules.length), 0, removed.rule));
+  };
   /** `typed` is the field as it is now: on a fast Enter the state may not have caught up yet. */
   const add = (typed: string) => {
     const name = typed.trim();
@@ -101,6 +116,7 @@ export function RuleBar({
     }
     onChange([...rules, { name }]);
     setText('');
+    setRemoved(null);
   };
   return (
     <div className="grid gap-1.5">
@@ -112,7 +128,7 @@ export function RuleBar({
             others={rules.filter((_, j) => j !== i)}
             previewable={previewable}
             onChange={(next) => onChange(rules.map((x, j) => (j === i ? next : x)))}
-            onRemove={() => onChange(rules.filter((_, j) => j !== i))}
+            onRemove={() => remove(i)}
           />
         ))}
         <li className="min-w-48 flex-1">
@@ -141,6 +157,21 @@ export function RuleBar({
         className={cn('text-xs', taken ? 'text-destructive' : 'text-muted-foreground')}
       >
         {taken ? NAME_TAKEN : 'Scrivi e premi Invio; tocca un prodotto per rifinire la ricerca.'}
+      </p>
+      {/* Sempre presente: un lettore di schermo annuncia quello che ci compare dentro. */}
+      <p aria-live="polite" className="flex flex-wrap items-center gap-2 text-xs empty:hidden">
+        {removed && (
+          <>
+            Tolto «{removed.rule.name}».
+            <button
+              type="button"
+              onClick={restore}
+              className={cn('font-medium underline underline-offset-4', FOCUS)}
+            >
+              Rimettilo
+            </button>
+          </>
+        )}
       </p>
     </div>
   );

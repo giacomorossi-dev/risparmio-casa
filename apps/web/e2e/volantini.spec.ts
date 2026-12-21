@@ -158,6 +158,29 @@ test.describe('volantini', () => {
     await expect(page.getByRole('tab', { name: 'Volantini (1 letto)' })).toBeVisible();
   });
 
+  test('togliere un prodotto si può annullare, con la sua ricerca', async ({ page }) => {
+    const rules = [{ name: 'latte', expression: 'latte -soia', maxPrice: 2 }, { name: 'pasta' }];
+    const mock = await mockVolantiniApi(page, { applyPuts: true });
+    mock.state.presets = mock.state.presets.map((p) => ({ ...p, products: rules }));
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Togli latte' }).click();
+    await expect(page.getByRole('button', { name: 'Rifinisci latte' })).toHaveCount(0);
+    await expect(page.getByText('Tolto «latte».')).toBeVisible();
+    await page.getByRole('button', { name: 'Rimettilo' }).click();
+    await expect.poll(() => mock.state.presets[0]?.products).toEqual(rules);
+    await expect(page.getByText('Tolto «latte».')).toHaveCount(0);
+  });
+
+  test('sul telefono i negozi del preset hanno anche il nome', async ({ page }) => {
+    // Conad e Conad City hanno loghi quasi uguali: il nome li distingue.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const name = page.getByRole('list', { name: 'Negozi' }).getByText('Conad', { exact: true });
+    // Non basta toBeVisible: un testo solo per i lettori di schermo è largo 1 pixel.
+    await expect.poll(async () => (await name.boundingBox())?.width ?? 0).toBeGreaterThan(20);
+  });
+
   test('cerca da solo e mostra una sezione per regola', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
