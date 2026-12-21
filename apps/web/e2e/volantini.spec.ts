@@ -1946,6 +1946,53 @@ test.describe('volantini: categorie', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
+  const PRIL = item({ productName: 'Pril piatti', price: 1.5, addedAt: 5, query: 'pril' });
+  const conCategorie = {
+    shoppingList: [{ ...LATTE, query: 'latte' }, PRIL, PANE],
+    categories: {
+      list: [PULIZIA, ALIMENTI],
+      byProduct: { latte: ALIMENTI.id, pril: PULIZIA.id },
+    },
+  };
+
+  test('nello scontrino le voci sono raggruppate per categoria', async ({ page }) => {
+    await mockVolantiniApi(page, { state: conCategorie });
+    await page.goto('/volantini?scheda=lista');
+    const conad = page.getByRole('region', { name: 'Lista Conad' });
+    await expect(conad.getByRole('heading', { level: 4 })).toHaveText([
+      'Alimenti',
+      'Pulizia casa',
+      'Senza categoria',
+    ]);
+    await expect(
+      conad.getByRole('group', { name: 'Alimenti' }).getByRole('checkbox'),
+    ).toHaveAccessibleName('Preso: Latte intero 1 l');
+    await expect(
+      conad.getByRole('group', { name: 'Pulizia casa' }).getByRole('checkbox'),
+    ).toHaveAccessibleName('Preso: Pril piatti');
+    await expect(
+      conad.getByRole('group', { name: 'Senza categoria' }).getByRole('checkbox'),
+    ).toHaveAccessibleName('Preso: Pane');
+    await expect(conad).toContainText('2 da prendere su 3');
+  });
+
+  test('senza categorie lo scontrino è come prima', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: LISTA } });
+    await page.goto('/volantini?scheda=lista');
+    const conad = page.getByRole('region', { name: 'Lista Conad' });
+    await expect(conad.getByRole('checkbox')).toHaveCount(2);
+    await expect(conad.getByRole('heading', { level: 4 })).toHaveCount(0);
+  });
+
+  test('sul telefono si vedono le intestazioni delle categorie', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockVolantiniApi(page, { state: conCategorie });
+    await page.goto('/volantini?scheda=lista');
+    const conad = page.getByRole('region', { name: 'Lista Conad' });
+    for (const name of ['Alimenti', 'Pulizia casa', 'Senza categoria'])
+      await expect(conad.getByRole('heading', { level: 4, name })).toBeVisible();
+  });
+
   test("due schede: una categoria creata in una si vede nell'altra", async ({ context }) => {
     await mockVolantiniApi(context, { applyPuts: true });
     const one = await context.newPage();

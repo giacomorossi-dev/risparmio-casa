@@ -1,12 +1,19 @@
 // La lista della spesa: uno scontrino per insegna, con tutti i prodotti
 // scelti dai suoi volantini attivi e quanto resta da spendere.
 
-import { isExpired, itemKey, type ShoppingItem } from '@rc/dc/model';
+import {
+  groupByCategory,
+  isExpired,
+  itemKey,
+  type ProductCategory,
+  type ShoppingItem,
+} from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import { Checkbox } from '@rc/ui/components/checkbox';
 import { cn } from '@rc/ui/lib/utils';
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { CategoryBadge, NO_CATEGORY } from '../components/CategoryBadge.tsx';
 import { PageLink } from '../components/PageLink.tsx';
 import { DISPLAY, Price } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
@@ -72,8 +79,33 @@ function Item({ item }: { item: ShoppingItem }) {
   );
 }
 
+/** Le voci di una categoria nello scontrino, sotto un'intestazione piccola. */
+function CategoryGroup({
+  category,
+  items,
+}: {
+  category: ProductCategory | null;
+  items: ShoppingItem[];
+}) {
+  const id = useId();
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: un fieldset è per i moduli; qui è un gruppo di voci col suo titolo
+    <div role="group" aria-labelledby={id} className="grid gap-2.5">
+      <h4 id={id} className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold">
+        <CategoryBadge category={category} className="[&>span]:size-5" />
+        {category?.name ?? NO_CATEGORY}
+      </h4>
+      <ul className="grid gap-3.5">
+        {items.map((i) => (
+          <Item key={itemKey(i)} item={i} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
-  const { catalog } = useVolantini();
+  const { catalog, categories } = useVolantini();
   const slug = items.find((i) => i.retailerSlug)?.retailerSlug;
   const retailer = slug ? catalog.bySlug.get(slug) : undefined;
   const left = items.filter((i) => !i.purchased).length;
@@ -88,11 +120,19 @@ function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
             {left === 0 ? 'Tutto preso' : `${left} da prendere su ${items.length}`}
           </p>
         </header>
-        <ul className="grid gap-3.5">
-          {items.map((i) => (
-            <Item key={itemKey(i)} item={i} />
-          ))}
-        </ul>
+        {categories.list.length === 0 ? (
+          <ul className="grid gap-3.5">
+            {items.map((i) => (
+              <Item key={itemKey(i)} item={i} />
+            ))}
+          </ul>
+        ) : (
+          <div className="grid gap-5">
+            {groupByCategory(items, (i) => i.query, categories).map((g) => (
+              <CategoryGroup key={g.category?.id ?? ''} category={g.category} items={g.items} />
+            ))}
+          </div>
+        )}
         <footer className="flex items-baseline gap-1.5 border-t-2 border-dashed pt-3">
           <span className={cn(DISPLAY, 'text-xl font-semibold')}>Da spendere</span>
           <span aria-hidden className="vl-dots" />
