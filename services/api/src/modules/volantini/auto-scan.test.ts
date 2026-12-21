@@ -1,4 +1,4 @@
-import { schema } from '@rc/db';
+import { type Database, schema } from '@rc/db';
 import { CATEGORIES, type Flyer, type Place, type Preset, type Retailer } from '@rc/dc/model';
 import type { NearbyFlyers } from '@rc/dc/server';
 import { eq } from 'drizzle-orm';
@@ -47,6 +47,29 @@ describe('dueToRun', () => {
   it('non riuscita: al più 4 esecuzioni al giorno', () => {
     expect(dueToRun(failed(anHourAgo, 3), now)).toBe(true);
     expect(dueToRun(failed(anHourAgo, 4), now)).toBe(false);
+  });
+});
+
+describe('controllo della ricerca automatica', () => {
+  it('un errore prima di cominciare (DB giù) finisce nel log, non sparisce', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const down = new Error('DB giù');
+    const auto = createAutoScan({
+      db: undefined as unknown as Database,
+      userId: async () => 'u',
+      catalog: { getCatalog: async () => [] },
+      flyers: { saveScan: async () => '', toQueue: async () => [] },
+      queue: { enqueue: async () => {} },
+      nearbyFlyers: async () => [],
+      store: {
+        get: () => Promise.reject(down),
+        record: async () => {},
+      },
+      now: () => new Date('2026-12-20T10:00:00Z'),
+    });
+    await expect(auto.check()).resolves.toBeUndefined();
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('ricerca automatica'), down);
+    logged.mockRestore();
   });
 });
 

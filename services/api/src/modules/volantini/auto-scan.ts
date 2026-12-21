@@ -137,8 +137,14 @@ export function createAutoScan(deps: AutoScanDeps): AutoScan {
     // L'ora del controllo, non di quando arriva il suo turno.
     const at = deps.now();
     return serial(async () => {
-      const before = await deps.store.get();
-      if (dueToRun(before, at)) await fullRun(at, before);
+      // Nessun errore esce da qui: il timer non aspetta il controllo, e una
+      // promessa rifiutata senza nessuno che la gestisca fermerebbe l'API.
+      try {
+        const before = await deps.store.get();
+        if (dueToRun(before, at)) await fullRun(at, before);
+      } catch (err) {
+        console.error('Volantini: controllo della ricerca automatica non riuscito', err);
+      }
     });
   };
 
