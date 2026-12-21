@@ -1,7 +1,7 @@
 // La ricerca automatica dei volantini nuovi: per la località salvata e le
 // insegne di tutti i preset cerca i volantini su dc e mette in coda quelli da
-// leggere. Parte dopo ogni mezzanotte di Roma (controllo ogni 5 minuti) e
-// all'avvio se l'ultima riuscita è di prima dell'ultima mezzanotte; aggiungendo
+// leggere. Parte dopo ogni mezzanotte di Roma (controllo subito all'avvio e poi
+// ogni 5 minuti); dopo un errore riprova ogni ora, al più 4 volte al giorno; aggiungendo
 // insegne a un preset cerca subito solo quelle. Inerte finché `start()` non la
 // accende: lo fa solo startVolantiniJobs, da dev.ts.
 import type { Database } from '@rc/db';
@@ -16,15 +16,27 @@ import { lastRomeMidnight } from './rome-time.ts';
 import { loadState } from './user-data.ts';
 
 export const AUTO_SCAN_CHECK = 5 * 60 * 1000;
+/** Dopo un'esecuzione non riuscita si riprova non prima di un'ora… */
+export const AUTO_SCAN_RETRY = 60 * 60 * 1000;
+/** …e al più fino a 4 esecuzioni nello stesso giorno. */
+export const AUTO_SCAN_MAX_RUNS = 4;
 
 /**
- * All'avvio si riparte se l'ultima esecuzione *riuscita* è di prima dell'ultima
- * mezzanotte; ai controlli periodici se l'ultima esecuzione, riuscita o no, lo è:
- * un errore non si ripete ogni 5 minuti, si riprova la notte dopo o al riavvio.
+ * Si parte se l'ultima esecuzione è di prima dell'ultima mezzanotte di Roma (o
+ * non c'è). Se non è riuscita (errori, anche solo una categoria non letta) si
+ * riprova dopo un'ora, al più 4 esecuzioni al giorno: all'avvio come ai
+ * controlli, così né i riavvii né i controlli ogni 5 minuti la ripetono subito.
  */
-export function dueToRun(status: AutoScanStatus, kind: 'startup' | 'tick', now: Date): boolean {
-  const last = kind === 'startup' ? status.succeededAt : status.ranAt;
-  return last === null || new Date(last) < lastRomeMidnight(now);
+export function dueToRun(status: AutoScanStatus, now: Date): boolean {
+  if (status.ranAt === null) return true;
+  const ranAt = new Date(status.ranAt);
+  if (ranAt < lastRomeMidnight(now)) return true;
+  const failed = status.succeededAt !== status.ranAt;
+  return (
+    failed &&
+    status.attempts < AUTO_SCAN_MAX_RUNS &&
+    now.getTime() - ranAt.getTime() >= AUTO_SCAN_RETRY
+  );
 }
 
 export interface ScanDeps {
@@ -50,8 +62,8 @@ export async function scanAndQueue(
 export interface AutoScan {
   /** Accende la ricerca automatica: controllo subito e poi ogni 5 minuti. Ritorna lo stop. */
   start(): () => void;
-  /** Un controllo: se è il momento, un'esecuzione completa. */
-  check(kind: 'startup' | 'tick'): Promise<void>;
+  /** Un controllo: se è il momento (dueToRun), un'esecuzione completa. */
+  check(): Promise<void>;
   /** Insegne appena aggiunte a un preset: le cerca subito, senza registrare. Spenta, non fa niente. */
   retailersAdded(slugs: string[]): Promise<void>;
   status(): Promise<AutoScanStatus & { enabled: boolean }>;
@@ -98,7 +110,10 @@ export function createAutoScan(deps: AutoScanDeps): AutoScan {
     return retailers.length > 0 ? { place: state.place, retailers } : null;
   }
 
-  async function fullRun(ranAt: Date): Promise<void> {
+  async function fullRun(ranAt: Date, before: AutoScanStatus): Promise<void> {
+    // Le esecuzioni del giorno: si ricomincia a contare dopo mezzanotte.
+    const sameDay = before.ranAt !== null && new Date(before.ranAt) >= lastRomeMidnight(ranAt);
+    const attempts = sameDay ? before.attempts + 1 : 1;
     try {
       const t = await target();
       if (!t) return;
@@ -108,28 +123,30 @@ export function createAutoScan(deps: AutoScanDeps): AutoScan {
         succeeded: errors.length === 0,
         queued: queued.length,
         errors,
+        attempts,
       });
     } catch (err) {
       console.error('Volantini: ricerca automatica non riuscita', err);
       await deps.store
-        .record({ ranAt, succeeded: false, queued: 0, errors: [String(err)] })
+        .record({ ranAt, succeeded: false, queued: 0, errors: [String(err)], attempts })
         .catch(() => {});
     }
   }
 
-  const check = (kind: 'startup' | 'tick') => {
+  const check = () => {
     // L'ora del controllo, non di quando arriva il suo turno.
     const at = deps.now();
     return serial(async () => {
-      if (dueToRun(await deps.store.get(), kind, at)) await fullRun(at);
+      const before = await deps.store.get();
+      if (dueToRun(before, at)) await fullRun(at, before);
     });
   };
 
   return {
     start() {
       started = true;
-      void check('startup');
-      const timer = setInterval(() => void check('tick'), AUTO_SCAN_CHECK);
+      void check();
+      const timer = setInterval(() => void check(), AUTO_SCAN_CHECK);
       timer.unref();
       return () => {
         started = false;

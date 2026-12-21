@@ -231,8 +231,10 @@ export const volantiniDownloadSettings = pgTable('volantini_download_settings', 
 export const volantiniAutoScan = pgTable('volantini_auto_scan', {
   id: smallint('id').primaryKey().default(1),
   ranAt: timestamp('ran_at', { withTimezone: true }),
-  /** L'ultima esecuzione senza errori: all'avvio si riparte se è di prima dell'ultima mezzanotte. */
+  /** L'ultima esecuzione senza errori. */
   succeededAt: timestamp('succeeded_at', { withTimezone: true }),
+  /** Le esecuzioni dall'ultima mezzanotte di Roma: dopo un errore si riprova, ma al più 4 al giorno. */
+  attempts: integer('attempts').notNull().default(0),
   /** Quanti volantini ha messo in coda l'ultima esecuzione. */
   queued: integer('queued').notNull().default(0),
   errors: jsonb('errors').$type<string[]>().notNull().default([]),

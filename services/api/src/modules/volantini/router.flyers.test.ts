@@ -153,6 +153,7 @@ describe('route dei volantini', () => {
             succeededAt: '2026-12-20T23:03:00.000Z',
             queued: 2,
             errors: ['Categoria Discount non letta'],
+            attempts: 1,
           }),
         },
       }),
