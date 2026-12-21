@@ -5,7 +5,7 @@
 // insegne a un preset cerca subito solo quelle. Inerte finché `start()` non la
 // accende: lo fa solo startVolantiniJobs, da dev.ts.
 import type { Database } from '@rc/db';
-import { type Flyer, type Place, placeKey, type Retailer } from '@rc/dc/model';
+import { type Flyer, type Place, placeKey, toSelection } from '@rc/dc/model';
 import { findFlyers, type NearbyFlyers } from '@rc/dc/server';
 
 import type { AutoScanStatus, AutoScanStore } from './auto-scan-store.ts';
@@ -80,14 +80,6 @@ export interface AutoScanDeps extends ScanDeps {
   store: AutoScanStore;
   now: () => Date;
 }
-
-/** Un'insegna del catalogo come la vuole la ricerca su dc (come toSelection nel web). */
-const toSelection = ({ name, slug, imageUrl, category }: Retailer): Flyer => ({
-  name,
-  slug,
-  imageUrl,
-  category,
-});
 
 export function createAutoScan(deps: AutoScanDeps): AutoScan {
   let started = false;
