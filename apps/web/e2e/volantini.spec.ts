@@ -885,6 +885,70 @@ test.describe('volantini', () => {
     await expect(conad).toContainText(/Totale.*2,38 €/);
   });
 
+  test('correggendo solo la quantità il prezzo con più decimali resta quello', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      purchases: [purchase({ id: 'p1', productName: 'Latte intero 1 l', paidPrice: 1.235 })],
+    });
+    await page.goto('/volantini?scheda=acquisti');
+    const conad = trips(page).first();
+    await conad.getByRole('button', { name: 'Correggi Latte intero 1 l' }).click();
+    await expect(conad.getByLabel('Prezzo a pezzo')).toHaveValue('1,235');
+    await conad.getByLabel('Quantità').fill('3');
+    await conad.getByRole('button', { name: 'Salva' }).click();
+    await expect
+      .poll(() => mock.patches)
+      .toEqual([{ path: '/api/volantini/purchases/p1', body: { quantity: 3 } }]);
+  });
+
+  test('un doppio clic su «Sì, cancella» cancella una volta sola', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { purchases: ACQUISTI });
+    await page.goto('/volantini?scheda=acquisti');
+    const conad = trips(page).first();
+    await conad.getByRole('button', { name: 'Cancella Burro 250 g' }).click();
+    await conad.getByRole('button', { name: 'Sì, cancella' }).dblclick();
+    await expect(conad).not.toContainText('Burro 250 g');
+    await page.waitForTimeout(500);
+    expect(mock.deletes).toEqual(['/api/volantini/purchases/p2']);
+    await expect(page.getByText('Acquisto non cancellato')).toHaveCount(0);
+  });
+
+  test('una chiusura non riuscita e annullata non lascia errori negli Acquisti', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page, {
+      state: { shoppingList: [LATTE] },
+      purchases: ACQUISTI,
+      failCloses: 1,
+    });
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Spesa non registrata');
+    await dialog.getByRole('button', { name: 'Annulla' }).click();
+    await tab(page, 'Acquisti').click();
+    await expect(trips(page)).toHaveCount(2);
+    await expect(page.getByText('Spesa non registrata')).toHaveCount(0);
+  });
+
+  test('dopo una spesa registrata il «Non salvato» della lista sparisce', async ({ page }) => {
+    // La lista non si salva, ma la chiusura la riscrive tutta: l'errore non vale più.
+    await mockVolantiniApi(page, { failPuts: true });
+    await page.goto('/volantini');
+    await offer(page, 'Latte intero 1 l')
+      .getByRole('button', { name: /^Aggiungi Latte intero 1 l/ })
+      .click();
+    await expect(page.getByText(/^Non salvato/)).toBeVisible();
+    await tab(page, 'Lista della spesa').click();
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(/^Non salvato/)).toHaveCount(0);
+  });
+
   test('senza acquisti spiega da dove arrivano', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=acquisti');

@@ -51,15 +51,20 @@ import { useSearch } from './useSearch.ts';
 export type Purchases = {
   /** null finché non si sono letti. */
   list: Purchase[] | null;
-  /** Perché l'ultima chiusura, correzione o cancellazione non è riuscita. */
+  /** Perché l'ultima lettura, correzione o cancellazione non è riuscita. */
   error: string | null;
   /**
    * Chiude la lista di un'insegna (`forced`: chiusura d'obbligo, con la data di
    * fine dei volantini). `closingId` resta lo stesso nei tentativi di una stessa
    * chiusura: gli id degli acquisti ne derivano, così riprovare non li duplica.
-   * true se è andata.
+   * null se è andata, altrimenti il perché (lo mostra la finestra, non resta in `error`).
    */
-  close(shop: string, lines: CloseLine[], forced: boolean, closingId: string): Promise<boolean>;
+  close(
+    shop: string,
+    lines: CloseLine[],
+    forced: boolean,
+    closingId: string,
+  ): Promise<string | null>;
   update(id: string, patch: PurchasePatch): Promise<boolean>;
   remove(id: string): Promise<boolean>;
 };
@@ -195,7 +200,7 @@ const failure = (err: unknown) =>
 function usePurchases(
   client: ApiClient,
   items: ShoppingItem[],
-  shoppingSaver: { idle(): Promise<void> },
+  shoppingSaver: { idle(): Promise<void>; saved(): void },
   loadItems: (items: ShoppingItem[]) => void,
 ): Purchases {
   const [list, setList] = useState<Purchase[] | null>(null);
@@ -235,14 +240,14 @@ function usePurchases(
         }),
       );
     } catch (err) {
-      setError(`Spesa non registrata: ${failure(err)}`);
-      return false;
+      return `Spesa non registrata: ${failure(err)}`;
     }
-    setError(null);
-    // La chiusura ha già salvato la lista nuova: si carica senza rimandarla.
+    // La chiusura ha già salvato la lista nuova: si carica senza rimandarla, e un
+    // «Non salvato» della lista di prima non vale più.
     loadItems(keep);
+    shoppingSaver.saved();
     await read();
-    return true;
+    return null;
   };
 
   const update = async (id: string, patch: PurchasePatch) => {

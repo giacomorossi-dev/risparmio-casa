@@ -111,7 +111,7 @@ export function CloseShopDialog({
   // Lo stesso per tutti i tentativi di questa chiusura: riprovare non duplica gli acquisti.
   const [closingId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const lines = drafts.map(lineOf);
   const valid = lines.every((l) => l !== null);
@@ -120,15 +120,15 @@ export function CloseShopDialog({
   const confirm = async () => {
     if (!valid || busy) return;
     setBusy(true);
-    const done = await purchases.close(
+    const failure = await purchases.close(
       shop,
       lines.filter((l) => l !== null),
       forced,
       closingId,
     );
     setBusy(false);
-    setFailed(!done);
-    if (done) onDone();
+    setError(failure);
+    if (failure === null) onDone();
   };
 
   return (
@@ -181,12 +181,12 @@ export function CloseShopDialog({
           <span aria-hidden className="vl-dots" />
           <span className={cn(DISPLAY, 'text-2xl font-bold tabular-nums')}>{euro(total)}</span>
         </div>
-        {failed && purchases.error && (
+        {error && (
           <p
             role="alert"
             className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm"
           >
-            {purchases.error}
+            {error}
           </p>
         )}
         <DialogFooter>
