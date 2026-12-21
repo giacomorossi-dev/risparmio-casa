@@ -13,6 +13,7 @@ import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { dayMonth } from '../lib/dates.ts';
 import { lastPurchaseLike } from '../lib/lastPurchase.ts';
 import { euro } from '../lib/price.ts';
+import { differentPrices } from '../lib/results.ts';
 import { calmTitle, type SameProduct, sameProducts } from '../lib/sameProduct.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
@@ -45,7 +46,6 @@ function AddButton({ row }: { row: RowData }) {
   );
 }
 
-/** Un'insegna: dove sta l'offerta, fino a quando, il prezzo, il pulsante. */
 /** Quanto costa l'offerta rispetto all'ultima volta che lo si è pagato. */
 function Change({ price, paid }: { price: number; paid: number }) {
   const change = priceChange(price, paid);
@@ -62,6 +62,7 @@ function Change({ price, paid }: { price: number; paid: number }) {
   );
 }
 
+/** Un'insegna: dove sta l'offerta, fino a quando, il prezzo, il pulsante. */
 function OfferRow({ row, lowest, last }: { row: RowData; lowest: boolean; last: Purchase | null }) {
   const { catalog } = useVolantini();
   const retailer = row.retailerSlug ? catalog.bySlug.get(row.retailerSlug) : undefined;
@@ -102,7 +103,7 @@ function ProductItem({ product }: { product: SameProduct }) {
   const shown = open ? offers : offers.slice(0, FIRST_SHOPS);
   const hidden = offers.length - shown.length;
   // Il giallo solo se lo stesso prodotto costa diverso in insegne diverse.
-  const marks = new Set(offers.map((o) => o.price)).size > 1;
+  const marks = differentPrices(offers);
   return (
     <li className="grid gap-1.5 py-5">
       <p className="flex flex-wrap items-baseline gap-x-3">

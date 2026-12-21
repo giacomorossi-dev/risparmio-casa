@@ -16,8 +16,8 @@ const queryKey = (q: string) => fold(q).trim().replace(/\s+/g, ' ');
 
 /**
  * One group per searched product, in the preset's order, with or without
- * offers. Offers for a product the preset no longer has follow, in their own
- * groups.
+ * offers. Offers for a product the preset no longer has are dropped: the
+ * search starts again by itself and would drop them a moment later.
  */
 export function groupByQuery(rows: readonly RowData[], queries: readonly string[]): ProductGroup[] {
   const groups = new Map<string, { query: string; rows: RowData[] }>();
@@ -31,7 +31,7 @@ export function groupByQuery(rows: readonly RowData[], queries: readonly string[
     return group;
   };
   for (const q of queries) add(q);
-  for (const r of rows) add(r.query ?? '').rows.push(r);
+  for (const r of rows) groups.get(queryKey(r.query ?? ''))?.rows.push(r);
   return [...groups.values()].map(({ query, rows }) => ({
     query,
     rows: rows.toSorted((a, b) =>
@@ -41,3 +41,7 @@ export function groupByQuery(rows: readonly RowData[], queries: readonly string[
     ),
   }));
 }
+
+/** The same product costs differently in different shops (offers without a price don't count). */
+export const differentPrices = (offers: readonly RowData[]): boolean =>
+  new Set(offers.flatMap((o) => (o.price === null ? [] : [o.price]))).size > 1;

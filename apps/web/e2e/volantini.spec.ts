@@ -175,7 +175,7 @@ test.describe('volantini', () => {
     const [, lidl] = SEARCH.flyers;
     if (!lidl) throw new Error('il mock ha due volantini');
     const read = { ...CONAD, status: 'downloaded' as const, pagesRead: 30, pagesTotal: 30 };
-    await mockVolantiniApi(page, {
+    const mock = await mockVolantiniApi(page, {
       flyers: [
         { ...FLYERS, flyers: [LIDL, CONAD] },
         { ...FLYERS, flyers: [LIDL, read] },
@@ -186,6 +186,9 @@ test.describe('volantini', () => {
     await page.goto('/volantini');
     await expect(offer(page, 'Pasta penne')).toBeVisible();
     await expect(offer(page, 'Latte intero 1 l')).toBeVisible({ timeout: 10_000 });
+    // Una ricerca sola in più, non due (la ripetizione e la ricerca automatica insieme).
+    await page.waitForTimeout(1_000);
+    expect(mock.posts.filter((p) => p.path === '/api/volantini/search')).toHaveLength(2);
   });
 
   test("aggiunge un'offerta alla lista della spesa", async ({ page }) => {
@@ -269,6 +272,53 @@ test.describe('volantini', () => {
       editor.getByText('non trova niente: scrivi almeno una parola da cercare'),
     ).toBeVisible();
     await expect(editor.getByRole('button', { name: 'Salva' })).toBeDisabled();
+  });
+
+  test('rinominare una regola non cambia cosa cerca', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'latte' });
+    // "Cosa cercare" parte dal nome: rinominando, la ricerca resta quella.
+    await expect(editor.getByLabel('Cosa cercare')).toHaveValue('latte');
+    await editor.getByLabel('Nome').fill('Latte fresco');
+    await editor.getByRole('button', { name: 'Salva' }).click();
+    await expect.poll(() => mock.puts.some((p) => p.path === '/api/volantini/presets')).toBe(true);
+    const saved = mock.puts.find((p) => p.path === '/api/volantini/presets')?.body as {
+      presets: { products: unknown[] }[];
+    };
+    expect(saved.presets[0]?.products).toEqual([
+      { name: 'Latte fresco', expression: 'latte' },
+      { name: 'pasta' },
+    ]);
+  });
+
+  test('una regola non si rinomina con il nome di un altro prodotto', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'latte' });
+    await editor.getByLabel('Nome').fill('PASTA');
+    await expect(editor.getByText("C'è già un prodotto con questo nome")).toBeVisible();
+    await expect(editor.getByRole('button', { name: 'Salva' })).toBeDisabled();
+  });
+
+  test("con il nome vuoto l'anteprima cerca lo stesso quello che c'è da cercare", async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'latte' });
+    await editor.getByLabel('Nome').fill('');
+    // Il server toglie le regole senza nome: l'anteprima direbbe sempre 0.
+    await expect
+      .poll(() => {
+        const previews = mock.posts.filter((p) => p.path === '/api/volantini/search');
+        const body = previews.at(-1)?.body as { products: { name: string }[] } | undefined;
+        return body?.products.length === 1 ? body.products[0]?.name : null;
+      })
+      .toBe('latte');
   });
 
   test('un prezzo massimo si scrive con la virgola', async ({ page }) => {
