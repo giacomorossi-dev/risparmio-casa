@@ -1,0 +1,59 @@
+// La pagina delle categorie: i prodotti dei preset, i filtri, quanti ne ha ogni
+// categoria e l'assegnazione a più prodotti in un colpo.
+
+import {
+  assignCategory,
+  categoryOf,
+  type Preset,
+  type ProductCategories,
+  productKey,
+} from '@rc/dc/model';
+
+/** I prodotti di tutti i preset, una volta sola per nome (vince il primo), in ordine alfabetico. */
+export function presetProducts(presets: readonly Preset[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const p of presets.flatMap((x) => x.products)) {
+    const key = productKey(p.name);
+    if (!byKey.has(key)) byKey.set(key, p.name.trim());
+  }
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b, 'it'));
+}
+
+/** `category`: 'tutte', 'nessuna' o l'id di una categoria (uno che non c'è più vale 'tutte'). */
+export type ProductFilter = { text: string; category: string };
+
+export function filterProducts(
+  products: readonly string[],
+  c: ProductCategories,
+  f: ProductFilter,
+): string[] {
+  const text = productKey(f.text);
+  const known = f.category === 'nessuna' || c.list.some((x) => x.id === f.category);
+  const category = known ? f.category : 'tutte';
+  return products.filter((name) => {
+    if (text && !productKey(name).includes(text)) return false;
+    if (category === 'tutte') return true;
+    const id = categoryOf(c, name)?.id ?? null;
+    return category === 'nessuna' ? id === null : id === category;
+  });
+}
+
+/** Id della categoria → quanti prodotti ha; quelle senza prodotti non ci sono. */
+export function categoryCounts(
+  products: readonly string[],
+  c: ProductCategories,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const name of products) {
+    const id = categoryOf(c, name)?.id;
+    if (id !== undefined) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** La stessa categoria (o nessuna, con null) a più prodotti. */
+export const assignMany = (
+  c: ProductCategories,
+  names: Iterable<string>,
+  id: string | null,
+): ProductCategories => [...names].reduce((acc, name) => assignCategory(acc, name, id), c);
