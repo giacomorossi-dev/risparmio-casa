@@ -110,6 +110,8 @@ function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
   const retailer = slug ? catalog.bySlug.get(slug) : undefined;
   const left = items.filter((i) => !i.purchased).length;
   const [closing, setClosing] = useState(false);
+  // Senza nessuna voce con categoria lo scontrino è com'era, senza intestazioni.
+  const groups = groupByCategory(items, (i) => i.query, categories);
   return (
     <div className="vl-receipt-shadow">
       <section aria-label={`Lista ${shop}`} className="vl-receipt grid gap-4 px-5 pt-5">
@@ -120,7 +122,7 @@ function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
             {left === 0 ? 'Tutto preso' : `${left} da prendere su ${items.length}`}
           </p>
         </header>
-        {categories.list.length === 0 ? (
+        {groups.length === 1 && groups[0]?.category === null ? (
           <ul className="grid gap-3.5">
             {items.map((i) => (
               <Item key={itemKey(i)} item={i} />
@@ -128,7 +130,7 @@ function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
           </ul>
         ) : (
           <div className="grid gap-5">
-            {groupByCategory(items, (i) => i.query, categories).map((g) => (
+            {groups.map((g) => (
               <CategoryGroup key={g.category?.id ?? ''} category={g.category} items={g.items} />
             ))}
           </div>

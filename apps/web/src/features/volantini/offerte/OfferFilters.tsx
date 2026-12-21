@@ -159,7 +159,7 @@ export function OfferFilters({
           </Button>
         )}
       </div>
-      <div className="flex items-center gap-3 sm:ml-auto">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:ml-auto">
         {/* biome-ignore lint/a11y/useSemanticElements: un gruppo di pulsanti, non un modulo da inviare. */}
         <div role="group" aria-label="Raggruppa per" className="flex items-center gap-1 text-sm">
           <span aria-hidden className="text-muted-foreground mr-1 whitespace-nowrap">

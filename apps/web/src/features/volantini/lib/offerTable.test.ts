@@ -212,6 +212,34 @@ describe('offerSections per categoria', () => {
     ]);
   });
 
+  test('due ricerche della stessa categoria che trovano la stessa voce in negozi diversi: tutti i negozi', () => {
+    // «latte» ha un prezzo massimo e trova solo Conad; «burro» (stessa categoria) anche Lidl.
+    const groups: ProductGroup[] = [
+      { query: 'latte', rows: [row('Latte intero 1 l', { price: 1.19, query: 'latte' })] },
+      {
+        query: 'burro',
+        rows: [
+          row('Latte intero 1 l', { price: 1.19, query: 'burro' }),
+          row('Latte intero 1 l', { flyerName: 'Lidl', price: 1.29, query: 'burro' }),
+        ],
+      },
+    ];
+    expect(view(offerSections(groups, 'categoria', 'prezzo', categories))).toEqual([
+      {
+        title: 'Alimenti',
+        products: [
+          [
+            'Latte intero 1 l',
+            [
+              ['Conad', 1.19, true],
+              ['Lidl', 1.29, false],
+            ],
+          ],
+        ],
+      },
+    ]);
+  });
+
   test('la stessa voce trovata da due ricerche della stessa categoria: una volta', () => {
     const latte = row('Latte intero 1 l', { price: 1.19 });
     const groups: ProductGroup[] = [

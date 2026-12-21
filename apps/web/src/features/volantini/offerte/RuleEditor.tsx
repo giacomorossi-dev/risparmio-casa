@@ -7,7 +7,6 @@ import {
   describeRule,
   type ProductQuery,
   parseRule,
-  renameProduct,
   ruleExpression,
   sameRuleName,
 } from '@rc/dc/model';
@@ -73,6 +72,26 @@ function usePreview(rule: ProductQuery, enabled: boolean): number | null | 'wait
   return count;
 }
 
+/**
+ * La categoria nell'editor. Finché non la si sceglie è quella del nome scritto
+ * o, se non ne ha, quella del nome di prima (rinominando, segue il prodotto).
+ * Le categorie valgono per tutti i preset: `saveCategory` salva subito quella
+ * che il menu mostra, anche se poi la finestra del preset si annulla.
+ */
+function useRuleCategory(original: string, name: string) {
+  const { categories, changeCategories } = useVolantini();
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  const category =
+    chosen !== undefined
+      ? chosen
+      : (categoryOf(categories, name)?.id ?? categoryOf(categories, original)?.id ?? null);
+  const saveCategory = (savedName: string) => {
+    if (category !== (categoryOf(categories, savedName)?.id ?? null))
+      changeCategories((c) => assignCategory(c, savedName, category));
+  };
+  return { category, choose: setChosen, saveCategory };
+}
+
 export function RuleEditor({
   rule,
   others,
@@ -100,10 +119,8 @@ export function RuleEditor({
     hint: useId(),
     category: useId(),
   };
-  const { categories, changeCategories } = useVolantini();
-  const current = categoryOf(categories, rule.name)?.id ?? null;
-  const [category, setCategory] = useState(current);
   const [name, setName] = useState(rule.name);
+  const { category, choose, saveCategory } = useRuleCategory(rule.name, name);
   // Parte dal nome: rinominando, cosa cerca resta quello (si salva solo se è diverso dal nome).
   const [expression, setExpression] = useState(rule.expression ?? rule.name);
   const [price, setPrice] = useState(
@@ -134,15 +151,7 @@ export function RuleEditor({
         e.stopPropagation();
         if (!valid) return;
         const next = ruleOf(name, expression, maxPrice ?? undefined);
-        // Le categorie valgono per tutti i preset: si salvano subito, anche se poi
-        // la finestra del preset si annulla. Rinominando, la categoria segue il nome.
-        const touched = category !== current;
-        if (touched || next.name !== rule.name) {
-          changeCategories((c) => {
-            const renamed = renameProduct(c, rule.name, next.name);
-            return touched ? assignCategory(renamed, next.name, category) : renamed;
-          });
-        }
+        saveCategory(next.name);
         onSave(next);
       }}
     >
@@ -187,7 +196,7 @@ export function RuleEditor({
             label="Categoria"
             size="default"
             value={category}
-            onChange={setCategory}
+            onChange={choose}
           />
           {onManageCategories && (
             <Button type="button" variant="link" className="px-0" onClick={onManageCategories}>

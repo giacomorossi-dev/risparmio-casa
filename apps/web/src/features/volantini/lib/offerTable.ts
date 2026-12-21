@@ -102,25 +102,28 @@ function byShop(blocks: readonly ProductBlock[]): Section[] {
 
 /**
  * Una sezione per categoria dei prodotti del preset (anche se non trovano
- * niente), in ordine alfabetico, e in fondo quelli senza categoria. La stessa
- * voce trovata da due ricerche della stessa categoria compare una volta.
+ * niente), in ordine alfabetico, e in fondo quelli senza categoria. Le offerte
+ * delle ricerche di una categoria si uniscono prima di formare le voci: la
+ * stessa voce trovata da due ricerche è una sola, con i negozi di entrambe.
  */
 function byCategory(groups: readonly ProductGroup[], categories: ProductCategories): Section[] {
-  const blocks = new Map<string | null, Map<string, ProductBlock>>();
+  const merged = new Map<string | null, ProductGroup>();
   for (const group of groups) {
     const id = categoryOf(categories, group.query)?.id ?? null;
-    const into = blocks.get(id) ?? new Map<string, ProductBlock>();
-    blocks.set(id, into);
-    for (const block of blocksOf(group)) if (!into.has(block.key)) into.set(block.key, block);
+    const into = merged.get(id);
+    merged.set(id, into ? { ...into, rows: [...into.rows, ...group.rows] } : group);
   }
-  const section = (category: ProductCategory | null): Section => ({
-    key: `categoria:${category?.id ?? ''}`,
-    title: category?.name ?? NO_CATEGORY,
-    category,
-    products: [...(blocks.get(category?.id ?? null)?.values() ?? [])],
-  });
-  const named = sortedCategories(categories.list).filter((c) => blocks.has(c.id));
-  return [...named.map(section), ...(blocks.has(null) ? [section(null)] : [])];
+  const section = (category: ProductCategory | null): Section => {
+    const group = merged.get(category?.id ?? null);
+    return {
+      key: `categoria:${category?.id ?? ''}`,
+      title: category?.name ?? NO_CATEGORY,
+      category,
+      products: group ? blocksOf(group) : [],
+    };
+  };
+  const named = sortedCategories(categories.list).filter((c) => merged.has(c.id));
+  return [...named.map(section), ...(merged.has(null) ? [section(null)] : [])];
 }
 
 /** Le sezioni della tabella, già ordinate. Per ricerca ci sono anche quelle senza offerte. */

@@ -1921,6 +1921,20 @@ test.describe('volantini: categorie', () => {
     await expect(section(page, /^Senza categoria/)).toContainText('Pasta penne');
   });
 
+  test('sul telefono, con anche Categoria, i filtri non allargano la pagina', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await mockVolantiniApi(page, {
+      state: { categories: { list: [ALIMENTI], byProduct: { latte: ALIMENTI.id } } },
+    });
+    await page.goto('/volantini');
+    await expect(
+      page.getByRole('group', { name: 'Raggruppa per' }).getByRole('button', { name: 'Categoria' }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      360,
+    );
+  });
+
   test('senza categorie il raggruppamento per categoria non c’è', async ({ page }) => {
     await mockVolantiniApi(page, { search: ricca() });
     await page.goto('/volantini');
@@ -1991,6 +2005,81 @@ test.describe('volantini: categorie', () => {
     const conad = page.getByRole('region', { name: 'Lista Conad' });
     for (const name of ['Alimenti', 'Pulizia casa', 'Senza categoria'])
       await expect(conad.getByRole('heading', { level: 4, name })).toBeVisible();
+  });
+
+  test('nella finestra del preset la categoria resta anche se il preset si annulla', async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: { categories: { list: [ALIMENTI], byProduct: {} } },
+    });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Modifica', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Modifica il preset' });
+    await dialog.getByRole('button', { name: 'Rifinisci latte' }).click();
+    const rule = page.getByRole('dialog', { name: 'latte' });
+    await rule.getByRole('combobox', { name: 'Categoria' }).click();
+    await page.getByRole('option', { name: 'Alimenti' }).click();
+    await rule.getByRole('button', { name: 'Salva' }).click();
+    await expect(dialog.getByRole('button', { name: 'Rifinisci latte' })).toHaveAccessibleName(
+      'Rifinisci latte, categoria Alimenti',
+    );
+    // Da qui la finestra delle categorie: Invio nel nome salva la categoria, non il preset.
+    await dialog.getByRole('button', { name: 'Rifinisci latte' }).click();
+    await rule.getByRole('button', { name: 'Gestisci le categorie…' }).click();
+    const categorie = page.getByRole('dialog', { name: 'Categorie' });
+    await categorie.getByRole('button', { name: 'Nuova categoria' }).click();
+    await categorie.getByLabel('Nome').fill('Bevande');
+    await categorie.getByLabel('Nome').press('Enter');
+    await expect(categorie.getByRole('list', { name: 'Le tue categorie' })).toContainText(
+      'Bevande',
+    );
+    await page.keyboard.press('Escape');
+    await expect(categorie).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Annulla' }).click();
+    await expect(dialog).toBeHidden();
+    expect(mock.puts.filter((p) => p.path === '/api/volantini/presets')).toHaveLength(0);
+    expect(lastCategories(mock)?.byProduct.latte).toBe(ALIMENTI.id);
+    expect(lastCategories(mock)?.list.map((c) => c.name)).toEqual(['Alimenti', 'Bevande']);
+  });
+
+  test('rinominando verso un nome che ha già una categoria, il menu mostra quella', async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: {
+        categories: {
+          list: [ALIMENTI, PULIZIA],
+          byProduct: { latte: ALIMENTI.id, 'latte intero': PULIZIA.id },
+        },
+      },
+    });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'latte' });
+    const select = editor.getByRole('combobox', { name: 'Categoria' });
+    await expect(select).toContainText('Alimenti');
+    await editor.getByLabel('Nome').fill('latte intero');
+    await expect(select).toContainText('Pulizia casa');
+    await editor.getByRole('button', { name: 'Salva' }).click();
+    await expect(page.getByRole('button', { name: 'Rifinisci latte intero' })).toHaveAccessibleName(
+      'Rifinisci latte intero, categoria Pulizia casa',
+    );
+    expect(lastCategories(mock)?.byProduct['latte intero'] ?? PULIZIA.id).toBe(PULIZIA.id);
+  });
+
+  test('uno scontrino senza voci con categoria non ha intestazioni', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      state: {
+        shoppingList: LISTA,
+        categories: { list: [ALIMENTI], byProduct: { pril: ALIMENTI.id } },
+      },
+    });
+    await page.goto('/volantini?scheda=lista');
+    const conad = page.getByRole('region', { name: 'Lista Conad' });
+    await expect(conad.getByRole('checkbox')).toHaveCount(2);
+    await expect(conad.getByRole('heading', { level: 4 })).toHaveCount(0);
   });
 
   test("due schede: una categoria creata in una si vede nell'altra", async ({ context }) => {
