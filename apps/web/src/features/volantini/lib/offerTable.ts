@@ -1,14 +1,22 @@
-// La tabella delle Offerte: le offerte di ogni ricerca raggruppate per ricerca
-// o per insegna, e ordinate per prezzo, prezzo al chilo o nome. Lo stesso
+// La tabella delle Offerte: le offerte di ogni ricerca raggruppate per ricerca,
+// per insegna o per categoria, e ordinate per prezzo, prezzo al chilo o nome. Lo stesso
 // prodotto in più insegne resta una voce sola (`sameProducts`).
 
-import type { RowData } from '@rc/dc/model';
+import {
+  categoryOf,
+  type ProductCategories,
+  type ProductCategory,
+  type RowData,
+  sortedCategories,
+} from '@rc/dc/model';
 
 import { type UnitPrice, unitPrice } from './price.ts';
 import { differentPrices, type ProductGroup } from './results.ts';
 import { sameProducts } from './sameProduct.ts';
 
-export type Grouping = 'ricerca' | 'negozio';
+export type Grouping = 'ricerca' | 'negozio' | 'categoria';
+
+export const NO_CATEGORY = 'Senza categoria';
 export type SortKey = 'prezzo' | 'unitario' | 'nome';
 
 export interface OfferLine {
@@ -35,6 +43,8 @@ export interface Section {
   title: string;
   /** Per il logo, raggruppando per insegna. */
   retailerSlug?: string | undefined;
+  /** Raggruppando per categoria: la categoria, o null per i prodotti senza. */
+  category?: ProductCategory | null | undefined;
   products: ProductBlock[];
 }
 
@@ -90,12 +100,41 @@ function byShop(blocks: readonly ProductBlock[]): Section[] {
   return [...shops.values()].sort((a, b) => a.title.localeCompare(b.title, 'it'));
 }
 
+/**
+ * Una sezione per categoria dei prodotti del preset (anche se non trovano
+ * niente), in ordine alfabetico, e in fondo quelli senza categoria. La stessa
+ * voce trovata da due ricerche della stessa categoria compare una volta.
+ */
+function byCategory(groups: readonly ProductGroup[], categories: ProductCategories): Section[] {
+  const blocks = new Map<string | null, Map<string, ProductBlock>>();
+  for (const group of groups) {
+    const id = categoryOf(categories, group.query)?.id ?? null;
+    const into = blocks.get(id) ?? new Map<string, ProductBlock>();
+    blocks.set(id, into);
+    for (const block of blocksOf(group)) if (!into.has(block.key)) into.set(block.key, block);
+  }
+  const section = (category: ProductCategory | null): Section => ({
+    key: `categoria:${category?.id ?? ''}`,
+    title: category?.name ?? NO_CATEGORY,
+    category,
+    products: [...(blocks.get(category?.id ?? null)?.values() ?? [])],
+  });
+  const named = sortedCategories(categories.list).filter((c) => blocks.has(c.id));
+  return [...named.map(section), ...(blocks.has(null) ? [section(null)] : [])];
+}
+
 /** Le sezioni della tabella, già ordinate. Per ricerca ci sono anche quelle senza offerte. */
 export function offerSections(
   groups: readonly ProductGroup[],
   grouping: Grouping,
   sort: SortKey,
+  categories: ProductCategories,
 ): Section[] {
+  if (grouping === 'categoria')
+    return byCategory(groups, categories).map((s) => ({
+      ...s,
+      products: sorted(s.products, sort),
+    }));
   if (grouping === 'negozio')
     return byShop(groups.flatMap(blocksOf)).map((s) => ({
       ...s,

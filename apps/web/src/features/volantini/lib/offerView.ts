@@ -12,7 +12,7 @@ export interface OfferView {
 }
 
 const STORAGE_KEY = 'rc:volantini:offerte';
-const GROUPINGS: readonly Grouping[] = ['ricerca', 'negozio'];
+const GROUPINGS: readonly Grouping[] = ['ricerca', 'negozio', 'categoria'];
 const SORTS: readonly SortKey[] = ['prezzo', 'unitario', 'nome'];
 
 export const DEFAULT_VIEW: OfferView = { grouping: 'ricerca', sort: 'prezzo' };

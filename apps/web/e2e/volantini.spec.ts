@@ -1796,7 +1796,12 @@ test.describe('volantini', () => {
 });
 
 test.describe('volantini: categorie', () => {
-  const ALIMENTI = { id: 'cat-alimenti', name: 'Alimenti', icon: 'carrot', color: 'menta' } as const;
+  const ALIMENTI = {
+    id: 'cat-alimenti',
+    name: 'Alimenti',
+    icon: 'carrot',
+    color: 'menta',
+  } as const;
   const PULIZIA = {
     id: 'cat-pulizia',
     name: 'Pulizia casa',
@@ -1842,9 +1847,9 @@ test.describe('volantini: categorie', () => {
     await dialog.getByRole('radio', { name: 'spray' }).check();
     await dialog.getByRole('radio', { name: 'Lavanda' }).check();
     await dialog.getByRole('button', { name: 'Salva' }).click();
-    await expect.poll(() => lastCategories(mock)?.list).toEqual([
-      expect.objectContaining({ name: 'Pulizia', icon: 'spray-can', color: 'lavanda' }),
-    ]);
+    await expect
+      .poll(() => lastCategories(mock)?.list)
+      .toEqual([expect.objectContaining({ name: 'Pulizia', icon: 'spray-can', color: 'lavanda' })]);
     await dialog.getByRole('button', { name: 'Nuova categoria' }).click();
     await dialog.getByLabel('Nome').fill('pulìzia');
     await dialog.getByRole('button', { name: 'Salva' }).click();
@@ -1865,9 +1870,9 @@ test.describe('volantini: categorie', () => {
     await page.getByRole('option', { name: 'Alimenti' }).click();
     await editor.getByLabel('Nome').fill('latte intero');
     await editor.getByRole('button', { name: 'Salva' }).click();
-    await expect(
-      page.getByRole('button', { name: 'Rifinisci latte intero' }),
-    ).toHaveAccessibleName('Rifinisci latte intero, categoria Alimenti');
+    await expect(page.getByRole('button', { name: 'Rifinisci latte intero' })).toHaveAccessibleName(
+      'Rifinisci latte intero, categoria Alimenti',
+    );
     await expect.poll(() => lastCategories(mock)?.byProduct['latte intero']).toBe(ALIMENTI.id);
   });
 
@@ -1891,6 +1896,54 @@ test.describe('volantini: categorie', () => {
       'Rifinisci latte',
     );
     await expect.poll(() => lastCategories(mock)).toEqual({ list: [PULIZIA], byProduct: {} });
+  });
+
+  test('raggruppa per categoria: una sezione per categoria, Senza categoria in fondo', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page, {
+      search: ricca(),
+      state: { categories: { list: [ALIMENTI, PULIZIA], byProduct: { latte: ALIMENTI.id } } },
+    });
+    await page.goto('/volantini');
+    const by = page.getByRole('group', { name: 'Raggruppa per' });
+    await by.getByRole('button', { name: 'Categoria' }).click();
+    await expect(by.getByRole('button', { name: 'Categoria' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const titles = page.getByRole('table').getByRole('heading');
+    await expect(titles).toHaveCount(2);
+    await expect(titles.nth(0)).toHaveAccessibleName('Alimenti 2 prodotti');
+    await expect(titles.nth(1)).toHaveAccessibleName('Senza categoria 1 prodotto');
+    await expect(page.getByRole('columnheader', { name: 'Negozio' })).toBeVisible();
+    await expect(section(page, /^Alimenti/)).toContainText('Latte di capra');
+    await expect(section(page, /^Senza categoria/)).toContainText('Pasta penne');
+  });
+
+  test('senza categorie il raggruppamento per categoria non c’è', async ({ page }) => {
+    await mockVolantiniApi(page, { search: ricca() });
+    await page.goto('/volantini');
+    const by = page.getByRole('group', { name: 'Raggruppa per' });
+    await expect(by.getByRole('button', { name: 'Negozio' })).toBeVisible();
+    await expect(by.getByRole('button', { name: 'Categoria' })).toHaveCount(0);
+  });
+
+  test('una vista per categoria salvata, senza più categorie, si vede per prodotto', async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'rc:volantini:offerte',
+        JSON.stringify({ grouping: 'categoria', sort: 'prezzo' }),
+      ),
+    );
+    await mockVolantiniApi(page, { search: ricca() });
+    await page.goto('/volantini');
+    await expect(page.getByRole('table').getByRole('heading')).toHaveText([/^latte/, /^pasta/]);
+    await expect(
+      page.getByRole('group', { name: 'Raggruppa per' }).getByRole('button', { name: 'Prodotto' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   test("due schede: una categoria creata in una si vede nell'altra", async ({ context }) => {

@@ -7,7 +7,7 @@ import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
 import { ArrowUp, ChevronDown } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-
+import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import { PageLink } from '../components/PageLink.tsx';
 import { DISPLAY, Price } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
@@ -92,6 +92,7 @@ function SectionTitle({
           className={cn('size-5 shrink-0 transition-transform', closed && '-rotate-90')}
         />
         {retailer && <RetailerLogo r={retailer} className="size-6" />}
+        {section.category !== undefined && <CategoryBadge category={section.category} />}
         <span className="inline-block first-letter:uppercase">{section.title}</span>
         <span className="text-muted-foreground ml-auto font-sans text-sm font-normal">
           {count(section, grouping)}
@@ -191,7 +192,7 @@ function ProductRows({ product, grouping }: { product: ProductBlock; grouping: G
           {last && <LastPaid last={last} />}
         </td>
       )}
-      {grouping === 'ricerca' && (
+      {grouping !== 'negozio' && (
         <td className={cn(CELL, 'max-w-44')}>
           <Shop row={line.row} />
         </td>
@@ -222,7 +223,7 @@ function ProductRows({ product, grouping }: { product: ProductBlock; grouping: G
 
 function Wide({ sections, grouping, sort, onSort, filtering }: Props) {
   const open = useOpen();
-  const cols = grouping === 'ricerca' ? 7 : 6;
+  const cols = grouping !== 'negozio' ? 7 : 6;
   const wideRow = (children: ReactNode, className?: string) => (
     <tr>
       <td colSpan={cols} className={className}>
@@ -235,7 +236,7 @@ function Wide({ sections, grouping, sort, onSort, filtering }: Props) {
       <thead className="text-muted-foreground border-b text-left text-xs">
         <tr>
           <SortHead label="Prodotto" by="nome" sort={sort} onSort={onSort} className="py-2" />
-          {grouping === 'ricerca' && (
+          {grouping !== 'negozio' && (
             <th scope="col" className="py-2 font-normal">
               Negozio
             </th>
@@ -309,7 +310,7 @@ function NarrowProduct({ product, grouping }: { product: ProductBlock; grouping:
             className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-0.5"
           >
             <span className="min-w-0 text-sm">
-              {grouping === 'ricerca' ? (
+              {grouping !== 'negozio' ? (
                 <Shop row={line.row} />
               ) : (
                 <span className="text-muted-foreground block truncate">
