@@ -56,6 +56,8 @@ export interface PlaceFlyers {
   flyers: SavedFlyer[];
   queue: QueueState;
   level: DownloadLevel;
+  /** La ricerca automatica sta cercando volantini nuovi: l'elenco può cambiare da solo. */
+  searching: boolean;
 }
 
 export interface ScanResult extends PlaceFlyers {

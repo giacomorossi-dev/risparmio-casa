@@ -28,6 +28,7 @@ const place = (over: Partial<PlaceFlyers> = {}): PlaceFlyers => ({
   flyers: [],
   queue: { state: 'active' },
   level: 'medium',
+  searching: false,
   ...over,
 });
 
@@ -73,6 +74,9 @@ describe('toDownload', () => {
 });
 
 describe('isBusy', () => {
+  test('busy while the automatic search is looking for new flyers', () => {
+    expect(isBusy(place({ searching: true }))).toBe(true);
+  });
   test('queued or downloading flyers', () => {
     expect(isBusy(place({ flyers: [flyer({ status: 'queued' })] }))).toBe(true);
     expect(isBusy(place({ flyers: [flyer({ status: 'downloading' })] }))).toBe(true);

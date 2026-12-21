@@ -427,6 +427,8 @@ function useVolantiniState(client: ApiClient): Volantini {
   const flyers = useFlyers(
     client,
     flyerRetailers.length > 0 ? { place, retailers: flyerRetailers.map(toSelection) } : null,
+    // Un'insegna nuova: il server la cerca quando ha salvato i preset.
+    savers.presets.idle,
   );
 
   // Offerte guarda solo le insegne del preset attivo.

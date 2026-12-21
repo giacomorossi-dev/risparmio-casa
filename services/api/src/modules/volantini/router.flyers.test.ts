@@ -86,6 +86,7 @@ describe('route dei volantini', () => {
       flyers: [saved],
       queue: { state: 'active' },
       level: 'medium',
+      searching: false,
       errors: [],
     });
     expect(saves).toEqual([
@@ -142,6 +143,22 @@ describe('route dei volantini', () => {
     expect(calls).toContainEqual(['enqueue', ['id-1', 'id-2']]);
   });
 
+  it('POST /flyers dice se una ricerca automatica è in corso', async () => {
+    const app = testApp(
+      fakeDeps({
+        flyers: {
+          ...fakeDeps().flyers,
+          listForPlace: async () => ({ scannedAt: null, flyers: [] }),
+        },
+        queue: fakeQueue(),
+        autoScan: { ...fakeDeps().autoScan, searching: () => true },
+      }),
+    );
+    const res = await post(app, '/flyers', { place, retailers: [conad] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ searching: true });
+  });
+
   it('GET /auto-scan risponde con lo stato della ricerca automatica', async () => {
     const app = testApp(
       fakeDeps({
@@ -193,6 +210,7 @@ describe('route dei volantini', () => {
       flyers: [saved],
       queue: { state: 'stopped', reason: 'Ollama spento' },
       level: 'low',
+      searching: false,
     });
     expect(asked).toEqual([['44.063,12.565', [conad]]]);
   });

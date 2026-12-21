@@ -1056,6 +1056,62 @@ test.describe('volantini', () => {
       .toEqual({ ids: [EUROSPIN.id] });
   });
 
+  test('i volantini trovati da una ricerca in corso compaiono senza ricaricare', async ({
+    page,
+  }) => {
+    // Niente in coda: senza la ricerca in corso la scheda non si aggiornerebbe da sola.
+    const calm = { ...FLYERS, flyers: [LIDL, EUROSPIN] };
+    const nuovo = { ...EUROSPIN, id: 'aldi', retailerName: 'Aldi' };
+    await mockVolantiniApi(page, {
+      flyers: [
+        { ...calm, searching: true },
+        { ...calm, flyers: [...calm.flyers, nuovo], searching: false },
+      ],
+    });
+    await page.goto('/volantini?scheda=volantini');
+    await expect(page.getByText('Sto cercando i volantini nuovi…')).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Aldi' })).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(page.getByText('Sto cercando i volantini nuovi…')).toBeHidden();
+  });
+
+  test('aggiungendo un negozio legge i volantini solo a salvataggio finito', async ({ page }) => {
+    const superstore = { name: 'Iper e super', url: 'https://www.doveconviene.it/iper-e-super' };
+    const shop = (name: string, slug: string) => ({
+      name,
+      slug,
+      imageUrl: `https://img.test/${slug}.png`,
+      category: superstore,
+      kind: 'store' as const,
+    });
+    const mock = await mockVolantiniApi(page, {
+      slowPresetsMs: 800,
+      catalog: {
+        retailers: [shop('Conad', 'conad'), shop('Lidl', 'lidl'), shop('Eurospin', 'eurospin')],
+      },
+    });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Nuovo preset' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo preset' });
+    await dialog.getByLabel('Nome').fill('Discount');
+    await dialog.getByRole('button', { name: /Eurospin/ }).click();
+    await dialog.getByRole('textbox', { name: 'Aggiungi un prodotto' }).fill('latte');
+    await dialog.getByRole('textbox', { name: 'Aggiungi un prodotto' }).press('Enter');
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+
+    const saved = 'PUT /api/volantini/presets fatto';
+    await expect.poll(() => mock.log.includes(saved), { timeout: 5_000 }).toBe(true);
+    await expect
+      .poll(() => mock.log.lastIndexOf('POST /api/volantini/flyers'))
+      .toBeGreaterThan(mock.log.indexOf(saved));
+    // Mentre il server salvava i preset nessuno ha chiesto i volantini.
+    const started = mock.log.indexOf('PUT /api/volantini/presets');
+    expect(mock.log.slice(started, mock.log.indexOf(saved))).not.toContain(
+      'POST /api/volantini/flyers',
+    );
+  });
+
   test('Leggi il nuovo mette in coda quelli da leggere', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=volantini');

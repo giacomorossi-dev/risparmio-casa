@@ -244,10 +244,14 @@ interface AutoScanStatus {
   errors: string[];
 }
 
-/** Quando ha cercato da solo i volantini nuovi: si legge una volta, all'apertura della scheda. */
-function AutoScanLine() {
+/**
+ * Quando ha cercato da solo i volantini nuovi: si legge all'apertura della scheda
+ * e di nuovo quando una ricerca in corso finisce. Durante la ricerca lo dice.
+ */
+function AutoScanLine({ searching }: { searching: boolean }) {
   const client = useMemo(() => makeApiClient(), []);
   const [status, setStatus] = useState<AutoScanStatus | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `searching` che cambia è il segnale per rileggere
   useEffect(() => {
     let live = true;
     client
@@ -260,7 +264,9 @@ function AutoScanLine() {
     return () => {
       live = false;
     };
-  }, [client]);
+  }, [client, searching]);
+  if (searching)
+    return <p className="text-muted-foreground text-sm">Sto cercando i volantini nuovi…</p>;
   if (!status) return null;
   return (
     <div className="grid gap-1 text-sm">
@@ -319,8 +325,14 @@ export function FlyersTab() {
           </fieldset>
         </div>
         <div className="flex gap-2">
-          <Button variant="ghost" size="sm" disabled={flyers.scanning} onClick={flyers.scan}>
-            <RefreshCw className={cn(flyers.scanning && 'animate-spin')} /> Cerca volantini nuovi
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={flyers.scanning || data.searching}
+            onClick={flyers.scan}
+          >
+            <RefreshCw className={cn((flyers.scanning || data.searching) && 'animate-spin')} />{' '}
+            Cerca volantini nuovi
           </Button>
           {idle.length > 0 && (
             <Button size="sm" onClick={() => flyers.download(idle)}>
@@ -329,7 +341,7 @@ export function FlyersTab() {
           )}
         </div>
       </div>
-      <AutoScanLine />
+      <AutoScanLine searching={data.searching} />
       {flyers.error && <p className="text-destructive text-sm">{flyers.error}</p>}
       {flyers.scanErrors.length > 0 && (
         <ul className="text-destructive grid gap-1 text-sm">

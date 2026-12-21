@@ -66,9 +66,12 @@ export const FLYERS: PlaceFlyers = {
   flyers: [LIDL, COOP, CONAD, EUROSPIN, MD],
   queue: { state: 'active' },
   level: 'medium',
+  searching: false,
 };
 
 export type Mock = {
+  /** Le richieste in ordine d'arrivo ("POST /api/volantini/flyers"), e la fine dei PUT dei preset rallentati. */
+  log: string[];
   puts: { path: string; body: unknown }[];
   posts: { path: string; body: unknown }[];
   patches: { path: string; body: unknown }[];
@@ -208,11 +211,13 @@ export async function mockVolantiniApi(
     purchases?: Purchase[];
     /** Quante chiusure di una spesa, le prime, rispondono 500. */
     failCloses?: number;
+    /** Il PUT dei preset risponde dopo tanti ms (e lo scrive in `log`). */
+    slowPresetsMs?: number;
     /** Lo stato della ricerca automatica (default: accesa, mai girata). */
     autoScan?: { enabled?: boolean; ranAt?: string | null; queued?: number; errors?: string[] };
   } = {},
 ): Promise<Mock> {
-  const mock: Mock = { puts: [], posts: [], patches: [], deletes: [] };
+  const mock: Mock = { log: [], puts: [], posts: [], patches: [], deletes: [] };
   let purchases: Purchase[] = opts.purchases ?? [];
   let closesToFail = opts.failCloses ?? 0;
   const state: VolantiniState = { ...STATE, ...opts.state };
@@ -335,17 +340,24 @@ export async function mockVolantiniApi(
     return json(fixed);
   };
 
-  await page.route('**/api/volantini/**', (route) => {
+  await page.route('**/api/volantini/**', async (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
     const path = pathname.slice(pathname.indexOf('/api/volantini'));
     const body = bodyOf(request.postData());
+    if (request.method() !== 'OPTIONS') mock.log.push(`${request.method()} ${path}`);
     switch (request.method()) {
       case 'OPTIONS':
         return route.fulfill(empty(204));
       case 'GET':
         return route.fulfill(get(path));
       case 'PUT':
+        if (path === '/api/volantini/presets' && opts.slowPresetsMs) {
+          await new Promise((resolve) => setTimeout(resolve, opts.slowPresetsMs));
+          await route.fulfill(put(path, body));
+          mock.log.push(`PUT ${path} fatto`);
+          return;
+        }
         return route.fulfill(put(path, body));
       case 'POST':
         return route.fulfill(post(path, body));

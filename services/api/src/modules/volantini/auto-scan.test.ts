@@ -221,6 +221,31 @@ describeWithTestDb('volantini: ricerca automatica', () => {
     expect((await store().get()).ranAt).toBe(startedAt);
   });
 
+  it('searching è vero mentre una ricerca è in corso o aspetta il suo turno', async () => {
+    await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
+    await savePresets(db(), user, [preset('p', ['lidl', 'coop'])]);
+    let release = () => {};
+    nearby.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(cards);
+        }),
+    );
+    expect(auto.searching()).toBe(false);
+    const stop = auto.start();
+    await vi.waitFor(() => expect(nearby).toHaveBeenCalled());
+    expect(auto.searching()).toBe(true);
+    // Un'insegna aggiunta ora aspetta che finisca la ricerca della notte: conta già.
+    const added = auto.retailersAdded(['coop']);
+    release();
+    await vi.waitFor(() => expect(nearby.mock.calls.length).toBeGreaterThan(1));
+    expect(auto.searching()).toBe(true);
+    release();
+    await added;
+    stop();
+    expect(auto.searching()).toBe(false);
+  });
+
   it('prima di start retailersAdded non fa niente', async () => {
     await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
     await savePresets(db(), user, [preset('p', ['lidl'])]);
