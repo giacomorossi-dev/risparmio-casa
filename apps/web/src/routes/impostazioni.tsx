@@ -19,7 +19,9 @@ const LEVELS = Object.keys(DOWNLOAD_LEVELS) as DownloadLevel[];
 
 /**
  * A setting kept by the API: read once, saved at once on change, put back if
- * the save fails. null until the server answers.
+ * the save fails. null until the server answers. Saves go one after the
+ * other, in order; only the latest decides: if it fails, the setting goes
+ * back to the last value the server took.
  */
 function useApiSetting<T>(
   read: () => Promise<T | null>,
@@ -27,6 +29,9 @@ function useApiSetting<T>(
   onUnreachable: (down: boolean) => void,
 ) {
   const [value, setValue] = useState<T | null>(null);
+  const saved = useRef<T | null>(null);
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const latest = useRef(0);
   const io = useRef({ read, write, onUnreachable });
   useEffect(() => {
     io.current = { read, write, onUnreachable };
@@ -37,7 +42,10 @@ function useApiSetting<T>(
       (v) => {
         if (!current) return;
         if (v === null) io.current.onUnreachable(true);
-        else setValue(v);
+        else {
+          saved.current = v;
+          setValue(v);
+        }
       },
       () => current && io.current.onUnreachable(true),
     );
@@ -45,15 +53,18 @@ function useApiSetting<T>(
       current = false;
     };
   }, []);
-  const change = async (next: T) => {
-    const before = value;
+  const change = (next: T) => {
+    const turn = ++latest.current;
     setValue(next);
     io.current.onUnreachable(false);
-    const saved = await io.current.write(next).catch(() => false);
-    if (!saved) {
-      setValue(before);
-      io.current.onUnreachable(true);
-    }
+    saving.current = saving.current.then(async () => {
+      const ok = await io.current.write(next).catch(() => false);
+      if (ok) saved.current = next;
+      else if (turn === latest.current) {
+        setValue(saved.current);
+        io.current.onUnreachable(true);
+      }
+    });
   };
   return [value, change] as const;
 }
