@@ -288,8 +288,6 @@ export async function mockVolantiniApi(
     const b = body as Partial<VolantiniState> & { items?: VolantiniState['shoppingList'] };
     if (path === '/api/volantini/shopping-list' && b.items) state.shoppingList = b.items;
     if (path === '/api/volantini/presets' && b.presets) state.presets = b.presets;
-    if (path === '/api/volantini/categories')
-      state.categories = body as VolantiniState['categories'];
     if (path === '/api/volantini/settings') {
       if (b.activePresetId !== undefined) state.activePresetId = b.activePresetId;
       if (b.place !== undefined) state.place = b.place;
@@ -298,7 +296,11 @@ export async function mockVolantiniApi(
 
   const put = (path: string, body: unknown) => {
     mock.puts.push({ path, body });
-    if (opts.applyPuts && !opts.failPuts) apply(path, body);
+    if (opts.applyPuts && !opts.failPuts) {
+      if (path === '/api/volantini/categories')
+        state.categories = body as VolantiniState['categories'];
+      else apply(path, body);
+    }
     if (path === '/api/volantini/queue/level') return empty(204);
     if (!opts.failPuts) return empty(204);
     return {
