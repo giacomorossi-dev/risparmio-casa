@@ -12,9 +12,11 @@ import {
   keepKnown,
   localDay,
   mostRecent,
+  NO_CATEGORIES,
   type Place,
   type Preset,
   type PresetDraft,
+  type ProductCategories,
   type ProductQuery,
   type Purchase,
   type PurchasePatch,
@@ -84,6 +86,10 @@ export type Volantini = {
   createPreset(d: PresetDraft): Preset;
   updatePreset(id: string, d: PresetDraft): void;
   removePreset(id: string): void;
+  /** Le categorie dei prodotti, valide per tutti i preset. */
+  categories: ProductCategories;
+  /** Si salva subito, anche da dentro la finestra di un preset. */
+  changeCategories(update: (prev: ProductCategories) => ProductCategories): void;
   shopping: {
     items: ShoppingItem[];
     toBuy: number;
@@ -160,7 +166,7 @@ function useSavedState<T>(initial: T, saver: { push(value: T): void }) {
   return [value, change, load, disarm] as const;
 }
 
-type SaveKey = 'presets' | 'settings' | 'shopping';
+type SaveKey = 'presets' | 'settings' | 'shopping' | 'categories';
 const SAVED: SaveState = { saving: false, error: null };
 
 function useSavers(client: ApiClient, announce: () => void) {
@@ -168,6 +174,7 @@ function useSavers(client: ApiClient, announce: () => void) {
     presets: SAVED,
     settings: SAVED,
     shopping: SAVED,
+    categories: SAVED,
   });
   const [savers] = useState(() => {
     const track = (key: SaveKey) => (s: SaveState) => setStates((prev) => ({ ...prev, [key]: s }));
@@ -186,6 +193,10 @@ function useSavers(client: ApiClient, announce: () => void) {
         (items) =>
           put(client.PUT('/api/volantini/shopping-list', { body: { items } })).then(announce),
         track('shopping'),
+      ),
+      categories: createSaver<ProductCategories>(
+        (c) => put(client.PUT('/api/volantini/categories', { body: c })).then(announce),
+        track('categories'),
       ),
     };
   });
@@ -341,6 +352,8 @@ function useVolantiniState(client: ApiClient): Volantini {
     [],
     savers.shopping,
   );
+  const [categories, saveCategories, loadCategories, disarmCategories] =
+    useSavedState<ProductCategories>(NO_CATEGORIES, savers.categories);
   // I cambiamenti fatti qui: una rilettura partita prima di uno di questi non lo cancella.
   const localChanges = useRef(0);
   const counted =
@@ -352,6 +365,7 @@ function useVolantiniState(client: ApiClient): Volantini {
   const changePresets = counted(savePresets);
   const changeSettings = counted(saveSettings);
   const changeItems = counted(saveItems);
+  const changeCategories = counted(saveCategories);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -372,6 +386,7 @@ function useVolantiniState(client: ApiClient): Volantini {
       place: data.place,
     });
     loadItems(data.shoppingList);
+    loadCategories(data.categories);
   };
   /** GET /state e lo mette nello stato; true se è andato a buon fine. */
   const loadState = async (): Promise<boolean> => {
@@ -401,6 +416,7 @@ function useVolantiniState(client: ApiClient): Volantini {
     disarmPresets();
     disarmSettings();
     disarmItems();
+    disarmCategories();
     if (await loadState()) {
       search.reset();
       setLoadError(null);
@@ -479,7 +495,12 @@ function useVolantiniState(client: ApiClient): Volantini {
    */
   const refresh = async () => {
     if (!ready) return;
-    await Promise.all([savers.presets.idle(), savers.settings.idle(), savers.shopping.idle()]);
+    await Promise.all([
+      savers.presets.idle(),
+      savers.settings.idle(),
+      savers.shopping.idle(),
+      savers.categories.idle(),
+    ]);
     const before = localChanges.current;
     const data = await fetchState();
     if (data && mounted.current && localChanges.current === before) applyState(data);
@@ -577,6 +598,8 @@ function useVolantiniState(client: ApiClient): Volantini {
     createPreset,
     updatePreset,
     removePreset,
+    categories,
+    changeCategories: (update) => void changeCategories(update),
     shopping,
     purchases,
     place,
