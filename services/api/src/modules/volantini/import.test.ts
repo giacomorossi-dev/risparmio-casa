@@ -114,6 +114,7 @@ describeWithTestDb('volantini: importazione da dove-conviene', () => {
       activePresetId: null,
       place: null,
       shoppingList: [],
+      categories: { list: [], byProduct: {} },
     });
   });
 

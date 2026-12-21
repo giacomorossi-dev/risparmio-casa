@@ -71,6 +71,13 @@
       "when": 1797841600062,
       "tag": "0009_volantini_tentativi",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797881974922,
+      "tag": "0010_volantini_categorie",
+      "breakpoints": true
     }
   ]
 }
