@@ -135,8 +135,15 @@ export interface Trip {
   total: number;
 }
 
-const cents = (p: Pick<Purchase, 'paidPrice' | 'quantity'>) =>
-  Math.round(p.paidPrice * p.quantity * 100);
+/**
+ * Prezzo per quantità in centesimi, arrotondato come sullo scontrino (mezzo
+ * centesimo in su). Prima di arrotondare si tolgono gli errori della virgola
+ * mobile: 1,5 × 0,85 fa 127,4999… centesimi, ma sono 127,5 e quindi 1,28 €.
+ */
+export const lineCents = (quantity: number, paidPrice: number): number =>
+  Math.round(Number((quantity * paidPrice * 100).toPrecision(12)));
+
+const cents = (p: Pick<Purchase, 'paidPrice' | 'quantity'>) => lineCents(p.quantity, p.paidPrice);
 
 /** Gli acquisti raggruppati per giorno e insegna: la spesa più recente prima. */
 export function shoppingTrips(purchases: readonly Purchase[]): Trip[] {
@@ -175,13 +182,24 @@ export const MAX_QUANTITY = 10_000;
 /** Il prezzo a pezzo più alto di un acquisto: l'API rifiuta di più. */
 export const MAX_PAID_PRICE = 100_000;
 
+/** Un numero scritto a mano ("1,5", "1.5"); null se non è un numero positivo o zero. */
+function parseNumber(text: string): number | null {
+  const plain = text.trim().replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(plain) ? Number(plain) : null;
+}
+
+/** Una quantità scritta a mano; null se vuota, non un numero, zero, negativa o oltre MAX_QUANTITY. */
+export function parseQuantity(raw: string): number | null {
+  const value = parseNumber(raw);
+  return value !== null && value > 0 && value <= MAX_QUANTITY ? value : null;
+}
+
 /**
- * Un importo scritto a mano ("1,5", "1.5"); null se vuoto, non un numero, zero,
- * negativo o oltre `max`.
+ * Il prezzo pagato scritto a mano, anche con il simbolo dell'euro ("0,80 €",
+ * "€ 1.5"); zero va bene (un omaggio). null se vuoto, non un numero, negativo o
+ * oltre MAX_PAID_PRICE.
  */
-export function parseAmount(raw: string, max = Number.POSITIVE_INFINITY): number | null {
-  const text = raw.trim().replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(text)) return null;
-  const value = Number(text);
-  return value > 0 && value <= max ? value : null;
+export function parsePaidPrice(raw: string): number | null {
+  const value = parseNumber(raw.trim().replace(/^€\s*|\s*€$/, ''));
+  return value !== null && value <= MAX_PAID_PRICE ? value : null;
 }

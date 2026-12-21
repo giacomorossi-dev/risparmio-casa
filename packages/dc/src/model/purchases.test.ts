@@ -4,11 +4,13 @@ import {
   type CloseLine,
   closeShop,
   forcedClosures,
+  lineCents,
   localDay,
   MAX_PAID_PRICE,
   MAX_QUANTITY,
   type Purchase,
-  parseAmount,
+  parsePaidPrice,
+  parseQuantity,
   priceChange,
   shoppingTrips,
 } from './purchases.ts';
@@ -197,22 +199,54 @@ describe('priceChange', () => {
   });
 });
 
-describe('parseAmount', () => {
-  test('oltre il massimo: null (il server rifiuterebbe tutta la chiusura)', () => {
-    expect(parseAmount('10000', MAX_QUANTITY)).toBe(10_000);
-    expect(parseAmount('10001', MAX_QUANTITY)).toBeNull();
-    expect(parseAmount('100000', MAX_PAID_PRICE)).toBe(100_000);
-    expect(parseAmount('100000,01', MAX_PAID_PRICE)).toBeNull();
+describe('parseQuantity', () => {
+  test('con la virgola o il punto', () => {
+    expect(parseQuantity('1,5')).toBe(1.5);
+    expect(parseQuantity(' 1.5 ')).toBe(1.5);
+    expect(parseQuantity('2')).toBe(2);
   });
 
-  test('con la virgola o il punto', () => {
-    expect(parseAmount('1,5')).toBe(1.5);
-    expect(parseAmount(' 1.5 ')).toBe(1.5);
-    expect(parseAmount('2')).toBe(2);
+  test('oltre il massimo: null (il server rifiuterebbe tutta la chiusura)', () => {
+    expect(parseQuantity(String(MAX_QUANTITY))).toBe(MAX_QUANTITY);
+    expect(parseQuantity(String(MAX_QUANTITY + 1))).toBeNull();
   });
 
   test('vuoto, non un numero, zero o negativo: null', () => {
-    for (const raw of ['', 'abc', '0', '-1', '1,2,3']) expect(parseAmount(raw)).toBeNull();
+    for (const raw of ['', 'abc', '0', '-1', '1,2,3', '1 €']) expect(parseQuantity(raw)).toBeNull();
+  });
+});
+
+describe('parsePaidPrice', () => {
+  test('con la virgola o il punto, anche col simbolo dell euro', () => {
+    expect(parsePaidPrice('0,80')).toBe(0.8);
+    expect(parsePaidPrice('0,80 €')).toBe(0.8);
+    expect(parsePaidPrice('€ 1.5')).toBe(1.5);
+    expect(parsePaidPrice('2€')).toBe(2);
+  });
+
+  test('zero va bene: un prodotto in omaggio', () => {
+    expect(parsePaidPrice('0')).toBe(0);
+    expect(parsePaidPrice('0,00 €')).toBe(0);
+  });
+
+  test('oltre il massimo: null', () => {
+    expect(parsePaidPrice(String(MAX_PAID_PRICE))).toBe(MAX_PAID_PRICE);
+    expect(parsePaidPrice(`${MAX_PAID_PRICE},01`)).toBeNull();
+  });
+
+  test('vuoto, non un numero o negativo: null', () => {
+    for (const raw of ['', '€', 'abc', '-1', '1,2,3', '€€1'])
+      expect(parsePaidPrice(raw)).toBeNull();
+  });
+});
+
+describe('lineCents', () => {
+  test('prezzo per quantità in centesimi, arrotondato come sullo scontrino', () => {
+    // 1,5 × 0,85 = 1,275: in virgola mobile 1,27499…, ma sono 1,28 €.
+    expect(lineCents(1.5, 0.85)).toBe(128);
+    expect(lineCents(2, 0.795)).toBe(159);
+    expect(lineCents(3, 1.1)).toBe(330);
+    expect(lineCents(1, 0)).toBe(0);
   });
 });
 

@@ -741,6 +741,43 @@ test.describe('volantini', () => {
     await expect(dialog.getByRole('button', { name: 'Registra la spesa' })).toBeEnabled();
   });
 
+  test('il prezzo si scrive anche con €, zero è un omaggio, il totale arrotonda come lo scontrino', async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page, { state: { shoppingList: [LATTE, PANE] } });
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await dialog.getByLabel('Quantità di Latte intero 1 l').fill('1,5');
+    await dialog.getByLabel('Prezzo a pezzo di Latte intero 1 l').fill('0,85 €');
+    await dialog.getByLabel('Prezzo a pezzo di Pane').fill('0');
+    // 1,5 × 0,85 = 1,275: sullo scontrino 1,28; il pane in omaggio non conta.
+    await expect(dialog).toContainText('1,28 €');
+    await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
+    await expect(dialog).toBeHidden();
+    const close = mock.posts.find((p) => p.path === '/api/volantini/purchases/close')?.body as {
+      purchases: Record<string, unknown>[];
+    };
+    expect(close.purchases.map((p) => [p.productName, p.quantity, p.paidPrice])).toEqual([
+      ['Latte intero 1 l', 1.5, 0.85],
+      ['Pane', 1, 0],
+    ]);
+  });
+
+  test('senza niente di preso la spesa non si registra, e lo dice', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [LATTE] } });
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    const register = dialog.getByRole('button', { name: 'Registra la spesa' });
+    await expect(register).toBeDisabled();
+    await expect(dialog).toContainText('Spunta quello che hai preso.');
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await expect(register).toBeEnabled();
+    await expect(dialog).not.toContainText('Spunta quello che hai preso.');
+  });
+
   test("se la chiusura non riesce la lista resta com'era", async ({ page }) => {
     const mock = await mockVolantiniApi(page, {
       state: { shoppingList: [LATTE] },
@@ -1004,9 +1041,25 @@ test.describe('volantini', () => {
     await conad.getByLabel('Quantità').fill('0');
     await expect(conad.getByLabel('Quantità')).toHaveAttribute('aria-invalid', 'true');
     await expect(conad.getByRole('button', { name: 'Salva' })).toBeDisabled();
+    await conad.getByLabel('Quantità').fill('1');
+    // Una spesa non si fa domani.
+    await conad.getByLabel('Data').fill(day(1));
+    await expect(conad.getByLabel('Data')).toHaveAttribute('aria-invalid', 'true');
+    await expect(conad).toContainText('La data non può essere dopo oggi.');
+    await expect(conad.getByRole('button', { name: 'Salva' })).toBeDisabled();
     await conad.getByRole('button', { name: 'Annulla' }).click();
     await expect(conad.getByLabel('Quantità')).toHaveCount(0);
     expect(mock.patches).toHaveLength(0);
+  });
+
+  test('un prezzo con tre decimali si vede intero accanto alla quantità', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      purchases: [purchase({ id: 'p1', productName: 'Latte', paidPrice: 0.795, quantity: 2 })],
+    });
+    await page.goto('/volantini?scheda=acquisti');
+    const conad = trips(page).first();
+    await expect(conad).toContainText('2 × 0,795 €');
+    await expect(conad).toContainText(/Totale.*1,59 €/);
   });
 
   test('cancellare un acquisto chiede conferma', async ({ page }) => {

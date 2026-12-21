@@ -6,9 +6,9 @@
 import {
   type CloseLine,
   itemKey,
-  MAX_PAID_PRICE,
-  MAX_QUANTITY,
-  parseAmount,
+  lineCents,
+  parsePaidPrice,
+  parseQuantity,
   randomId,
   type ShoppingItem,
 } from '@rc/dc/model';
@@ -46,8 +46,8 @@ const draftOf = (item: ShoppingItem): Draft => ({
   price: item.price === null ? '' : item.price.toFixed(2).replace('.', ','),
 });
 
-const quantityOf = (d: Draft) => parseAmount(d.quantity, MAX_QUANTITY);
-const priceOf = (d: Draft) => parseAmount(d.price, MAX_PAID_PRICE);
+const quantityOf = (d: Draft) => parseQuantity(d.quantity);
+const priceOf = (d: Draft) => parsePaidPrice(d.price);
 
 /** La riga come la vuole la chiusura, o null se quantità o prezzo non vanno. */
 function lineOf(d: Draft): CloseLine | null {
@@ -58,8 +58,6 @@ function lineOf(d: Draft): CloseLine | null {
     ? null
     : { key: d.key, taken: true, quantity, paidPrice };
 }
-
-const cents = (n: number) => Math.round(n * 100) / 100;
 
 function Line({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void }) {
   const name = draft.item.productName;
@@ -126,10 +124,14 @@ export function CloseShopDialog({
 
   const lines = drafts.map(lineOf);
   const valid = lines.every((l) => l !== null);
-  const total = lines.reduce((sum, l) => sum + (l?.taken ? cents(l.quantity * l.paidPrice) : 0), 0);
+  // Senza niente di preso una spesa normale non cambierebbe nulla; quella d'obbligo
+  // invece toglie dalla lista le voci scadute.
+  const nothingTaken = !forced && !drafts.some((d) => d.taken);
+  const total =
+    lines.reduce((sum, l) => sum + (l?.taken ? lineCents(l.quantity, l.paidPrice) : 0), 0) / 100;
 
   const confirm = async () => {
-    if (!valid || busy) return;
+    if (!valid || nothingTaken || busy) return;
     setBusy(true);
     const failure = await purchases.close(
       shop,
@@ -192,6 +194,9 @@ export function CloseShopDialog({
           <span aria-hidden className="vl-dots" />
           <span className={cn(DISPLAY, 'text-2xl font-bold tabular-nums')}>{euro(total)}</span>
         </div>
+        {nothingTaken && (
+          <p className="text-muted-foreground text-sm">Spunta quello che hai preso.</p>
+        )}
         {error && (
           <p
             role="alert"
@@ -206,7 +211,7 @@ export function CloseShopDialog({
               Annulla
             </Button>
           )}
-          <Button type="submit" form="close-shop" disabled={!valid || busy}>
+          <Button type="submit" form="close-shop" disabled={!valid || nothingTaken || busy}>
             {busy && <Spinner />}
             Registra la spesa
           </Button>

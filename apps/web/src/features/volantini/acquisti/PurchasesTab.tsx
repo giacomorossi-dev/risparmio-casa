@@ -3,11 +3,12 @@
 // (data, quantità, prezzo pagato) o cancellare.
 
 import {
-  MAX_PAID_PRICE,
-  MAX_QUANTITY,
+  lineCents,
+  localDay,
   type Purchase,
   type PurchasePatch,
-  parseAmount,
+  parsePaidPrice,
+  parseQuantity,
   shoppingTrips,
   type Trip,
 } from '@rc/dc/model';
@@ -56,9 +57,13 @@ function EditForm({ purchase, onClose }: { purchase: Purchase; onClose: () => vo
   const [price, setPrice] = useState(priceText(purchase.paidPrice));
   const [busy, setBusy] = useState(false);
 
-  const q = parseAmount(quantity, MAX_QUANTITY);
-  const p = parseAmount(price, MAX_PAID_PRICE);
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(day) && q !== null && p !== null;
+  const q = parseQuantity(quantity);
+  const p = parsePaidPrice(price);
+  const today = localDay(new Date());
+  const isDay = /^\d{4}-\d{2}-\d{2}$/.test(day);
+  // Una spesa non si fa domani: il giorno è quello in cui si è comprato.
+  const future = isDay && day > today;
+  const valid = isDay && !future && q !== null && p !== null;
 
   const save = async () => {
     if (!valid) return;
@@ -89,7 +94,9 @@ function EditForm({ purchase, onClose }: { purchase: Purchase; onClose: () => vo
             type="date"
             className="w-40"
             value={day}
-            aria-invalid={!/^\d{4}-\d{2}-\d{2}$/.test(day)}
+            max={today}
+            aria-invalid={!isDay || future}
+            aria-describedby={future ? `${id}-future` : undefined}
             onChange={(e) => setDay(e.target.value)}
           />
         </div>
@@ -116,6 +123,11 @@ function EditForm({ purchase, onClose }: { purchase: Purchase; onClose: () => vo
           />
         </div>
       </div>
+      {future && (
+        <p id={`${id}-future`} className="text-destructive text-sm">
+          La data non può essere dopo oggi.
+        </p>
+      )}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={!valid || busy}>
           {busy && <Spinner />}
@@ -155,7 +167,7 @@ function Line({
     setRemoving(false);
     if (done) setConfirming(false);
   };
-  const paid = Math.round(purchase.paidPrice * purchase.quantity * 100) / 100;
+  const paid = lineCents(purchase.quantity, purchase.paidPrice) / 100;
   const flyerPrice =
     purchase.flyerPrice !== null && purchase.flyerPrice !== purchase.paidPrice
       ? purchase.flyerPrice
@@ -169,7 +181,7 @@ function Line({
       </div>
       <div className="text-muted-foreground flex flex-wrap items-center gap-x-2.5 text-xs">
         <span className="tabular-nums">
-          {comma(purchase.quantity)} × {euro(purchase.paidPrice)}
+          {comma(purchase.quantity)} × {priceText(purchase.paidPrice)} €
         </span>
         {flyerPrice !== null && <span>volantino {euro(flyerPrice)}</span>}
         <PageLink flyerUrl={purchase.flyerUrl} page={purchase.page ?? undefined} />
