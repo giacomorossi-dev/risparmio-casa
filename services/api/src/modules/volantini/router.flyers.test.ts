@@ -128,8 +128,8 @@ describe('route dei volantini', () => {
           ...fakeDeps().flyers,
           saveScan: async () => '2026-12-14T09:00:00.000Z',
           listForPlace: async () => ({ scannedAt: null, flyers: [] }),
-          toQueue: async (key, retailers) => {
-            asked.push([key, retailers]);
+          toQueue: async (key, retailers, userId) => {
+            asked.push([key, retailers, userId]);
             return ['id-1', 'id-2'];
           },
         },
@@ -138,7 +138,7 @@ describe('route dei volantini', () => {
       }),
     );
     expect((await post(app, '/scan', { place, retailers: [conad] })).status).toBe(200);
-    expect(asked).toEqual([['44.063,12.565', [conad]]]);
+    expect(asked).toEqual([['44.063,12.565', [conad], 'test-user']]);
     expect(calls).toContainEqual(['enqueue', ['id-1', 'id-2']]);
   });
 

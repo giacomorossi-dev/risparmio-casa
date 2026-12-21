@@ -17,7 +17,7 @@ import {
 import { type FoundFlyers, filterProducts, flyerIdOf, normalize } from '@rc/dc/server';
 import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 
-const { volantiniFlyers, volantiniFlyerProducts, volantiniPlaceFlyers } = schema;
+const { volantiniFlyers, volantiniFlyerProducts, volantiniPlaceFlyers, volantiniPresets } = schema;
 
 export const FLYER_KEEP_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
@@ -48,10 +48,12 @@ export interface FlyerStore {
   /** Cancella i volantini scaduti da più di FLYER_KEEP_DAYS giorni; ritorna quanti. */
   deleteExpired(): Promise<number>;
   /**
-   * Gli id da mettere in coda nella ricerca automatica: idle non annullati a mano
-   * e in errore, non scaduti, della località e delle insegne; nell'ordine dell'elenco.
+   * Gli id da mettere in coda dopo una ricerca: idle non annullati a mano e in
+   * errore, non scaduti, della località e delle insegne che i preset dell'utente
+   * usano ancora (un'insegna tolta mentre la ricerca era in corso non entra);
+   * nell'ordine dell'elenco.
    */
-  toQueue(placeKey: string, retailers: Flyer[]): Promise<string[]>;
+  toQueue(placeKey: string, retailers: Flyer[], userId: string): Promise<string[]>;
 }
 
 /** L'indirizzo senza `sp`, che cambia da una località all'altra. */
@@ -166,9 +168,16 @@ export function createFlyerStore(db: Database, now: () => Date = () => new Date(
       return at.toISOString();
     },
 
-    async toQueue(placeKey, retailers) {
+    async toQueue(placeKey, retailers, userId) {
       const at = now();
-      const rows = await linkedFlyers(db, placeKey, chosenRetailer(retailers));
+      const presets = await db
+        .select({ retailers: volantiniPresets.retailers })
+        .from(volantiniPresets)
+        .where(eq(volantiniPresets.userId, userId));
+      const inPresets = new Set(presets.flatMap((p) => p.retailers));
+      const still = retailers.filter((r) => r.slug !== undefined && inPresets.has(r.slug));
+      if (still.length === 0) return [];
+      const rows = await linkedFlyers(db, placeKey, chosenRetailer(still));
       return rows
         .map((r) => r.flyer)
         .filter(

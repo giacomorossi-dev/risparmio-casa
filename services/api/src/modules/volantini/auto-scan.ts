@@ -45,16 +45,20 @@ export interface ScanDeps {
   nearbyFlyers: NearbyFlyers;
 }
 
-/** Cerca su dc i volantini delle insegne, li salva e mette in coda quelli da leggere. */
+/**
+ * Cerca su dc i volantini delle insegne, li salva e mette in coda quelli da
+ * leggere, solo delle insegne che i preset dell'utente usano ancora.
+ */
 export async function scanAndQueue(
   deps: ScanDeps,
   place: Place,
   retailers: Flyer[],
+  userId: string,
 ): Promise<{ scannedAt: string; queued: string[]; errors: string[] }> {
   const key = placeKey(place);
   const found = await findFlyers(place, retailers, deps.nearbyFlyers);
   const scannedAt = await deps.flyers.saveScan({ placeKey: key, retailers, found });
-  const queued = await deps.flyers.toQueue(key, retailers);
+  const queued = await deps.flyers.toQueue(key, retailers, userId);
   if (queued.length > 0) await deps.queue.enqueue(queued);
   return { scannedAt, queued, errors: found.errors };
 }
@@ -96,8 +100,11 @@ export function createAutoScan(deps: AutoScanDeps): AutoScan {
   };
 
   /** Località salvata e insegne note al catalogo (di tutti i preset, o solo `only`); null se non c'è niente da fare. */
-  async function target(only?: string[]): Promise<{ place: Place; retailers: Flyer[] } | null> {
-    const state = await loadState(deps.db, await deps.userId());
+  async function target(
+    only?: string[],
+  ): Promise<{ userId: string; place: Place; retailers: Flyer[] } | null> {
+    const userId = await deps.userId();
+    const state = await loadState(deps.db, userId);
     if (!state.place) return null;
     const inPresets = new Set(state.presets.flatMap((p) => p.retailers));
     const slugs = only ? only.filter((s) => inPresets.has(s)) : [...inPresets];
@@ -107,7 +114,7 @@ export function createAutoScan(deps: AutoScanDeps): AutoScan {
       const r = bySlug.get(s);
       return r ? [toSelection(r)] : [];
     });
-    return retailers.length > 0 ? { place: state.place, retailers } : null;
+    return retailers.length > 0 ? { userId, place: state.place, retailers } : null;
   }
 
   async function fullRun(ranAt: Date, before: AutoScanStatus): Promise<void> {
@@ -117,7 +124,7 @@ export function createAutoScan(deps: AutoScanDeps): AutoScan {
     try {
       const t = await target();
       if (!t) return;
-      const { queued, errors } = await scanAndQueue(deps, t.place, t.retailers);
+      const { queued, errors } = await scanAndQueue(deps, t.place, t.retailers, t.userId);
       await deps.store.record({
         ranAt,
         succeeded: errors.length === 0,
@@ -168,7 +175,7 @@ export function createAutoScan(deps: AutoScanDeps): AutoScan {
         try {
           const t = await target(slugs);
           if (!t) return;
-          const { errors } = await scanAndQueue(deps, t.place, t.retailers);
+          const { errors } = await scanAndQueue(deps, t.place, t.retailers, t.userId);
           if (errors.length > 0)
             console.warn('Volantini: insegne nuove cercate con errori', errors);
         } catch (err) {

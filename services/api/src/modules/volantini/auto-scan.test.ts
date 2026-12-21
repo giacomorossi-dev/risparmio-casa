@@ -197,6 +197,18 @@ describeWithTestDb('volantini: ricerca automatica', () => {
     expect((await store().get()).attempts).toBe(1);
   });
 
+  it("un'insegna tolta dai preset durante la ricerca non entra in coda", async () => {
+    await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
+    await savePresets(db(), user, [preset('p', ['lidl'])]);
+    nearby.mockImplementation(async () => {
+      // Mentre dc risponde, l'utente toglie Lidl dal preset.
+      await savePresets(db(), user, [preset('p', ['coop'])]);
+      return cards;
+    });
+    await auto.check();
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
   it('retailersAdded cerca solo le insegne nuove e non registra', async () => {
     await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
     await savePresets(db(), user, [preset('p', ['lidl', 'coop'])]);

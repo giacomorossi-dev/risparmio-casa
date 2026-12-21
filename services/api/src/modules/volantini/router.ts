@@ -497,7 +497,12 @@ export const volantiniRouter = (
     const deps = getDeps();
     // Salva i volantini trovati e mette in coda quelli da leggere; scannedAt è
     // l'ora di questa scansione anche se non ha trovato volantini delle insegne scelte.
-    const { scannedAt, errors } = await scanAndQueue(deps, place as unknown as Place, chosen);
+    const { scannedAt, errors } = await scanAndQueue(
+      deps,
+      place as unknown as Place,
+      chosen,
+      c.get('userId'),
+    );
     const { flyers } = await deps.flyers.listForPlace(placeKey(place), chosen);
     return c.json(
       { scannedAt, flyers, queue: deps.queue.state(), level: await deps.queue.level(), errors },
