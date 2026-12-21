@@ -53,9 +53,40 @@ const BURRO = item({ productName: 'Burro 250 g', price: 2.39, addedAt: 4, validU
 
 /** Una scheda della pagina, dal nome con cui comincia (il numero accanto non conta). */
 const tab = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp(`^${name}`) });
-/** Un prodotto dei risultati di Offerte, dal suo nome. */
+/** Un prodotto dei risultati di Offerte, dal suo nome: la riga della tabella dove comincia. */
 const offer = (page: Page, name: string) =>
-  page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: name }).first();
+  page.getByRole('tabpanel').getByRole('row').filter({ hasText: name }).first();
+
+/** Due insegne, due prodotti per «latte» e lo stesso latte in entrambe: per ordinare e raggruppare. */
+const ricca = () => {
+  const [conad, lidl] = SEARCH.flyers;
+  if (!conad || !lidl) throw new Error('il mock ha due volantini');
+  return {
+    ...SEARCH,
+    flyers: [
+      {
+        ...conad,
+        products: [
+          { name: 'Latte intero 1 l', imageUrl: null, price: 1.19, query: 'latte', page: 12 },
+          { name: 'Latte di capra 500 ml', imageUrl: null, price: 0.99, query: 'latte', page: 13 },
+        ],
+      },
+      {
+        ...lidl,
+        products: [
+          { name: 'Latte intero 1 l', imageUrl: null, price: 1.29, query: 'latte', page: 2 },
+          { name: 'Pasta penne', imageUrl: null, price: 0.89, query: 'pasta', page: 3 },
+        ],
+      },
+    ],
+  };
+};
+/** Una sezione della tabella delle Offerte, dal titolo. */
+const section = (page: Page, title: RegExp) =>
+  page
+    .getByRole('table')
+    .getByRole('rowgroup')
+    .filter({ has: page.getByRole('heading', { name: title }) });
 /** La copertina di un volantino nella scheda Volantini, dal nome dell'insegna. */
 const flyerCard = (page: Page, name: string) =>
   page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: name });
@@ -505,18 +536,129 @@ test.describe('volantini', () => {
     await expect(offer(page, 'Pasta penne')).toBeVisible();
     await page.getByRole('textbox', { name: 'Filtra per nome' }).fill('');
 
-    await page.getByRole('button', { name: 'Conad', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Conad', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    const shops = page.getByRole('button', { name: /^Negozi\b/ });
+    await expect(shops).toContainText('tutti');
+    await shops.click();
+    await page.getByRole('checkbox', { name: 'Conad', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: 'Conad', exact: true })).not.toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(shops).toContainText('1 su 2');
     await expect(offer(page, 'Latte intero 1 l')).toBeHidden();
-    await page.getByRole('button', { name: 'Conad', exact: true }).click();
+    await shops.click();
+    await page.getByRole('button', { name: 'Tutti', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(shops).toContainText('tutti');
     await expect(offer(page, 'Latte intero 1 l')).toBeVisible();
 
     await page.getByLabel('Valide almeno fino al').fill(day(8));
     await expect(offer(page, 'Latte intero 1 l')).toBeHidden();
     await expect(page.getByText('Nessuna offerta con questi filtri.').first()).toBeVisible();
+  });
+
+  test('lo stesso prodotto in più negozi è una voce sola, col prezzo più basso segnato', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page, { search: ricca() });
+    await page.goto('/volantini');
+    const latte = section(page, /^latte/);
+    await expect(latte.getByRole('cell', { name: 'Latte intero 1 l', exact: true })).toHaveCount(1);
+    const conad = latte.getByRole('row').filter({ hasText: '1,19 €' });
+    await expect(conad).toContainText('Conad');
+    await expect(conad).toContainText('il più basso');
+    const lidl = latte.getByRole('row').filter({ hasText: '1,29 €' });
+    await expect(lidl).toContainText('Lidl');
+    await expect(lidl).not.toContainText('il più basso');
+  });
+
+  test('raggruppa per negozio: una sezione per insegna, senza la colonna del negozio', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page, { search: ricca() });
+    await page.goto('/volantini');
+    const by = page.getByRole('group', { name: 'Raggruppa per' });
+    await by.getByRole('button', { name: 'Negozio' }).click();
+    await expect(by.getByRole('button', { name: 'Negozio' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const titles = page.getByRole('table').getByRole('heading');
+    await expect(titles).toHaveCount(2);
+    await expect(titles.nth(0)).toHaveAccessibleName('Conad 2 offerte');
+    await expect(titles.nth(1)).toHaveAccessibleName('Lidl 2 offerte');
+    await expect(page.getByRole('columnheader', { name: 'Negozio' })).toHaveCount(0);
+    await expect(section(page, /^Lidl/)).toContainText('Pasta penne');
+    // Dove lo stesso latte costa meno che nell'altra insegna.
+    await expect(
+      section(page, /^Conad/)
+        .getByRole('row')
+        .filter({ hasText: 'Latte intero' }),
+    ).toContainText('il più basso');
+    await by.getByRole('button', { name: 'Prodotto' }).click();
+    await expect(page.getByRole('table').getByRole('heading')).toHaveText([/^latte/, /^pasta/]);
+  });
+
+  test('le intestazioni ordinano per prezzo, prezzo al kg o l e nome', async ({ page }) => {
+    await mockVolantiniApi(page, { search: ricca() });
+    await page.goto('/volantini');
+    const order = async () =>
+      // Le celle col nome del prodotto: il nome sta solo nella prima riga di ogni voce.
+      (
+        await section(page, /^latte/)
+          .getByRole('cell')
+          .allInnerTexts()
+      ).flatMap((t) =>
+        t.startsWith('Latte') ? (t.match(/Latte (intero|di capra)/)?.[0] ?? []) : [],
+      );
+    await expect(page.getByRole('columnheader', { name: 'Prezzo' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    await expect.poll(order).toEqual(['Latte di capra', 'Latte intero']);
+    await page.getByRole('button', { name: 'Al kg o l' }).click();
+    await expect(page.getByRole('columnheader', { name: 'Al kg o l' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    await expect(page.getByRole('columnheader', { name: 'Prezzo' })).toHaveAttribute(
+      'aria-sort',
+      'none',
+    );
+    // 1,19 €/l contro 1,98 €/l.
+    await expect.poll(order).toEqual(['Latte intero', 'Latte di capra']);
+    await page.getByRole('columnheader', { name: 'Prodotto' }).getByRole('button').click();
+    await expect.poll(order).toEqual(['Latte di capra', 'Latte intero']);
+  });
+
+  test('una sezione si chiude e si riapre dal suo titolo', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const latte = page.getByRole('button', { name: /^latte/ });
+    await expect(latte).toHaveAttribute('aria-expanded', 'true');
+    await latte.click();
+    await expect(latte).toHaveAttribute('aria-expanded', 'false');
+    await expect(offer(page, 'Latte intero 1 l')).toBeHidden();
+    await expect(offer(page, 'Pasta penne')).toBeVisible();
+    await latte.click();
+    await expect(offer(page, 'Latte intero 1 l')).toBeVisible();
+  });
+
+  test('sul telefono le offerte sono righe compatte e si ordinano dal menu', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockVolantiniApi(page, { search: ricca() });
+    await page.goto('/volantini');
+    await expect(page.getByText('Latte di capra 500 ml', { exact: true })).toBeVisible();
+    await expect(page.getByRole('table')).toHaveCount(0);
+    const order = async () =>
+      (await page.getByRole('tabpanel').locator('li > p').allInnerTexts()).filter((t) =>
+        t.startsWith('Latte'),
+      );
+    await expect.poll(order).toEqual(['Latte di capra 500 ml', 'Latte intero 1 l']);
+    await page.getByRole('combobox', { name: 'Ordina per' }).click();
+    await page.getByRole('option', { name: 'Prezzo al kg o l' }).click();
+    await expect.poll(order).toEqual(['Latte intero 1 l', 'Latte di capra 500 ml']);
+    await expect(
+      page.getByRole('link', { name: 'Apri il volantino Conad a pagina 12' }),
+    ).toBeVisible();
   });
 
   test('un salvataggio fallito si vede', async ({ page }) => {

@@ -4,10 +4,10 @@ import { cn } from '@rc/ui/lib/utils';
 
 import { retailerInitials } from '../lib/retailers.ts';
 
-/** Il logo di un'insegna, con le iniziali se l'immagine non arriva. */
+/** Il logo di un'insegna, con le iniziali se l'immagine non arriva. Il nome gli sta sempre accanto: per i lettori di schermo non c'è. */
 export function RetailerLogo({ r, className }: { r: Retailer; className?: string }) {
   return (
-    <Avatar className={cn('size-5', className)}>
+    <Avatar aria-hidden className={cn('size-5', className)}>
       <AvatarImage src={r.imageUrl} alt="" />
       <AvatarFallback className="text-[0.6rem]">{retailerInitials(r.name)}</AvatarFallback>
     </Avatar>
