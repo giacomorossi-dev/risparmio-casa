@@ -81,6 +81,14 @@ describeWithTestDb('volantini: acquisti', () => {
     expect((await listPurchases(db, user)).map((p) => p.id)).toEqual(['nuovo', 'vecchio']);
   });
 
+  it('gli acquisti di una stessa chiusura tengono sempre lo stesso ordine', async () => {
+    const db = testDb();
+    const user = await newTestUser(db);
+    // Stesso giorno e stessa registrazione: senza uno spareggio l'ordine lo sceglie Postgres.
+    await closeShopping(db, user, [purchase('c'), purchase('a'), purchase('b')], []);
+    expect((await listPurchases(db, user)).map((p) => p.id)).toEqual(['a', 'b', 'c']);
+  });
+
   it("corregge solo i campi dati e restituisce l'acquisto", async () => {
     const db = testDb();
     const user = await newTestUser(db);

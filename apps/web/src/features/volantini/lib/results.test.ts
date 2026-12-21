@@ -1,6 +1,6 @@
 import type { RowData } from '@rc/dc/model';
 import { describe, expect, test } from 'vitest';
-import { groupByQuery } from './results.ts';
+import { differentPrices, groupByQuery } from './results.ts';
 
 const row = (productName: string, over: Partial<RowData> = {}): RowData => ({
   productName,
@@ -44,17 +44,23 @@ describe('groupByQuery', () => {
     expect(groups(rows, ['Caffè', ' caffe', 'CAFFÈ'])).toEqual([{ query: 'Caffè', rows: ['A'] }]);
   });
 
-  test('offers for products no longer in the preset come last, in their own groups', () => {
+  test('offers for products no longer in the preset are dropped: the next search drops them anyway', () => {
     const rows = [
       row('A', { query: 'burro' }),
       row('B'),
       row('C', { query: 'latte' }),
       row('D', { query: 'burro' }),
     ];
-    expect(groups(rows, ['latte'])).toEqual([
-      { query: 'latte', rows: ['C'] },
-      { query: 'burro', rows: ['A', 'D'] },
-      { query: '', rows: ['B'] },
-    ]);
+    expect(groups(rows, ['latte'])).toEqual([{ query: 'latte', rows: ['C'] }]);
+  });
+});
+
+describe('differentPrices', () => {
+  test('the same product costs differently in different shops', () => {
+    expect(differentPrices([row('A', { price: 1 }), row('A', { price: 2 })])).toBe(true);
+    expect(differentPrices([row('A', { price: 1 }), row('A', { price: 1 })])).toBe(false);
+  });
+  test('an offer without a price does not count as a different price', () => {
+    expect(differentPrices([row('A', { price: 1 }), row('A', { price: null })])).toBe(false);
   });
 });

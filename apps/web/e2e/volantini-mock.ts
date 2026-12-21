@@ -213,6 +213,8 @@ export async function mockVolantiniApi(
     failCloses?: number;
     /** Il PUT dei preset risponde dopo tanti ms (e lo scrive in `log`). */
     slowPresetsMs?: number;
+    /** Il PUT della lista della spesa risponde dopo tanti ms (e lo scrive in `log`). */
+    slowShoppingMs?: number;
     /** Lo stato della ricerca automatica (default: accesa, mai girata). */
     autoScan?: { enabled?: boolean; ranAt?: string | null; queued?: number; errors?: string[] };
   } = {},
@@ -351,14 +353,21 @@ export async function mockVolantiniApi(
         return route.fulfill(empty(204));
       case 'GET':
         return route.fulfill(get(path));
-      case 'PUT':
-        if (path === '/api/volantini/presets' && opts.slowPresetsMs) {
-          await new Promise((resolve) => setTimeout(resolve, opts.slowPresetsMs));
+      case 'PUT': {
+        const slow =
+          path === '/api/volantini/presets'
+            ? opts.slowPresetsMs
+            : path === '/api/volantini/shopping-list'
+              ? opts.slowShoppingMs
+              : undefined;
+        if (slow) {
+          await new Promise((resolve) => setTimeout(resolve, slow));
           await route.fulfill(put(path, body));
           mock.log.push(`PUT ${path} fatto`);
           return;
         }
         return route.fulfill(put(path, body));
+      }
       case 'POST':
         return route.fulfill(post(path, body));
       case 'PATCH':

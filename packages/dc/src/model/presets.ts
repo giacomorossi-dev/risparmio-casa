@@ -112,14 +112,18 @@ export function resolveLegacyRetailers(
 export const keepKnown = (slugs: string[], known: ReadonlySet<string>): string[] =>
   known.size === 0 ? slugs : slugs.filter((s) => known.has(s));
 
-const newId = (): string =>
+/**
+ * Un id a caso. crypto.randomUUID c'è solo nelle pagine sicure: aprendo il sito
+ * in http da un altro PC della rete non c'è.
+ */
+export const randomId = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 export function createPreset(draft: PresetDraft, now = Date.now()): Preset {
   return {
-    id: newId(),
+    id: randomId(),
     name: draft.name.trim(),
     retailers: draft.retailers,
     products: draft.products,

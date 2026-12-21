@@ -1,11 +1,5 @@
 import type { ApiClient } from '@rc/api-client';
-import {
-  type DownloadLevel,
-  type Flyer,
-  type Place,
-  type PlaceFlyers,
-  placeKey,
-} from '@rc/dc/model';
+import { type Flyer, type Place, type PlaceFlyers, placeKey } from '@rc/dc/model';
 import { useEffect, useRef, useState } from 'react';
 
 import { isBusy } from './flyers.ts';
@@ -26,7 +20,6 @@ export interface FlyersState {
   /** "Leggi comunque": a skipped flyer goes back in the queue, to be read in full. */
   readAll(id: string): void;
   resume(): void;
-  setLevel(level: DownloadLevel): void;
 }
 
 type Request = { place: Place; retailers: Flyer[] };
@@ -161,7 +154,5 @@ export function useFlyers(
     readAll: (id) =>
       act(() => succeeded(client.POST('/api/volantini/flyers/read-all', { body: { id } }))),
     resume: () => act(() => succeeded(client.POST('/api/volantini/queue/resume'))),
-    setLevel: (level) =>
-      act(() => succeeded(client.PUT('/api/volantini/queue/level', { body: { level } }))),
   };
 }

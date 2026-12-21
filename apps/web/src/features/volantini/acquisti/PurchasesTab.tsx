@@ -3,6 +3,8 @@
 // (data, quantità, prezzo pagato) o cancellare.
 
 import {
+  MAX_PAID_PRICE,
+  MAX_QUANTITY,
   type Purchase,
   type PurchasePatch,
   parseAmount,
@@ -41,17 +43,21 @@ function longDay(iso: string): string {
 
 const comma = (n: number) => String(n).replace('.', ',');
 
+/** "1,50", ma "1,235" se ha più decimali: correggendo altro, il prezzo non si arrotonda. */
+const priceText = (n: number) =>
+  Number(n.toFixed(2)) === n ? n.toFixed(2).replace('.', ',') : comma(n);
+
 /** Il modulo di correzione: manda solo i campi cambiati. */
 function EditForm({ purchase, onClose }: { purchase: Purchase; onClose: () => void }) {
   const { purchases } = useVolantini();
   const id = useId();
   const [day, setDay] = useState(purchase.day);
   const [quantity, setQuantity] = useState(comma(purchase.quantity));
-  const [price, setPrice] = useState(purchase.paidPrice.toFixed(2).replace('.', ','));
+  const [price, setPrice] = useState(priceText(purchase.paidPrice));
   const [busy, setBusy] = useState(false);
 
-  const q = parseAmount(quantity);
-  const p = parseAmount(price);
+  const q = parseAmount(quantity, MAX_QUANTITY);
+  const p = parseAmount(price, MAX_PAID_PRICE);
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(day) && q !== null && p !== null;
 
   const save = async () => {
@@ -139,7 +145,16 @@ function Line({
 }) {
   const { purchases } = useVolantini();
   const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const name = purchase.productName;
+  const remove = async () => {
+    // Un doppio clic manderebbe la seconda cancellazione di un acquisto che non c'è più.
+    if (removing) return;
+    setRemoving(true);
+    const done = await purchases.remove(purchase.id);
+    setRemoving(false);
+    if (done) setConfirming(false);
+  };
   const paid = Math.round(purchase.paidPrice * purchase.quantity * 100) / 100;
   const flyerPrice =
     purchase.flyerPrice !== null && purchase.flyerPrice !== purchase.paidPrice
@@ -174,7 +189,8 @@ function Line({
             <Button
               variant="destructive"
               size="xs"
-              onClick={() => void purchases.remove(purchase.id).then(() => setConfirming(false))}
+              disabled={removing}
+              onClick={() => void remove()}
             >
               Sì, cancella
             </Button>

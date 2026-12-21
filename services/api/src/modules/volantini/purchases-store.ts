@@ -4,7 +4,7 @@
 
 import { type Database, schema } from '@rc/db';
 import type { NewPurchase, Purchase, PurchasePatch, ShoppingItem } from '@rc/dc/model';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 
 import { lockUserData, replaceShoppingList } from './user-data.ts';
 
@@ -17,13 +17,20 @@ const toPurchase = ({ userId: _, recordedAt, ...rest }: Row): Purchase => ({
   recordedAt: recordedAt.toISOString(),
 });
 
-/** Gli acquisti, dal giorno più recente; nello stesso giorno, dall'ultimo registrato. */
+/**
+ * Gli acquisti, dal giorno più recente; nello stesso giorno, dall'ultimo
+ * registrato; nella stessa chiusura (registrati insieme), per id.
+ */
 export async function listPurchases(db: Database, userId: string): Promise<Purchase[]> {
   const rows = await db
     .select()
     .from(volantiniPurchases)
     .where(eq(volantiniPurchases.userId, userId))
-    .orderBy(desc(volantiniPurchases.day), desc(volantiniPurchases.recordedAt));
+    .orderBy(
+      desc(volantiniPurchases.day),
+      desc(volantiniPurchases.recordedAt),
+      asc(volantiniPurchases.id),
+    );
   return rows.map(toPurchase);
 }
 

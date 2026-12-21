@@ -40,34 +40,54 @@ function bigrams(s: string): Map<string, number> {
   return m;
 }
 
-/** Somiglianza fra 0 e 1 (coefficiente di Dice sulle coppie di lettere). */
-function similarity(a: string, b: string): number {
-  const A = bigrams(a);
-  const B = bigrams(b);
-  let common = 0;
-  let total = 0;
-  for (const [k, v] of A) {
-    common += Math.min(v, B.get(k) ?? 0);
-    total += v;
-  }
-  for (const v of B.values()) total += v;
-  return total === 0 ? 0 : (2 * common) / total;
-}
-
 const SAME = 0.82;
 
 interface Parts {
   numbers: string;
   letters: string;
+  /** Le coppie di lettere, contate una volta sola per nome. */
+  grams: Map<string, number>;
+  /** Quante coppie in tutto. */
+  size: number;
 }
 
-const partsOf = (name: string): Parts => ({
-  numbers: numbers(name).sort().join(' '),
-  letters: letters(name),
-});
+// Gli stessi nomi tornano a ogni tasto dei filtri e a ogni rilettura: le parti si calcolano una volta.
+const partsCache = new Map<string, Parts>();
+const PARTS_CACHE_MAX = 20_000;
 
+function partsOf(name: string): Parts {
+  const cached = partsCache.get(name);
+  if (cached) return cached;
+  if (partsCache.size >= PARTS_CACHE_MAX) partsCache.clear();
+  const l = letters(name);
+  const parts = {
+    numbers: numbers(name).sort().join(' '),
+    letters: l,
+    grams: bigrams(l),
+    size: Math.max(l.length - 1, 0),
+  };
+  partsCache.set(name, parts);
+  return parts;
+}
+
+/** Somiglianza fra 0 e 1 (coefficiente di Dice sulle coppie di lettere). */
+function similarity(a: Parts, b: Parts): number {
+  const total = a.size + b.size;
+  if (total === 0) return 0;
+  // Lunghezze troppo diverse non arrivano alla soglia: inutile contare.
+  if ((2 * Math.min(a.size, b.size)) / total < SAME) return 0;
+  const [small, big] = a.grams.size <= b.grams.size ? [a, b] : [b, a];
+  let common = 0;
+  for (const [k, v] of small.grams) common += Math.min(v, big.grams.get(k) ?? 0);
+  return (2 * common) / total;
+}
+
+/** Stessi numeri e lettere uguali o quasi (anche nomi di una lettera sola). */
 const sameParts = (a: Parts, b: Parts) =>
-  a.numbers === b.numbers && similarity(a.letters, b.letters) >= SAME;
+  a.numbers === b.numbers && (a.letters === b.letters || similarity(a, b) >= SAME);
+
+/** I numeri di un nome (formato, pezzi, grammi), in ordine: due prodotti uguali li hanno uguali. */
+export const numbersOf = (name: string): string => partsOf(name).numbers;
 
 /** Stessi numeri e lettere quasi uguali: lo stesso prodotto letto in due volantini. */
 export const isSameProduct = (a: string, b: string): boolean => sameParts(partsOf(a), partsOf(b));
@@ -86,11 +106,17 @@ interface Bucket extends Parts {
 /** Le offerte di una ricerca, raggruppate per prodotto e ordinate per prezzo. */
 export function sameProducts(rows: readonly RowData[]): SameProduct[] {
   const buckets: Bucket[] = [];
+  // Si confrontano solo i prodotti con gli stessi numeri.
+  const byNumbers = new Map<string, Bucket[]>();
   for (const r of rows) {
     const parts = partsOf(r.productName);
-    const b = buckets.find((x) => sameParts(x, parts));
+    const same = byNumbers.get(parts.numbers) ?? [];
+    const b = same.find((x) => sameParts(x, parts));
     if (!b) {
-      buckets.push({ ...parts, names: [r.productName], offers: [r] });
+      const bucket = { ...parts, names: [r.productName], offers: [r] };
+      buckets.push(bucket);
+      same.push(bucket);
+      byNumbers.set(parts.numbers, same);
       continue;
     }
     b.names.push(r.productName);

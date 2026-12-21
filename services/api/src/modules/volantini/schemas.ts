@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { MAX_PAID_PRICE, MAX_QUANTITY } from '@rc/dc/model';
 
 export const VolantiniPlaceSchema = z
   .object({
@@ -241,8 +242,9 @@ const daySchema = z
     },
     { message: 'giorno inesistente' },
   );
-const paidPriceSchema = z.number().finite().min(0).max(100_000);
-const quantitySchema = z.number().finite().positive().max(10_000);
+// Gli stessi limiti che il sito controlla prima di mandare.
+const paidPriceSchema = z.number().finite().min(0).max(MAX_PAID_PRICE);
+const quantitySchema = z.number().finite().positive().max(MAX_QUANTITY);
 
 const newPurchaseFields = {
   id: z.string().min(1).max(64),

@@ -1,6 +1,7 @@
 import type { RowData } from '@rc/dc/model';
 import { describe, expect, test } from 'vitest';
 import { calmTitle, isSameProduct, sameProducts } from './sameProduct.ts';
+import { cpuMs } from './test-cpu.ts';
 
 const row = (productName: string, flyerName: string, price: number | null): RowData => ({
   productName,
@@ -50,6 +51,44 @@ describe('sameProducts', () => {
       row('Latte intero 1 l', 'Coop', 1.19),
     ]);
     expect(products.map((p) => p.low)).toEqual([1.19, 2.5, null]);
+  });
+});
+
+describe('sameProducts con molte offerte', () => {
+  /** Nomi diversi senza numeri: il caso peggiore, ogni nome si confronta con tutti. */
+  const names = (n: number) => {
+    let seed = 7;
+    const next = () => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      // I bit bassi di questo generatore si ripetono presto: si usano gli alti.
+      return Math.floor(seed / 65_536);
+    };
+    const word = () =>
+      Array.from({ length: 4 + (next() % 6) }, () => String.fromCharCode(97 + (next() % 26))).join(
+        '',
+      );
+    return Array.from({ length: n }, () => `${word()} ${word()} ${word()}`);
+  };
+
+  test('2000 offerte si raggruppano in poco tempo', () => {
+    const all = names(2000);
+    const rows = all.map((n, i) => row(n, `Negozio ${i % 7}`, 1 + (i % 10)));
+    let products: ReturnType<typeof sameProducts> = [];
+    const ms = cpuMs(() => {
+      products = sameProducts(rows);
+    });
+    // Da solo ~450 ms; prima, confrontando tutte le coppie, ~4 s.
+    expect(ms).toBeLessThan(1500);
+    // Nomi a caso: quasi tutti restano prodotti diversi.
+    expect(products.length).toBeGreaterThan(new Set(all).size * 0.95);
+  });
+
+  test('nomi di una lettera uguali sono lo stesso prodotto, e le chiavi non si ripetono', () => {
+    const products = sameProducts([row('X 1 kg', 'Conad', 2), row('x 1 kg', 'Lidl', 1)]);
+    expect(products).toHaveLength(1);
+    const many = sameProducts([row('A', 'Conad', 1), row('B', 'Conad', 1), row('a', 'Lidl', 1)]);
+    const keys = many.map((p) => p.key);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });
 

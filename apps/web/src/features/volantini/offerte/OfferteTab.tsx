@@ -121,9 +121,10 @@ export function OfferteTab({
   onGoToFlyers: () => void;
 }) {
   const v = useVolantini();
-  const { active, place, searchBlocker, downloaded } = v;
+  const { active, place, searchBlocker } = v;
+  // Non i volantini letti: quando uno finisce di leggersi la ricerca la ripete il provider.
   const key = active
-    ? JSON.stringify([active.id, active.retailers, active.products, placeKey(place), downloaded])
+    ? JSON.stringify([active.id, active.retailers, active.products, placeKey(place)])
     : null;
   useLiveSearch(key, searchBlocker !== null, v.startSearch);
   const shown = useShownFlyers(active?.id ?? null);

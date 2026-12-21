@@ -93,4 +93,17 @@ describe('createSaver', () => {
     await finish();
     expect(idle).toBe(true);
   });
+
+  it('saved() toglie l’errore: il server ha già il valore, arrivato per un’altra strada', async () => {
+    const states: SaveState[] = [];
+    const saver = createSaver(
+      () => Promise.reject(new Error('giù')),
+      (s) => states.push(s),
+    );
+    saver.push(1);
+    await flush();
+    expect(states.at(-1)).toEqual({ saving: false, error: 'Non salvato: giù' });
+    saver.saved();
+    expect(states.at(-1)).toEqual({ saving: false, error: null });
+  });
 });

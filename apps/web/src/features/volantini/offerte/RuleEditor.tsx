@@ -88,7 +88,8 @@ export function RuleEditor({
 }) {
   const ids = { name: useId(), expression: useId(), price: useId(), hint: useId() };
   const [name, setName] = useState(rule.name);
-  const [expression, setExpression] = useState(rule.expression ?? '');
+  // Parte dal nome: rinominando, cosa cerca resta quello (si salva solo se è diverso dal nome).
+  const [expression, setExpression] = useState(rule.expression ?? rule.name);
   const [price, setPrice] = useState(
     rule.maxPrice === undefined ? '' : String(rule.maxPrice).replace('.', ','),
   );
@@ -99,7 +100,12 @@ export function RuleEditor({
   const taken = others.some((o) => sameRuleName(o.name, name));
   const valid = name.trim() !== '' && !taken && !empty && maxPrice !== null;
   const preview = usePreview(
-    { name: name.trim(), expression: effective, ...(maxPrice != null && { maxPrice }) },
+    // Il server toglie le regole senza nome: senza, l'anteprima direbbe sempre 0.
+    {
+      name: name.trim() || effective,
+      expression: effective,
+      ...(maxPrice != null && { maxPrice }),
+    },
     previewable && !empty && maxPrice !== null,
   );
   return (

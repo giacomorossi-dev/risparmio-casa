@@ -13,7 +13,7 @@ const reason = (err: unknown): string => (err instanceof Error ? err.message : S
 export function createSaver<T>(
   save: (value: T) => Promise<void>,
   onState: (s: SaveState) => void,
-): { push(value: T): void; idle(): Promise<void> } {
+): { push(value: T): void; idle(): Promise<void>; saved(): void } {
   // Ogni salvataggio manda tutto il valore: quelli superati non servono più.
   let next: { value: T } | null = null;
   let running = false;
@@ -45,6 +45,11 @@ export function createSaver<T>(
     push(value) {
       next = { value };
       if (!running) void drain();
+    },
+    /** Il server ha già l'ultimo valore, arrivato per un'altra strada: l'errore non vale più. */
+    saved() {
+      error = null;
+      onState({ saving: running, error });
     },
     /** Si risolve quando non c'è niente in corso né in attesa (subito, se è già così). */
     idle() {
