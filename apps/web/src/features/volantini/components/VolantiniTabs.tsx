@@ -37,7 +37,10 @@ function ListCount({ count }: { count: number }) {
 
 export function VolantiniTabs({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   const { shopping, flyers } = useVolantini();
-  const read = flyers.data?.flyers.filter((f) => f.status === 'downloaded' && !f.expired).length;
+  // Come il filtro "Letti" della scheda: i saltati perché non spesa non contano.
+  const read = flyers.data?.flyers.filter(
+    (f) => f.status === 'downloaded' && !f.expired && f.skippedFromPage === null,
+  ).length;
   const onKey = (e: KeyboardEvent) => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
@@ -51,8 +54,14 @@ export function VolantiniTabs({ tab, onChange }: { tab: Tab; onChange: (t: Tab) 
       <>
         Volantini
         {read !== undefined && (
-          <span className="text-muted-foreground font-sans text-xs font-medium tabular-nums">
-            {read}
+          <span
+            title="Volantini letti"
+            className="text-muted-foreground font-sans text-xs font-medium tabular-nums"
+          >
+            <span aria-hidden="true">{read}</span>
+            <span className="sr-only">
+              ({read} lett{read === 1 ? 'o' : 'i'})
+            </span>
           </span>
         )}
       </>

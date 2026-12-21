@@ -150,6 +150,14 @@ test.describe('volantini', () => {
     );
   });
 
+  test('il numero sulla scheda Volantini è quello dei letti', async ({ page }) => {
+    // Lidl letto; un saltato perché non è spesa non conta.
+    const saltato = { ...LIDL, id: 'iper', retailerName: 'Ipercoop', skippedFromPage: 3 };
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [...FLYERS.flyers, saltato] } });
+    await page.goto('/volantini');
+    await expect(page.getByRole('tab', { name: 'Volantini (1 letto)' })).toBeVisible();
+  });
+
   test('cerca da solo e mostra una sezione per regola', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
