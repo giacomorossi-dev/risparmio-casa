@@ -43,7 +43,11 @@ function ProductRow({
         <Checkbox checked={checked} onCheckedChange={onToggle} aria-label={`Scegli ${name}`} />
         <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
         {category ? (
-          <CategoryBadge category={category} withName className="text-muted-foreground text-sm" />
+          <CategoryBadge
+            category={category}
+            withName
+            className="text-muted-foreground max-w-[45%] text-sm"
+          />
         ) : (
           <span className="text-muted-foreground text-sm">—</span>
         )}
@@ -70,7 +74,9 @@ function SelectionBar({
       aria-label="Prodotti scelti"
       className="bg-card sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-xl border p-2 pl-4 shadow-lg"
     >
-      <span className="font-semibold tabular-nums">{count} scelti</span>
+      <span className="font-semibold tabular-nums">
+        {count} scelt{count === 1 ? 'o' : 'i'}
+      </span>
       <span className="flex-1" />
       <Select
         items={list.map((c) => ({ value: c.id, label: c.name }))}
@@ -174,7 +180,7 @@ export function ProductAssigner({ products }: { products: readonly string[] }) {
           value={shown}
           onValueChange={(v) => setCategory(typeof v === 'string' ? v : ALL)}
         >
-          <SelectTrigger aria-label="Mostra" className="min-w-40">
+          <SelectTrigger aria-label="Mostra" className="max-w-full min-w-40">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -201,7 +207,7 @@ export function ProductAssigner({ products }: { products: readonly string[] }) {
       {visible.length === 0 ? (
         <p className="text-muted-foreground">Nessun prodotto con questi filtri.</p>
       ) : (
-        <ul aria-label="Prodotti" className="grid gap-1.5 md:grid-cols-2">
+        <ul aria-label="Prodotti" className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
           {visible.map((name) => {
             const key = productKey(name);
             return (

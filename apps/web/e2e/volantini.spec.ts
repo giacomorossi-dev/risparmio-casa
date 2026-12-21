@@ -2216,18 +2216,101 @@ test.describe('volantini: categorie', () => {
     ).toBeVisible();
   });
 
-  test('sul telefono la pagina delle categorie non scorre di lato', async ({ page }) => {
+  test('sul telefono la pagina delle categorie non scorre di lato, anche con nomi lunghi', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 360, height: 740 });
+    const long = 'detersivo lavatrice concentrato al sapone di marsiglia';
+    const LUNGA = { ...PULIZIA, id: 'cat-lunga', name: 'Prodotti per la casa e per il bucato ok' };
     await mockVolantiniApi(page, {
-      state: { ...THREE, categories: { list: [ALIMENTI, PULIZIA], byProduct: {} } },
+      state: {
+        presets: [{ ...THREE.presets[0], products: [{ name: 'latte' }, { name: long }] }],
+        categories: { list: [ALIMENTI, LUNGA], byProduct: { [long]: LUNGA.id } },
+      },
+    });
+    await page.goto('/volantini/categorie');
+    await pick(page, 'latte').click();
+    await pick(page, long).click();
+    await expect(page.getByRole('region', { name: 'Prodotti scelti' })).toBeVisible();
+    const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+    expect(await width()).toBeLessThanOrEqual(360);
+    await page.getByRole('combobox', { name: 'Mostra' }).click();
+    await page.getByRole('option', { name: LUNGA.name }).click();
+    await expect(products(page).getByRole('listitem')).toHaveCount(1);
+    expect(await width()).toBeLessThanOrEqual(360);
+  });
+
+  test('un prodotto spuntato che sparisce dai preset non riceve la categoria', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: { ...THREE, categories: { list: [ALIMENTI], byProduct: {} } },
     });
     await page.goto('/volantini/categorie');
     await pick(page, 'latte').click();
     await pick(page, 'pasta').click();
-    await expect(page.getByRole('region', { name: 'Prodotti scelti' })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      360,
-    );
+    const bar = page.getByRole('region', { name: 'Prodotti scelti' });
+    await expect(bar).toContainText('2 scelti');
+    mock.state.presets = [
+      { ...THREE.presets[0], products: [{ name: 'latte' }, { name: 'penne' }, { name: 'burro' }] },
+    ];
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(products(page)).toContainText('penne');
+    await expect(bar).toContainText('1 scelto');
+    await bar.getByRole('combobox', { name: 'Assegna a' }).click();
+    await page.getByRole('option', { name: 'Alimenti' }).click();
+    await expect.poll(() => lastCategories(mock)?.byProduct).toEqual({ latte: ALIMENTI.id });
+    await expect(page.getByText('1 prodotto in Alimenti')).toBeVisible();
+  });
+
+  test('le icone si scorrono con le frecce; Invio sceglie e chiude', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/categorie');
+    await page.getByRole('button', { name: 'Nuova categoria' }).click();
+    const editor = page.getByRole('dialog', { name: 'Nuova categoria' });
+    // Da tastiera: il riquadro si apre con Invio.
+    await editor.getByRole('button', { name: /^Icona/ }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('radio', { name: 'etichetta' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    // Oltre l'animazione di chiusura: una freccia non deve chiudere il riquadro.
+    await page.waitForTimeout(300);
+    await expect(page.getByRole('radio', { name: 'cestino' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('radio', { name: 'carota' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('radio', { name: 'carota' })).toBeHidden();
+    await expect(editor.getByRole('button', { name: 'Icona: carota' })).toBeVisible();
+    await expect(editor).toBeVisible();
+  });
+
+  test('chiudendo la modifica non lampeggia «Nuova categoria»; una nuova parte vuota', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page, {
+      state: { categories: { list: [ALIMENTI], byProduct: {} } },
+    });
+    await page.goto('/volantini/categorie');
+    await page.getByRole('button', { name: 'Modifica Alimenti' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica categoria' });
+    await expect(editor).toBeVisible();
+    await page.evaluate(() => {
+      const w = window as unknown as { titles: string[] };
+      w.titles = [];
+      new MutationObserver(() => {
+        const title = document.querySelector('[role="dialog"] h2')?.textContent;
+        if (title) w.titles.push(title);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await editor.getByRole('button', { name: 'Annulla' }).click();
+    await expect(editor).toBeHidden();
+    const titles = await page.evaluate(() => (window as unknown as { titles: string[] }).titles);
+    expect(titles).not.toContain('Nuova categoria');
+    await page.getByRole('button', { name: 'Nuova categoria' }).click();
+    const fresh = page.getByRole('dialog', { name: 'Nuova categoria' });
+    await fresh.getByLabel('Nome').fill('Prova');
+    await fresh.getByRole('button', { name: 'Annulla' }).click();
+    await expect(fresh).toBeHidden();
+    await page.getByRole('button', { name: 'Nuova categoria' }).click();
+    await expect(fresh.getByLabel('Nome')).toHaveValue('');
   });
 
   test("due schede: una categoria data in una si vede nell'altra", async ({ context }) => {

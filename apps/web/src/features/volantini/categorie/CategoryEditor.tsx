@@ -99,7 +99,15 @@ function EditorBody({
                         value={key}
                         aria-label={label}
                         checked={icon === key}
-                        onChange={() => {
+                        // Le frecce cambiano la scelta senza chiudere (i loro clic
+                        // hanno detail 0); chiudono un clic vero, Invio e Spazio.
+                        onChange={() => setIcon(key)}
+                        onClick={(e) => {
+                          if (e.detail > 0) setIconsOpen(false);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'Enter' && e.key !== ' ') return;
+                          e.preventDefault();
                           setIcon(key);
                           setIconsOpen(false);
                         }}
@@ -214,13 +222,12 @@ export function CategoryEditor({
             {category ? 'Modifica categoria' : 'Nuova categoria'}
           </DialogTitle>
         </DialogHeader>
-        {open && (
-          <EditorBody
-            key={category?.id ?? 'nuova'}
-            category={category}
-            onDone={() => onOpenChange(false)}
-          />
-        )}
+        {/* La finestra smonta il contenuto quando è chiusa: ogni apertura riparte da capo. */}
+        <EditorBody
+          key={category?.id ?? 'nuova'}
+          category={category}
+          onDone={() => onOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   );

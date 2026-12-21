@@ -26,8 +26,14 @@ const countText = (n: number) =>
 
 export function CategoriesPage() {
   const { categories, changeCategories, presets } = useVolantini();
-  // undefined: finestrella chiusa; null: categoria nuova.
-  const [editing, setEditing] = useState<ProductCategory | null | undefined>(undefined);
+  // La categoria della finestrella (null: nuova) resta anche chiudendo, finché
+  // l'animazione di chiusura non è finita: niente lampi di un altro titolo.
+  const [editing, setEditing] = useState<ProductCategory | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const edit = (c: ProductCategory | null) => {
+    setEditing(c);
+    setEditorOpen(true);
+  };
   const products = useMemo(() => presetProducts(presets), [presets]);
   const counts = categoryCounts(products, categories);
   const list = sortedCategories(categories.list);
@@ -64,7 +70,10 @@ export function CategoriesPage() {
             </Button>
           </div>
         ) : (
-          <ul aria-label="Le tue categorie" className="grid w-full gap-1.5 sm:grid-cols-2">
+          <ul
+            aria-label="Le tue categorie"
+            className="grid w-full grid-cols-1 gap-1.5 sm:grid-cols-2"
+          >
             {list.map((c) => (
               <li
                 key={c.id}
@@ -78,7 +87,7 @@ export function CategoriesPage() {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`Modifica ${c.name}`}
-                  onClick={() => setEditing(c)}
+                  onClick={() => edit(c)}
                 >
                   <Pencil />
                 </Button>
@@ -87,7 +96,7 @@ export function CategoriesPage() {
           </ul>
         )}
         {categories.list.length < MAX_CATEGORIES && (
-          <Button variant="outline" size="sm" onClick={() => setEditing(null)}>
+          <Button variant="outline" size="sm" onClick={() => edit(null)}>
             <Plus /> Nuova categoria
           </Button>
         )}
@@ -103,13 +112,7 @@ export function CategoriesPage() {
         </div>
         <ProductAssigner products={products} />
       </section>
-      <CategoryEditor
-        category={editing ?? null}
-        open={editing !== undefined}
-        onOpenChange={(open) => {
-          if (!open) setEditing(undefined);
-        }}
-      />
+      <CategoryEditor category={editing} open={editorOpen} onOpenChange={setEditorOpen} />
     </div>
   );
 }
