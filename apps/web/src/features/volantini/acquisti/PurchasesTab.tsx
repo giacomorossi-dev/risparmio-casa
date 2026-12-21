@@ -184,7 +184,11 @@ function Line({
           {comma(purchase.quantity)} × {priceText(purchase.paidPrice)} €
         </span>
         {flyerPrice !== null && <span>volantino {euro(flyerPrice)}</span>}
-        <PageLink flyerUrl={purchase.flyerUrl} page={purchase.page ?? undefined} />
+        <PageLink
+          flyerUrl={purchase.flyerUrl}
+          page={purchase.page ?? undefined}
+          shop={purchase.retailerName}
+        />
         {!editing && !confirming && (
           <>
             <button type="button" className={ACTION} onClick={onEdit}>

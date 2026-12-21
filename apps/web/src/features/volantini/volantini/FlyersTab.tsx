@@ -16,6 +16,7 @@ import { RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
+import { OpenLink } from '../components/PageLink.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { ServerText } from '../components/ServerText.tsx';
 import { autoScanText } from '../lib/autoScan.ts';
@@ -129,6 +130,7 @@ function FlyerCard({ f, flyers }: { f: SavedFlyer; flyers: FlyersState }) {
   const action = actionFor(f);
   const until = dayMonth(f.expiresOn);
   const label = coverLabel(f);
+  const name = flyerLabel(f.retailerName, f.title ?? undefined);
   const run = () => {
     if (action === 'cancel') flyers.cancel(f.id);
     else if (action === 'readAll') flyers.readAll(f.id);
@@ -136,25 +138,23 @@ function FlyerCard({ f, flyers }: { f: SavedFlyer; flyers: FlyersState }) {
   };
   return (
     <li className="grid content-start gap-1.5">
-      <a
-        href={f.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="focus-visible:ring-ring relative overflow-hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-      >
-        <img
-          src={f.imageUrl}
-          alt={`Apri il volantino ${flyerLabel(f.retailerName, f.title ?? undefined)}`}
-          loading="lazy"
-          className={cn(
-            'aspect-[3/4] w-full rounded-md border object-cover object-top shadow-[0_8px_18px_-12px_oklch(0.2_0.02_28/0.6)]',
-            (skipped(f) || f.expired) && 'opacity-45 grayscale',
-          )}
-        />
+      <div className="relative overflow-hidden rounded-md">
+        {/* biome-ignore lint/a11y/useAnchorContent: doppione di "Apri" per chi clicca la copertina; tastiera e lettori di schermo hanno "Apri". */}
+        <a href={f.url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden>
+          <img
+            src={f.imageUrl}
+            alt=""
+            loading="lazy"
+            className={cn(
+              'aspect-[3/4] w-full rounded-md border object-cover object-top shadow-[0_8px_18px_-12px_oklch(0.2_0.02_28/0.6)]',
+              (skipped(f) || f.expired) && 'opacity-45 grayscale',
+            )}
+          />
+        </a>
         {label && (
           <span
             className={cn(
-              'absolute top-2 left-2 rounded-sm px-1.5 py-0.5 text-[0.7rem] font-semibold shadow-sm',
+              'pointer-events-none absolute top-2 left-2 rounded-sm px-1.5 py-0.5 text-[0.7rem] font-semibold shadow-sm',
               labelColor(f),
             )}
           >
@@ -162,7 +162,7 @@ function FlyerCard({ f, flyers }: { f: SavedFlyer; flyers: FlyersState }) {
           </span>
         )}
         {f.status === 'downloading' && (
-          <span className="absolute inset-x-0 bottom-0">
+          <span className="pointer-events-none absolute inset-x-0 bottom-0">
             <Progress
               value={f.pagesRead}
               total={f.pagesTotal}
@@ -170,7 +170,7 @@ function FlyerCard({ f, flyers }: { f: SavedFlyer; flyers: FlyersState }) {
             />
           </span>
         )}
-      </a>
+      </div>
       <p className="text-muted-foreground mt-1 flex items-center gap-1.5 text-xs">
         {retailer && <RetailerLogo r={retailer} className="size-4" />}
         <span className="truncate">{f.retailerName}</span>
@@ -188,17 +188,19 @@ function FlyerCard({ f, flyers }: { f: SavedFlyer; flyers: FlyersState }) {
           <ServerText text={f.error} />
         </p>
       )}
-      {action && (
-        <Button
-          size="xs"
-          variant="outline"
-          className="justify-self-start"
-          aria-label={`${ACTION_LABEL[action]} ${flyerLabel(f.retailerName, f.title ?? undefined)}`}
-          onClick={run}
-        >
-          {ACTION_LABEL[action]}
-        </Button>
-      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+        <OpenLink href={f.url} label={`Apri il volantino ${name}`} />
+        {action && (
+          <Button
+            size="xs"
+            variant="outline"
+            aria-label={`${ACTION_LABEL[action]} ${name}`}
+            onClick={run}
+          >
+            {ACTION_LABEL[action]}
+          </Button>
+        )}
+      </div>
     </li>
   );
 }

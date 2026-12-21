@@ -75,7 +75,7 @@ function OfferRow({ row, lowest, last }: { row: RowData; lowest: boolean; last: 
       </span>
       <span className="text-muted-foreground col-span-full row-start-2 flex min-w-0 flex-wrap gap-x-3 pl-8 text-xs sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:pl-0 sm:text-sm">
         {row.flyerTitle && <span className="max-w-56 truncate">{calmTitle(row.flyerTitle)}</span>}
-        <PageLink flyerUrl={row.flyerUrl} page={row.page} />
+        <PageLink flyerUrl={row.flyerUrl} page={row.page} shop={row.flyerName} />
         {until &&
           (isExpired(row.validUntil) ? (
             <span className="text-destructive">scaduta il {until}</span>

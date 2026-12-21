@@ -190,13 +190,16 @@ test.describe('volantini', () => {
     await expect(offer(page, 'Pasta penne')).toContainText('0,89 €');
   });
 
-  test('ogni offerta ha "pag. N" che apre il volantino a quella pagina', async ({ page }) => {
+  test('ogni offerta ha "Apri", che apre il volantino a quella pagina', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
-    const link = offer(page, 'Latte intero 1 l').getByRole('link', { name: 'pag. 12' });
+    const row = offer(page, 'Latte intero 1 l');
+    const link = row.getByRole('link', { name: 'Apri il volantino Conad a pagina 12' });
+    await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', /flyerPage=12/);
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(row).not.toContainText('pag. 12');
   });
 
   test('dice quanti volantini sono letti e quanti mancano', async ({ page }) => {
@@ -1333,6 +1336,20 @@ test.describe('volantini', () => {
     await expect(flyerCard(page, 'MD')).toContainText('Lettura non riuscita');
     await expect(flyerCard(page, 'MD').getByRole('button', { name: 'Riprova MD' })).toBeVisible();
     await expect(flyerCard(page, 'Lidl').getByRole('button')).toHaveCount(0);
+  });
+
+  test('ogni copertina ha "Apri", che apre il volantino', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini?scheda=volantini');
+    const lidl = flyerCard(page, 'Lidl');
+    const link = lidl.getByRole('link', { name: /^Apri il volantino Lidl/ });
+    await expect(link).toBeVisible();
+    await expect(link.getByText('Apri', { exact: true })).toBeVisible();
+    await expect(link).toHaveAttribute('href', LIDL.url);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    // La copertina apre lo stesso volantino, ma per tastiera e lettori di schermo il link è uno.
+    await expect(lidl.getByRole('link')).toHaveCount(1);
   });
 
   test('Cerca volantini nuovi chiede una scansione e mostra le categorie non lette', async ({
