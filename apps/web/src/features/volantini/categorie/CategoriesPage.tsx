@@ -1,0 +1,103 @@
+// La pagina delle categorie: in alto l'elenco compatto (ognuna col numero dei
+// suoi prodotti e la matita), sotto i prodotti dei preset da assegnare.
+
+import {
+  EXAMPLE_CATEGORIES,
+  MAX_CATEGORIES,
+  type ProductCategory,
+  randomId,
+  sortedCategories,
+} from '@rc/dc/model';
+import { Button } from '@rc/ui/components/button';
+import { cn } from '@rc/ui/lib/utils';
+import { Link } from '@tanstack/react-router';
+import { Pencil, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+
+import { CategoryBadge } from '../components/CategoryBadge.tsx';
+import { DISPLAY } from '../components/Price.tsx';
+import { categoryCounts, presetProducts } from '../lib/categoryProducts.ts';
+import { useVolantini } from '../lib/useVolantini.tsx';
+import { CategoryEditor } from './CategoryEditor.tsx';
+
+const countText = (n: number) =>
+  n === 0 ? 'nessun prodotto' : `${n} prodott${n === 1 ? 'o' : 'i'}`;
+
+export function CategoriesPage() {
+  const { categories, changeCategories, presets } = useVolantini();
+  // undefined: finestrella chiusa; null: categoria nuova.
+  const [editing, setEditing] = useState<ProductCategory | null | undefined>(undefined);
+  const products = useMemo(() => presetProducts(presets), [presets]);
+  const counts = categoryCounts(products, categories);
+  const list = sortedCategories(categories.list);
+
+  const addExamples = () =>
+    changeCategories((c) => ({
+      ...c,
+      list: [...c.list, ...EXAMPLE_CATEGORIES.map((e) => ({ ...e, id: randomId() }))],
+    }));
+
+  return (
+    <div className="grid max-w-3xl gap-8">
+      <div className="grid justify-items-start gap-2">
+        <Link
+          to="/volantini"
+          className="text-muted-foreground text-sm underline underline-offset-4"
+        >
+          Torna a Volantini
+        </Link>
+        <h2 className={cn(DISPLAY, 'text-4xl leading-none font-bold')}>Categorie</h2>
+        <p className="text-muted-foreground">
+          Raggruppano i prodotti nelle Offerte e negli scontrini della Lista della spesa.
+        </p>
+      </div>
+      <section aria-label="Le categorie" className="grid justify-items-start gap-3">
+        {list.length === 0 ? (
+          <div className="grid justify-items-start gap-2 rounded-lg border border-dashed p-4">
+            <p className="text-muted-foreground">
+              Ancora nessuna categoria. Puoi partire da quelle di esempio (Alimenti, Bevande,
+              Surgelati, Pulizia casa, Igiene personale, Animali) e cambiarle dopo.
+            </p>
+            <Button size="sm" onClick={addExamples}>
+              Aggiungi le categorie di esempio
+            </Button>
+          </div>
+        ) : (
+          <ul aria-label="Le tue categorie" className="grid w-full gap-1.5 sm:grid-cols-2">
+            {list.map((c) => (
+              <li
+                key={c.id}
+                className="bg-card flex items-center gap-2 rounded-lg border py-1.5 pr-1.5 pl-2.5"
+              >
+                <CategoryBadge category={c} withName className="flex-1 font-medium" />
+                <span className="text-muted-foreground text-xs whitespace-nowrap">
+                  {countText(counts.get(c.id) ?? 0)}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Modifica ${c.name}`}
+                  onClick={() => setEditing(c)}
+                >
+                  <Pencil />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {categories.list.length < MAX_CATEGORIES && (
+          <Button variant="outline" size="sm" onClick={() => setEditing(null)}>
+            <Plus /> Nuova categoria
+          </Button>
+        )}
+      </section>
+      <CategoryEditor
+        category={editing ?? null}
+        open={editing !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setEditing(undefined);
+        }}
+      />
+    </div>
+  );
+}

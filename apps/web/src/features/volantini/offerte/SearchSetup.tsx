@@ -1,6 +1,6 @@
 // "Cosa cerco": il preset (un menu), i suoi negozi e i suoi prodotti.
 
-import { Button } from '@rc/ui/components/button';
+import { Button, buttonVariants } from '@rc/ui/components/button';
 import {
   Select,
   SelectContent,
@@ -9,10 +9,10 @@ import {
   SelectValue,
 } from '@rc/ui/components/select';
 import { cn } from '@rc/ui/lib/utils';
+import { Link } from '@tanstack/react-router';
 import { Pencil, Plus, Tags } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId } from 'react';
 
-import { CategoriesDialog } from '../components/CategoriesDialog.tsx';
 import { DISPLAY } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { knownRetailers } from '../lib/retailers.ts';
@@ -40,7 +40,6 @@ export function SearchSetup({
 }) {
   const v = useVolantini();
   const ids = { preset: useId(), shops: useId(), products: useId() };
-  const [managing, setManaging] = useState(false);
   const active = v.active;
   if (!active) return null;
   const retailers = knownRetailers(active.retailers, v.catalog.bySlug);
@@ -107,15 +106,12 @@ export function SearchSetup({
               })
             }
           />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="justify-self-start"
-            onClick={() => setManaging(true)}
+          <Link
+            to="/volantini/categorie"
+            className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'justify-self-start')}
           >
             <Tags /> Categorie
-          </Button>
-          <CategoriesDialog open={managing} onOpenChange={setManaging} />
+          </Link>
         </div>
       </SetupRow>
     </section>

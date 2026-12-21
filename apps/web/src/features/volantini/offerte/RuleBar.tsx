@@ -8,7 +8,6 @@ import { cn } from '@rc/ui/lib/utils';
 import { X } from 'lucide-react';
 import { useId, useState } from 'react';
 
-import { CategoriesDialog } from '../components/CategoriesDialog.tsx';
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import { euro } from '../lib/price.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -21,14 +20,14 @@ function RuleChip({
   others,
   onChange,
   onRemove,
-  onManageCategories,
+  manageCategories,
   previewable,
 }: {
   rule: ProductQuery;
   others: readonly ProductQuery[];
   onChange: (next: ProductQuery) => void;
   onRemove: () => void;
-  onManageCategories: () => void;
+  manageCategories: boolean;
   previewable: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -68,10 +67,7 @@ function RuleChip({
                 onRemove();
               }}
               onCancel={() => setOpen(false)}
-              onManageCategories={() => {
-                setOpen(false);
-                onManageCategories();
-              }}
+              manageCategories={manageCategories}
             />
           )}
         </PopoverContent>
@@ -93,18 +89,20 @@ export function RuleBar({
   onChange,
   labelledBy,
   previewable = true,
+  manageCategories = true,
 }: {
   rules: readonly ProductQuery[];
   onChange: (next: ProductQuery[]) => void;
   labelledBy?: string;
   /** L'anteprima "trova N offerte" cerca nei negozi del preset attivo: solo per quello. */
   previewable?: boolean;
+  /** Il link alla pagina delle categorie; non nella finestra del preset, che si perderebbe. */
+  manageCategories?: boolean;
 }) {
   const [text, setText] = useState('');
   const [taken, setTaken] = useState(false);
   // L'ultima regola tolta e dov'era: con la sua ricerca e il prezzo massimo, si rimette uguale.
   const [removed, setRemoved] = useState<{ rule: ProductQuery; at: number } | null>(null);
-  const [managing, setManaging] = useState(false);
   const hintId = useId();
   const remove = (at: number) => {
     const rule = rules[at];
@@ -142,7 +140,7 @@ export function RuleBar({
             previewable={previewable}
             onChange={(next) => onChange(rules.map((x, j) => (j === i ? next : x)))}
             onRemove={() => remove(i)}
-            onManageCategories={() => setManaging(true)}
+            manageCategories={manageCategories}
           />
         ))}
         <li className="min-w-48 flex-1">
@@ -187,7 +185,6 @@ export function RuleBar({
           </>
         )}
       </p>
-      <CategoriesDialog open={managing} onOpenChange={setManaging} />
     </div>
   );
 }

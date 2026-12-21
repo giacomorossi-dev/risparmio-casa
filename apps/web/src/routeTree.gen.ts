@@ -22,6 +22,7 @@ import { Route as QualeConvieneConfrontaRouteImport } from './routes/quale-convi
 import { Route as UtilitaIndexRouteImport } from './routes/utilita/index'
 import { Route as UtilitaSlugRouteImport } from './routes/utilita/$slug'
 import { Route as VolantiniIndexRouteImport } from './routes/volantini/index'
+import { Route as VolantiniCategorieRouteImport } from './routes/volantini/categorie'
 import { Route as VolantiniImportaRouteImport } from './routes/volantini/importa'
 import { Route as VolantiniListaRouteImport } from './routes/volantini/lista'
 import { Route as VolantiniPresetRouteImport } from './routes/volantini/preset'
@@ -91,6 +92,11 @@ const VolantiniIndexRoute = VolantiniIndexRouteImport.update({
   path: '/',
   getParentRoute: () => VolantiniRouteRoute,
 } as any)
+const VolantiniCategorieRoute = VolantiniCategorieRouteImport.update({
+  id: '/categorie',
+  path: '/categorie',
+  getParentRoute: () => VolantiniRouteRoute,
+} as any)
 const VolantiniImportaRoute = VolantiniImportaRouteImport.update({
   id: '/importa',
   path: '/importa',
@@ -117,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
+  '/volantini/categorie': typeof VolantiniCategorieRoute
   '/volantini/importa': typeof VolantiniImportaRoute
   '/volantini/lista': typeof VolantiniListaRoute
   '/volantini/preset': typeof VolantiniPresetRoute
@@ -132,6 +139,7 @@ export interface FileRoutesByTo {
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
+  '/volantini/categorie': typeof VolantiniCategorieRoute
   '/volantini/importa': typeof VolantiniImportaRoute
   '/volantini/lista': typeof VolantiniListaRoute
   '/volantini/preset': typeof VolantiniPresetRoute
@@ -151,6 +159,7 @@ export interface FileRoutesById {
   '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
   '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
+  '/volantini/categorie': typeof VolantiniCategorieRoute
   '/volantini/importa': typeof VolantiniImportaRoute
   '/volantini/lista': typeof VolantiniListaRoute
   '/volantini/preset': typeof VolantiniPresetRoute
@@ -171,6 +180,7 @@ export interface FileRouteTypes {
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
+    | '/volantini/categorie'
     | '/volantini/importa'
     | '/volantini/lista'
     | '/volantini/preset'
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
+    | '/volantini/categorie'
     | '/volantini/importa'
     | '/volantini/lista'
     | '/volantini/preset'
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/quale-conviene/$category'
     | '/quale-conviene/confronta'
     | '/utilita/$slug'
+    | '/volantini/categorie'
     | '/volantini/importa'
     | '/volantini/lista'
     | '/volantini/preset'
@@ -317,6 +329,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VolantiniIndexRouteImport
       parentRoute: typeof VolantiniRouteRoute
     }
+    '/volantini/categorie': {
+      id: '/volantini/categorie'
+      path: '/categorie'
+      fullPath: '/volantini/categorie'
+      preLoaderRoute: typeof VolantiniCategorieRouteImport
+      parentRoute: typeof VolantiniRouteRoute
+    }
     '/volantini/importa': {
       id: '/volantini/importa'
       path: '/importa'
@@ -369,6 +388,7 @@ const QualeConvieneRouteRouteWithChildren =
   QualeConvieneRouteRoute._addFileChildren(QualeConvieneRouteRouteChildren)
 
 interface VolantiniRouteRouteChildren {
+  VolantiniCategorieRoute: typeof VolantiniCategorieRoute
   VolantiniImportaRoute: typeof VolantiniImportaRoute
   VolantiniListaRoute: typeof VolantiniListaRoute
   VolantiniPresetRoute: typeof VolantiniPresetRoute
@@ -376,6 +396,7 @@ interface VolantiniRouteRouteChildren {
 }
 
 const VolantiniRouteRouteChildren: VolantiniRouteRouteChildren = {
+  VolantiniCategorieRoute: VolantiniCategorieRoute,
   VolantiniImportaRoute: VolantiniImportaRoute,
   VolantiniListaRoute: VolantiniListaRoute,
   VolantiniPresetRoute: VolantiniPresetRoute,
