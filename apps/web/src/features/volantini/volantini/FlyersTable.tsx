@@ -1,7 +1,7 @@
 // L'elenco della scheda Volantini: in tabella sul computer (da `lg`: sotto, le
 // colonne non ci stanno), in righe compatte sul telefono e sul tablet (nel DOM
-// c'è solo una delle due). Ogni volantino ha una
-// miniatura, il negozio, il titolo, la scadenza, lo stato e l'azione che serve.
+// c'è solo una delle due). Ogni volantino ha prima il titolo con la miniatura,
+// poi il negozio, la scadenza, lo stato e l'azione che serve.
 
 import { flyerLabel, type SavedFlyer } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
@@ -180,11 +180,11 @@ function Wide({ flyers, actions }: Props) {
     <Table aria-label="Volantini">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
+          {/* Come le intestazioni che ordinano, che sono pulsanti piccoli. */}
+          <TableHead className="text-[0.8rem]">Volantino</TableHead>
           <TableHead aria-sort={ariaSort(sorted('negozio'))}>
             <SortHeader label="Negozio" sorted={sorted('negozio')} onSort={() => flip('negozio')} />
           </TableHead>
-          {/* Come le intestazioni che ordinano, che sono pulsanti piccoli. */}
-          <TableHead className="text-[0.8rem]">Volantino</TableHead>
           <TableHead aria-sort={ariaSort(sorted('scadenza'))}>
             <SortHeader
               label="Fino al"
@@ -201,16 +201,16 @@ function Wide({ flyers, actions }: Props) {
       <TableBody>
         {rows.map((f) => (
           <TableRow key={f.id}>
-            <TableCell>
-              {/* max-w sul contenuto: su una cella di tabella non vale. */}
-              <Shop f={f} className="max-w-48" />
-            </TableCell>
             {/* La copertina accanto al titolo: in una colonna sua, per i lettori di schermo sarebbe vuota. */}
             <TableCell className="min-w-48 py-1.5 whitespace-normal">
               <div className="flex items-center gap-3">
                 <Thumb f={f} className="w-9" />
                 <Title f={f} />
               </div>
+            </TableCell>
+            <TableCell>
+              {/* max-w sul contenuto: su una cella di tabella non vale. */}
+              <Shop f={f} className="max-w-48" />
             </TableCell>
             <TableCell className={cn('tabular-nums', f.expired && 'text-muted-foreground')}>
               {dayMonth(f.expiresOn) ?? '—'}
@@ -238,13 +238,13 @@ function Narrow({ flyers, actions }: Props) {
           <li key={f.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 py-2">
             <Thumb f={f} className="w-10" />
             <div className="grid min-w-0 gap-0.5">
+              <Title f={f} className="text-sm" skipLine={false} />
               <p className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
                 <Shop f={f} />
                 {until && !f.expired && (
                   <span className="shrink-0 tabular-nums">· fino al {until}</span>
                 )}
               </p>
-              <Title f={f} className="text-sm" skipLine={false} />
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <Status f={f} inline />
                 <Actions f={f} actions={actions} />

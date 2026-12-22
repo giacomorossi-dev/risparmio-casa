@@ -1546,8 +1546,8 @@ test.describe('volantini', () => {
     await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers } });
     await page.goto('/volantini?scheda=volantini');
     const table = page.getByRole('table', { name: 'Volantini' });
-    // La prima colonna è il negozio (col logo, o le sue iniziali, davanti).
-    const shops = () => table.locator('tbody tr td:nth-child(1)');
+    // La seconda colonna è il negozio (col logo, o le sue iniziali, davanti).
+    const shops = () => table.locator('tbody tr td:nth-child(2)');
     // Di partenza per negozio.
     await expect(shops()).toHaveText([/Eurospin$/, /Lidl$/, /MD$/]);
     const header = table.getByRole('columnheader', { name: 'Fino al' });
@@ -1609,6 +1609,8 @@ test.describe('volantini', () => {
     await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [skipped] } });
     await page.goto('/volantini?scheda=volantini');
     const row = page.getByRole('list', { name: 'Volantini' }).getByRole('listitem');
+    // Prima il volantino, poi l'insegna.
+    await expect(row).toHaveText(/^Catalogo Addobbo Natale.*Ipercoop/);
     await expect(row).toContainText('Non è spesa');
     await expect(row).toContainText('da pag. 4');
     await expect(row.getByRole('button', { name: /^Leggi comunque/ })).toBeVisible();
@@ -1655,7 +1657,8 @@ test.describe('volantini', () => {
     await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=volantini');
     const headers = page.getByRole('table', { name: 'Volantini' }).getByRole('columnheader');
-    await expect(headers).toHaveText(['Negozio', 'Volantino', 'Fino al', 'Stato', 'Azioni']);
+    // Prima il volantino, poi l'insegna.
+    await expect(headers).toHaveText(['Volantino', 'Negozio', 'Fino al', 'Stato', 'Azioni']);
   });
 
   test('il ventaglio delle copertine non fa scorrere la pagina di lato', async ({ page }) => {
