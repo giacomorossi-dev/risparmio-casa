@@ -34,7 +34,10 @@ const QUANTITY_ITEMS = [
 /** Le quantità che il menu sa mostrare; le altre stanno nel campo. */
 const inMenu = (q: number) => Number.isInteger(q) && q >= 1 && q <= 5;
 
-/** Il campo di "Altro…": Invio o uscire salvano, Esc rimette quella salvata. */
+/**
+ * Il campo di "Altro…": Invio o uscire salvano, Esc rimette quella salvata.
+ * `byKey` dice se si è usato Invio o Esc (il fuoco resta lì) o se si è usciti.
+ */
 function QuantityField({
   label,
   saved,
@@ -44,26 +47,34 @@ function QuantityField({
 }: {
   label: string;
   saved: number;
+  /** Appena aperto da "Altro…": il campo prende il fuoco. */
   focus: boolean;
-  onSave: (q: number) => void;
-  onDone: () => void;
+  onSave: (q: number, byKey: boolean) => void;
+  onDone: (byKey: boolean) => void;
 }) {
   const [text, setText] = useState(comma(saved));
   const [invalid, setInvalid] = useState(false);
+  // Un'altra quantità salvata (anche da un'altra scheda): il campo riparte da lì.
+  const [shown, setShown] = useState(saved);
+  if (shown !== saved) {
+    setShown(saved);
+    setText(comma(saved));
+    setInvalid(false);
+  }
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (focus) ref.current?.select();
   }, [focus]);
-  const cancel = () => {
+  const cancel = (byKey: boolean) => {
     setText(comma(saved));
     setInvalid(false);
-    onDone();
+    onDone(byKey);
   };
-  const commit = () => {
+  const commit = (byKey: boolean) => {
     const q = parseQuantity(text);
     if (q === null) return setInvalid(true);
     setInvalid(false);
-    onSave(q);
+    onSave(q, byKey);
   };
   return (
     <Input
@@ -77,11 +88,14 @@ function QuantityField({
         setInvalid(false);
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') commit();
-        if (e.key === 'Escape') cancel();
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        // Il tasto non va oltre: il fuoco può passare al menu, che altrimenti si aprirebbe.
+        e.preventDefault();
+        if (e.key === 'Enter') commit(true);
+        else cancel(true);
       }}
       // Uscendo con un valore sbagliato non si salva: torna quello di prima.
-      onBlur={() => (parseQuantity(text) === null ? cancel() : commit())}
+      onBlur={() => (parseQuantity(text) === null ? cancel(false) : commit(false))}
       className="h-7 w-16 px-2 text-sm tabular-nums"
     />
   );
@@ -95,6 +109,15 @@ export function AddToList({ row, size = 'sm' }: { row: RowData; size?: 'sm' | 'x
   const { shopping } = useVolantini();
   const quantity = shopping.quantity(row);
   const [typing, setTyping] = useState(false);
+  // Dal campo al menu con Invio o Esc: il fuoco passa al menu, non si perde.
+  const menu = useRef<HTMLButtonElement>(null);
+  const focusMenu = useRef(false);
+  useEffect(() => {
+    if (focusMenu.current && menu.current) {
+      focusMenu.current = false;
+      menu.current.focus();
+    }
+  });
   const what = `${row.productName} da ${row.flyerName}`;
   if (quantity === null)
     return (
@@ -111,21 +134,24 @@ export function AddToList({ row, size = 'sm' }: { row: RowData; size?: 'sm' | 'x
     );
   const key = itemKey(row);
   const label = `Quantità di ${what}`;
-  const save = (q: number) => {
+  // Il campo resta per le quantità che il menu non ha, ma non riprende il fuoco.
+  const done = (next: number, byKey: boolean) => {
+    setTyping(false);
+    if (byKey && inMenu(next)) focusMenu.current = true;
+  };
+  const save = (q: number, byKey: boolean) => {
     if (q !== quantity) shopping.setQuantity(key, q);
-    if (inMenu(q)) setTyping(false);
+    done(q, byKey);
   };
   return (
     <span className="inline-flex items-center gap-1">
       {typing || !inMenu(quantity) ? (
         <QuantityField
-          // Un'altra quantità salvata (anche da un'altra scheda) riparte da lì.
-          key={quantity}
           label={label}
           saved={quantity}
           focus={typing}
           onSave={save}
-          onDone={() => setTyping(false)}
+          onDone={(byKey) => done(quantity, byKey)}
         />
       ) : (
         <Select
@@ -133,10 +159,10 @@ export function AddToList({ row, size = 'sm' }: { row: RowData; size?: 'sm' | 'x
           value={String(quantity)}
           onValueChange={(v) => {
             if (v === OTHER) setTyping(true);
-            else if (v) save(Number(v));
+            else if (v) save(Number(v), false);
           }}
         >
-          <SelectTrigger aria-label={label} size="sm" className="w-16 tabular-nums">
+          <SelectTrigger ref={menu} aria-label={label} size="sm" className="w-16 tabular-nums">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

@@ -325,6 +325,28 @@ test.describe('volantini', () => {
     await expect(page).toHaveURL(/\/volantini$/);
   });
 
+  test('sul telefono, filtrando con un gruppo aperto, il fuoco resta nel filtro', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page
+      .getByRole('group', { name: 'Raggruppa per' })
+      .getByRole('button', { name: 'Negozio' })
+      .click();
+    await groupButton(page, /^Conad/).click();
+    await expect(page.getByRole('button', { name: 'Torna ai negozi' })).toBeVisible();
+    const filter = page.getByRole('textbox', { name: 'Filtra per nome' });
+    await filter.click();
+    await filter.pressSequentially('zzz');
+    await expect(page.getByRole('button', { name: 'Torna ai negozi' })).toHaveCount(0);
+    for (let i = 0; i < 3; i++) await filter.press('Backspace');
+    // Il gruppo dell'indirizzo torna, ma il fuoco resta dove si scrive.
+    await expect(page.getByRole('button', { name: 'Torna ai negozi' })).toBeVisible();
+    await expect(filter).toBeFocused();
+  });
+
   test("sul telefono un gruppo che non c'è più mostra l'elenco", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockVolantiniApi(page);
@@ -735,6 +757,46 @@ test.describe('volantini', () => {
     expect(mock.puts.map((p) => (p.body as { items: ShoppingItem[] }).items[0]?.quantity)).toEqual([
       1, 2,
     ]);
+  });
+
+  test('salvata una quantità dal campo, Tab va avanti e il campo non si riprende il fuoco', async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const row = offer(page, 'Latte intero 1 l');
+    await row.getByRole('button', { name: /^Aggiungi Latte intero 1 l/ }).click();
+    const label = 'Quantità di Latte intero 1 l da Conad';
+    await row.getByRole('combobox', { name: label }).click();
+    await page.getByRole('option', { name: 'Altro…' }).click();
+    const field = row.getByRole('textbox', { name: label });
+    await field.fill('7');
+    await field.press('Tab');
+    await expect.poll(() => lastItems(mock)[0]?.quantity).toBe(7);
+    await expect(
+      row.getByRole('button', { name: 'Togli Latte intero 1 l da Conad dalla lista' }),
+    ).toBeFocused();
+    await page.waitForTimeout(100);
+    await expect(field).not.toBeFocused();
+  });
+
+  test('tornando dal campo al menu il fuoco resta sulla quantità', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const row = offer(page, 'Latte intero 1 l');
+    await row.getByRole('button', { name: /^Aggiungi Latte intero 1 l/ }).click();
+    const label = 'Quantità di Latte intero 1 l da Conad';
+    const menu = row.getByRole('combobox', { name: label });
+    const field = row.getByRole('textbox', { name: label });
+    await menu.click();
+    await page.getByRole('option', { name: 'Altro…' }).click();
+    await field.fill('3');
+    await field.press('Enter');
+    await expect(menu).toBeFocused();
+    await menu.click();
+    await page.getByRole('option', { name: 'Altro…' }).click();
+    await field.press('Escape');
+    await expect(menu).toBeFocused();
   });
 
   test('la ✕ toglie dalla lista', async ({ page }) => {

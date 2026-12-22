@@ -7,7 +7,7 @@ import type { RowData } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
 import { ArrowLeft, ArrowUp, ChevronRight } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import { PageLink } from '../components/PageLink.tsx';
 import { DISPLAY, Price } from '../components/Price.tsx';
@@ -379,6 +379,7 @@ function Group({
   onSort,
   filtering,
   onBack,
+  focusTitle,
 }: {
   section: Section;
   grouping: Grouping;
@@ -387,6 +388,8 @@ function Group({
   filtering: boolean;
   /** Solo quando l'elenco non sta accanto. */
   onBack: (() => void) | null;
+  /** Vero se il gruppo l'ha appena aperto un tocco nell'elenco: il titolo prende il fuoco. */
+  focusTitle?: RefObject<boolean>;
 }) {
   const table = useWide();
   const titleId = useId();
@@ -412,11 +415,13 @@ function Group({
     </Button>
   );
 
-  // Aperto al posto dell'elenco: chi usa la tastiera o un lettore di schermo parte dal titolo.
-  const alone = onBack !== null;
+  // Aperto dall'elenco: chi usa la tastiera o un lettore di schermo parte dal titolo. Non
+  // quando ricompare da solo (un filtro tolto mentre si scrive, lo schermo che si stringe).
   useEffect(() => {
-    if (alone) title.current?.focus();
-  }, [alone]);
+    if (!focusTitle?.current) return;
+    focusTitle.current = false;
+    title.current?.focus();
+  }, [focusTitle]);
 
   return (
     <section aria-labelledby={titleId} className="grid min-w-0 content-start gap-2">
@@ -480,6 +485,7 @@ export function OffersTable({ sections, grouping, group, onGroup, onBack, ...res
   const twoPanes = useWide('lg');
   // L'ultimo gruppo aperto dall'elenco, per tornarci.
   const [opened, setOpened] = useState<string | null>(null);
+  const tapped = useRef(false);
   if (twoPanes) {
     const chosen = chosenSection(sections, group);
     return (
@@ -497,7 +503,7 @@ export function OffersTable({ sections, grouping, group, onGroup, onBack, ...res
   }
   const chosen = sections.find((s) => s.key === group);
   return chosen ? (
-    <Group section={chosen} grouping={grouping} {...rest} onBack={onBack} />
+    <Group section={chosen} grouping={grouping} {...rest} onBack={onBack} focusTitle={tapped} />
   ) : (
     <GroupList
       sections={sections}
@@ -505,6 +511,7 @@ export function OffersTable({ sections, grouping, group, onGroup, onBack, ...res
       chosen={undefined}
       onChoose={(key) => {
         setOpened(key);
+        tapped.current = true;
         onGroup(key, 'push');
       }}
       opens
