@@ -1,6 +1,6 @@
 // La finestrella di una categoria, nuova o da cambiare: icona e nome su una
 // riga (la griglia delle icone si apre solo toccando l'icona), sotto i colori,
-// in fondo Cancella (con conferma sul posto), Annulla e Salva.
+// in fondo Annulla e Salva. Si cancella dal menu ⋯ del pannello.
 
 import {
   CATEGORY_COLORS,
@@ -8,7 +8,6 @@ import {
   MAX_CATEGORY_NAME,
   type ProductCategory,
   randomId,
-  removeCategory,
   sameCategoryName,
   upsertCategory,
 } from '@rc/dc/model';
@@ -51,7 +50,6 @@ function EditorBody({
   const [color, setColor] = useState(initial.color);
   const [tried, setTried] = useState(false);
   const [iconsOpen, setIconsOpen] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const taken = categories.list.some((o) => o.id !== initial.id && sameCategoryName(o.name, name));
   const error = name.trim() === '' ? 'Scrivi un nome.' : taken ? NAME_TAKEN : null;
   const { Icon, label: iconLabel } = CATEGORY_ICON[icon];
@@ -169,52 +167,19 @@ function EditorBody({
           ))}
         </div>
       </fieldset>
-      {confirming ? (
-        <div className="bg-destructive/5 grid gap-2 rounded-lg border px-3 py-2.5">
-          <p>Cancellare «{initial.name}»? I suoi prodotti restano senza categoria.</p>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setConfirming(false)}>
-              No
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={() => {
-                changeCategories((c) => removeCategory(c, initial.id));
-                onDone();
-              }}
-            >
-              Sì, cancella
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          {category && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="text-destructive"
-              onClick={() => setConfirming(true)}
-            >
-              Cancella
-            </Button>
-          )}
-          <span className="flex-1" />
-          <Button type="button" variant="outline" onClick={onDone}>
-            Annulla
-          </Button>
-          <Button type="submit">Salva</Button>
-        </div>
-      )}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onDone}>
+          Annulla
+        </Button>
+        <Button type="submit">Salva</Button>
+      </div>
     </form>
   );
 }
 
 /**
  * `category` null: una categoria nuova. `finalFocus`: dove torna il focus alla
- * chiusura (il pulsante che l'ha aperta può non esserci più, dopo Cancella).
+ * chiusura.
  */
 export function CategoryEditor({
   category,

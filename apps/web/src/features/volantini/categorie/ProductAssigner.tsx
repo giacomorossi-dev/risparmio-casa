@@ -20,8 +20,6 @@ import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import { assignMany, filterProducts } from '../lib/categoryProducts.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
-const ALL = 'tutte';
-const NONE = 'nessuna';
 const productCount = (n: number) => `${n} prodott${n === 1 ? 'o' : 'i'}`;
 
 function ProductRow({
@@ -106,10 +104,15 @@ function SelectionBar({
   );
 }
 
-export function ProductAssigner({ products }: { products: readonly string[] }) {
+export function ProductAssigner({
+  products,
+  filter,
+}: {
+  products: readonly string[];
+  filter: string;
+}) {
   const { categories, changeCategories } = useVolantini();
   const [text, setText] = useState('');
-  const [category, setCategory] = useState(ALL);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   // Un prodotto sparito dai preset perde la spunta: se torna, torna senza.
   useEffect(() => {
@@ -121,9 +124,7 @@ export function ProductAssigner({ products }: { products: readonly string[] }) {
   }, [products]);
   const [done, setDone] = useState('');
   const list = sortedCategories(categories.list);
-  // Un filtro su una categoria che non c'è più vale "Tutte".
-  const shown = category === NONE || list.some((c) => c.id === category) ? category : ALL;
-  const visible = filterProducts(products, categories, { text, category: shown });
+  const visible = filterProducts(products, categories, { text, category: filter });
   // Solo i prodotti ancora nei preset: uno sparito nel frattempo non riceve nulla.
   const chosen = products.filter((n) => selected.has(productKey(n)));
 
@@ -179,28 +180,6 @@ export function ProductAssigner({ products }: { products: readonly string[] }) {
             className="pl-9"
           />
         </div>
-        <Select
-          items={[
-            { value: ALL, label: 'Tutte' },
-            { value: NONE, label: 'Senza categoria' },
-            ...list.map((c) => ({ value: c.id, label: c.name })),
-          ]}
-          value={shown}
-          onValueChange={(v) => setCategory(typeof v === 'string' ? v : ALL)}
-        >
-          <SelectTrigger aria-label="Mostra" className="max-w-full min-w-40">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Tutte</SelectItem>
-            <SelectItem value={NONE}>Senza categoria</SelectItem>
-            {list.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                <CategoryBadge category={c} withName />
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         <Button
           variant="outline"
           disabled={visible.length === 0 || allVisibleChosen}

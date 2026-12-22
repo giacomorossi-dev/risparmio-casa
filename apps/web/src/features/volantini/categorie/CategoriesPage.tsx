@@ -1,56 +1,72 @@
-// La pagina delle categorie: in alto l'elenco compatto (ognuna col numero dei
-// suoi prodotti e la matita), sotto i prodotti dei preset da assegnare.
+// La pagina delle categorie. Sul computer: a sinistra il pannello delle
+// categorie (filtra), a destra i prodotti dei preset; i due riquadri hanno la
+// stessa altezza e scorrono al loro interno. Sul telefono il filtro è un menu e
+// il pannello sta in un drawer.
 
+import { type ProductCategory, removeCategory } from '@rc/dc/model';
 import {
-  EXAMPLE_CATEGORIES,
-  MAX_CATEGORIES,
-  type ProductCategory,
-  randomId,
-  sortedCategories,
-} from '@rc/dc/model';
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@rc/ui/components/alert-dialog';
 import { Button } from '@rc/ui/components/button';
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@rc/ui/components/drawer';
 import { cn } from '@rc/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
-import { Pencil, Plus } from 'lucide-react';
+import { Tags } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 
-import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import { DISPLAY } from '../components/Price.tsx';
-import { categoryCounts, presetProducts } from '../lib/categoryProducts.ts';
+import { ALL_PRODUCTS, presetProducts } from '../lib/categoryProducts.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { CategoryEditor } from './CategoryEditor.tsx';
+import { CategoryFilter } from './CategoryFilter.tsx';
+import { CategoryPanel } from './CategoryPanel.tsx';
 import { ProductAssigner } from './ProductAssigner.tsx';
 
-const countText = (n: number) =>
-  n === 0 ? 'nessun prodotto' : `${n} prodott${n === 1 ? 'o' : 'i'}`;
+/** Il primo elemento ancora nella pagina e visibile: dove rimettere il focus. */
+const firstVisible = (...els: (HTMLElement | null)[]) =>
+  els.find((el) => el?.isConnected && el.checkVisibility()) ?? null;
 
 export function CategoriesPage() {
-  const { categories, changeCategories, presets } = useVolantini();
-  // La categoria della finestrella (null: nuova) resta anche chiudendo, finché
-  // l'animazione di chiusura non è finita: niente lampi di un altro titolo.
+  const { changeCategories, presets } = useVolantini();
+  const products = useMemo(() => presetProducts(presets), [presets]);
+  const [filter, setFilter] = useState(ALL_PRODUCTS);
+  // Finestrella e avviso tengono il loro contenuto anche chiudendo, finché
+  // l'animazione non è finita: niente lampi di un altro titolo.
   const [editing, setEditing] = useState<ProductCategory | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
-  // Chi ha aperto la finestrella, per rimettergli il focus; se non c'è più
-  // (la categoria è stata cancellata) va su "Nuova categoria".
+  const [deleting, setDeleting] = useState<ProductCategory | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Dal drawer: l'azione parte a drawer chiuso, così il focus non si contende.
+  const afterDrawer = useRef<(() => void) | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const newButton = useRef<HTMLButtonElement>(null);
-  const edit = (c: ProductCategory | null, from: HTMLElement) => {
+  const drawerButton = useRef<HTMLButtonElement>(null);
+  const finalFocus = () => firstVisible(opener.current, newButton.current, drawerButton.current);
+
+  const edit = (c: ProductCategory | null, from: HTMLElement | null) => {
     opener.current = from;
     setEditing(c);
     setEditorOpen(true);
   };
-  const products = useMemo(() => presetProducts(presets), [presets]);
-  const counts = categoryCounts(products, categories);
-  const list = sortedCategories(categories.list);
-
-  const addExamples = () =>
-    changeCategories((c) => ({
-      ...c,
-      list: [...c.list, ...EXAMPLE_CATEGORIES.map((e) => ({ ...e, id: randomId() }))],
-    }));
+  const askDelete = (c: ProductCategory, from: HTMLElement | null) => {
+    opener.current = from;
+    setDeleting(c);
+    setDeleteOpen(true);
+  };
+  const fromDrawer = (action: () => void) => {
+    afterDrawer.current = action;
+    setDrawerOpen(false);
+  };
 
   return (
-    <div className="grid max-w-3xl gap-8">
+    <div className="grid grid-cols-1 gap-5">
       <div className="grid justify-items-start gap-2">
         <Link
           to="/volantini"
@@ -60,74 +76,82 @@ export function CategoriesPage() {
         </Link>
         <h2 className={cn(DISPLAY, 'text-4xl leading-none font-bold')}>Categorie</h2>
         <p className="text-muted-foreground">
-          Raggruppano i prodotti nelle Offerte e negli scontrini della Lista della spesa.
+          Raggruppano i prodotti nelle Offerte e negli scontrini della Lista della spesa. Spunta i
+          prodotti e scegli in fondo la categoria da dare a tutti.
         </p>
       </div>
-      <section aria-label="Le categorie" className="grid justify-items-start gap-3">
-        {list.length === 0 ? (
-          <div className="grid justify-items-start gap-2 rounded-lg border border-dashed p-4">
-            <p className="text-muted-foreground">
-              Ancora nessuna categoria. Puoi partire da quelle di esempio (Alimenti, Bevande,
-              Surgelati, Pulizia casa, Igiene personale, Animali) e cambiarle dopo.
-            </p>
-            <Button size="sm" onClick={addExamples}>
-              Aggiungi le categorie di esempio
-            </Button>
-          </div>
-        ) : (
-          <ul
-            aria-label="Le tue categorie"
-            className="grid w-full grid-cols-1 gap-1.5 sm:grid-cols-2"
-          >
-            {list.map((c) => (
-              <li
-                key={c.id}
-                className="bg-card flex items-center gap-2 rounded-lg border py-1.5 pr-1.5 pl-2.5"
-              >
-                <CategoryBadge category={c} withName className="flex-1 font-medium" />
-                <span className="text-muted-foreground text-xs whitespace-nowrap">
-                  {countText(counts.get(c.id) ?? 0)}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Modifica ${c.name}`}
-                  onClick={(e) => edit(c, e.currentTarget)}
-                >
-                  <Pencil />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {categories.list.length < MAX_CATEGORIES && (
-          <Button
-            ref={newButton}
-            variant="outline"
-            size="sm"
-            onClick={(e) => edit(null, e.currentTarget)}
-          >
-            <Plus /> Nuova categoria
-          </Button>
-        )}
-      </section>
-      <section aria-labelledby="vl-cat-products" className="grid gap-3">
-        <div>
-          <h3 id="vl-cat-products" className={cn(DISPLAY, 'text-2xl font-bold')}>
-            Prodotti
-          </h3>
-          <p className="text-muted-foreground text-sm">
-            Spunta i prodotti e scegli in basso la categoria da dare a tutti.
-          </p>
-        </div>
-        <ProductAssigner products={products} />
-      </section>
+      <div className="flex min-w-0 items-center gap-2 lg:hidden">
+        <CategoryFilter value={filter} onChange={setFilter} />
+        <Button ref={drawerButton} variant="outline" onClick={() => setDrawerOpen(true)}>
+          <Tags /> Categorie
+        </Button>
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:h-[min(72dvh,46rem)] lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <CategoryPanel
+          className="bg-card hidden rounded-xl border lg:flex"
+          products={products}
+          filter={filter}
+          onFilter={setFilter}
+          onEdit={edit}
+          onDelete={askDelete}
+          newButtonRef={newButton}
+        />
+        <section aria-label="Prodotti dei preset" className="min-h-0 min-w-0 lg:overflow-auto">
+          <ProductAssigner products={products} filter={filter} />
+        </section>
+      </div>
+      <Drawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        onOpenChangeComplete={(open) => {
+          if (open) return;
+          afterDrawer.current?.();
+          afterDrawer.current = null;
+        }}
+      >
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>Categorie</DrawerTitle>
+          </DrawerHeader>
+          <CategoryPanel
+            className="min-h-0 flex-1"
+            products={products}
+            filter={filter}
+            onFilter={(f) => fromDrawer(() => setFilter(f))}
+            onEdit={(c) => fromDrawer(() => edit(c, drawerButton.current))}
+            onDelete={(c) => fromDrawer(() => askDelete(c, drawerButton.current))}
+          />
+        </DrawerContent>
+      </Drawer>
       <CategoryEditor
         category={editing}
         open={editorOpen}
         onOpenChange={setEditorOpen}
-        finalFocus={() => (opener.current?.isConnected ? opener.current : newButton.current)}
+        finalFocus={finalFocus}
       />
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent finalFocus={finalFocus}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancellare «{deleting?.name}»?</AlertDialogTitle>
+            <AlertDialogDescription>
+              I suoi prodotti restano senza categoria.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                const id = deleting?.id;
+                if (id) changeCategories((c) => removeCategory(c, id));
+                setDeleteOpen(false);
+              }}
+            >
+              Sì, cancella
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
