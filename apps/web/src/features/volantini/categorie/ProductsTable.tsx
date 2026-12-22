@@ -1,8 +1,8 @@
 // La data table dei prodotti dei preset (TanStack Table 9 + Table di shadcn):
 // spunte, ordinamento per prodotto o categoria, ricerca. Scorre nel suo
-// riquadro con l'intestazione ferma; in fondo, fuori dallo scorrimento, la riga
-// che dà o toglie la stessa categoria a tutti gli scelti. Niente pagine: con le
-// pagine non si vedrebbe cosa è spuntato nelle altre.
+// riquadro con l'intestazione ferma; sotto, la barra che dà o toglie la stessa
+// categoria a tutti gli scelti, ferma in fondo allo schermo finché si vede la
+// tabella. Niente pagine: con le pagine non si vedrebbe cosa è spuntato nelle altre.
 
 import { categoryOf, type ProductCategory, productKey, sortedCategories } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
@@ -69,6 +69,8 @@ const columns = column.columns([
   }),
 ]);
 
+const MESSAGE_MS = 5000;
+
 const productCount = (n: number) => `${n} prodott${n === 1 ? 'o' : 'i'}`;
 
 function SortHeader({
@@ -104,12 +106,15 @@ function SelectionBar({
   onAssign,
   onClear,
   onCancel,
+  floating,
 }: {
   count: number;
   message: string;
   onAssign: (id: string) => void;
   onClear: () => void;
   onCancel: () => void;
+  /** Ferma in fondo allo schermo: c'è qualcosa di scelto o un messaggio da leggere. */
+  floating: boolean;
 }) {
   const { categories } = useVolantini();
   const list = sortedCategories(categories.list);
@@ -117,7 +122,12 @@ function SelectionBar({
   return (
     <section
       aria-label="Prodotti scelti"
-      className="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-3 py-2"
+      // La tabella può finire sotto lo schermo: mentre serve la barra resta in vista.
+      // Non sempre, perché coprirebbe le prime righe sul telefono.
+      className={cn(
+        'bg-card/95 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 backdrop-blur',
+        floating && 'sticky bottom-3 z-20 shadow-lg',
+      )}
     >
       <span className={cn('text-sm font-semibold tabular-nums', off && 'text-muted-foreground')}>
         {off ? 'Nessun prodotto scelto' : `${count} scelt${count === 1 ? 'o' : 'i'}`}
@@ -172,6 +182,12 @@ export function ProductsTable({
   const [sorting, setSorting] = useState<SortingState>([{ id: 'prodotto', desc: false }]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [message, setMessage] = useState('');
+  // Il messaggio dell'azione resta qualche secondo, poi la barra torna al suo posto.
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(''), MESSAGE_MS);
+    return () => clearTimeout(t);
+  }, [message]);
   // Un prodotto sparito dai preset perde la spunta: se torna, torna senza.
   useEffect(() => {
     const present = new Set(products.map(productKey));
@@ -246,108 +262,109 @@ export function ProductsTable({
   }
 
   return (
-    <div
-      className={cn(
-        'bg-card flex h-[65dvh] min-h-0 flex-col overflow-hidden rounded-xl border',
-        className,
-      )}
-    >
-      <div className="flex items-center gap-3 border-b p-2">
-        <InputGroup className="min-w-0 flex-1">
-          <InputGroupInput
-            aria-label="Cerca un prodotto"
-            placeholder="Cerca un prodotto"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <InputGroupAddon>
-            <Search />
-          </InputGroupAddon>
-        </InputGroup>
-        <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
-          {productCount(visible.length)}
-        </span>
-      </div>
-      {/* Il contenitore della Table di shadcn diventa il riquadro che scorre: lì il thead resta fermo. */}
-      <div className="min-h-0 flex-1 *:data-[slot=table-container]:h-full *:data-[slot=table-container]:overflow-auto">
-        <Table aria-label="Prodotti" className="table-fixed">
-          <TableHeader className="bg-card sticky top-0 z-10 shadow-[0_1px_0_var(--border)]">
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="w-10">
-                <Checkbox
-                  aria-label="Scegli tutti i prodotti visibili"
-                  className={MIXED}
-                  checked={allVisible}
-                  indeterminate={someVisible && !allVisible}
-                  disabled={rows.length === 0}
-                  onCheckedChange={() => table.toggleAllRowsSelected(!allVisible)}
-                />
-              </TableHead>
-              <TableHead aria-sort={ariaSort(sortOf('prodotto'))}>
-                <SortHeader
-                  label="Prodotto"
-                  sorted={sortOf('prodotto')}
-                  onSort={sortBy('prodotto')}
-                />
-              </TableHead>
-              <TableHead aria-sort={ariaSort(sortOf('categoria'))} className="w-14 sm:w-48 lg:w-56">
-                <SortHeader
-                  label="Categoria"
-                  labelClassName="max-sm:sr-only"
-                  sorted={sortOf('categoria')}
-                  onSort={sortBy('categoria')}
-                />
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 ? (
+    <div className={cn('flex min-h-0 flex-col gap-2', className)}>
+      <div className="bg-card flex h-[65dvh] min-h-0 flex-col overflow-hidden rounded-xl border lg:h-auto lg:flex-1">
+        <div className="flex items-center gap-3 border-b p-2">
+          <InputGroup className="min-w-0 flex-1">
+            <InputGroupInput
+              aria-label="Cerca un prodotto"
+              placeholder="Cerca un prodotto"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <InputGroupAddon>
+              <Search />
+            </InputGroupAddon>
+          </InputGroup>
+          <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
+            {productCount(visible.length)}
+          </span>
+        </div>
+        {/* Il contenitore della Table di shadcn diventa il riquadro che scorre: lì il thead resta fermo. */}
+        <div className="min-h-0 flex-1 *:data-[slot=table-container]:h-full *:data-[slot=table-container]:overflow-auto">
+          <Table aria-label="Prodotti" className="table-fixed">
+            <TableHeader className="bg-card sticky top-0 z-10 shadow-[0_1px_0_var(--border)]">
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={3} className="text-muted-foreground py-8 text-center">
-                  Nessun prodotto con questi filtri.
-                </TableCell>
+                <TableHead className="w-10">
+                  <Checkbox
+                    aria-label="Scegli tutti i prodotti visibili"
+                    className={MIXED}
+                    checked={allVisible}
+                    indeterminate={someVisible && !allVisible}
+                    disabled={rows.length === 0}
+                    onCheckedChange={() => table.toggleAllRowsSelected(!allVisible)}
+                  />
+                </TableHead>
+                <TableHead aria-sort={ariaSort(sortOf('prodotto'))}>
+                  <SortHeader
+                    label="Prodotto"
+                    sorted={sortOf('prodotto')}
+                    onSort={sortBy('prodotto')}
+                  />
+                </TableHead>
+                <TableHead
+                  aria-sort={ariaSort(sortOf('categoria'))}
+                  className="w-14 sm:w-48 lg:w-56"
+                >
+                  <SortHeader
+                    label="Categoria"
+                    labelClassName="max-sm:sr-only"
+                    sorted={sortOf('categoria')}
+                    onSort={sortBy('categoria')}
+                  />
+                </TableHead>
               </TableRow>
-            ) : (
-              rows.map((row) => {
-                const r = row.original;
-                const selected = row.getIsSelected();
-                return (
-                  <TableRow
-                    key={row.id}
-                    data-state={selected ? 'selected' : undefined}
-                    className="cursor-pointer"
-                    onClick={() => row.toggleSelected()}
-                  >
-                    <TableCell>
-                      <Checkbox
-                        aria-label={`Scegli ${r.name}`}
-                        checked={selected}
-                        onCheckedChange={(v) => row.toggleSelected(v)}
-                        // Il clic sulla casella non risale alla riga: cambierebbe due volte.
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </TableCell>
-                    <TableCell className="truncate font-medium">{r.name}</TableCell>
-                    <TableCell>
-                      {r.category ? (
-                        <CategoryBadge
-                          category={r.category}
-                          withName
-                          className="text-muted-foreground max-w-full"
-                          nameClassName="max-sm:sr-only"
+            </TableHeader>
+            <TableBody>
+              {rows.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={3} className="text-muted-foreground py-8 text-center">
+                    Nessun prodotto con questi filtri.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                rows.map((row) => {
+                  const r = row.original;
+                  const selected = row.getIsSelected();
+                  return (
+                    <TableRow
+                      key={row.id}
+                      data-state={selected ? 'selected' : undefined}
+                      className="cursor-pointer"
+                      onClick={() => row.toggleSelected()}
+                    >
+                      <TableCell>
+                        <Checkbox
+                          aria-label={`Scegli ${r.name}`}
+                          checked={selected}
+                          onCheckedChange={(v) => row.toggleSelected(v)}
+                          // Il clic sulla casella non risale alla riga: cambierebbe due volte.
+                          onClick={(e) => e.stopPropagation()}
                         />
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
+                      </TableCell>
+                      <TableCell className="truncate font-medium">{r.name}</TableCell>
+                      <TableCell>
+                        {r.category ? (
+                          <CategoryBadge
+                            category={r.category}
+                            withName
+                            className="text-muted-foreground max-w-full"
+                            nameClassName="max-sm:sr-only"
+                          />
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </div>
       <SelectionBar
+        floating={chosen.length > 0 || message !== ''}
         count={chosen.length}
         message={message}
         onAssign={apply}

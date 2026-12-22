@@ -141,6 +141,23 @@ export function CategoryPanel({
 
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
+      <div className="border-b p-2">
+        {categories.list.length < MAX_CATEGORIES ? (
+          <Button
+            ref={newButtonRef}
+            variant="outline"
+            size="sm"
+            className="w-full"
+            onClick={(e) => onEdit(null, e.currentTarget)}
+          >
+            <Plus /> Nuova categoria
+          </Button>
+        ) : (
+          <p className="text-muted-foreground px-1 text-sm">
+            Al massimo {MAX_CATEGORIES} categorie.
+          </p>
+        )}
+      </div>
       <ScrollArea className="min-h-0 flex-1">
         <nav aria-label="Categorie" className="grid gap-0.5 p-1.5">
           <FilterButton
@@ -181,29 +198,17 @@ export function CategoryPanel({
             </ul>
           )}
         </nav>
-      </ScrollArea>
-      <div className="grid gap-2 border-t p-2">
         {list.length === 0 && (
-          <>
+          <div className="grid gap-2 border-t p-2 pt-3">
             <p className="text-muted-foreground px-1 text-sm">
               Ancora nessuna categoria. Puoi partire da quelle di esempio e cambiarle dopo.
             </p>
             <Button size="sm" onClick={addExamples}>
               Aggiungi le categorie di esempio
             </Button>
-          </>
+          </div>
         )}
-        {categories.list.length < MAX_CATEGORIES && (
-          <Button
-            ref={newButtonRef}
-            variant="outline"
-            size="sm"
-            onClick={(e) => onEdit(null, e.currentTarget)}
-          >
-            <Plus /> Nuova categoria
-          </Button>
-        )}
-      </div>
+      </ScrollArea>
     </div>
   );
 }
