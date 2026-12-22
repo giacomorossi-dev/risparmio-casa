@@ -26,7 +26,7 @@ import { useVolantini } from '../lib/useVolantini.tsx';
 import { CategoryEditor } from './CategoryEditor.tsx';
 import { CategoryFilter } from './CategoryFilter.tsx';
 import { CategoryPanel } from './CategoryPanel.tsx';
-import { ProductAssigner } from './ProductAssigner.tsx';
+import { ProductsTable } from './ProductsTable.tsx';
 
 /** Il primo elemento ancora nella pagina e visibile: dove rimettere il focus. */
 const firstVisible = (...els: (HTMLElement | null)[]) =>
@@ -96,9 +96,7 @@ export function CategoriesPage() {
           onDelete={askDelete}
           newButtonRef={newButton}
         />
-        <section aria-label="Prodotti dei preset" className="min-h-0 min-w-0 lg:overflow-auto">
-          <ProductAssigner products={products} filter={filter} />
-        </section>
+        <ProductsTable className="lg:h-full" products={products} filter={filter} />
       </div>
       <Drawer
         open={drawerOpen}
