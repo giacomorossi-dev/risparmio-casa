@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { ProductCategories, Purchase, ShoppingItem } from '@rc/dc/model';
 
 import {
@@ -1821,6 +1821,20 @@ test.describe('volantini: categorie', () => {
       .click();
     await page.getByRole('menuitem', { name: action }).click();
   };
+  // Il pannello non scorre di lato e ogni ⋯ sta dentro il suo riquadro.
+  const expectPanelFits = async (nav: Locator) => {
+    const fit = await nav.evaluate((el) => {
+      const viewport = el.closest<HTMLElement>('[data-slot=scroll-area-viewport]');
+      if (!viewport) return null;
+      const right = viewport.getBoundingClientRect().right;
+      const menus = [...el.querySelectorAll('button[aria-label^="Azioni per"]')];
+      return {
+        sideways: viewport.scrollWidth - viewport.clientWidth,
+        outside: menus.filter((b) => b.getBoundingClientRect().right > right + 0.5).length,
+      };
+    });
+    expect(fit).toEqual({ sideways: 0, outside: 0 });
+  };
   const confirmDelete = (page: Page) =>
     page.getByRole('alertdialog').getByRole('button', { name: 'Sì, cancella' }).click();
 
@@ -2400,7 +2414,7 @@ test.describe('volantini: categorie', () => {
 
   test('sul telefono il filtro è un menu e le categorie stanno in un drawer', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    const LUNGA = { ...PULIZIA, id: 'cat-lunga', name: 'Prodotti per la casa e per il bucato ok' };
+    const LUNGA = { ...PULIZIA, id: 'cat-lunga', name: 'PRODOTTI PER LA CASA E PER IL BUCATO OK!' };
     await mockVolantiniApi(page, {
       state: {
         ...THREE,
@@ -2418,6 +2432,7 @@ test.describe('volantini: categorie', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       360,
     );
+    await expectPanelFits(drawer.getByRole('navigation', { name: 'Categorie' }));
     await drawer.getByRole('button', { name: 'Azioni per Alimenti' }).click();
     await page.getByRole('menuitem', { name: 'Modifica' }).click();
     await expect(drawer).toBeHidden();
@@ -2465,6 +2480,44 @@ test.describe('volantini: categorie', () => {
       'aria-sort',
       'descending',
     );
+  });
+
+  test('il primo tocco su Categoria ordina dalla A anche se in cima non ne hanno', async ({
+    page,
+  }) => {
+    const plain = Array.from({ length: 12 }, (_, i) => `arancia ${i + 1}`);
+    await mockVolantiniApi(page, {
+      state: {
+        presets: [
+          {
+            ...THREE.presets[0],
+            products: [...plain, 'zucca', 'zucchero'].map((name) => ({ name })),
+          },
+        ],
+        categories: {
+          list: [ALIMENTI, PULIZIA],
+          byProduct: { zucca: PULIZIA.id, zucchero: ALIMENTI.id },
+        },
+      },
+    });
+    await page.goto('/volantini/categorie');
+    await products(page).getByRole('button', { name: 'Categoria' }).click();
+    await expect(products(page).getByRole('columnheader', { name: 'Categoria' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    await expect(productRows(page).nth(0)).toContainText('zucchero');
+    await expect(productRows(page).nth(1)).toContainText('zucca');
+  });
+
+  test('nomi lunghi nel pannello: conteggi e menu restano dentro', async ({ page }) => {
+    const LUNGA = { ...PULIZIA, id: 'cat-lunga', name: 'Prodotti per la casa e per il bucato ok' };
+    await mockVolantiniApi(page, {
+      state: { ...THREE, categories: { list: [ALIMENTI, LUNGA], byProduct: {} } },
+    });
+    await page.goto('/volantini/categorie');
+    await expect(panel(page)).toBeVisible();
+    await expectPanelFits(panel(page));
   });
 
   test('toccare una riga la spunta; la casella cambia una volta sola', async ({ page }) => {

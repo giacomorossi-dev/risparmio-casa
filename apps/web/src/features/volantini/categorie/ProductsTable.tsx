@@ -62,6 +62,9 @@ const columns = column.columns([
     id: 'categoria',
     // Senza categoria in fondo, in tutti e due i versi.
     sortUndefined: 'last',
+    // Il primo tocco ordina dalla A: TanStack sceglierebbe dalle prime righe, e
+    // se lì non c'è nessuna categoria partirebbe dalla Z.
+    sortDescFirst: false,
     sortFn: (a, b, id) => byName(String(a.getValue(id)), String(b.getValue(id))),
   }),
 ]);

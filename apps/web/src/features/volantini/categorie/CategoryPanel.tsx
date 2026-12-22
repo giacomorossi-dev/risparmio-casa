@@ -79,7 +79,7 @@ function CategoryRow({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <li className="flex items-center gap-0.5">
+    <li className="flex min-w-0 items-center gap-0.5">
       <FilterButton
         mark={<CategoryBadge category={category} />}
         label={category.name}
@@ -166,7 +166,7 @@ export function CategoryPanel({
             onPress={() => onFilter(WITHOUT_CATEGORY)}
           />
           {list.length > 0 && (
-            <ul className="mt-1.5 grid gap-0.5 border-t pt-1.5">
+            <ul className="mt-1.5 grid min-w-0 gap-0.5 border-t pt-1.5">
               {list.map((c) => (
                 <CategoryRow
                   key={c.id}
