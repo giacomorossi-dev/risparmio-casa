@@ -1,8 +1,9 @@
 // La data table dei prodotti dei preset (TanStack Table 9 + Table di shadcn):
 // spunte, ordinamento per prodotto o categoria, ricerca. Scorre nel suo
-// riquadro con l'intestazione ferma; sotto, la barra che dà o toglie la stessa
-// categoria a tutti gli scelti, ferma in fondo allo schermo finché si vede la
-// tabella. Niente pagine: con le pagine non si vedrebbe cosa è spuntato nelle altre.
+// riquadro con l'intestazione ferma; con qualcosa di spuntato, sotto, la barra
+// che dà o toglie la stessa categoria a tutti gli scelti, ferma in fondo allo
+// schermo. Dopo, un avviso (fuori dalla barra) con Annulla per 5 secondi. Niente
+// pagine: con le pagine non si vedrebbe cosa è spuntato nelle altre.
 
 import { categoryOf, type ProductCategory, productKey, sortedCategories } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
@@ -17,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@rc/ui/components/select';
+import { toast } from '@rc/ui/components/sonner';
 import {
   Table,
   TableBody,
@@ -38,10 +40,15 @@ import {
   useTable,
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
-import { assignMany, filterProducts } from '../lib/categoryProducts.ts';
+import {
+  assignMany,
+  filterProducts,
+  restoreAssignments,
+  snapshotAssignments,
+} from '../lib/categoryProducts.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
 type ProductRow = { key: string; name: string; category: ProductCategory | null };
@@ -69,7 +76,7 @@ const columns = column.columns([
   }),
 ]);
 
-const MESSAGE_MS = 5000;
+const UNDO_MS = 5000;
 
 const productCount = (n: number) => `${n} prodott${n === 1 ? 'o' : 'i'}`;
 
@@ -102,39 +109,26 @@ const ariaSort = (s: false | 'asc' | 'desc') =>
 
 function SelectionBar({
   count,
-  message,
   onAssign,
   onClear,
   onCancel,
-  floating,
 }: {
   count: number;
-  message: string;
   onAssign: (id: string) => void;
   onClear: () => void;
   onCancel: () => void;
-  /** Ferma in fondo allo schermo: c'è qualcosa di scelto o un messaggio da leggere. */
-  floating: boolean;
 }) {
   const { categories } = useVolantini();
   const list = sortedCategories(categories.list);
-  const off = count === 0;
   return (
     <section
       aria-label="Prodotti scelti"
-      // La tabella può finire sotto lo schermo: mentre serve la barra resta in vista.
-      // Non sempre, perché coprirebbe le prime righe sul telefono.
-      className={cn(
-        'bg-card/95 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 backdrop-blur',
-        floating && 'sticky bottom-3 z-20 shadow-lg',
-      )}
+      // La tabella può finire sotto lo schermo: la barra resta in vista.
+      className="bg-card/95 sticky bottom-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 shadow-lg backdrop-blur"
     >
-      <span className={cn('text-sm font-semibold tabular-nums', off && 'text-muted-foreground')}>
-        {off ? 'Nessun prodotto scelto' : `${count} scelt${count === 1 ? 'o' : 'i'}`}
+      <span className="text-sm font-semibold tabular-nums">
+        {count} scelt{count === 1 ? 'o' : 'i'}
       </span>
-      <p aria-live="polite" className="text-sm empty:hidden">
-        {message}
-      </p>
       <span className="flex-1" />
       <ButtonGroup>
         <Select
@@ -143,7 +137,7 @@ function SelectionBar({
           onValueChange={(v) => {
             if (typeof v === 'string') onAssign(v);
           }}
-          disabled={off || list.length === 0}
+          disabled={list.length === 0}
         >
           <SelectTrigger aria-label="Assegna a" size="sm" className="min-w-32">
             <SelectValue placeholder="Assegna a…" />
@@ -156,11 +150,11 @@ function SelectionBar({
             ))}
           </SelectContent>
         </Select>
-        <Button variant="outline" size="sm" disabled={off} onClick={onClear}>
+        <Button variant="outline" size="sm" onClick={onClear}>
           Togli la categoria
         </Button>
       </ButtonGroup>
-      <Button variant="ghost" size="sm" disabled={off} onClick={onCancel}>
+      <Button variant="ghost" size="sm" onClick={onCancel}>
         <X aria-hidden />
         <span className="max-sm:sr-only">Annulla la scelta</span>
       </Button>
@@ -181,13 +175,20 @@ export function ProductsTable({
   const [text, setText] = useState('');
   const [sorting, setSorting] = useState<SortingState>([{ id: 'prodotto', desc: false }]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-  const [message, setMessage] = useState('');
-  // Il messaggio dell'azione resta qualche secondo, poi la barra torna al suo posto.
-  useEffect(() => {
-    if (!message) return;
-    const t = setTimeout(() => setMessage(''), MESSAGE_MS);
-    return () => clearTimeout(t);
-  }, [message]);
+  // Un avviso alla volta: l'ultima azione è quella che si annulla. Un id nuovo a
+  // ogni azione, perché con lo stesso id Sonner terrebbe il tempo del precedente.
+  const undoToast = useRef<string | number | null>(null);
+  // Quando la barra se ne va il cursore va sulla ricerca invece di perdersi sul
+  // body. Dopo Annulla nell'avviso ce lo rimette Sonner (torna dov'era).
+  const searchRef = useRef<HTMLInputElement>(null);
+  const refocus = useRef(false);
+  const closeUndo = () => {
+    if (undoToast.current !== null) toast.dismiss(undoToast.current);
+    undoToast.current = null;
+  };
+  // Uscendo dalla pagina l'avviso se ne va: Annulla non avrebbe più dove agire.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: solo allo smontaggio, closeUndo legge un ref
+  useEffect(() => closeUndo, []);
   // Un prodotto sparito dai preset perde la spunta: se torna, torna senza.
   useEffect(() => {
     const present = new Set(products.map(productKey));
@@ -221,11 +222,19 @@ export function ProductsTable({
     state: { sorting, rowSelection },
     onSortingChange: setSorting,
     onRowSelectionChange: (u) => {
-      setMessage('');
+      // Si passa ad altro: l'avviso starebbe sopra la barra che ricompare.
+      closeUndo();
       setRowSelection(u);
     },
   });
   const rows = table.getRowModel().rows;
+  const hasChosen = Object.keys(rowSelection).length > 0;
+  useEffect(() => {
+    if (refocus.current && !hasChosen) {
+      refocus.current = false;
+      searchRef.current?.focus();
+    }
+  }, [hasChosen]);
   // Solo i prodotti ancora nei preset: uno sparito nel frattempo non riceve nulla.
   const chosen = products.filter((n) => rowSelection[productKey(n)]);
   const allVisible = rows.length > 0 && rows.every((r) => r.getIsSelected());
@@ -234,13 +243,29 @@ export function ProductsTable({
   const sortBy = (id: string) => () => table.getColumn(id)?.toggleSorting();
 
   const apply = (id: string | null) => {
-    changeCategories((c) => assignMany(c, chosen, id));
+    const names = chosen;
+    const before = snapshotAssignments(categories, names);
+    changeCategories((c) => assignMany(c, names, id));
     const name = categories.list.find((c) => c.id === id)?.name;
+    const n = names.length;
+    refocus.current = true;
     setRowSelection({});
-    setMessage(
+    closeUndo();
+    undoToast.current = toast(
       name
-        ? `${productCount(chosen.length)} in ${name}`
-        : `Categoria tolta a ${productCount(chosen.length)}`,
+        ? `${productCount(n)} spostat${n === 1 ? 'o' : 'i'} in ${name}`
+        : `Categoria tolta a ${productCount(n)}`,
+      {
+        duration: UNDO_MS,
+        action: {
+          label: 'Annulla',
+          // Tornano le categorie di prima e la stessa scelta, per sceglierne un'altra.
+          onClick: () => {
+            changeCategories((c) => restoreAssignments(c, before));
+            setRowSelection(Object.fromEntries(names.map((x) => [productKey(x), true])));
+          },
+        },
+      },
     );
   };
 
@@ -267,6 +292,7 @@ export function ProductsTable({
         <div className="flex items-center gap-3 border-b p-2">
           <InputGroup className="min-w-0 flex-1">
             <InputGroupInput
+              ref={searchRef}
               aria-label="Cerca un prodotto"
               placeholder="Cerca un prodotto"
               value={text}
@@ -363,14 +389,17 @@ export function ProductsTable({
           </Table>
         </div>
       </div>
-      <SelectionBar
-        floating={chosen.length > 0 || message !== ''}
-        count={chosen.length}
-        message={message}
-        onAssign={apply}
-        onClear={() => apply(null)}
-        onCancel={() => setRowSelection({})}
-      />
+      {chosen.length > 0 && (
+        <SelectionBar
+          count={chosen.length}
+          onAssign={apply}
+          onClear={() => apply(null)}
+          onCancel={() => {
+            refocus.current = true;
+            setRowSelection({});
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter';
 
 import { createI18n, I18nextProvider } from '@rc/i18n';
+import { Toaster } from '@rc/ui/components/sonner';
 import {
   createRootRoute,
   HeadContent,
@@ -9,7 +10,6 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-
 import { themeForPath } from '../apps.ts';
 import { Footer } from '../components/Footer.tsx';
 import { Header } from '../components/Header.tsx';
@@ -47,6 +47,13 @@ function RootComponent() {
             <Outlet />
           </main>
           <Footer />
+          {/* Gli avvisi (es. «Annulla» dopo aver spostato prodotti): dentro il tema della sotto-app. */}
+          <Toaster
+            position="bottom-center"
+            containerAriaLabel="Avvisi"
+            // Sonner mette sul contenitore un carattere di sistema: qui quello del sito.
+            toastOptions={{ classNames: { toast: 'cn-toast font-sans' } }}
+          />
         </div>
       </RootDocument>
     </I18nextProvider>
