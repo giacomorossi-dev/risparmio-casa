@@ -37,10 +37,14 @@ const byShop = (a: SavedFlyer, b: SavedFlyer) =>
   a.retailerName.localeCompare(b.retailerName, 'it') ||
   (a.title ?? '').localeCompare(b.title ?? '', 'it');
 
-/** Per negozio (poi titolo) o per scadenza; senza scadenza sempre in fondo. */
+/**
+ * Per negozio (poi titolo) o per scadenza; gli scaduti sempre in fondo (non servono
+ * più per la spesa), e senza scadenza in fondo agli altri.
+ */
 export function sortFlyers(list: readonly SavedFlyer[], sort: FlyerSort): SavedFlyer[] {
   const sign = sort.desc ? -1 : 1;
   return [...list].sort((a, b) => {
+    if (a.expired !== b.expired) return a.expired ? 1 : -1;
     if (sort.key === 'negozio') return sign * byShop(a, b);
     if (a.expiresOn === b.expiresOn) return byShop(a, b);
     if (a.expiresOn === null) return 1;
