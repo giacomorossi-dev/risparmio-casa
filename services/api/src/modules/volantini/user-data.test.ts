@@ -254,7 +254,7 @@ describeWithTestDb('volantini: dati dell’utente', () => {
     expect(((await state(user)) as { categories: unknown }).categories).toEqual(after);
   });
 
-  const many = Array.from({ length: 51 }, (_, i) => cat(`c${i}`, `Categoria ${i}`));
+  const many = Array.from({ length: 26 }, (_, i) => cat(`c${i}`, `Categoria ${i}`));
   it.each([
     ['id doppi', { list: [cat('c1', 'Alimenti'), cat('c1', 'Bevande')], byProduct: {} }],
     [
@@ -265,7 +265,7 @@ describeWithTestDb('volantini: dati dell’utente', () => {
     ['colore sconosciuto', { list: [{ ...cat('c1', 'Alimenti'), color: 'nero' }], byProduct: {} }],
     ['nome vuoto', { list: [cat('c1', '  ')], byProduct: {} }],
     ['nome di 41 caratteri', { list: [cat('c1', 'a'.repeat(41))], byProduct: {} }],
-    ['51 categorie', { list: many, byProduct: {} }],
+    ['26 categorie', { list: many, byProduct: {} }],
     [
       'assegnazione a un id che non c’è',
       { list: [cat('c1', 'Alimenti')], byProduct: { latte: 'c9' } },

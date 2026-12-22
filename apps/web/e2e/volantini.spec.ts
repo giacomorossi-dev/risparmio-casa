@@ -2355,6 +2355,18 @@ test.describe('volantini: categorie', () => {
     await expect(page.getByRole('region', { name: 'Prodotti scelti' })).toContainText('1 scelto');
   });
 
+  test("con 25 categorie non si può crearne un'altra", async ({ page }) => {
+    const list = Array.from({ length: 25 }, (_, i) => ({
+      ...ALIMENTI,
+      id: `cat-${i}`,
+      name: `Categoria ${i}`,
+    }));
+    await mockVolantiniApi(page, { state: { categories: { list, byProduct: {} } } });
+    await page.goto('/volantini/categorie');
+    await expect(page.getByText('Categoria 24').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nuova categoria' })).toHaveCount(0);
+  });
+
   test("due schede: una categoria data in una si vede nell'altra", async ({ context }) => {
     await mockVolantiniApi(context, {
       applyPuts: true,

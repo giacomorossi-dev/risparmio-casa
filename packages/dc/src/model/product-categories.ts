@@ -82,7 +82,7 @@ export const CATEGORY_ICONS = [
 ] as const;
 export type CategoryIcon = (typeof CATEGORY_ICONS)[number];
 
-export const MAX_CATEGORIES = 50;
+export const MAX_CATEGORIES = 25;
 export const MAX_CATEGORY_NAME = 40;
 export const MAX_CATEGORY_ASSIGNMENTS = 5000;
 
