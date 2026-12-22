@@ -36,11 +36,8 @@ function ListCount({ count }: { count: number }) {
 }
 
 export function VolantiniTabs({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
-  const { shopping, flyers } = useVolantini();
-  // Come il filtro "Letti" della scheda: i saltati perché non spesa non contano.
-  const read = flyers.data?.flyers.filter(
-    (f) => f.status === 'downloaded' && !f.expired && f.skippedFromPage === null,
-  ).length;
+  // Volantini senza numero: quanti sono lo dice l'intestazione ("32 volantini attivi").
+  const { shopping } = useVolantini();
   const onKey = (e: KeyboardEvent) => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
@@ -50,22 +47,7 @@ export function VolantiniTabs({ tab, onChange }: { tab: Tab; onChange: (t: Tab) 
   };
   const label: Record<Tab, ReactNode> = {
     offerte: 'Offerte',
-    volantini: (
-      <>
-        Volantini
-        {read !== undefined && (
-          <span
-            title="Volantini letti"
-            className="text-muted-foreground font-sans text-xs font-medium tabular-nums"
-          >
-            <span aria-hidden="true">{read}</span>
-            <span className="sr-only">
-              ({read} lett{read === 1 ? 'o' : 'i'})
-            </span>
-          </span>
-        )}
-      </>
-    ),
+    volantini: 'Volantini',
     lista: (
       <>
         {/* Sul telefono quattro schede non ci stanno: il nome corto. */}

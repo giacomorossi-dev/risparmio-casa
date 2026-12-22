@@ -19,6 +19,8 @@ export interface SavedFlyer {
   error: string | null;
   pagesRead: number;
   pagesTotal: number | null;
+  /** I prodotti salvati finora: durante la lettura cresce pagina per pagina. */
+  productCount: number;
   expired: boolean;
   /** Saltato perché non è spesa, da questa pagina; null se non saltato. */
   skippedFromPage: number | null;

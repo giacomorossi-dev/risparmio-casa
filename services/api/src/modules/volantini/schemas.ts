@@ -96,6 +96,7 @@ export const VolantiniSavedFlyerSchema = z
     error: z.string().nullable(),
     pagesRead: z.number().int(),
     pagesTotal: z.number().int().nullable(),
+    productCount: z.number().int().nonnegative(),
     expired: z.boolean(),
     skippedFromPage: z.number().int().nullable(),
     cancelled: z.boolean(),

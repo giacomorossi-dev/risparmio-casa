@@ -1283,6 +1283,10 @@
               "null"
             ]
           },
+          "productCount": {
+            "type": "integer",
+            "minimum": 0
+          },
           "expired": {
             "type": "boolean"
           },
@@ -1310,6 +1314,7 @@
           "error",
           "pagesRead",
           "pagesTotal",
+          "productCount",
           "expired",
           "skippedFromPage",
           "cancelled"
