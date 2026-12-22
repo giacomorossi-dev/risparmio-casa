@@ -1835,7 +1835,8 @@ test.describe('volantini: categorie', () => {
     });
     expect(fit).toEqual({ sideways: 0, outside: 0 });
   };
-  const notice = (page: Page) => page.locator('[data-sonner-toast]');
+  // L'avviso in vista: quello sostituito resta un attimo nel DOM mentre esce.
+  const notice = (page: Page) => page.locator('[data-sonner-toast]:not([data-removed="true"])');
   const confirmDelete = (page: Page) =>
     page.getByRole('alertdialog').getByRole('button', { name: 'Sì, cancella' }).click();
 
@@ -2195,32 +2196,79 @@ test.describe('volantini: categorie', () => {
     await expect(page.getByLabel('Cerca un prodotto')).toBeFocused();
   });
 
-  test('l’avviso: uno solo, si chiude spuntando altro o da solo dopo 5 secondi', async ({
+  // L'avviso sta sopra la barra: si possono usare insieme.
+  const expectNoticeAboveBar = async (page: Page) => {
+    const bar = page.getByRole('region', { name: 'Prodotti scelti' });
+    await expect
+      .poll(async () => {
+        const n = await notice(page).boundingBox();
+        const b = await bar.boundingBox();
+        return n !== null && b !== null && n.y + n.height <= b.y;
+      })
+      .toBe(true);
+  };
+  const moveTo = async (page: Page, name: string, category = 'Alimenti') => {
+    await pick(page, name).click();
+    await page
+      .getByRole('region', { name: 'Prodotti scelti' })
+      .getByRole('combobox', { name: 'Assegna a' })
+      .click();
+    await page.getByRole('option', { name: category }).click();
+    await page.mouse.move(0, 0);
+  };
+
+  test('l’avviso sta sopra la barra, che resta usabile; uno alla volta; via in 4 secondi', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
     await mockVolantiniApi(page, {
       state: { ...THREE, categories: { list: [ALIMENTI], byProduct: {} } },
     });
     await page.goto('/volantini/categorie');
     const bar = page.getByRole('region', { name: 'Prodotti scelti' });
-    const moveTo = async (name: string) => {
-      await pick(page, name).click();
-      await bar.getByRole('combobox', { name: 'Assegna a' }).click();
-      await page.getByRole('option', { name: 'Alimenti' }).click();
-      await page.mouse.move(0, 0);
-    };
-    await moveTo('latte');
+    await moveTo(page, 'latte');
     await expect(notice(page)).toContainText('1 prodotto spostato in Alimenti');
     await pick(page, 'pasta').click();
-    await expect(notice(page)).toHaveCount(0);
+    await expect(bar).toContainText('1 scelto');
+    await expect(notice(page)).toHaveCount(1);
+    await expectNoticeAboveBar(page);
     await bar.getByRole('button', { name: 'Togli la categoria' }).click();
+    await expect(notice(page)).toHaveCount(1);
     await expect(notice(page)).toContainText('Categoria tolta a 1 prodotto');
-    await moveTo('burro');
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(2500);
     await expect(notice(page)).toHaveCount(1);
-    await expect(notice(page)).toContainText('1 prodotto spostato in Alimenti');
-    await page.waitForTimeout(3000);
-    await expect(notice(page)).toHaveCount(1);
-    await expect(notice(page)).toHaveCount(0, { timeout: 4000 });
+    await expect(notice(page)).toHaveCount(0, { timeout: 3000 });
+  });
+
+  test('sul telefono l’avviso sta sopra la barra, che sta in due righe', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await mockVolantiniApi(page, {
+      state: { ...THREE, categories: { list: [ALIMENTI], byProduct: {} } },
+    });
+    await page.goto('/volantini/categorie');
+    await moveTo(page, 'latte');
+    await pick(page, 'pasta').click();
+    const bar = page.getByRole('region', { name: 'Prodotti scelti' });
+    await expect(bar).toContainText('1 scelto');
+    expect((await bar.boundingBox())?.height).toBeLessThan(95);
+    await expectNoticeAboveBar(page);
+    await expect(notice(page)).toBeInViewport({ ratio: 1 });
+  });
+
+  test('Annulla con altri prodotti spuntati lascia la scelta com’è', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: { ...THREE, categories: { list: [ALIMENTI], byProduct: {} } },
+    });
+    await page.goto('/volantini/categorie');
+    await moveTo(page, 'latte');
+    await expect.poll(() => lastCategories(mock)?.byProduct).toEqual({ latte: ALIMENTI.id });
+    await pick(page, 'pasta').click();
+    await notice(page).getByRole('button', { name: 'Annulla' }).click();
+    await expect.poll(() => lastCategories(mock)?.byProduct).toEqual({});
+    await expect(page.getByRole('region', { name: 'Prodotti scelti' })).toContainText('1 scelto');
+    await expect(pick(page, 'pasta')).toBeChecked();
+    await expect(pick(page, 'latte')).not.toBeChecked();
   });
 
   test('togliere la categoria a più prodotti', async ({ page }) => {

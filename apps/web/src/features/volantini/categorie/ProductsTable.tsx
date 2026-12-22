@@ -2,7 +2,7 @@
 // spunte, ordinamento per prodotto o categoria, ricerca. Scorre nel suo
 // riquadro con l'intestazione ferma; con qualcosa di spuntato, sotto, la barra
 // che dà o toglie la stessa categoria a tutti gli scelti, ferma in fondo allo
-// schermo. Dopo, un avviso (fuori dalla barra) con Annulla per 5 secondi. Niente
+// schermo. Dopo, un avviso (sopra la barra, non dentro) con Annulla per 4 secondi. Niente
 // pagine: con le pagine non si vedrebbe cosa è spuntato nelle altre.
 
 import { categoryOf, type ProductCategory, productKey, sortedCategories } from '@rc/dc/model';
@@ -76,7 +76,7 @@ const columns = column.columns([
   }),
 ]);
 
-const UNDO_MS = 5000;
+const UNDO_MS = 4000;
 
 const productCount = (n: number) => `${n} prodott${n === 1 ? 'o' : 'i'}`;
 
@@ -123,14 +123,15 @@ function SelectionBar({
   return (
     <section
       aria-label="Prodotti scelti"
-      // La tabella può finire sotto lo schermo: la barra resta in vista.
+      // La tabella può finire sotto lo schermo: la barra resta in vista. Sotto i 600 px
+      // (dove Sonner usa l'offset del telefono) in due righe: numero e X, poi le azioni.
       className="bg-card/95 sticky bottom-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 shadow-lg backdrop-blur"
     >
       <span className="text-sm font-semibold tabular-nums">
         {count} scelt{count === 1 ? 'o' : 'i'}
       </span>
       <span className="flex-1" />
-      <ButtonGroup>
+      <ButtonGroup className="max-[600px]:order-last max-[600px]:w-full">
         <Select
           items={list.map((c) => ({ value: c.id, label: c.name }))}
           value={null}
@@ -139,7 +140,7 @@ function SelectionBar({
           }}
           disabled={list.length === 0}
         >
-          <SelectTrigger aria-label="Assegna a" size="sm" className="min-w-32">
+          <SelectTrigger aria-label="Assegna a" size="sm" className="min-w-32 max-[600px]:flex-1">
             <SelectValue placeholder="Assegna a…" />
           </SelectTrigger>
           <SelectContent>
@@ -221,11 +222,7 @@ export function ProductsTable({
     enableSortingRemoval: false,
     state: { sorting, rowSelection },
     onSortingChange: setSorting,
-    onRowSelectionChange: (u) => {
-      // Si passa ad altro: l'avviso starebbe sopra la barra che ricompare.
-      closeUndo();
-      setRowSelection(u);
-    },
+    onRowSelectionChange: setRowSelection,
   });
   const rows = table.getRowModel().rows;
   const hasChosen = Object.keys(rowSelection).length > 0;
@@ -259,10 +256,15 @@ export function ProductsTable({
         duration: UNDO_MS,
         action: {
           label: 'Annulla',
-          // Tornano le categorie di prima e la stessa scelta, per sceglierne un'altra.
+          // Tornano le categorie di prima e, se nel frattempo non si è spuntato
+          // altro, la stessa scelta, per sceglierne un'altra.
           onClick: () => {
             changeCategories((c) => restoreAssignments(c, before));
-            setRowSelection(Object.fromEntries(names.map((x) => [productKey(x), true])));
+            setRowSelection((now) =>
+              Object.keys(now).length > 0
+                ? now
+                : Object.fromEntries(names.map((x) => [productKey(x), true])),
+            );
           },
         },
       },
