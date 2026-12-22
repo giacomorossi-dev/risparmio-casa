@@ -1,7 +1,15 @@
 import type { PlaceFlyers, QueueState, SavedFlyer } from '@rc/dc/model';
 import { describe, expect, test } from 'vitest';
 
-import { actionFor, isBusy, queueNotice, toDownload } from './flyers.ts';
+import {
+  actionFor,
+  type FlyerSort,
+  flyerStatus,
+  isBusy,
+  queueNotice,
+  sortFlyers,
+  toDownload,
+} from './flyers.ts';
 
 const flyer = (over: Partial<SavedFlyer> = {}): SavedFlyer => ({
   id: 'f1',
@@ -123,5 +131,68 @@ describe('queueNotice', () => {
 
   test('active: nothing', () => {
     expect(queueNotice({ state: 'active' })).toBeNull();
+  });
+});
+
+describe('flyerStatus', () => {
+  test('una parola per ogni stato, anche per i letti', () => {
+    expect(flyerStatus(flyer({ status: 'downloading', pagesRead: 3, pagesTotal: 12 }))).toBe(
+      'Pagina 3 di 12',
+    );
+    expect(flyerStatus(flyer({ status: 'downloading', pagesRead: 3 }))).toBe('Pagina 3 di ?');
+    expect(flyerStatus(flyer({ status: 'queued' }))).toBe('In coda');
+    expect(flyerStatus(flyer({ status: 'downloaded', expired: true }))).toBe('Scaduto');
+    expect(flyerStatus(flyer({ status: 'downloaded', skippedFromPage: 2 }))).toBe('Non è spesa');
+    expect(flyerStatus(flyer({ status: 'downloaded' }))).toBe('Letto');
+    expect(flyerStatus(flyer({ status: 'error' }))).toBe('Lettura non riuscita');
+    expect(flyerStatus(flyer({ status: 'idle', cancelled: true }))).toBe('Annullato');
+    expect(flyerStatus(flyer({ status: 'idle' }))).toBe('Da leggere');
+  });
+});
+
+describe('sortFlyers', () => {
+  const names = (list: SavedFlyer[]) => list.map((f) => `${f.retailerName} ${f.title ?? ''}`);
+  const byShop: FlyerSort = { key: 'negozio', desc: false };
+  const byDate: FlyerSort = { key: 'scadenza', desc: false };
+  const lidl = flyer({ id: 'l', retailerName: 'Lidl', title: 'B', expiresOn: '2026-12-27' });
+  const conadZ = flyer({ id: 'z', retailerName: 'Conad', title: 'Z', expiresOn: null });
+  const conadA = flyer({ id: 'a', retailerName: 'Conad', title: 'A', expiresOn: '2026-12-24' });
+
+  test('per negozio, poi per titolo; al contrario a richiesta', () => {
+    expect(names(sortFlyers([lidl, conadZ, conadA], byShop))).toEqual([
+      'Conad A',
+      'Conad Z',
+      'Lidl B',
+    ]);
+    expect(names(sortFlyers([lidl, conadZ, conadA], { ...byShop, desc: true }))).toEqual([
+      'Lidl B',
+      'Conad Z',
+      'Conad A',
+    ]);
+  });
+
+  test('per scadenza, senza data sempre in fondo', () => {
+    expect(names(sortFlyers([lidl, conadZ, conadA], byDate))).toEqual([
+      'Conad A',
+      'Lidl B',
+      'Conad Z',
+    ]);
+    expect(names(sortFlyers([lidl, conadZ, conadA], { ...byDate, desc: true }))).toEqual([
+      'Lidl B',
+      'Conad A',
+      'Conad Z',
+    ]);
+  });
+
+  test('a parità di scadenza, per negozio', () => {
+    const md = flyer({ id: 'm', retailerName: 'MD', expiresOn: '2026-12-24' });
+    const aldi = flyer({ id: 'x', retailerName: 'Aldi', expiresOn: '2026-12-24' });
+    expect(names(sortFlyers([md, aldi], byDate))).toEqual(['Aldi ', 'MD ']);
+  });
+
+  test('non cambia l’elenco che riceve', () => {
+    const list = [lidl, conadA];
+    sortFlyers(list, byShop);
+    expect(list).toEqual([lidl, conadA]);
   });
 });

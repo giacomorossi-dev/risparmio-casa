@@ -87,9 +87,13 @@ const section = (page: Page, title: RegExp) =>
     .getByRole('table')
     .getByRole('rowgroup')
     .filter({ has: page.getByRole('heading', { name: title }) });
-/** La copertina di un volantino nella scheda Volantini, dal nome dell'insegna. */
-const flyerCard = (page: Page, name: string) =>
-  page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: name });
+/** La riga di un volantino nella tabella della scheda Volantini, dal nome dell'insegna. */
+const flyerRow = (page: Page, name: string) =>
+  page
+    .getByRole('tabpanel')
+    .getByRole('table', { name: 'Volantini' })
+    .getByRole('row')
+    .filter({ hasText: name });
 
 /** Un acquisto registrato, come lo restituisce GET /purchases. */
 const purchase = (
@@ -1487,29 +1491,29 @@ test.describe('volantini', () => {
     await expect(page.getByText('Volantini ha già dei dati')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Importa' })).toHaveCount(0);
   });
-  test('i volantini mostrano il loro stato sulla copertina', async ({ page }) => {
+  test('i volantini mostrano il loro stato', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=volantini');
     await expect(tab(page, 'Volantini')).toHaveAttribute('aria-selected', 'true');
-    const coop = flyerCard(page, 'Coop');
+    const coop = flyerRow(page, 'Coop');
     await expect(coop).toContainText('Pagina 12 di 40');
     const bar = coop.getByRole('progressbar', { name: 'Pagine lette di Coop' });
     await expect(bar).toHaveAttribute('aria-valuenow', '12');
     await expect(bar).toHaveAttribute('aria-valuemax', '40');
     await expect(coop.getByRole('button', { name: 'Annulla Coop' })).toBeVisible();
-    await expect(flyerCard(page, 'Conad')).toContainText('In coda');
+    await expect(flyerRow(page, 'Conad')).toContainText('In coda');
     await expect(
-      flyerCard(page, 'Eurospin').getByRole('button', { name: 'Leggi Eurospin' }),
+      flyerRow(page, 'Eurospin').getByRole('button', { name: 'Leggi Eurospin' }),
     ).toBeVisible();
-    await expect(flyerCard(page, 'MD')).toContainText('Lettura non riuscita');
-    await expect(flyerCard(page, 'MD').getByRole('button', { name: 'Riprova MD' })).toBeVisible();
-    await expect(flyerCard(page, 'Lidl').getByRole('button')).toHaveCount(0);
+    await expect(flyerRow(page, 'MD')).toContainText('Lettura non riuscita');
+    await expect(flyerRow(page, 'MD').getByRole('button', { name: 'Riprova MD' })).toBeVisible();
+    await expect(flyerRow(page, 'Lidl').getByRole('button')).toHaveCount(0);
   });
 
-  test('ogni copertina ha "Apri", che apre il volantino', async ({ page }) => {
+  test('ogni volantino ha "Apri", che apre il volantino', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=volantini');
-    const lidl = flyerCard(page, 'Lidl');
+    const lidl = flyerRow(page, 'Lidl');
     const link = lidl.getByRole('link', { name: /^Apri il volantino Lidl/ });
     await expect(link).toBeVisible();
     await expect(link.getByText('Apri', { exact: true })).toBeVisible();
@@ -1518,6 +1522,100 @@ test.describe('volantini', () => {
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     // La copertina apre lo stesso volantino, ma per tastiera e lettori di schermo il link è uno.
     await expect(lidl.getByRole('link')).toHaveCount(1);
+  });
+
+  test('i volantini stanno in una tabella con miniature piccole', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini?scheda=volantini');
+    const table = page.getByRole('table', { name: 'Volantini' });
+    for (const name of ['Negozio', 'Volantino', 'Fino al', 'Stato'])
+      await expect(table.getByRole('columnheader', { name })).toBeVisible();
+    const lidl = flyerRow(page, 'Lidl');
+    await expect(lidl).toContainText('Letto');
+    // La prima colonna è la copertina.
+    const box = await lidl.locator('td').first().locator('img').boundingBox();
+    expect(box?.width).toBeLessThanOrEqual(48);
+  });
+
+  test('ordina i volantini per scadenza', async ({ page }) => {
+    const flyers = [
+      { ...LIDL, expiresOn: '2026-12-27' },
+      { ...EUROSPIN, expiresOn: null },
+      { ...MD, expiresOn: '2026-12-24' },
+    ];
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers } });
+    await page.goto('/volantini?scheda=volantini');
+    const table = page.getByRole('table', { name: 'Volantini' });
+    // La seconda colonna è il negozio (col logo, o le sue iniziali, davanti).
+    const shops = () => table.locator('tbody tr td:nth-child(2)');
+    // Di partenza per negozio.
+    await expect(shops()).toHaveText([/Eurospin$/, /Lidl$/, /MD$/]);
+    const header = table.getByRole('columnheader', { name: 'Fino al' });
+    await header.getByRole('button').click();
+    await expect(header).toHaveAttribute('aria-sort', 'ascending');
+    await expect(shops()).toHaveText([/MD$/, /Lidl$/, /Eurospin$/]);
+    await header.getByRole('button').click();
+    await expect(header).toHaveAttribute('aria-sort', 'descending');
+    // Senza data resta in fondo.
+    await expect(shops()).toHaveText([/Lidl$/, /MD$/, /Eurospin$/]);
+  });
+
+  test('a ogni larghezza le miniature restano intere e niente esce di lato', async ({ page }) => {
+    // Come i dati veri: negozi e titoli lunghi, un saltato con «Leggi comunque».
+    const superstore = {
+      ...LIDL,
+      id: 'superstore',
+      retailerName: 'Conad Superstore',
+      title: 'Catalogo Giocattolo Superstore dal 12 novembre al 24 dicembre',
+      skippedFromPage: 3,
+      expiresOn: '2026-12-24',
+    };
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [...FLYERS.flyers, superstore] } });
+    await page.goto('/volantini?scheda=volantini');
+    for (const width of [768, 800, 900, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const list = page
+        .getByRole('tabpanel')
+        .getByRole('table', { name: 'Volantini' })
+        .or(page.getByRole('tabpanel').getByRole('list', { name: 'Volantini' }));
+      await expect(list).toBeVisible();
+      const sizes = await list.evaluate((el) => {
+        // Quello che scorre di lato: la pagina, o il riquadro della tabella.
+        const scrolls = (box: Element | null) => (box ? box.scrollWidth - box.clientWidth : 0);
+        const page = document.documentElement;
+        return {
+          sideways: Math.max(scrolls(page), scrolls(el.closest('[data-slot=table-container]'))),
+          thumbs: [...el.querySelectorAll('img')]
+            .filter((img) => img.closest('a[aria-hidden]'))
+            .map((img) => img.getBoundingClientRect().width),
+        };
+      });
+      expect(sizes.sideways, `${width} px`).toBe(0);
+      for (const w of sizes.thumbs) expect(w, `${width} px`).toBeGreaterThanOrEqual(32);
+    }
+  });
+
+  test('sul telefono i volantini sono righe compatte', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockVolantiniApi(page);
+    await page.goto('/volantini?scheda=volantini');
+    const list = page.getByRole('tabpanel').getByRole('list', { name: 'Volantini' });
+    await expect(list.getByRole('listitem')).toHaveCount(FLYERS.flyers.length);
+    await expect(page.getByRole('table', { name: 'Volantini' })).toHaveCount(0);
+    // Tre righe brevi (negozio, titolo, stato con le azioni); l'errore ne aggiunge una.
+    const plain = list.getByRole('listitem').filter({ hasNotText: 'Lettura non riuscita' });
+    for (const item of await plain.all()) {
+      const box = await item.boundingBox();
+      expect(box?.height).toBeLessThan(90);
+    }
+    const coop = list.getByRole('listitem').filter({ hasText: 'Coop' });
+    await expect(coop.getByRole('button', { name: 'Annulla Coop' })).toBeVisible();
+    await expect(coop.getByRole('link', { name: /^Apri il volantino Coop/ })).toBeVisible();
+    await expect(coop).toContainText('Pagina 12 di 40');
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(sideways).toBe(0);
   });
 
   test('Cerca volantini nuovi chiede una scansione e mostra le categorie non lette', async ({
@@ -1581,7 +1679,7 @@ test.describe('volantini', () => {
     });
     await page.goto('/volantini?scheda=volantini');
     await expect(page.getByText('Sto cercando i volantini nuovi…')).toBeVisible();
-    await expect(page.getByRole('listitem').filter({ hasText: 'Aldi' })).toBeVisible({
+    await expect(flyerRow(page, 'Aldi')).toBeVisible({
       timeout: 10_000,
     });
     await expect(page.getByText('Sto cercando i volantini nuovi…')).toBeHidden();
@@ -1638,8 +1736,8 @@ test.describe('volantini', () => {
     const skipped = { ...LIDL, title: 'Catalogo Giocattolo', skippedFromPage: 3 };
     const mock = await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [skipped] } });
     await page.goto('/volantini?scheda=volantini');
-    await expect(flyerCard(page, 'Lidl')).toContainText('Non è spesa');
-    await expect(flyerCard(page, 'Lidl')).toContainText('saltato da pag. 3');
+    await expect(flyerRow(page, 'Lidl')).toContainText('Non è spesa');
+    await expect(flyerRow(page, 'Lidl')).toContainText('saltato da pag. 3');
     await page.getByRole('button', { name: 'Leggi comunque Lidl · Catalogo Giocattolo' }).click();
     await expect
       .poll(() => mock.posts.find((p) => p.path === '/api/volantini/flyers/read-all')?.body)
@@ -1655,15 +1753,15 @@ test.describe('volantini', () => {
       ],
     });
     await page.goto('/volantini?scheda=volantini');
-    await expect(flyerCard(page, 'Coop')).toContainText('Pagina 1 di 3');
-    await expect(flyerCard(page, 'Coop')).not.toContainText('Pagina', { timeout: 10_000 });
-    await expect(flyerCard(page, 'Coop').getByRole('progressbar')).toHaveCount(0);
+    await expect(flyerRow(page, 'Coop')).toContainText('Pagina 1 di 3');
+    await expect(flyerRow(page, 'Coop')).not.toContainText('Pagina', { timeout: 10_000 });
+    await expect(flyerRow(page, 'Coop').getByRole('progressbar')).toHaveCount(0);
   });
 
   test('Annulla un volantino in lettura', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=volantini');
-    await flyerCard(page, 'Coop').getByRole('button', { name: 'Annulla Coop' }).click();
+    await flyerRow(page, 'Coop').getByRole('button', { name: 'Annulla Coop' }).click();
     await expect
       .poll(() => mock.posts.find((p) => p.path === '/api/volantini/flyers/cancel')?.body)
       .toEqual({ id: COOP.id });
@@ -1695,7 +1793,7 @@ test.describe('volantini', () => {
       },
     });
     await page.goto('/volantini?scheda=volantini');
-    const md = flyerCard(page, 'MD');
+    const md = flyerRow(page, 'MD');
     await expect(md.locator('code')).toHaveText('bun run dev:bootstrap');
     await expect(md).toContainText('Modello non trovato: lancia bun run dev:bootstrap');
     await expect(md).not.toContainText('`');
@@ -1715,7 +1813,7 @@ test.describe('volantini', () => {
     await expect(page.getByRole('button', { name: 'Leggi il nuovo' })).toBeVisible();
     await page.getByRole('combobox', { name: 'Negozio' }).click();
     await page.getByRole('option', { name: 'Lidl' }).click();
-    await expect(flyerCard(page, 'Lidl')).toBeVisible();
+    await expect(flyerRow(page, 'Lidl')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Leggi (il|i \d+) nuov/ })).toHaveCount(0);
     await page.getByRole('combobox', { name: 'Negozio' }).click();
     await page.getByRole('option', { name: 'Eurospin' }).click();
@@ -1748,11 +1846,11 @@ test.describe('volantini', () => {
         return read?.retailers.map((r) => r.slug).sort();
       })
       .toEqual(['conad', 'lidl']);
-    await expect(flyerCard(page, 'Conad')).toBeVisible();
+    await expect(flyerRow(page, 'Conad')).toBeVisible();
     await page.getByRole('combobox', { name: 'Negozio' }).click();
     await page.getByRole('option', { name: 'Lidl' }).click();
-    await expect(flyerCard(page, 'Lidl')).toBeVisible();
-    await expect(flyerCard(page, 'Conad')).toHaveCount(0);
+    await expect(flyerRow(page, 'Lidl')).toBeVisible();
+    await expect(flyerRow(page, 'Conad')).toHaveCount(0);
   });
 
   test('un negozio scelto nel filtro che sparisce torna a tutti i negozi', async ({ page }) => {
@@ -1768,9 +1866,9 @@ test.describe('volantini', () => {
     await page.goto('/volantini?scheda=volantini');
     await page.getByRole('combobox', { name: 'Negozio' }).click();
     await page.getByRole('option', { name: 'MD' }).click();
-    await expect(flyerCard(page, 'Lidl')).toHaveCount(0);
+    await expect(flyerRow(page, 'Lidl')).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: 'Negozio' })).toBeHidden({ timeout: 10_000 });
-    await expect(flyerCard(page, 'Lidl')).toHaveCount(2);
+    await expect(flyerRow(page, 'Lidl')).toHaveCount(2);
   });
 
   test('un volantino senza slug si filtra per nome del negozio', async ({ page }) => {
@@ -1784,8 +1882,8 @@ test.describe('volantini', () => {
     await page.goto('/volantini?scheda=volantini');
     await page.getByRole('combobox', { name: 'Negozio' }).click();
     await page.getByRole('option', { name: 'Mercato Rossi' }).click();
-    await expect(flyerCard(page, 'Mercato Rossi')).toBeVisible();
-    await expect(flyerCard(page, 'Lidl')).toHaveCount(0);
+    await expect(flyerRow(page, 'Mercato Rossi')).toBeVisible();
+    await expect(flyerRow(page, 'Lidl')).toHaveCount(0);
   });
 
   test('con un volantino solo il ventaglio dice «Vedi il volantino»', async ({ page }) => {
@@ -2233,8 +2331,9 @@ test.describe('volantini: categorie', () => {
     await expect(notice(page)).toHaveCount(1);
     await expectNoticeAboveBar(page);
     await bar.getByRole('button', { name: 'Togli la categoria' }).click();
+    // Prima il nuovo, poi il conto: subito dopo il clic c'è ancora solo il vecchio.
+    await expect(notice(page).filter({ hasText: 'Categoria tolta a 1 prodotto' })).toBeVisible();
     await expect(notice(page)).toHaveCount(1);
-    await expect(notice(page)).toContainText('Categoria tolta a 1 prodotto');
     await page.mouse.move(0, 0);
     await page.waitForTimeout(2500);
     await expect(notice(page)).toHaveCount(1);

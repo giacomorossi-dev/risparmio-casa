@@ -1,8 +1,8 @@
-// La scheda Volantini: le copertine dei volantini delle insegne di tutti i
-// preset, perché la coda li legge tutti. Filtri per stato e per insegna, la
-// coda in alto, e su ogni copertina l'azione che serve.
+// La scheda Volantini: i volantini delle insegne di tutti i preset, perché la
+// coda li legge tutti. Filtri per stato e per insegna, la coda in alto, e
+// l'elenco (`FlyersTable`) con l'azione che serve a ognuno.
 
-import { flyerLabel, type PlaceFlyers, type SavedFlyer } from '@rc/dc/model';
+import type { PlaceFlyers, SavedFlyer } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import {
   Select,
@@ -16,76 +16,29 @@ import { RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
-import { OpenLink } from '../components/PageLink.tsx';
-import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { ServerText } from '../components/ServerText.tsx';
 import { autoScanText } from '../lib/autoScan.ts';
-import { dayMonth } from '../lib/dates.ts';
-import { actionFor, queueNotice, toDownload } from '../lib/flyers.ts';
+import { isSkipped, queueNotice, toDownload } from '../lib/flyers.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
 import type { FlyersState } from '../lib/useFlyers.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
-
-const ACTION_LABEL = {
-  download: 'Leggi',
-  cancel: 'Annulla',
-  retry: 'Riprova',
-  readAll: 'Leggi comunque',
-} as const;
+import { FlyersTable } from './FlyersTable.tsx';
 
 type Filter = 'all' | 'read' | 'skipped' | 'toRead' | 'expired';
-
-const skipped = (f: SavedFlyer) => f.status === 'downloaded' && f.skippedFromPage !== null;
 
 const FILTERS: { key: Filter; label: string; test: (f: SavedFlyer) => boolean }[] = [
   { key: 'all', label: 'Tutti', test: () => true },
   {
     key: 'read',
     label: 'Letti',
-    test: (f) => !f.expired && f.status === 'downloaded' && !skipped(f),
+    test: (f) => !f.expired && f.status === 'downloaded' && !isSkipped(f),
   },
-  { key: 'skipped', label: 'Saltati, non spesa', test: (f) => !f.expired && skipped(f) },
+  { key: 'skipped', label: 'Saltati, non spesa', test: (f) => !f.expired && isSkipped(f) },
   { key: 'toRead', label: 'Da leggere', test: (f) => !f.expired && f.status !== 'downloaded' },
   { key: 'expired', label: 'Scaduti', test: (f) => f.expired },
 ];
 
 const ALL_SHOPS = 'all';
-
-/** L'etichetta sulla copertina; i letti non ne hanno. */
-function coverLabel(f: SavedFlyer): string | null {
-  if (f.status === 'downloading') return `Pagina ${f.pagesRead} di ${f.pagesTotal ?? '?'}`;
-  if (f.status === 'queued') return 'In coda';
-  if (f.expired) return 'Scaduto';
-  if (skipped(f)) return 'Non è spesa';
-  if (f.status === 'downloaded') return null;
-  if (f.status === 'error') return 'Lettura non riuscita';
-  if (f.cancelled) return 'Annullato';
-  return 'Da leggere';
-}
-
-/** Giallo i saltati, rosso la coda, neutro il resto. */
-function labelColor(f: SavedFlyer): string {
-  if (skipped(f) && !f.expired) return 'bg-(--vl-yellow) text-(--vl-yellow-text)';
-  if (f.status === 'downloading' || f.status === 'queued')
-    return 'bg-primary text-primary-foreground';
-  return 'bg-background/95 text-foreground';
-}
-
-function Progress({ value, total, label }: { value: number; total: number | null; label: string }) {
-  const pct = total ? Math.round((value / total) * 100) : 0;
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={total ?? 0}
-      aria-valuenow={value}
-      className="bg-muted/80 h-1.5 overflow-hidden"
-    >
-      <div className="bg-primary h-full" style={{ width: `${pct}%` }} />
-    </div>
-  );
-}
 
 /** Cosa sta leggendo la coda, quanti ne aspettano, e se è ferma perché. */
 function QueueBar({ data, flyers }: { data: PlaceFlyers; flyers: FlyersState }) {
@@ -123,91 +76,6 @@ function QueueBar({ data, flyers }: { data: PlaceFlyers; flyers: FlyersState }) 
     </div>
   );
 }
-
-function FlyerCard({ f, flyers }: { f: SavedFlyer; flyers: FlyersState }) {
-  const { catalog } = useVolantini();
-  const retailer = f.retailerSlug ? catalog.bySlug.get(f.retailerSlug) : undefined;
-  const action = actionFor(f);
-  const until = dayMonth(f.expiresOn);
-  const label = coverLabel(f);
-  const name = flyerLabel(f.retailerName, f.title ?? undefined);
-  const run = () => {
-    if (action === 'cancel') flyers.cancel(f.id);
-    else if (action === 'readAll') flyers.readAll(f.id);
-    else flyers.download([f.id]);
-  };
-  return (
-    <li className="grid content-start gap-1.5">
-      <div className="relative overflow-hidden rounded-md">
-        {/* biome-ignore lint/a11y/useAnchorContent: doppione di "Apri" per chi clicca la copertina; tastiera e lettori di schermo hanno "Apri". */}
-        <a href={f.url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden>
-          <img
-            src={f.imageUrl}
-            alt=""
-            loading="lazy"
-            className={cn(
-              'aspect-[3/4] w-full rounded-md border object-cover object-top shadow-[0_8px_18px_-12px_oklch(0.2_0.02_28/0.6)]',
-              (skipped(f) || f.expired) && 'opacity-45 grayscale',
-            )}
-          />
-        </a>
-        {label && (
-          <span
-            className={cn(
-              'pointer-events-none absolute top-2 left-2 rounded-sm px-1.5 py-0.5 text-[0.7rem] font-semibold shadow-sm',
-              labelColor(f),
-            )}
-          >
-            {label}
-          </span>
-        )}
-        {f.status === 'downloading' && (
-          <span className="pointer-events-none absolute inset-x-0 bottom-0">
-            <Progress
-              value={f.pagesRead}
-              total={f.pagesTotal}
-              label={`Pagine lette di ${f.retailerName}`}
-            />
-          </span>
-        )}
-      </div>
-      <p className="text-muted-foreground mt-1 flex items-center gap-1.5 text-xs">
-        {retailer && <RetailerLogo r={retailer} className="size-4" />}
-        <span className="truncate">{f.retailerName}</span>
-      </p>
-      <p className="line-clamp-2 text-sm leading-snug font-medium">
-        {calmTitle(f.title ?? f.retailerName)}
-      </p>
-      <p className="text-muted-foreground text-xs">
-        {skipped(f) && `saltato da pag. ${f.skippedFromPage}`}
-        {skipped(f) && until && !f.expired && ' · '}
-        {until && !f.expired && `fino al ${until}`}
-      </p>
-      {f.status === 'error' && !f.expired && f.error && (
-        <p className="text-destructive text-xs">
-          <ServerText text={f.error} />
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-        <OpenLink href={f.url} label={`Apri il volantino ${name}`} />
-        {action && (
-          <Button
-            size="xs"
-            variant="outline"
-            aria-label={`${ACTION_LABEL[action]} ${name}`}
-            onClick={run}
-          >
-            {ACTION_LABEL[action]}
-          </Button>
-        )}
-      </div>
-    </li>
-  );
-}
-
-const byShop = (a: SavedFlyer, b: SavedFlyer) =>
-  a.retailerName.localeCompare(b.retailerName, 'it') ||
-  (a.title ?? '').localeCompare(b.title ?? '', 'it');
 
 /** Le insegne, dal menu: tutte o una. */
 function ShopFilter({
@@ -307,7 +175,7 @@ export function FlyersTab() {
   const idle = toDownload(ofShop);
   const counts = new Map(FILTERS.map((x) => [x.key, ofShop.filter(x.test).length]));
   const test = FILTERS.find((x) => x.key === filter)?.test ?? (() => true);
-  const shown = ofShop.filter(test).sort(byShop);
+  const shown = ofShop.filter(test);
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -361,11 +229,7 @@ export function FlyersTab() {
           Nessun volantino trovato qui: premi «Cerca volantini nuovi».
         </p>
       ) : (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-          {shown.map((f) => (
-            <FlyerCard key={f.id} f={f} flyers={flyers} />
-          ))}
-        </ul>
+        <FlyersTable flyers={shown} actions={flyers} />
       )}
     </div>
   );
