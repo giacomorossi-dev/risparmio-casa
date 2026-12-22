@@ -87,11 +87,16 @@ const ricca = () => {
   };
 };
 /** Una sezione della tabella delle Offerte, dal titolo. */
-const section = (page: Page, title: RegExp) =>
+/** Il pulsante di un gruppo nell'elenco delle Offerte (prodotti, negozi o categorie). */
+const groupButton = (page: Page, name: RegExp) =>
   page
-    .getByRole('table')
-    .getByRole('rowgroup')
-    .filter({ has: page.getByRole('heading', { name: title }) });
+    .getByRole('navigation', { name: /^(Prodotti|Negozi|Categorie)$/ })
+    .getByRole('button', { name });
+/** Sceglie un gruppo e dà le sue offerte (il riquadro a destra). */
+const section = async (page: Page, title: RegExp) => {
+  await groupButton(page, title).click();
+  return page.getByRole('region', { name: title });
+};
 /** La riga di un volantino nella tabella della scheda Volantini, dal nome dell'insegna. */
 const flyerRow = (page: Page, name: string) =>
   page
@@ -222,13 +227,125 @@ test.describe('volantini', () => {
     await expect.poll(async () => (await name.boundingBox())?.width ?? 0).toBeGreaterThan(20);
   });
 
-  test('cerca da solo e mostra una sezione per regola', async ({ page }) => {
+  test('a sinistra un gruppo per regola col numero di offerte', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
-    await expect(page.getByRole('heading', { name: 'latte' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'pasta' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Prodotti' }).getByRole('button')).toHaveText(
+      [/^latte\s*1 offerta$/, /^pasta\s*1 offerta$/],
+    );
+    await expect(groupButton(page, /^latte/)).toHaveAttribute('aria-current', 'true');
     await expect(offer(page, 'Latte intero 1 l')).toContainText('1,19 €');
+    await expect(offer(page, 'Pasta penne')).toHaveCount(0);
+    await groupButton(page, /^pasta/).click();
+    await expect(groupButton(page, /^pasta/)).toHaveAttribute('aria-current', 'true');
     await expect(offer(page, 'Pasta penne')).toContainText('0,89 €');
+    await expect(offer(page, 'Latte intero 1 l')).toHaveCount(0);
+    await expect(page).toHaveURL(/gruppo=ricerca(%3A|:)pasta/);
+    // Ricaricando resta quello scelto.
+    await page.reload();
+    await expect(groupButton(page, /^pasta/)).toHaveAttribute('aria-current', 'true');
+    await expect(offer(page, 'Pasta penne')).toBeVisible();
+  });
+
+  test("il nome del volantino sta sotto l'insegna, più piccolo", async ({ page }) => {
+    const [conad, lidl] = SEARCH.flyers;
+    if (!conad || !lidl) throw new Error('il mock ha due volantini');
+    await mockVolantiniApi(page, {
+      search: { ...SEARCH, flyers: [{ ...conad, title: 'Buone Feste' }, lidl] },
+    });
+    await page.goto('/volantini');
+    const shop = offer(page, 'Latte intero 1 l').getByRole('cell').nth(1);
+    await expect(shop).toContainText('Conad');
+    await expect(shop).toContainText('Buone Feste');
+    await expect(page.getByRole('columnheader', { name: 'Volantino' })).toHaveCount(0);
+    const size = (l: Locator) => l.evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
+    expect(await size(shop.getByText('Buone Feste'))).toBeLessThan(
+      await size(shop.getByText('Conad', { exact: true })),
+    );
+  });
+
+  test('un gruppo scelto che sparisce col filtro: si vede il primo', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page
+      .getByRole('group', { name: 'Raggruppa per' })
+      .getByRole('button', { name: 'Negozio' })
+      .click();
+    await groupButton(page, /^Lidl/).click();
+    await expect(offer(page, 'Pasta penne')).toBeVisible();
+    await page.getByPlaceholder('Filtra per nome').fill('latte');
+    await expect(groupButton(page, /^Lidl/)).toHaveCount(0);
+    await expect(groupButton(page, /^Conad/)).toHaveAttribute('aria-current', 'true');
+    await expect(offer(page, 'Latte intero 1 l')).toBeVisible();
+  });
+
+  test("sul telefono prima l'elenco, poi le offerte; indietro torna all'elenco", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const latte = page.getByText('Latte intero 1 l', { exact: true });
+    await expect(groupButton(page, /^latte/)).toBeVisible();
+    await expect(latte).toHaveCount(0);
+    await groupButton(page, /^latte/).click();
+    await expect(latte).toBeVisible();
+    await expect(groupButton(page, /^latte/)).toHaveCount(0);
+    await page.goBack();
+    await expect(groupButton(page, /^latte/)).toBeVisible();
+    await expect(page).toHaveURL(/\/volantini$/);
+    await expect(groupButton(page, /^latte/)).toBeInViewport();
+    await groupButton(page, /^latte/).click();
+    await page.getByRole('button', { name: 'Torna ai prodotti' }).click();
+    await expect(groupButton(page, /^latte/)).toBeFocused();
+    await expect(groupButton(page, /^latte/)).toBeInViewport();
+    await expect(page).toHaveURL(/\/volantini$/);
+  });
+
+  test('sul telefono, aprendo un gruppo, le sue offerte sono sullo schermo', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockVolantiniApi(page, { search: ricca() });
+    await page.goto('/volantini');
+    await groupButton(page, /^pasta/).scrollIntoViewIfNeeded();
+    await groupButton(page, /^pasta/).click();
+    const title = page.getByRole('heading', { name: 'pasta' });
+    await expect(title).toBeFocused();
+    await expect(title).toBeInViewport();
+  });
+
+  test('sul telefono, aperto da un link a un gruppo, «Prodotti» resta nella pagina', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockVolantiniApi(page);
+    await page.goto('/volantini?gruppo=ricerca%3Alatte');
+    await expect(page.getByText('Latte intero 1 l', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Torna ai prodotti' }).click();
+    await expect(groupButton(page, /^latte/)).toBeVisible();
+    await expect(page).toHaveURL(/\/volantini$/);
+  });
+
+  test("sul telefono un gruppo che non c'è più mostra l'elenco", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockVolantiniApi(page);
+    await page.goto('/volantini?gruppo=ricerca%3Anulla');
+    await expect(groupButton(page, /^latte/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Torna ai prodotti' })).toHaveCount(0);
+  });
+
+  test('a 360 px il dettaglio con le quantità non scorre di lato', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await mockVolantiniApi(page, { search: ricca() });
+    await page.goto('/volantini');
+    await groupButton(page, /^latte/).click();
+    const add = page.getByRole('button', { name: /^Aggiungi/ });
+    await expect(add.first()).toBeVisible();
+    while ((await add.count()) > 0) await add.first().click();
+    await expect(page.getByRole('combobox', { name: /^Quantità di/ })).toHaveCount(3);
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(sideways).toBe(0);
   });
 
   test('ogni offerta ha "Apri", che apre il volantino a quella pagina', async ({ page }) => {
@@ -278,8 +395,10 @@ test.describe('volantini', () => {
       search: [{ flyers: [lidl], notDownloaded: 1 }, SEARCH],
     });
     await page.goto('/volantini');
-    await expect(offer(page, 'Pasta penne')).toBeVisible();
+    await expect(groupButton(page, /^pasta/)).toHaveAccessibleName('pasta 1 offerta');
+    await expect(groupButton(page, /^latte/)).toHaveAccessibleName('latte 0 offerte');
     await expect(offer(page, 'Latte intero 1 l')).toBeVisible({ timeout: 10_000 });
+    await expect(groupButton(page, /^latte/)).toHaveAccessibleName('latte 1 offerta');
     // Una ricerca sola in più, non due (la ripetizione e la ricerca automatica insieme).
     await page.waitForTimeout(1_000);
     expect(mock.posts.filter((p) => p.path === '/api/volantini/search')).toHaveLength(2);
@@ -492,11 +611,13 @@ test.describe('volantini', () => {
     });
     await page.goto('/volantini');
     await expect(offer(page, 'Latte intero 1 l')).toContainText(/scaduta il \d\d\/\d\d/);
-    await expect(offer(page, 'Pasta penne')).not.toContainText('scaduta');
     // Non si può più comprare: aggiungerla aprirebbe subito la chiusura d'obbligo.
     await expect(
       offer(page, 'Latte intero 1 l').getByRole('button', { name: /Aggiungi/ }),
     ).toHaveCount(0);
+    await groupButton(page, /^pasta/).click();
+    await expect(offer(page, 'Pasta penne')).toBeVisible();
+    await expect(offer(page, 'Pasta penne')).not.toContainText('scaduta');
     await expect(offer(page, 'Pasta penne').getByRole('button', { name: /Aggiungi/ })).toHaveCount(
       1,
     );
@@ -545,8 +666,11 @@ test.describe('volantini', () => {
 
     await page.getByRole('textbox', { name: 'Filtra per nome' }).fill('penne');
     await expect(offer(page, 'Latte intero 1 l')).toBeHidden();
+    await expect(groupButton(page, /^latte/)).toHaveAccessibleName('latte 0 offerte');
+    await groupButton(page, /^pasta/).click();
     await expect(offer(page, 'Pasta penne')).toBeVisible();
     await page.getByRole('textbox', { name: 'Filtra per nome' }).fill('');
+    await groupButton(page, /^latte/).click();
 
     const shops = page.getByRole('button', { name: /^Negozi\b/ });
     await expect(shops).toContainText('tutti');
@@ -628,7 +752,7 @@ test.describe('volantini', () => {
   }) => {
     await mockVolantiniApi(page, { search: ricca() });
     await page.goto('/volantini');
-    const latte = section(page, /^latte/);
+    const latte = await section(page, /^latte/);
     await expect(latte.getByRole('cell', { name: 'Latte intero 1 l', exact: true })).toHaveCount(1);
     const conad = latte.getByRole('row').filter({ hasText: '1,19 €' });
     await expect(conad).toContainText('Conad');
@@ -649,32 +773,29 @@ test.describe('volantini', () => {
       'aria-pressed',
       'true',
     );
-    const titles = page.getByRole('table').getByRole('heading');
-    await expect(titles).toHaveCount(2);
-    await expect(titles.nth(0)).toHaveAccessibleName('Conad 2 offerte');
-    await expect(titles.nth(1)).toHaveAccessibleName('Lidl 2 offerte');
+    const shops = page.getByRole('navigation', { name: 'Negozi' }).getByRole('button');
+    await expect(shops).toHaveCount(2);
+    await expect(shops.nth(0)).toHaveAccessibleName('Conad 2 offerte');
+    await expect(shops.nth(1)).toHaveAccessibleName('Lidl 2 offerte');
     await expect(page.getByRole('columnheader', { name: 'Negozio' })).toHaveCount(0);
-    await expect(section(page, /^Lidl/)).toContainText('Pasta penne');
+    await expect(await section(page, /^Lidl/)).toContainText('Pasta penne');
     // Dove lo stesso latte costa meno che nell'altra insegna.
     await expect(
-      section(page, /^Conad/)
-        .getByRole('row')
-        .filter({ hasText: 'Latte intero' }),
+      (await section(page, /^Conad/)).getByRole('row').filter({ hasText: 'Latte intero' }),
     ).toContainText('il più basso');
     await by.getByRole('button', { name: 'Prodotto' }).click();
-    await expect(page.getByRole('table').getByRole('heading')).toHaveText([/^latte/, /^pasta/]);
+    await expect(page.getByRole('navigation', { name: 'Prodotti' }).getByRole('button')).toHaveText(
+      [/^latte/, /^pasta/],
+    );
   });
 
   test('le intestazioni ordinano per prezzo, prezzo al kg o l e nome', async ({ page }) => {
     await mockVolantiniApi(page, { search: ricca() });
     await page.goto('/volantini');
+    const latte = await section(page, /^latte/);
     const order = async () =>
       // Le celle col nome del prodotto: il nome sta solo nella prima riga di ogni voce.
-      (
-        await section(page, /^latte/)
-          .getByRole('cell')
-          .allInnerTexts()
-      ).flatMap((t) =>
+      (await latte.getByRole('cell').allInnerTexts()).flatMap((t) =>
         t.startsWith('Latte') ? (t.match(/Latte (intero|di capra)/)?.[0] ?? []) : [],
       );
     await expect(page.getByRole('columnheader', { name: 'Prezzo' })).toHaveAttribute(
@@ -718,28 +839,16 @@ test.describe('volantini', () => {
       'aria-sort',
       'ascending',
     );
-    await expect(page.getByRole('table').getByRole('heading').first()).toHaveAccessibleName(
-      'Conad 2 offerte',
-    );
-  });
-
-  test('una sezione si chiude e si riapre dal suo titolo', async ({ page }) => {
-    await mockVolantiniApi(page);
-    await page.goto('/volantini');
-    const latte = page.getByRole('button', { name: /^latte/ });
-    await expect(latte).toHaveAttribute('aria-expanded', 'true');
-    await latte.click();
-    await expect(latte).toHaveAttribute('aria-expanded', 'false');
-    await expect(offer(page, 'Latte intero 1 l')).toBeHidden();
-    await expect(offer(page, 'Pasta penne')).toBeVisible();
-    await latte.click();
-    await expect(offer(page, 'Latte intero 1 l')).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Negozi' }).getByRole('button').first(),
+    ).toHaveAccessibleName(/^Conad/);
   });
 
   test('sul telefono le offerte sono righe compatte e si ordinano dal menu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockVolantiniApi(page, { search: ricca() });
     await page.goto('/volantini');
+    await groupButton(page, /^latte/).click();
     await expect(page.getByText('Latte di capra 500 ml', { exact: true })).toBeVisible();
     await expect(page.getByRole('table')).toHaveCount(0);
     const order = async () =>
@@ -1458,6 +1567,8 @@ test.describe('volantini', () => {
     await expect(page.getByText(`Pagato 1,00 € il ${when} da Conad`)).toBeVisible();
     await expect(latte).toContainText('+19%');
     // La pasta non si è mai comprata: niente confronto.
+    await groupButton(page, /^pasta/).click();
+    await expect(offer(page, 'Pasta penne')).toBeVisible();
     await expect(offer(page, 'Pasta penne')).not.toContainText('%');
   });
 
@@ -2249,13 +2360,12 @@ test.describe('volantini: categorie', () => {
       'aria-pressed',
       'true',
     );
-    const titles = page.getByRole('table').getByRole('heading');
-    await expect(titles).toHaveCount(2);
-    await expect(titles.nth(0)).toHaveAccessibleName('Alimenti 2 prodotti');
-    await expect(titles.nth(1)).toHaveAccessibleName('Senza categoria 1 prodotto');
+    await expect(
+      page.getByRole('navigation', { name: 'Categorie' }).getByRole('button'),
+    ).toHaveText([/^Alimenti\s*3 offerte$/, /^Senza categoria\s*1 offerta$/]);
     await expect(page.getByRole('columnheader', { name: 'Negozio' })).toBeVisible();
-    await expect(section(page, /^Alimenti/)).toContainText('Latte di capra');
-    await expect(section(page, /^Senza categoria/)).toContainText('Pasta penne');
+    await expect(await section(page, /^Alimenti/)).toContainText('Latte di capra');
+    await expect(await section(page, /^Senza categoria/)).toContainText('Pasta penne');
   });
 
   test('sul telefono, con anche Categoria, i filtri non allargano la pagina', async ({ page }) => {
@@ -2291,7 +2401,9 @@ test.describe('volantini: categorie', () => {
     );
     await mockVolantiniApi(page, { search: ricca() });
     await page.goto('/volantini');
-    await expect(page.getByRole('table').getByRole('heading')).toHaveText([/^latte/, /^pasta/]);
+    await expect(page.getByRole('navigation', { name: 'Prodotti' }).getByRole('button')).toHaveText(
+      [/^latte/, /^pasta/],
+    );
     await expect(
       page.getByRole('group', { name: 'Raggruppa per' }).getByRole('button', { name: 'Prodotto' }),
     ).toHaveAttribute('aria-pressed', 'true');

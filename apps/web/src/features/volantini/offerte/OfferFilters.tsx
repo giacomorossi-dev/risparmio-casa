@@ -19,7 +19,6 @@ import { useId } from 'react';
 
 import type { OfferFilter } from '../lib/offerFilters.ts';
 import type { Grouping, SortKey } from '../lib/offerTable.ts';
-import { useWide } from '../lib/useWide.ts';
 
 const SORTS: { value: SortKey; label: string }[] = [
   { value: 'prezzo', label: 'Prezzo' },
@@ -99,8 +98,6 @@ export function OfferFilters({
   grouping,
   onGrouping,
   withCategories,
-  sort,
-  onSort,
 }: {
   /** Le insegne dei risultati. */
   shops: readonly string[];
@@ -110,11 +107,8 @@ export function OfferFilters({
   onGrouping: (g: Grouping) => void;
   /** Senza categorie create, il raggruppamento per categoria non c'è. */
   withCategories: boolean;
-  sort: SortKey;
-  onSort: (s: SortKey) => void;
 }) {
   const dateId = useId();
-  const wide = useWide();
   return (
     <section
       aria-label="Filtri"
@@ -178,21 +172,25 @@ export function OfferFilters({
             </Button>
           ))}
         </div>
-        {!wide && (
-          <Select items={SORTS} value={sort} onValueChange={(v) => v && onSort(v as SortKey)}>
-            <SelectTrigger aria-label="Ordina per" size="sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SORTS.map((s) => (
-                <SelectItem key={s.value} value={s.value}>
-                  {s.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
       </div>
     </section>
+  );
+}
+
+/** Sul telefono, dove non ci sono le intestazioni della tabella: come ordinare le offerte. */
+export function SortMenu({ sort, onSort }: { sort: SortKey; onSort: (s: SortKey) => void }) {
+  return (
+    <Select items={SORTS} value={sort} onValueChange={(v) => v && onSort(v as SortKey)}>
+      <SelectTrigger aria-label="Ordina per" size="sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {SORTS.map((s) => (
+          <SelectItem key={s.value} value={s.value}>
+            {s.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

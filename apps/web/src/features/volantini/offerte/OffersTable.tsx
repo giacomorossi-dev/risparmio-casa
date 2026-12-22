@@ -1,134 +1,184 @@
-// Le offerte: in tabella sul computer, in righe compatte sul telefono. Stesse
-// sezioni (per prodotto del preset o per insegna), stesso ordine, stesse azioni.
-// Ogni sezione si chiude, e oltre le prime voci le altre si aprono a richiesta.
+// Le offerte in due riquadri: a sinistra l'elenco dei gruppi (prodotti del
+// preset, insegne o categorie) col numero di offerte, a destra quelle del
+// gruppo scelto. Sotto `lg` uno alla volta: l'elenco, poi il gruppo, con il
+// ritorno all'elenco. Il gruppo scelto sta nell'indirizzo (`?gruppo=`).
 
 import type { RowData } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
-import { ArrowUp, ChevronDown } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { ArrowLeft, ArrowUp, ChevronRight } from 'lucide-react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import { PageLink } from '../components/PageLink.tsx';
 import { DISPLAY, Price } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { lastPurchaseLike } from '../lib/lastPurchase.ts';
-import type { Grouping, OfferLine, ProductBlock, Section, SortKey } from '../lib/offerTable.ts';
+import {
+  chosenSection,
+  type Grouping,
+  type OfferLine,
+  offerCount,
+  type ProductBlock,
+  type Section,
+  type SortKey,
+} from '../lib/offerTable.ts';
 import { euro } from '../lib/price.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { useWide } from '../lib/useWide.ts';
 import { AddToList, Change, canAdd, LastPaid, Until } from './OfferBits.tsx';
+import { SortMenu } from './OfferFilters.tsx';
 
 const FIRST_PRODUCTS = 10;
 const FOCUS = 'focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2';
+
+/** Come scegliere un gruppo: sostituendo l'indirizzo o aggiungendo un passo alla cronologia. */
+export type GroupNavigation = 'push' | 'replace';
 
 interface Props {
   sections: readonly Section[];
   grouping: Grouping;
   sort: SortKey;
   onSort: (sort: SortKey) => void;
-  /** Ci sono filtri attivi: una sezione vuota lo dice. */
+  /** Ci sono filtri attivi: un gruppo vuoto lo dice. */
   filtering: boolean;
+  /** Il gruppo nell'indirizzo, se c'è. */
+  group: string | undefined;
+  onGroup: (key: string, how: GroupNavigation) => void;
+  /** Dal gruppo all'elenco (sotto `lg`). */
+  onBack: () => void;
 }
 
-type Flip = (key: string) => void;
-interface Open {
-  closed: ReadonlySet<string>;
-  all: ReadonlySet<string>;
-  toggleClosed: Flip;
-  toggleAll: Flip;
-}
-
-function useOpen(): Open {
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const [all, setAll] = useState<ReadonlySet<string>>(new Set());
-  const flip = (set: ReadonlySet<string>, key: string) => {
-    const next = new Set(set);
-    if (!next.delete(key)) next.add(key);
-    return next;
-  };
-  return {
-    closed,
-    all,
-    toggleClosed: (key) => setClosed((s) => flip(s, key)),
-    toggleAll: (key) => setAll((s) => flip(s, key)),
-  };
-}
-
-const count = (section: Section, grouping: Grouping) => {
-  const n = section.products.length;
-  if (grouping === 'negozio') return `${n} offert${n === 1 ? 'a' : 'e'}`;
-  return n === 0 ? 'nessuna offerta' : `${n} prodott${n === 1 ? 'o' : 'i'}`;
+const LIST_LABEL: Record<Grouping, string> = {
+  ricerca: 'Prodotti',
+  negozio: 'Negozi',
+  categoria: 'Categorie',
 };
+const BACK_LABEL: Record<Grouping, string> = {
+  ricerca: 'Torna ai prodotti',
+  negozio: 'Torna ai negozi',
+  categoria: 'Torna alle categorie',
+};
+
+const offersText = (n: number) => `${n} offert${n === 1 ? 'a' : 'e'}`;
 
 const emptyText = (filtering: boolean) =>
   filtering
     ? 'Nessuna offerta con questi filtri.'
     : 'Nessuna offerta nei volantini letti di questi negozi.';
 
-/** Il titolo della sezione è anche il pulsante che la apre e la chiude. */
-function SectionTitle({
-  section,
-  grouping,
-  open,
-}: {
-  section: Section;
-  grouping: Grouping;
-  open: Open;
-}) {
+/** Il logo dell'insegna o il segno della categoria, quando il gruppo ne ha uno. */
+function GroupMark({ section, size }: { section: Section; size: string }) {
   const { catalog } = useVolantini();
   const retailer = section.retailerSlug ? catalog.bySlug.get(section.retailerSlug) : undefined;
-  const closed = open.closed.has(section.key);
+  if (retailer) return <RetailerLogo r={retailer} className={size} />;
+  if (section.category !== undefined) return <CategoryBadge category={section.category} />;
+  return null;
+}
+
+// ---- L'elenco dei gruppi ---------------------------------------------------
+
+function GroupList({
+  sections,
+  grouping,
+  chosen,
+  onChoose,
+  opens = false,
+  returnTo = null,
+  className,
+}: {
+  sections: readonly Section[];
+  grouping: Grouping;
+  chosen: string | undefined;
+  onChoose: (key: string) => void;
+  /** Toccare apre il gruppo al posto dell'elenco: lo dice la freccia. */
+  opens?: boolean;
+  /** Il gruppo da cui si torna: il fuoco ci ritorna, e con lui lo schermo. */
+  returnTo?: string | null;
+  className?: string;
+}) {
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  useEffect(() => {
+    if (returnTo === null) return;
+    // Dopo che il router ha rimesso lo scorrimento della pagina.
+    const frame = requestAnimationFrame(() => buttons.current.get(returnTo)?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [returnTo]);
   return (
-    <h3 className={cn(DISPLAY, 'text-[1.6rem] leading-none font-bold')}>
-      <button
-        type="button"
-        aria-expanded={!closed}
-        onClick={() => open.toggleClosed(section.key)}
-        className={cn('flex w-full items-center gap-2 py-1 text-left', FOCUS)}
-      >
-        <ChevronDown
-          aria-hidden
-          className={cn('size-5 shrink-0 transition-transform', closed && '-rotate-90')}
-        />
-        {retailer && <RetailerLogo r={retailer} className="size-6" />}
-        {section.category !== undefined && <CategoryBadge category={section.category} />}
-        <span className="inline-block first-letter:uppercase">{section.title}</span>
-        <span className="text-muted-foreground ml-auto font-sans text-sm font-normal">
-          {count(section, grouping)}
-        </span>
-      </button>
-    </h3>
+    <nav aria-label={LIST_LABEL[grouping]} className={className}>
+      <ul className="grid gap-0.5">
+        {sections.map((s) => {
+          const n = offerCount(s);
+          const current = s.key === chosen;
+          return (
+            <li key={s.key}>
+              <button
+                type="button"
+                ref={(b) => {
+                  if (b) buttons.current.set(s.key, b);
+                  else buttons.current.delete(s.key);
+                }}
+                aria-current={current || undefined}
+                onClick={() => onChoose(s.key)}
+                className={cn(
+                  'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm',
+                  FOCUS,
+                  current
+                    ? 'bg-accent text-accent-foreground font-medium'
+                    : 'hover:bg-muted text-foreground',
+                )}
+              >
+                <GroupMark section={s} size="size-5" />
+                <span className="block min-w-0 flex-1 truncate first-letter:uppercase">
+                  {s.title}
+                </span>
+                <span
+                  className={cn(
+                    'shrink-0 text-xs tabular-nums',
+                    n === 0 && !current && 'text-muted-foreground',
+                  )}
+                >
+                  {n}
+                  <span className="sr-only"> offert{n === 1 ? 'a' : 'e'}</span>
+                </span>
+                {opens && <ChevronRight aria-hidden className="text-muted-foreground size-4" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
-function ShowAll({ section, open }: { section: Section; open: Open }) {
-  const all = open.all.has(section.key);
-  const hidden = section.products.length - FIRST_PRODUCTS;
-  return (
-    <Button
-      variant="link"
-      size="sm"
-      className="h-auto px-0"
-      onClick={() => open.toggleAll(section.key)}
-    >
-      {all ? 'Mostra meno' : `Mostra altr${hidden === 1 ? 'o' : 'i'} ${hidden}`}
-    </Button>
-  );
-}
-
-const shownOf = (section: Section, open: Open) =>
-  open.all.has(section.key) ? section.products : section.products.slice(0, FIRST_PRODUCTS);
+// ---- Pezzi delle righe -----------------------------------------------------
 
 const lineKey = (r: RowData) => `${r.flyerName}|${r.flyerUrl}|${r.page}`;
 
-function Shop({ row }: { row: RowData }) {
+/** L'insegna e, sotto, più piccolo e più chiaro, il volantino con "Apri". */
+function Shop({ row, grouping }: { row: RowData; grouping: Grouping }) {
   const { catalog } = useVolantini();
   const retailer = row.retailerSlug ? catalog.bySlug.get(row.retailerSlug) : undefined;
+  const byShop = grouping === 'negozio';
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      {retailer && <RetailerLogo r={retailer} className="size-5" />}
-      <span className="truncate">{row.flyerName}</span>
+    // Largo almeno quanto «Conad Superstore»: in tabella il nome lungo del prodotto lo schiaccerebbe.
+    <span className="grid min-w-40 gap-0.5">
+      {!byShop && (
+        <span className="flex min-w-0 items-center gap-2">
+          {retailer && <RetailerLogo r={retailer} className="size-5" />}
+          <span className="truncate">{row.flyerName}</span>
+        </span>
+      )}
+      <span
+        className={cn(
+          'text-muted-foreground flex min-w-0 items-center gap-2',
+          !byShop && 'text-xs',
+          !byShop && retailer && 'pl-7',
+        )}
+      >
+        {row.flyerTitle && <span className="truncate">{calmTitle(row.flyerTitle)}</span>}
+        <PageLink flyerUrl={row.flyerUrl} page={row.page} shop={row.flyerName} />
+      </span>
     </span>
   );
 }
@@ -144,7 +194,7 @@ function PriceCell({ line, paid }: { line: OfferLine; paid: number | null }) {
   );
 }
 
-// ---- Computer: la tabella -------------------------------------------------
+// ---- Il gruppo in tabella (da md) --------------------------------------------
 
 function SortHead({
   label,
@@ -178,7 +228,7 @@ function SortHead({
   );
 }
 
-const CELL = 'py-2 pr-4 align-middle';
+const CELL = 'py-1.5 pr-4 align-middle';
 
 function ProductRows({ product, grouping }: { product: ProductBlock; grouping: Grouping }) {
   const { purchases } = useVolantini();
@@ -192,18 +242,8 @@ function ProductRows({ product, grouping }: { product: ProductBlock; grouping: G
           {last && <LastPaid last={last} />}
         </td>
       )}
-      {grouping !== 'negozio' && (
-        <td className={cn(CELL, 'max-w-44')}>
-          <Shop row={line.row} />
-        </td>
-      )}
-      <td className={cn(CELL, 'text-muted-foreground')}>
-        <span className="flex items-center gap-2.5">
-          {line.row.flyerTitle && (
-            <span className="max-w-36 truncate">{calmTitle(line.row.flyerTitle)}</span>
-          )}
-          <PageLink flyerUrl={line.row.flyerUrl} page={line.row.page} shop={line.row.flyerName} />
-        </span>
+      <td className={cn(CELL, 'max-w-48')}>
+        <Shop row={line.row} grouping={grouping} />
       </td>
       <td className={cn(CELL, 'text-muted-foreground whitespace-nowrap')}>
         <Until row={line.row} short />
@@ -214,35 +254,33 @@ function ProductRows({ product, grouping }: { product: ProductBlock; grouping: G
       <td className={cn(CELL, 'text-right')}>
         <PriceCell line={line} paid={last?.paidPrice ?? null} />
       </td>
-      <td className="py-2 text-right">
+      <td className="py-1.5 text-right whitespace-nowrap">
         {canAdd(line.row) && <AddToList row={line.row} size="xs" />}
       </td>
     </tr>
   ));
 }
 
-function Wide({ sections, grouping, sort, onSort, filtering }: Props) {
-  const open = useOpen();
-  const cols = grouping !== 'negozio' ? 7 : 6;
-  const wideRow = (children: ReactNode, className?: string) => (
-    <tr>
-      <td colSpan={cols} className={className}>
-        {children}
-      </td>
-    </tr>
-  );
+function GroupTable({
+  products,
+  grouping,
+  sort,
+  onSort,
+  after,
+}: {
+  products: readonly ProductBlock[];
+  grouping: Grouping;
+  sort: SortKey;
+  onSort: (s: SortKey) => void;
+  after: ReactNode;
+}) {
   return (
     <table className="w-full text-sm">
       <thead className="text-muted-foreground border-b text-left text-xs">
         <tr>
           <SortHead label="Prodotto" by="nome" sort={sort} onSort={onSort} className="py-2" />
-          {grouping !== 'negozio' && (
-            <th scope="col" className="py-2 font-normal">
-              Negozio
-            </th>
-          )}
           <th scope="col" className="py-2 font-normal">
-            Volantino
+            {grouping === 'negozio' ? 'Volantino' : 'Negozio'}
           </th>
           <th scope="col" className="py-2 font-normal">
             Fino al
@@ -266,110 +304,212 @@ function Wide({ sections, grouping, sort, onSort, filtering }: Props) {
           </th>
         </tr>
       </thead>
-      {sections.map((section) => (
-        <tbody key={section.key}>
+      <tbody>
+        {products.map((p) => (
+          <ProductRows key={`${p.key}|${p.query}`} product={p} grouping={grouping} />
+        ))}
+        {after && (
           <tr>
-            <th
-              colSpan={cols}
-              scope="rowgroup"
-              className="border-foreground border-b-2 pt-6 text-left font-normal"
-            >
-              <SectionTitle section={section} grouping={grouping} open={open} />
-            </th>
+            <td colSpan={6} className="py-2">
+              {after}
+            </td>
           </tr>
-          {!open.closed.has(section.key) && (
-            <>
-              {section.products.length === 0 &&
-                wideRow(emptyText(filtering), 'text-muted-foreground py-3')}
-              {shownOf(section, open).map((p) => (
-                <ProductRows key={`${p.key}|${p.query}`} product={p} grouping={grouping} />
-              ))}
-              {section.products.length > FIRST_PRODUCTS &&
-                wideRow(<ShowAll section={section} open={open} />, 'py-2')}
-            </>
-          )}
-        </tbody>
-      ))}
+        )}
+      </tbody>
     </table>
   );
 }
 
-// ---- Telefono: righe compatte ---------------------------------------------
+// ---- Il gruppo in righe compatte (telefono) ---------------------------------
 
-function NarrowProduct({ product, grouping }: { product: ProductBlock; grouping: Grouping }) {
-  const { purchases } = useVolantini();
+function CompactProduct({ product, grouping }: { product: ProductBlock; grouping: Grouping }) {
+  const { purchases, catalog } = useVolantini();
   const last = lastPurchaseLike(product.name, purchases.list ?? []);
   return (
     <li className="grid gap-1.5 py-3">
       <p className="text-sm leading-snug font-medium">{product.name}</p>
       {last && <LastPaid last={last} />}
       <ul className="grid gap-2.5">
-        {product.lines.map((line) => (
-          <li
-            key={lineKey(line.row)}
-            className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-0.5"
-          >
-            <span className="min-w-0 text-sm">
-              {grouping !== 'negozio' ? (
-                <Shop row={line.row} />
-              ) : (
-                <span className="text-muted-foreground block truncate">
-                  {calmTitle(line.row.flyerTitle ?? line.row.flyerName)}
-                </span>
-              )}
-            </span>
-            <PriceCell line={line} paid={last?.paidPrice ?? null} />
-            <span className="justify-self-end">
-              {canAdd(line.row) && <AddToList row={line.row} size="xs" />}
-            </span>
-            <span className="text-muted-foreground col-span-full flex flex-wrap items-center gap-x-3 text-xs">
-              <PageLink
-                flyerUrl={line.row.flyerUrl}
-                page={line.row.page}
-                shop={line.row.flyerName}
-              />
-              <Until row={line.row} />
-              {line.unit && <span className="tabular-nums">{unitText(line)}</span>}
-            </span>
-          </li>
-        ))}
+        {product.lines.map((line) => {
+          const { row } = line;
+          const retailer = row.retailerSlug ? catalog.bySlug.get(row.retailerSlug) : undefined;
+          return (
+            <li
+              key={lineKey(row)}
+              className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-0.5"
+            >
+              <span className="flex min-w-0 items-center gap-2 text-sm">
+                {grouping !== 'negozio' ? (
+                  <>
+                    {retailer && <RetailerLogo r={retailer} className="size-5" />}
+                    <span className="truncate">{row.flyerName}</span>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground truncate">
+                    {calmTitle(row.flyerTitle ?? row.flyerName)}
+                  </span>
+                )}
+              </span>
+              <PriceCell line={line} paid={last?.paidPrice ?? null} />
+              <span className="justify-self-end">
+                {canAdd(row) && <AddToList row={row} size="xs" />}
+              </span>
+              <span className="text-muted-foreground col-span-full flex flex-wrap items-center gap-x-3 text-xs">
+                {grouping !== 'negozio' && row.flyerTitle && (
+                  <span className="max-w-full truncate">{calmTitle(row.flyerTitle)}</span>
+                )}
+                <PageLink flyerUrl={row.flyerUrl} page={row.page} shop={row.flyerName} />
+                <Until row={row} />
+                {line.unit && <span className="tabular-nums">{unitText(line)}</span>}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </li>
   );
 }
 
-function Narrow({ sections, grouping, filtering }: Props) {
-  const open = useOpen();
+// ---- Il gruppo scelto ----------------------------------------------------------
+
+function Group({
+  section,
+  grouping,
+  sort,
+  onSort,
+  filtering,
+  onBack,
+}: {
+  section: Section;
+  grouping: Grouping;
+  sort: SortKey;
+  onSort: (s: SortKey) => void;
+  filtering: boolean;
+  /** Solo quando l'elenco non sta accanto. */
+  onBack: (() => void) | null;
+}) {
+  const table = useWide();
+  const titleId = useId();
+  const title = useRef<HTMLHeadingElement>(null);
+  const [all, setAll] = useState<ReadonlySet<string>>(new Set());
+  const open = all.has(section.key);
+  const shown = open ? section.products : section.products.slice(0, FIRST_PRODUCTS);
+  const hidden = section.products.length - FIRST_PRODUCTS;
+  const showAll = hidden > 0 && (
+    <Button
+      variant="link"
+      size="sm"
+      className="h-auto px-0"
+      onClick={() =>
+        setAll((s) => {
+          const next = new Set(s);
+          if (!next.delete(section.key)) next.add(section.key);
+          return next;
+        })
+      }
+    >
+      {open ? 'Mostra meno' : `Mostra altr${hidden === 1 ? 'o' : 'i'} ${hidden}`}
+    </Button>
+  );
+
+  // Aperto al posto dell'elenco: chi usa la tastiera o un lettore di schermo parte dal titolo.
+  const alone = onBack !== null;
+  useEffect(() => {
+    if (alone) title.current?.focus();
+  }, [alone]);
+
   return (
-    <div className="grid gap-6">
-      {sections.map((section) => (
-        <section key={section.key} className="grid">
-          <div className="border-foreground border-b-2">
-            <SectionTitle section={section} grouping={grouping} open={open} />
-          </div>
-          {!open.closed.has(section.key) && (
-            <>
-              {section.products.length === 0 && (
-                <p className="text-muted-foreground py-3 text-sm">{emptyText(filtering)}</p>
-              )}
-              <ul className="divide-y">
-                {shownOf(section, open).map((p) => (
-                  <NarrowProduct key={`${p.key}|${p.query}`} product={p} grouping={grouping} />
-                ))}
-              </ul>
-              {section.products.length > FIRST_PRODUCTS && (
-                <div className="py-1">
-                  <ShowAll section={section} open={open} />
-                </div>
-              )}
-            </>
+    <section aria-labelledby={titleId} className="grid min-w-0 content-start gap-2">
+      {onBack && (
+        <div className="flex items-center justify-between gap-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2.5"
+            aria-label={BACK_LABEL[grouping]}
+            onClick={onBack}
+          >
+            <ArrowLeft />
+            {LIST_LABEL[grouping]}
+          </Button>
+          {!table && <SortMenu sort={sort} onSort={onSort} />}
+        </div>
+      )}
+      <div className="border-foreground flex items-center gap-3 border-b-2 pb-1">
+        <h3
+          id={titleId}
+          ref={title}
+          tabIndex={-1}
+          className={cn(
+            DISPLAY,
+            'flex min-w-0 items-center gap-2 text-[1.6rem] leading-none font-bold outline-none',
           )}
-        </section>
-      ))}
-    </div>
+        >
+          <GroupMark section={section} size="size-6" />
+          <span className="inline-block truncate first-letter:uppercase">{section.title}</span>
+        </h3>
+        <span className="text-muted-foreground ml-auto shrink-0 text-sm">
+          {offersText(offerCount(section))}
+        </span>
+      </div>
+      {section.products.length === 0 ? (
+        <p className="text-muted-foreground py-3 text-sm">{emptyText(filtering)}</p>
+      ) : table ? (
+        <GroupTable
+          products={shown}
+          grouping={grouping}
+          sort={sort}
+          onSort={onSort}
+          after={showAll}
+        />
+      ) : (
+        <>
+          <ul className="divide-y">
+            {shown.map((p) => (
+              <CompactProduct key={`${p.key}|${p.query}`} product={p} grouping={grouping} />
+            ))}
+          </ul>
+          {showAll && <div className="py-1">{showAll}</div>}
+        </>
+      )}
+    </section>
   );
 }
 
-export function OffersTable(props: Props) {
-  return useWide() ? <Wide {...props} /> : <Narrow {...props} />;
+export function OffersTable({ sections, grouping, group, onGroup, onBack, ...rest }: Props) {
+  const twoPanes = useWide('lg');
+  // L'ultimo gruppo aperto dall'elenco, per tornarci.
+  const [opened, setOpened] = useState<string | null>(null);
+  if (twoPanes) {
+    const chosen = chosenSection(sections, group);
+    return (
+      <div className="grid grid-cols-[15rem_minmax(0,1fr)] items-start gap-8">
+        <GroupList
+          sections={sections}
+          grouping={grouping}
+          chosen={chosen?.key}
+          onChoose={(key) => onGroup(key, 'replace')}
+          className="sticky top-28 max-h-[calc(100dvh-8rem)] overflow-y-auto pt-1"
+        />
+        {chosen && <Group section={chosen} grouping={grouping} {...rest} onBack={null} />}
+      </div>
+    );
+  }
+  const chosen = sections.find((s) => s.key === group);
+  return chosen ? (
+    <Group section={chosen} grouping={grouping} {...rest} onBack={onBack} />
+  ) : (
+    <GroupList
+      sections={sections}
+      grouping={grouping}
+      chosen={undefined}
+      onChoose={(key) => {
+        setOpened(key);
+        onGroup(key, 'push');
+      }}
+      opens
+      returnTo={opened}
+      className="[&_button]:py-3"
+    />
+  );
 }

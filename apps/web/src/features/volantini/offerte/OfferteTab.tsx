@@ -1,6 +1,7 @@
 // La scheda Offerte: "Cosa cerco" in alto; sotto, le offerte dei volantini già
-// letti in una tabella, per prodotto del preset o per insegna, con i filtri
-// fermi in alto. La ricerca riparte da sola.
+// letti, con i filtri fermi in alto: a sinistra i gruppi (prodotti del preset,
+// insegne o categorie), a destra le offerte di quello scelto. La ricerca
+// riparte da sola.
 
 import { type Flyer, placeKey, type RowData } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
@@ -15,7 +16,7 @@ import { useOfferView } from '../lib/offerView.ts';
 import { groupByQuery } from '../lib/results.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { OfferFilters } from './OfferFilters.tsx';
-import { OffersTable } from './OffersTable.tsx';
+import { type GroupNavigation, OffersTable } from './OffersTable.tsx';
 import { SearchSetup } from './SearchSetup.tsx';
 
 const rowsOf = (flyers: readonly Flyer[]): RowData[] =>
@@ -118,10 +119,17 @@ export function OfferteTab({
   onEditPreset,
   onNewPreset,
   onGoToFlyers,
+  group,
+  onGroup,
+  onBack,
 }: {
   onEditPreset: (id: string) => void;
   onNewPreset: () => void;
   onGoToFlyers: () => void;
+  /** Il gruppo scelto, dall'indirizzo. */
+  group: string | undefined;
+  onGroup: (key: string, how: GroupNavigation) => void;
+  onBack: () => void;
 }) {
   const v = useVolantini();
   const { active, place, searchBlocker } = v;
@@ -188,8 +196,6 @@ export function OfferteTab({
               grouping={grouping}
               onGrouping={(g) => setView({ grouping: g, sort })}
               withCategories={withCategories}
-              sort={sort}
-              onSort={(s) => setView({ grouping: saved, sort: s })}
             />
           )}
           {results && sections.length === 0 && (
@@ -206,6 +212,9 @@ export function OfferteTab({
               sort={sort}
               onSort={(s) => setView({ grouping: saved, sort: s })}
               filtering={filtering}
+              group={group}
+              onGroup={onGroup}
+              onBack={onBack}
             />
           )}
         </div>
