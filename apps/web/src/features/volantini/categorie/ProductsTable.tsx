@@ -39,10 +39,11 @@ import {
   tableFeatures,
   useTable,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ArrowUpDown, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
+import { ariaSort, SortHeader } from '../components/SortHeader.tsx';
 import {
   assignMany,
   filterProducts,
@@ -80,32 +81,9 @@ const UNDO_MS = 4000;
 
 const productCount = (n: number) => `${n} prodott${n === 1 ? 'o' : 'i'}`;
 
-function SortHeader({
-  label,
-  sorted,
-  onSort,
-  labelClassName,
-}: {
-  label: string;
-  sorted: false | 'asc' | 'desc';
-  onSort: () => void;
-  labelClassName?: string;
-}) {
-  const Icon = sorted === 'asc' ? ArrowUp : sorted === 'desc' ? ArrowDown : ArrowUpDown;
-  return (
-    <Button variant="ghost" size="sm" className="-ml-2 h-8 px-2" onClick={onSort}>
-      <span className={labelClassName}>{label}</span>
-      <Icon aria-hidden className={cn(!sorted && 'text-muted-foreground/60')} />
-    </Button>
-  );
-}
-
 // La Checkbox di shadcn disegna la spunta anche "a metà": qui una lineetta.
 const MIXED =
   'data-indeterminate:border-primary data-indeterminate:bg-primary dark:data-indeterminate:bg-primary data-indeterminate:text-primary-foreground data-indeterminate:[&_svg]:hidden data-indeterminate:before:h-0.5 data-indeterminate:before:w-2 data-indeterminate:before:rounded-full data-indeterminate:before:bg-current';
-
-const ariaSort = (s: false | 'asc' | 'desc') =>
-  s === 'asc' ? 'ascending' : s === 'desc' ? 'descending' : undefined;
 
 function SelectionBar({
   count,
