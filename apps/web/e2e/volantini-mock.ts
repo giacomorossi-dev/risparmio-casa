@@ -32,6 +32,7 @@ export const savedFlyer = (
   error: null,
   pagesRead: 0,
   pagesTotal: null,
+  productCount: 0,
   expired: false,
   skippedFromPage: null,
   cancelled: false,

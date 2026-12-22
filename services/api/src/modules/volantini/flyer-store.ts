@@ -56,6 +56,17 @@ export interface FlyerStore {
   toQueue(placeKey: string, retailers: Flyer[], userId: string): Promise<string[]>;
 }
 
+/** Quanti prodotti ha salvato ogni volantino, con una query sola; chi non ne ha non c'è. */
+async function productCounts(db: Database, ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ flyerId: volantiniFlyerProducts.flyerId, n: sql<number>`count(*)::int` })
+    .from(volantiniFlyerProducts)
+    .where(inArray(volantiniFlyerProducts.flyerId, ids))
+    .groupBy(volantiniFlyerProducts.flyerId);
+  return new Map(rows.map((r) => [r.flyerId, r.n]));
+}
+
 /** L'indirizzo senza `sp`, che cambia da una località all'altra. */
 function withoutSp(url: string): string {
   try {
@@ -196,6 +207,10 @@ export function createFlyerStore(db: Database, now: () => Date = () => new Date(
         (best, r) => (best === null || r.seenAt > best ? r.seenAt : best),
         null,
       );
+      const counts = await productCounts(
+        db,
+        rows.map((r) => r.flyer.id),
+      );
       return {
         scannedAt: latest?.toISOString() ?? null,
         flyers: rows.map(({ flyer, distance }) => ({
@@ -212,6 +227,7 @@ export function createFlyerStore(db: Database, now: () => Date = () => new Date(
           error: flyer.error,
           pagesRead: flyer.pagesRead,
           pagesTotal: flyer.pagesTotal,
+          productCount: counts.get(flyer.id) ?? 0,
           expired: isPastExpiry(flyer.expiresOn, at),
           skippedFromPage: flyer.skippedFromPage,
           cancelled: flyer.cancelledAt !== null,

@@ -81,6 +81,33 @@ describeWithTestDb('volantini: flyer store', () => {
     ]);
   });
 
+  it('listForPlace conta i prodotti salvati di ogni volantino', async () => {
+    await store.saveScan({
+      placeKey: 'a',
+      retailers: [lidl, coop],
+      found: found([flyer('lidl', 1), flyer('coop', 2)]),
+    });
+    const [lidlRow] = await db()
+      .select()
+      .from(schema.volantiniFlyers)
+      .where(eq(schema.volantiniFlyers.dcFlyerId, '1'));
+    await db()
+      .insert(schema.volantiniFlyerProducts)
+      .values(
+        ['Latte', 'Pane', 'Uova'].map((name, position) => ({
+          flyerId: lidlRow?.id as string,
+          page: 1,
+          position,
+          name,
+        })),
+      );
+    const list = await store.listForPlace('a', [lidl, coop]);
+    expect(Object.fromEntries(list.flyers.map((f) => [f.retailerSlug, f.productCount]))).toEqual({
+      lidl: 3,
+      coop: 0,
+    });
+  });
+
   it('stesso volantino con sp diverso o da due località: una riga sola, salvata senza sp', async () => {
     const a = flyer('lidl', 1, { url: `${flyer('lidl', 1).url}&sp=5` });
     const b = flyer('lidl', 1, { url: `${flyer('lidl', 1).url}&sp=9`, distance: '1.1 km' });

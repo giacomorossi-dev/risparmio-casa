@@ -2393,6 +2393,7 @@ export interface components {
             error: string | null;
             pagesRead: number;
             pagesTotal: number | null;
+            productCount: number;
             expired: boolean;
             skippedFromPage: number | null;
             cancelled: boolean;
