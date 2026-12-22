@@ -13,9 +13,10 @@ import {
 import { Button } from '@rc/ui/components/button';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
+import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useState } from 'react';
 
-import { CategorySelect } from '../components/CategoriesDialog.tsx';
+import { CategorySelect } from '../components/CategorySelect.tsx';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
 export const NAME_TAKEN = "C'è già un prodotto con questo nome";
@@ -98,7 +99,7 @@ export function RuleEditor({
   onSave,
   onRemove,
   onCancel,
-  onManageCategories,
+  manageCategories = false,
   previewable = true,
 }: {
   rule: ProductQuery;
@@ -109,8 +110,8 @@ export function RuleEditor({
   onSave: (next: ProductQuery) => void;
   onRemove: () => void;
   onCancel: () => void;
-  /** Apre la finestra delle categorie (chiudendo questo editor). */
-  onManageCategories?: () => void;
+  /** Mostra il link alla pagina delle categorie. */
+  manageCategories?: boolean;
 }) {
   const ids = {
     name: useId(),
@@ -198,10 +199,13 @@ export function RuleEditor({
             value={category}
             onChange={choose}
           />
-          {onManageCategories && (
-            <Button type="button" variant="link" className="px-0" onClick={onManageCategories}>
+          {manageCategories && (
+            <Link
+              to="/volantini/categorie"
+              className="text-primary text-sm font-medium underline-offset-4 hover:underline"
+            >
               Gestisci le categorie…
-            </Button>
+            </Link>
           )}
         </div>
       </div>
