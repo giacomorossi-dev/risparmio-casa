@@ -17,7 +17,7 @@ import { euro } from '../lib/price.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { useWide } from '../lib/useWide.ts';
-import { AddButton, Change, canAdd, LastPaid, Until } from './OfferBits.tsx';
+import { AddToList, Change, canAdd, LastPaid, Until } from './OfferBits.tsx';
 
 const FIRST_PRODUCTS = 10;
 const FOCUS = 'focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2';
@@ -215,7 +215,7 @@ function ProductRows({ product, grouping }: { product: ProductBlock; grouping: G
         <PriceCell line={line} paid={last?.paidPrice ?? null} />
       </td>
       <td className="py-2 text-right">
-        {canAdd(line.row) && <AddButton row={line.row} size="xs" />}
+        {canAdd(line.row) && <AddToList row={line.row} size="xs" />}
       </td>
     </tr>
   ));
@@ -320,7 +320,7 @@ function NarrowProduct({ product, grouping }: { product: ProductBlock; grouping:
             </span>
             <PriceCell line={line} paid={last?.paidPrice ?? null} />
             <span className="justify-self-end">
-              {canAdd(line.row) && <AddButton row={line.row} size="xs" />}
+              {canAdd(line.row) && <AddToList row={line.row} size="xs" />}
             </span>
             <span className="text-muted-foreground col-span-full flex flex-wrap items-center gap-x-3 text-xs">
               <PageLink

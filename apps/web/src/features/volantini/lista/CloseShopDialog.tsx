@@ -27,7 +27,7 @@ import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
 import { useState } from 'react';
 import { DISPLAY } from '../components/Price.tsx';
-import { euro } from '../lib/price.ts';
+import { comma, euro } from '../lib/price.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
 interface Draft {
@@ -42,7 +42,7 @@ const draftOf = (item: ShoppingItem): Draft => ({
   key: itemKey(item),
   item,
   taken: item.purchased,
-  quantity: '1',
+  quantity: comma(item.quantity),
   price: item.price === null ? '' : item.price.toFixed(2).replace('.', ','),
 });
 

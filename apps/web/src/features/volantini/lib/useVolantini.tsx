@@ -30,6 +30,7 @@ import {
   withoutItem,
   withoutPurchased,
   withPurchased,
+  withQuantity,
 } from '@rc/dc/model';
 import {
   createContext,
@@ -94,7 +95,10 @@ export type Volantini = {
     items: ShoppingItem[];
     toBuy: number;
     has(r: RowData): boolean;
+    /** Quanti prenderne, o null se non è in lista. */
+    quantity(r: RowData): number | null;
     toggle(r: RowData): void;
+    setQuantity(key: string, quantity: number): void;
     setPurchased(key: string, v: boolean): void;
     remove(key: string): void;
     removePurchased(retailer: string | null): void;
@@ -473,13 +477,15 @@ function useVolantiniState(client: ApiClient): Volantini {
 
   // ---- shopping list (useShoppingList) ----
 
-  // Asked once per result row on every render: a set, not a scan.
-  const keys = useMemo(() => new Set(items.map(itemKey)), [items]);
+  // Asked once per result row on every render: a map, not a scan.
+  const quantities = useMemo(() => new Map(items.map((i) => [itemKey(i), i.quantity])), [items]);
   const shopping: Volantini['shopping'] = {
     items,
     toBuy: toBuyCount(items),
-    has: (row) => keys.has(itemKey(row)),
+    has: (row) => quantities.has(itemKey(row)),
+    quantity: (row) => quantities.get(itemKey(row)) ?? null,
     toggle: (row) => changeItems((prev) => toggleItem(prev, row)),
+    setQuantity: (key, quantity) => changeItems((prev) => withQuantity(prev, key, quantity)),
     setPurchased: (key, purchased) => changeItems((prev) => withPurchased(prev, key, purchased)),
     remove: (key) => changeItems((prev) => withoutItem(prev, key)),
     removePurchased: (retailer) => changeItems((prev) => withoutPurchased(prev, retailer)),

@@ -58,6 +58,10 @@ const tab = (page: Page, name: string) => page.getByRole('tab', { name: new RegE
 const offer = (page: Page, name: string) =>
   page.getByRole('tabpanel').getByRole('row').filter({ hasText: name }).first();
 
+/** Le voci dell'ultima lista salvata. */
+const lastItems = (mock: { puts: { body: unknown }[] }): ShoppingItem[] =>
+  (mock.puts.at(-1)?.body as { items?: ShoppingItem[] } | undefined)?.items ?? [];
+
 /** Due insegne, due prodotti per «latte» e lo stesso latte in entrambe: per ordinare e raggruppare. */
 const ricca = () => {
   const [conad, lidl] = SEARCH.flyers;
@@ -289,8 +293,10 @@ test.describe('volantini', () => {
       .click();
 
     await expect(
-      offer(page, 'Latte intero 1 l').getByRole('button', { name: /^In lista/ }),
-    ).toBeVisible();
+      offer(page, 'Latte intero 1 l').getByRole('combobox', {
+        name: 'Quantità di Latte intero 1 l da Conad',
+      }),
+    ).toHaveText(/^1▼?$/);
     await expect(tab(page, 'Lista della spesa')).toContainText('1');
     await expect.poll(() => mock.puts.length).toBe(1);
     const [put] = mock.puts;
@@ -298,7 +304,7 @@ test.describe('volantini', () => {
     const { items } = (put?.body ?? { items: [] }) as {
       items: { productName: string; page?: number }[];
     };
-    expect(items).toMatchObject([{ productName: 'Latte intero 1 l', page: 12 }]);
+    expect(items).toMatchObject([{ productName: 'Latte intero 1 l', page: 12, quantity: 1 }]);
   });
 
   test('una regola con esclusione: descrizione, anteprima, salvataggio e ricerca', async ({
@@ -559,6 +565,62 @@ test.describe('volantini', () => {
     await page.getByLabel('Valide almeno fino al').fill(day(8));
     await expect(offer(page, 'Latte intero 1 l')).toBeHidden();
     await expect(page.getByText('Nessuna offerta con questi filtri.').first()).toBeVisible();
+  });
+
+  test('la quantità si sceglie dal menu, con Altro… per di più', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const row = offer(page, 'Latte intero 1 l');
+    await row.getByRole('button', { name: /^Aggiungi Latte intero 1 l/ }).click();
+    const label = 'Quantità di Latte intero 1 l da Conad';
+    await row.getByRole('combobox', { name: label }).click();
+    await page.getByRole('option', { name: '3', exact: true }).click();
+    await expect.poll(() => lastItems(mock)[0]?.quantity).toBe(3);
+    await row.getByRole('combobox', { name: label }).click();
+    await page.getByRole('option', { name: 'Altro…' }).click();
+    const field = row.getByRole('textbox', { name: label });
+    await expect(field).toBeFocused();
+    await field.fill('1,5');
+    await field.press('Enter');
+    await expect.poll(() => lastItems(mock)[0]?.quantity).toBe(1.5);
+    // Non è un intero da 1 a 5: resta il campo.
+    await expect(field).toHaveValue('1,5');
+  });
+
+  test('una quantità sbagliata non si salva, Esc rimette quella di prima', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const row = offer(page, 'Latte intero 1 l');
+    await row.getByRole('button', { name: /^Aggiungi Latte intero 1 l/ }).click();
+    const label = 'Quantità di Latte intero 1 l da Conad';
+    await row.getByRole('combobox', { name: label }).click();
+    await page.getByRole('option', { name: 'Altro…' }).click();
+    const field = row.getByRole('textbox', { name: label });
+    for (const wrong of ['0', 'abc', '10001']) {
+      await field.fill(wrong);
+      await field.press('Enter');
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+    }
+    await field.press('Escape');
+    // Torna la quantità salvata, 1: col menu.
+    await expect(row.getByRole('combobox', { name: label })).toHaveText(/^1▼?$/);
+    await row.getByRole('combobox', { name: label }).click();
+    await page.getByRole('option', { name: '2', exact: true }).click();
+    await expect.poll(() => lastItems(mock)[0]?.quantity).toBe(2);
+    // Solo l'aggiunta e il 2: le quantità sbagliate non sono partite.
+    expect(mock.puts.map((p) => (p.body as { items: ShoppingItem[] }).items[0]?.quantity)).toEqual([
+      1, 2,
+    ]);
+  });
+
+  test('la ✕ toglie dalla lista', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const row = offer(page, 'Latte intero 1 l');
+    await row.getByRole('button', { name: /^Aggiungi Latte intero 1 l/ }).click();
+    await row.getByRole('button', { name: 'Togli Latte intero 1 l da Conad dalla lista' }).click();
+    await expect(row.getByRole('button', { name: /^Aggiungi Latte intero 1 l/ })).toBeVisible();
+    await expect.poll(() => lastItems(mock)).toEqual([]);
   });
 
   test('lo stesso prodotto in più negozi è una voce sola, col prezzo più basso segnato', async ({
@@ -866,6 +928,30 @@ test.describe('volantini', () => {
     const [put] = mock.puts;
     expect(put?.path).toBe('/api/volantini/shopping-list');
     expect(put?.body).toEqual({ items: [{ ...LATTE, purchased: true }, PANE, PASTA] });
+  });
+
+  test('lo scontrino conta la quantità', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      state: { shoppingList: [{ ...LATTE, quantity: 2 }, PANE, PASTA] },
+    });
+    await page.goto('/volantini?scheda=lista');
+    const conad = page.getByRole('region', { name: 'Lista Conad' });
+    await expect(conad.getByRole('listitem').filter({ hasText: 'Latte intero 1 l' })).toContainText(
+      '2 ×',
+    );
+    await expect(conad).toContainText(/Da spendere.*2,38 €/);
+    await expect(conad.getByRole('listitem').filter({ hasText: 'Pane' })).not.toContainText('×');
+  });
+
+  test('Ho fatto la spesa parte con la quantità della lista', async ({ page }) => {
+    // Già spuntato in negozio: la riga della chiusura parte aperta.
+    await mockVolantiniApi(page, {
+      state: { shoppingList: [{ ...LATTE, quantity: 2.5, purchased: true }] },
+    });
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await expect(dialog.getByLabel('Quantità di Latte intero 1 l')).toHaveValue('2,5');
   });
 
   test('toglie quelli presi', async ({ page }) => {
