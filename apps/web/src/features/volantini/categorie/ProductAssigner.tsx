@@ -14,7 +14,7 @@ import {
 } from '@rc/ui/components/select';
 import { Link } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import { assignMany, filterProducts } from '../lib/categoryProducts.ts';
@@ -111,6 +111,14 @@ export function ProductAssigner({ products }: { products: readonly string[] }) {
   const [text, setText] = useState('');
   const [category, setCategory] = useState(ALL);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // Un prodotto sparito dai preset perde la spunta: se torna, torna senza.
+  useEffect(() => {
+    const present = new Set(products.map(productKey));
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((k) => present.has(k)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [products]);
   const [done, setDone] = useState('');
   const list = sortedCategories(categories.list);
   // Un filtro su una categoria che non c'è più vale "Tutte".

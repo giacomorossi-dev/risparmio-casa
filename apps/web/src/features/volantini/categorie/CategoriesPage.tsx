@@ -12,7 +12,7 @@ import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
 import { Pencil, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import { DISPLAY } from '../components/Price.tsx';
@@ -30,7 +30,12 @@ export function CategoriesPage() {
   // l'animazione di chiusura non è finita: niente lampi di un altro titolo.
   const [editing, setEditing] = useState<ProductCategory | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
-  const edit = (c: ProductCategory | null) => {
+  // Chi ha aperto la finestrella, per rimettergli il focus; se non c'è più
+  // (la categoria è stata cancellata) va su "Nuova categoria".
+  const opener = useRef<HTMLElement | null>(null);
+  const newButton = useRef<HTMLButtonElement>(null);
+  const edit = (c: ProductCategory | null, from: HTMLElement) => {
+    opener.current = from;
     setEditing(c);
     setEditorOpen(true);
   };
@@ -87,7 +92,7 @@ export function CategoriesPage() {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`Modifica ${c.name}`}
-                  onClick={() => edit(c)}
+                  onClick={(e) => edit(c, e.currentTarget)}
                 >
                   <Pencil />
                 </Button>
@@ -96,7 +101,12 @@ export function CategoriesPage() {
           </ul>
         )}
         {categories.list.length < MAX_CATEGORIES && (
-          <Button variant="outline" size="sm" onClick={() => edit(null)}>
+          <Button
+            ref={newButton}
+            variant="outline"
+            size="sm"
+            onClick={(e) => edit(null, e.currentTarget)}
+          >
             <Plus /> Nuova categoria
           </Button>
         )}
@@ -112,7 +122,12 @@ export function CategoriesPage() {
         </div>
         <ProductAssigner products={products} />
       </section>
-      <CategoryEditor category={editing} open={editorOpen} onOpenChange={setEditorOpen} />
+      <CategoryEditor
+        category={editing}
+        open={editorOpen}
+        onOpenChange={setEditorOpen}
+        finalFocus={() => (opener.current?.isConnected ? opener.current : newButton.current)}
+      />
     </div>
   );
 }

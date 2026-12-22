@@ -2313,6 +2313,48 @@ test.describe('volantini: categorie', () => {
     await expect(fresh.getByLabel('Nome')).toHaveValue('');
   });
 
+  test('la finestrella si apre sul nome; un nome vuoto lo dice al campo', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/categorie');
+    await page.getByRole('button', { name: 'Nuova categoria' }).click();
+    const editor = page.getByRole('dialog', { name: 'Nuova categoria' });
+    await expect(editor.getByLabel('Nome')).toBeFocused();
+    await editor.getByRole('button', { name: 'Salva' }).click();
+    await expect(editor.getByLabel('Nome')).toHaveAccessibleDescription('Scrivi un nome.');
+  });
+
+  test('cancellata una categoria, il focus torna su «Nuova categoria»', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      state: { categories: { list: [ALIMENTI, PULIZIA], byProduct: {} } },
+    });
+    await page.goto('/volantini/categorie');
+    await page.getByRole('button', { name: 'Modifica Alimenti' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica categoria' });
+    await editor.getByRole('button', { name: 'Cancella' }).click();
+    await editor.getByRole('button', { name: 'Sì, cancella' }).click();
+    await expect(editor).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Nuova categoria' })).toBeFocused();
+  });
+
+  test('un prodotto che sparisce e torna non è più spuntato', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { state: THREE });
+    await page.goto('/volantini/categorie');
+    await pick(page, 'latte').click();
+    await pick(page, 'pasta').click();
+    const refresh = () =>
+      page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    mock.state.presets = [
+      { ...THREE.presets[0], products: [{ name: 'latte' }, { name: 'penne' }, { name: 'burro' }] },
+    ];
+    await refresh();
+    await expect(products(page)).toContainText('penne');
+    mock.state.presets = THREE.presets;
+    await refresh();
+    await expect(products(page)).toContainText('pasta');
+    await expect(pick(page, 'pasta')).not.toBeChecked();
+    await expect(page.getByRole('region', { name: 'Prodotti scelti' })).toContainText('1 scelto');
+  });
+
   test("due schede: una categoria data in una si vede nell'altra", async ({ context }) => {
     await mockVolantiniApi(context, {
       applyPuts: true,
