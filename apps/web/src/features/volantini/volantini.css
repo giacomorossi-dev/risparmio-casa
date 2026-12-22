@@ -16,6 +16,9 @@
 .vl-fan {
   position: relative;
   height: 6.5rem;
+  /* Le copertine ai lati, ruotate fino a 15°, escono di circa 27 px dal riquadro:
+     senza questo margine, più del margine della pagina (24 px), che scorrerebbe di lato. */
+  margin-right: 0.5rem;
 }
 .vl-fan img {
   position: absolute;

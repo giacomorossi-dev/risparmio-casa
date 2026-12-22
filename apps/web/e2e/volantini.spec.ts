@@ -1532,8 +1532,8 @@ test.describe('volantini', () => {
       await expect(table.getByRole('columnheader', { name })).toBeVisible();
     const lidl = flyerRow(page, 'Lidl');
     await expect(lidl).toContainText('Letto');
-    // La prima colonna è la copertina.
-    const box = await lidl.locator('td').first().locator('img').boundingBox();
+    // La copertina: l'immagine nel suo link nascosto.
+    const box = await lidl.locator('a[aria-hidden] img').boundingBox();
     expect(box?.width).toBeLessThanOrEqual(48);
   });
 
@@ -1546,8 +1546,8 @@ test.describe('volantini', () => {
     await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers } });
     await page.goto('/volantini?scheda=volantini');
     const table = page.getByRole('table', { name: 'Volantini' });
-    // La seconda colonna è il negozio (col logo, o le sue iniziali, davanti).
-    const shops = () => table.locator('tbody tr td:nth-child(2)');
+    // La prima colonna è il negozio (col logo, o le sue iniziali, davanti).
+    const shops = () => table.locator('tbody tr td:nth-child(1)');
     // Di partenza per negozio.
     await expect(shops()).toHaveText([/Eurospin$/, /Lidl$/, /MD$/]);
     const header = table.getByRole('columnheader', { name: 'Fino al' });
@@ -1574,10 +1574,12 @@ test.describe('volantini', () => {
     await page.goto('/volantini?scheda=volantini');
     for (const width of [768, 800, 900, 1024, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      const list = page
-        .getByRole('tabpanel')
-        .getByRole('table', { name: 'Volantini' })
-        .or(page.getByRole('tabpanel').getByRole('list', { name: 'Volantini' }));
+      // Quello giusto per la larghezza: subito dopo il cambio c'è ancora l'altro, che sta per sparire.
+      const panel = page.getByRole('tabpanel');
+      const list =
+        width >= 1024
+          ? panel.getByRole('table', { name: 'Volantini' })
+          : panel.getByRole('list', { name: 'Volantini' });
       await expect(list).toBeVisible();
       const sizes = await list.evaluate((el) => {
         // Quello che scorre di lato: la pagina, o il riquadro della tabella.
@@ -1592,6 +1594,87 @@ test.describe('volantini', () => {
       });
       expect(sizes.sideways, `${width} px`).toBe(0);
       for (const w of sizes.thumbs) expect(w, `${width} px`).toBeGreaterThanOrEqual(32);
+    }
+  });
+
+  test('sul telefono un volantino saltato sta in poche righe', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const skipped = {
+      ...LIDL,
+      retailerName: 'Ipercoop',
+      title: 'Catalogo Addobbo Natale',
+      skippedFromPage: 4,
+      expiresOn: '2026-12-24',
+    };
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [skipped] } });
+    await page.goto('/volantini?scheda=volantini');
+    const row = page.getByRole('list', { name: 'Volantini' }).getByRole('listitem');
+    await expect(row).toContainText('Non è spesa');
+    await expect(row).toContainText('da pag. 4');
+    await expect(row.getByRole('button', { name: /^Leggi comunque/ })).toBeVisible();
+    const box = await row.boundingBox();
+    expect(box?.height).toBeLessThan(105);
+  });
+
+  test('una parola lunghissima nel titolo va a capo', async ({ page }) => {
+    const long = { ...LIDL, title: `Superofferte${'tuttoaprezzibassissimi'.repeat(5)}` };
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [long, MD] } });
+    await page.goto('/volantini?scheda=volantini');
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.getByText(/^Superofferte/)).toBeVisible();
+      const sideways = await page.evaluate(() => {
+        const scrolls = (box: Element | null) => (box ? box.scrollWidth - box.clientWidth : 0);
+        return Math.max(
+          scrolls(document.documentElement),
+          scrolls(document.querySelector('[data-slot=table-container]')),
+        );
+      });
+      expect(sideways, `${width} px`).toBe(0);
+    }
+  });
+
+  test('un nome di negozio lunghissimo si accorcia', async ({ page }) => {
+    const long = {
+      ...LIDL,
+      retailerName: 'Supermercati Fratelli Rossi e Figli della Riviera',
+      title: 'Offerte',
+    };
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [long, MD] } });
+    await page.goto('/volantini?scheda=volantini');
+    // Il nome, non la cella: la tabella dà alle colonne anche lo spazio che avanza.
+    const name = flyerRow(page, 'Supermercati').getByText(
+      'Supermercati Fratelli Rossi e Figli della Riviera',
+      { exact: true },
+    );
+    const box = await name.boundingBox();
+    expect(box?.width).toBeLessThanOrEqual(192);
+  });
+
+  test('la tabella dei volantini non ha colonne vuote', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini?scheda=volantini');
+    const headers = page.getByRole('table', { name: 'Volantini' }).getByRole('columnheader');
+    await expect(headers).toHaveText(['Negozio', 'Volantino', 'Fino al', 'Stato', 'Azioni']);
+  });
+
+  test('il ventaglio delle copertine non fa scorrere la pagina di lato', async ({ page }) => {
+    // Sette insegne: le copertine ai lati sono le più ruotate.
+    const shops = ['Aldi', 'Conad', 'Coop', 'Eurospin', 'Ipercoop', 'Lidl', 'MD'];
+    const flyers = shops.map((name) => ({
+      ...EUROSPIN,
+      id: name.toLowerCase(),
+      retailerName: name,
+    }));
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers } });
+    for (const width of [800, 1000]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/volantini?scheda=volantini');
+      await expect(page.getByRole('button', { name: 'Vedi i 7 volantini' })).toBeVisible();
+      const sideways = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(sideways, `${width} px`).toBe(0);
     }
   });
 
