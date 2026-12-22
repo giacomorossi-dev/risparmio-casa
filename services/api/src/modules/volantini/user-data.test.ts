@@ -54,6 +54,7 @@ const item = (n: number, full: boolean): ShoppingItem => ({
   }),
   addedAt: 1_800_000_000_000 + n,
   purchased: n % 2 === 0,
+  quantity: 1,
 });
 
 describeWithTestDb('volantini: dati dell’utente', () => {
@@ -127,6 +128,23 @@ describeWithTestDb('volantini: dati dell’utente', () => {
     expect(shoppingList).toEqual(items);
     expect(shoppingList[0]?.page).toBe(7);
     expect('page' in (shoppingList[1] ?? {})).toBe(false);
+  });
+
+  it('la quantità di una voce si salva e si rilegge; senza, vale 1', async () => {
+    const user = await newTestUser(testDb());
+    const { quantity: _, ...withoutQuantity } = item(2, false);
+    const items = [{ ...item(1, false), quantity: 2.5 }, withoutQuantity];
+    expect((await call(user, 'PUT', '/shopping-list', { items })).status).toBe(204);
+    const { shoppingList } = (await state(user)) as { shoppingList: ShoppingItem[] };
+    expect(shoppingList.map((i) => i.quantity)).toEqual([2.5, 1]);
+  });
+
+  it('una quantità oltre il massimo o zero non si salva', async () => {
+    const user = await newTestUser(testDb());
+    for (const quantity of [10_001, 0]) {
+      const items = [{ ...item(1, false), quantity }];
+      expect((await call(user, 'PUT', '/shopping-list', { items })).status).toBe(400);
+    }
   });
 
   it("l'ordine della lista resta quello salvato", async () => {

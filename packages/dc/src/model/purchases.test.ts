@@ -7,14 +7,13 @@ import {
   lineCents,
   localDay,
   MAX_PAID_PRICE,
-  MAX_QUANTITY,
   type Purchase,
   parsePaidPrice,
   parseQuantity,
   priceChange,
   shoppingTrips,
 } from './purchases.ts';
-import { itemKey, type ShoppingItem } from './shopping.ts';
+import { itemKey, MAX_QUANTITY, type ShoppingItem } from './shopping.ts';
 
 /** 15/10/2026 at noon, local time. */
 const NOW = new Date(2026, 9, 15, 12);
@@ -28,6 +27,7 @@ const item = (over: Partial<ShoppingItem> & Pick<ShoppingItem, 'productName'>): 
   retailerSlug: 'conad',
   addedAt: 1,
   purchased: false,
+  quantity: 1,
   ...over,
 });
 

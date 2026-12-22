@@ -149,3 +149,13 @@ export function offerSections(
     products: sorted(blocksOf(g), sort),
   }));
 }
+
+/** Quante offerte ha un gruppo: le righe di tutti i suoi prodotti. */
+export const offerCount = (section: Section): number =>
+  section.products.reduce((n, p) => n + p.lines.length, 0);
+
+/** Il gruppo scelto, se c'è ancora; altrimenti il primo. */
+export const chosenSection = (
+  sections: readonly Section[],
+  key: string | undefined,
+): Section | undefined => sections.find((s) => s.key === key) ?? sections[0];

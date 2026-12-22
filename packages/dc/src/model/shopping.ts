@@ -26,7 +26,15 @@ export interface RowData {
 export interface ShoppingItem extends RowData {
   addedAt: number;
   purchased: boolean;
+  /** Quanti prenderne: 1 se non detto (anche nelle voci salvate prima che ci fosse). */
+  quantity: number;
 }
+
+/** La quantità più grande di una voce o di un acquisto: l'API rifiuta di più. */
+export const MAX_QUANTITY = 10_000;
+
+const isQuantity = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= MAX_QUANTITY;
 
 export type ExpirySort = 'asc' | 'desc';
 
@@ -75,6 +83,7 @@ function toItem(v: unknown, fallbackTime: number): ShoppingItem | null {
     ...(typeof v.flyerImage === 'string' && { flyerImage: v.flyerImage }),
     addedAt: typeof v.addedAt === 'number' ? v.addedAt : fallbackTime,
     purchased: v.purchased === true,
+    quantity: isQuantity(v.quantity) ? v.quantity : 1,
   };
 }
 
@@ -136,8 +145,14 @@ export function toggleItem(
   const key = itemKey(row);
   return hasItem(items, row)
     ? items.filter((i) => itemKey(i) !== key)
-    : [...items, { ...row, addedAt: now, purchased: false }];
+    : [...items, { ...row, addedAt: now, purchased: false, quantity: 1 }];
 }
+
+export const withQuantity = (
+  items: readonly ShoppingItem[],
+  key: string,
+  quantity: number,
+): ShoppingItem[] => items.map((i) => (itemKey(i) === key ? { ...i, quantity } : i));
 
 export const withPurchased = (
   items: readonly ShoppingItem[],

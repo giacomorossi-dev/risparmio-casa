@@ -3,7 +3,7 @@
 // Logica pura: la usano il browser (la finestra di chiusura) e l'API.
 
 import { parseDay } from './format.ts';
-import { isExpired, itemKey, type ShoppingItem } from './shopping.ts';
+import { isExpired, itemKey, MAX_QUANTITY, type ShoppingItem } from './shopping.ts';
 
 /** Un acquisto: tutto quello che si sapeva della voce, più quanto e a che prezzo. */
 export interface Purchase {
@@ -177,8 +177,6 @@ export function priceChange(offer: number, paid: number): string {
   return pct > 0 ? `+${pct}%` : `−${-pct}%`;
 }
 
-/** La quantità più grande di un acquisto: l'API rifiuta di più. */
-export const MAX_QUANTITY = 10_000;
 /** Il prezzo a pezzo più alto di un acquisto: l'API rifiuta di più. */
 export const MAX_PAID_PRICE = 100_000;
 

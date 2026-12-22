@@ -5,6 +5,7 @@ import {
   groupByCategory,
   isExpired,
   itemKey,
+  lineCents,
   type ProductCategory,
   type ShoppingItem,
 } from '@rc/dc/model';
@@ -18,13 +19,14 @@ import { PageLink } from '../components/PageLink.tsx';
 import { DISPLAY, Price } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { dayMonth } from '../lib/dates.ts';
-import { euro } from '../lib/price.ts';
+import { comma, euro } from '../lib/price.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { CloseShopDialog } from './CloseShopDialog.tsx';
 
+/** Arrotondato riga per riga come gli acquisti. */
 const toSpend = (items: ShoppingItem[]) =>
-  items.reduce((sum, i) => sum + (i.purchased ? 0 : (i.price ?? 0)), 0);
+  items.reduce((sum, i) => sum + (i.purchased ? 0 : lineCents(i.quantity, i.price ?? 0)), 0) / 100;
 
 const byShop = (items: ShoppingItem[]): [string, ShoppingItem[]][] => {
   const groups = new Map<string, ShoppingItem[]>();
@@ -54,6 +56,9 @@ function Item({ item }: { item: ShoppingItem }) {
         >
           <span className="min-w-0 text-sm leading-snug">{item.productName}</span>
           <span aria-hidden className="vl-dots" />
+          {item.quantity !== 1 && (
+            <span className="shrink-0 text-sm tabular-nums">{comma(item.quantity)} ×</span>
+          )}
           <Price value={item.price} size="sm" />
         </div>
         <div className="text-muted-foreground flex flex-wrap items-center gap-x-2.5 text-xs">

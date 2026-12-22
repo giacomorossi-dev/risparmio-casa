@@ -7,6 +7,9 @@ export function priceParts(n: number): { units: string; cents: string } {
   return { units, cents };
 }
 
+/** Una quantità come si scrive: 1.5 → "1,5". */
+export const comma = (n: number): string => String(n).replace('.', ',');
+
 /** "2,99 €". */
 export const euro = (n: number): string => `${n.toFixed(2).replace('.', ',')} €`;
 

@@ -1,6 +1,6 @@
 import { NO_CATEGORIES, type ProductCategories, type RowData } from '@rc/dc/model';
 import { describe, expect, test } from 'vitest';
-import { offerSections, type Section } from './offerTable.ts';
+import { chosenSection, offerCount, offerSections, type Section } from './offerTable.ts';
 import type { ProductGroup } from './results.ts';
 
 const row = (productName: string, over: Partial<RowData> = {}): RowData => ({
@@ -249,5 +249,31 @@ describe('offerSections per categoria', () => {
     expect(view(offerSections(groups, 'categoria', 'prezzo', categories))).toEqual([
       { title: 'Alimenti', products: [['Latte intero 1 l', [['Conad', 1.19, false]]]] },
     ]);
+  });
+});
+
+describe('elenco dei gruppi', () => {
+  const groups: ProductGroup[] = [
+    {
+      query: 'latte',
+      rows: [
+        row('Latte intero 1 l', { query: 'latte' }),
+        row('Latte intero 1 l', { query: 'latte', flyerName: 'Lidl', flyerUrl: 'l' }),
+        row('Latte di capra', { query: 'latte' }),
+      ],
+    },
+    { query: 'pane', rows: [] },
+  ];
+  const sections = offerSections(groups, 'ricerca', 'prezzo', NO_CATEGORIES);
+
+  test('offerCount conta le righe di tutti i prodotti', () => {
+    expect(sections.map(offerCount)).toEqual([3, 0]);
+  });
+
+  test('chosenSection: quella con la chiave, altrimenti la prima, nessuna se non ce ne sono', () => {
+    expect(chosenSection(sections, 'ricerca:pane')?.title).toBe('pane');
+    expect(chosenSection(sections, 'ricerca:nulla')?.title).toBe('latte');
+    expect(chosenSection(sections, undefined)?.title).toBe('latte');
+    expect(chosenSection([], 'ricerca:pane')).toBeUndefined();
   });
 });

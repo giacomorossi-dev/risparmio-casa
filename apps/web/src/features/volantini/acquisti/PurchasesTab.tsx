@@ -21,7 +21,7 @@ import { useId, useState } from 'react';
 import { PageLink } from '../components/PageLink.tsx';
 import { DISPLAY } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
-import { euro } from '../lib/price.ts';
+import { comma, euro } from '../lib/price.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
 const LONG_DAY = new Intl.DateTimeFormat('it-IT', {
@@ -41,8 +41,6 @@ function longDay(iso: string): string {
   const date = new Date(y, m - 1, d);
   return (y === new Date().getFullYear() ? LONG_DAY : LONG_DAY_YEAR).format(date);
 }
-
-const comma = (n: number) => String(n).replace('.', ',');
 
 /** "1,50", ma "1,235" se ha più decimali: correggendo altro, il prezzo non si arrotonda. */
 const priceText = (n: number) =>

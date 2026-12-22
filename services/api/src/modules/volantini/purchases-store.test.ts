@@ -38,6 +38,7 @@ const PANE: ShoppingItem = {
   validUntil: '2026-12-24',
   addedAt: 1_800_000_000_000,
   purchased: false,
+  quantity: 1,
 };
 
 /** Senza `recordedAt`, che mette il server. */
