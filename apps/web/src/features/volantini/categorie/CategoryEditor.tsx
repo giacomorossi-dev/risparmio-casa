@@ -19,7 +19,7 @@ import { Label } from '@rc/ui/components/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@rc/ui/components/popover';
 import { cn } from '@rc/ui/lib/utils';
 import { Check } from 'lucide-react';
-import { useId, useState } from 'react';
+import { type RefObject, useId, useRef, useState } from 'react';
 import { categoryStyle } from '../components/CategoryBadge.tsx';
 import { CATEGORY_ICON } from '../components/categoryIcons.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -31,13 +31,15 @@ const capitalized = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function EditorBody({
   category,
+  nameRef,
   onDone,
 }: {
   category: ProductCategory | null;
+  nameRef: RefObject<HTMLInputElement | null>;
   onDone: () => void;
 }) {
   const { categories, changeCategories } = useVolantini();
-  const ids = { name: useId(), icons: useId(), colors: useId() };
+  const ids = { name: useId(), error: useId(), icons: useId(), colors: useId() };
   const [initial] = useState<ProductCategory>(() => {
     if (category) return category;
     const used = new Set(categories.list.map((c) => c.color));
@@ -125,15 +127,21 @@ function EditorBody({
           Nome
         </Label>
         <Input
+          ref={nameRef}
           id={ids.name}
           value={name}
           maxLength={MAX_CATEGORY_NAME}
           placeholder="Nome della categoria"
           aria-invalid={(tried && error !== null) || undefined}
+          aria-describedby={tried && error ? ids.error : undefined}
           onChange={(e) => setName(e.target.value)}
         />
       </div>
-      {tried && error && <p className="text-destructive -mt-2 text-xs">{error}</p>}
+      {tried && error && (
+        <p id={ids.error} className="text-destructive -mt-2 text-xs">
+          {error}
+        </p>
+      )}
       <fieldset>
         <legend className="sr-only">Colore</legend>
         <div className="flex flex-wrap gap-1.5">
@@ -204,19 +212,26 @@ function EditorBody({
   );
 }
 
-/** `category` null: una categoria nuova. */
+/**
+ * `category` null: una categoria nuova. `finalFocus`: dove torna il focus alla
+ * chiusura (il pulsante che l'ha aperta può non esserci più, dopo Cancella).
+ */
 export function CategoryEditor({
   category,
   open,
   onOpenChange,
+  finalFocus,
 }: {
   category: ProductCategory | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  finalFocus: () => HTMLElement | null;
 }) {
+  // Si apre sul nome: per una categoria nuova è la prima cosa da scrivere.
+  const nameRef = useRef<HTMLInputElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" initialFocus={nameRef} finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle className="vl-display text-2xl font-bold">
             {category ? 'Modifica categoria' : 'Nuova categoria'}
@@ -226,6 +241,7 @@ export function CategoryEditor({
         <EditorBody
           key={category?.id ?? 'nuova'}
           category={category}
+          nameRef={nameRef}
           onDone={() => onOpenChange(false)}
         />
       </DialogContent>
