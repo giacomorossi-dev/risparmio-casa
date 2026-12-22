@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { ProductCategories, Purchase, ShoppingItem } from '@rc/dc/model';
 
 import {
@@ -1812,6 +1812,31 @@ test.describe('volantini: categorie', () => {
     mock.puts.filter((p) => p.path === '/api/volantini/categories').at(-1)?.body as
       | ProductCategories
       | undefined;
+  const panel = (page: Page) => page.getByRole('navigation', { name: 'Categorie' });
+  const filterButton = (page: Page, label: string) =>
+    panel(page).getByRole('button', { name: new RegExp(`^${label},`) });
+  const categoryAction = async (page: Page, name: string, action: 'Modifica' | 'Cancella') => {
+    await panel(page)
+      .getByRole('button', { name: `Azioni per ${name}` })
+      .click();
+    await page.getByRole('menuitem', { name: action }).click();
+  };
+  // Il pannello non scorre di lato e ogni ⋯ sta dentro il suo riquadro.
+  const expectPanelFits = async (nav: Locator) => {
+    const fit = await nav.evaluate((el) => {
+      const viewport = el.closest<HTMLElement>('[data-slot=scroll-area-viewport]');
+      if (!viewport) return null;
+      const right = viewport.getBoundingClientRect().right;
+      const menus = [...el.querySelectorAll('button[aria-label^="Azioni per"]')];
+      return {
+        sideways: viewport.scrollWidth - viewport.clientWidth,
+        outside: menus.filter((b) => b.getBoundingClientRect().right > right + 0.5).length,
+      };
+    });
+    expect(fit).toEqual({ sideways: 0, outside: 0 });
+  };
+  const confirmDelete = (page: Page) =>
+    page.getByRole('alertdialog').getByRole('button', { name: 'Sì, cancella' }).click();
 
   test('la pagina delle categorie: esempi e conteggi', async ({ page }) => {
     const mock = await mockVolantiniApi(page, { applyPuts: true });
@@ -1819,17 +1844,12 @@ test.describe('volantini: categorie', () => {
     await page.getByRole('link', { name: 'Categorie', exact: true }).click();
     await expect(page).toHaveURL(/\/volantini\/categorie$/);
     await page.getByRole('button', { name: 'Aggiungi le categorie di esempio' }).click();
-    const list = page.getByRole('list', { name: 'Le tue categorie' });
-    await expect(list.getByRole('listitem')).toHaveCount(6);
-    await expect(list.getByRole('listitem').filter({ hasText: 'Alimenti' })).toContainText(
-      'nessun prodotto',
-    );
+    await expect(panel(page).getByRole('button', { name: /^Azioni per / })).toHaveCount(6);
+    await expect(filterButton(page, 'Alimenti')).toHaveAccessibleName('Alimenti, 0 prodotti');
     const alimenti = mock.state.categories.list.find((c) => c.name === 'Alimenti');
     mock.state.categories = { ...mock.state.categories, byProduct: { latte: alimenti?.id ?? '' } };
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(list.getByRole('listitem').filter({ hasText: 'Alimenti' })).toContainText(
-      '1 prodotto',
-    );
+    await expect(filterButton(page, 'Alimenti')).toHaveAccessibleName('Alimenti, 1 prodotto');
   });
 
   test('una categoria nuova con nome, icona e colore; un nome già usato non si salva', async ({
@@ -1901,14 +1921,12 @@ test.describe('volantini: categorie', () => {
       state: { categories: { list: [ALIMENTI, PULIZIA], byProduct: { latte: ALIMENTI.id } } },
     });
     await page.goto('/volantini/categorie');
-    await page.getByRole('button', { name: 'Modifica Alimenti' }).click();
-    const editor = page.getByRole('dialog', { name: 'Modifica categoria' });
-    await editor.getByRole('button', { name: 'Cancella' }).click();
-    await expect(
-      editor.getByText('Cancellare «Alimenti»? I suoi prodotti restano senza categoria.'),
-    ).toBeVisible();
-    await editor.getByRole('button', { name: 'Sì, cancella' }).click();
-    await expect(editor).toBeHidden();
+    await categoryAction(page, 'Alimenti', 'Cancella');
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toHaveAccessibleName('Cancellare «Alimenti»?');
+    await expect(confirm).toHaveAccessibleDescription('I suoi prodotti restano senza categoria.');
+    await confirm.getByRole('button', { name: 'Sì, cancella' }).click();
+    await expect(confirm).toBeHidden();
     await expect.poll(() => lastCategories(mock)).toEqual({ list: [PULIZIA], byProduct: {} });
     await page.getByRole('link', { name: 'Torna a Volantini' }).click();
     await expect(page.getByRole('button', { name: 'Rifinisci latte' })).toHaveAccessibleName(
@@ -2100,7 +2118,10 @@ test.describe('volantini: categorie', () => {
       },
     ],
   };
-  const products = (page: Page) => page.getByRole('list', { name: 'Prodotti' });
+  const products = (page: Page) => page.getByRole('table', { name: 'Prodotti' });
+  const productRows = (page: Page) => products(page).locator('tbody tr');
+  const pickAll = (page: Page) =>
+    products(page).getByRole('checkbox', { name: 'Scegli tutti i prodotti visibili' });
   const pick = (page: Page, name: string) =>
     products(page).getByRole('checkbox', { name: `Scegli ${name}` });
 
@@ -2109,7 +2130,7 @@ test.describe('volantini: categorie', () => {
       state: { ...THREE, categories: { list: [ALIMENTI, PULIZIA], byProduct: {} } },
     });
     await page.goto('/volantini/categorie');
-    await expect(products(page).getByRole('listitem')).toHaveCount(3);
+    await expect(productRows(page)).toHaveCount(3);
     for (const name of ['latte', 'pasta', 'burro']) await pick(page, name).click();
     const bar = page.getByRole('region', { name: 'Prodotti scelti' });
     await expect(bar).toContainText('3 scelti');
@@ -2123,11 +2144,9 @@ test.describe('volantini: categorie', () => {
         burro: ALIMENTI.id,
       });
     await expect(page.getByText('3 prodotti in Alimenti')).toBeVisible();
-    await expect(bar).toBeHidden();
+    await expect(bar).toContainText('Nessun prodotto scelto');
     await expect(pick(page, 'latte')).not.toBeChecked();
-    await expect(
-      page.getByRole('list', { name: 'Le tue categorie' }).getByRole('listitem').first(),
-    ).toContainText('3 prodotti');
+    await expect(filterButton(page, 'Alimenti')).toHaveAccessibleName('Alimenti, 3 prodotti');
     await page.getByRole('link', { name: 'Torna a Volantini' }).click();
     await expect(page.getByRole('button', { name: /^Rifinisci latte/ })).toHaveAccessibleName(
       'Rifinisci latte, categoria Alimenti',
@@ -2150,7 +2169,7 @@ test.describe('volantini: categorie', () => {
     await expect(page.getByText('Categoria tolta a 2 prodotti')).toBeVisible();
   });
 
-  test('le spunte restano cambiando filtro; Seleziona tutti spunta i visibili', async ({
+  test('le spunte restano cambiando filtro; la spunta in testa sceglie i visibili', async ({
     page,
   }) => {
     await mockVolantiniApi(page, {
@@ -2158,27 +2177,23 @@ test.describe('volantini: categorie', () => {
     });
     await page.goto('/volantini/categorie');
     await pick(page, 'latte').click();
-    await page.getByRole('combobox', { name: 'Mostra' }).click();
-    await page.getByRole('option', { name: 'Senza categoria' }).click();
-    await expect(products(page).getByRole('listitem')).toHaveCount(2);
-    await page.getByRole('button', { name: 'Seleziona tutti' }).click();
+    await filterButton(page, 'Senza categoria').click();
+    await expect(productRows(page)).toHaveCount(2);
+    await pickAll(page).click();
     await expect(page.getByRole('region', { name: 'Prodotti scelti' })).toContainText('3 scelti');
-    await page.getByRole('combobox', { name: 'Mostra' }).click();
-    await page.getByRole('option', { name: 'Tutte' }).click();
+    await filterButton(page, 'Tutti').click();
     for (const name of ['latte', 'pasta', 'burro']) await expect(pick(page, name)).toBeChecked();
   });
 
-  test('Seleziona tutti non spunta quelli nascosti dal filtro', async ({ page }) => {
+  test('la spunta in testa non sceglie quelli nascosti dal filtro', async ({ page }) => {
     await mockVolantiniApi(page, {
       state: { ...THREE, categories: { list: [ALIMENTI], byProduct: { latte: ALIMENTI.id } } },
     });
     await page.goto('/volantini/categorie');
-    await page.getByRole('combobox', { name: 'Mostra' }).click();
-    await page.getByRole('option', { name: 'Senza categoria' }).click();
-    await page.getByRole('button', { name: 'Seleziona tutti' }).click();
+    await filterButton(page, 'Senza categoria').click();
+    await pickAll(page).click();
     await expect(page.getByRole('region', { name: 'Prodotti scelti' })).toContainText('2 scelti');
-    await page.getByRole('combobox', { name: 'Mostra' }).click();
-    await page.getByRole('option', { name: 'Tutte' }).click();
+    await filterButton(page, 'Tutti').click();
     await expect(pick(page, 'latte')).not.toBeChecked();
   });
 
@@ -2186,7 +2201,7 @@ test.describe('volantini: categorie', () => {
     await mockVolantiniApi(page, { state: THREE });
     await page.goto('/volantini/categorie');
     await page.getByLabel('Cerca un prodotto').fill('PAS');
-    await expect(products(page).getByRole('listitem')).toHaveCount(1);
+    await expect(productRows(page)).toHaveCount(1);
     await expect(products(page)).toContainText('pasta');
     await page.getByLabel('Cerca un prodotto').fill('zzz');
     await expect(page.getByText('Nessun prodotto con questi filtri.')).toBeVisible();
@@ -2197,15 +2212,12 @@ test.describe('volantini: categorie', () => {
       state: { ...THREE, categories: { list: [ALIMENTI, PULIZIA], byProduct: {} } },
     });
     await page.goto('/volantini/categorie');
-    await page.getByRole('combobox', { name: 'Mostra' }).click();
-    await page.getByRole('option', { name: 'Pulizia casa' }).click();
+    await filterButton(page, 'Pulizia casa').click();
     await expect(page.getByText('Nessun prodotto con questi filtri.')).toBeVisible();
-    await page.getByRole('button', { name: 'Modifica Pulizia casa' }).click();
-    const editor = page.getByRole('dialog', { name: 'Modifica categoria' });
-    await editor.getByRole('button', { name: 'Cancella' }).click();
-    await editor.getByRole('button', { name: 'Sì, cancella' }).click();
-    await expect(products(page).getByRole('listitem')).toHaveCount(3);
-    await expect(page.getByRole('combobox', { name: 'Mostra' })).toContainText('Tutte');
+    await categoryAction(page, 'Pulizia casa', 'Cancella');
+    await confirmDelete(page);
+    await expect(productRows(page)).toHaveCount(3);
+    await expect(filterButton(page, 'Tutti')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('senza prodotti nei preset la pagina lo dice', async ({ page }) => {
@@ -2234,9 +2246,9 @@ test.describe('volantini: categorie', () => {
     await expect(page.getByRole('region', { name: 'Prodotti scelti' })).toBeVisible();
     const width = () => page.evaluate(() => document.documentElement.scrollWidth);
     expect(await width()).toBeLessThanOrEqual(360);
-    await page.getByRole('combobox', { name: 'Mostra' }).click();
+    await page.getByRole('combobox', { name: 'Categoria' }).click();
     await page.getByRole('option', { name: LUNGA.name }).click();
-    await expect(products(page).getByRole('listitem')).toHaveCount(1);
+    await expect(productRows(page)).toHaveCount(1);
     expect(await width()).toBeLessThanOrEqual(360);
   });
 
@@ -2289,7 +2301,7 @@ test.describe('volantini: categorie', () => {
       state: { categories: { list: [ALIMENTI], byProduct: {} } },
     });
     await page.goto('/volantini/categorie');
-    await page.getByRole('button', { name: 'Modifica Alimenti' }).click();
+    await categoryAction(page, 'Alimenti', 'Modifica');
     const editor = page.getByRole('dialog', { name: 'Modifica categoria' });
     await expect(editor).toBeVisible();
     await page.evaluate(() => {
@@ -2328,11 +2340,9 @@ test.describe('volantini: categorie', () => {
       state: { categories: { list: [ALIMENTI, PULIZIA], byProduct: {} } },
     });
     await page.goto('/volantini/categorie');
-    await page.getByRole('button', { name: 'Modifica Alimenti' }).click();
-    const editor = page.getByRole('dialog', { name: 'Modifica categoria' });
-    await editor.getByRole('button', { name: 'Cancella' }).click();
-    await editor.getByRole('button', { name: 'Sì, cancella' }).click();
-    await expect(editor).toBeHidden();
+    await categoryAction(page, 'Alimenti', 'Cancella');
+    await confirmDelete(page);
+    await expect(page.getByRole('alertdialog')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Nuova categoria' })).toBeFocused();
   });
 
@@ -2353,6 +2363,192 @@ test.describe('volantini: categorie', () => {
     await expect(products(page)).toContainText('pasta');
     await expect(pick(page, 'pasta')).not.toBeChecked();
     await expect(page.getByRole('region', { name: 'Prodotti scelti' })).toContainText('1 scelto');
+  });
+
+  test("con 25 categorie non si può crearne un'altra", async ({ page }) => {
+    const list = Array.from({ length: 25 }, (_, i) => ({
+      ...ALIMENTI,
+      id: `cat-${i}`,
+      name: `Categoria ${i}`,
+    }));
+    await mockVolantiniApi(page, { state: { categories: { list, byProduct: {} } } });
+    await page.goto('/volantini/categorie');
+    await expect(page.getByText('Categoria 24').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nuova categoria' })).toHaveCount(0);
+  });
+
+  test('il pannello filtra i prodotti e mostra i conteggi', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      state: {
+        ...THREE,
+        categories: {
+          list: [ALIMENTI, PULIZIA],
+          byProduct: { latte: ALIMENTI.id, burro: ALIMENTI.id },
+        },
+      },
+    });
+    await page.goto('/volantini/categorie');
+    await expect(filterButton(page, 'Tutti')).toHaveAccessibleName('Tutti, 3 prodotti');
+    await expect(filterButton(page, 'Senza categoria')).toHaveAccessibleName(
+      'Senza categoria, 1 prodotto',
+    );
+    await expect(filterButton(page, 'Alimenti')).toHaveAccessibleName('Alimenti, 2 prodotti');
+    await expect(filterButton(page, 'Pulizia casa')).toHaveAccessibleName(
+      'Pulizia casa, 0 prodotti',
+    );
+    await expect(filterButton(page, 'Tutti')).toHaveAttribute('aria-pressed', 'true');
+    await filterButton(page, 'Alimenti').click();
+    await expect(filterButton(page, 'Alimenti')).toHaveAttribute('aria-pressed', 'true');
+    await expect(productRows(page)).toHaveCount(2);
+    await expect(products(page)).not.toContainText('pasta');
+  });
+
+  test('la finestrella di modifica non ha più Cancella', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { categories: { list: [ALIMENTI], byProduct: {} } } });
+    await page.goto('/volantini/categorie');
+    await categoryAction(page, 'Alimenti', 'Modifica');
+    const editor = page.getByRole('dialog', { name: 'Modifica categoria' });
+    await expect(editor.getByRole('button', { name: 'Salva' })).toBeVisible();
+    await expect(editor.getByRole('button', { name: 'Cancella' })).toHaveCount(0);
+  });
+
+  test('sul telefono il filtro è un menu e le categorie stanno in un drawer', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const LUNGA = { ...PULIZIA, id: 'cat-lunga', name: 'PRODOTTI PER LA CASA E PER IL BUCATO OK!' };
+    await mockVolantiniApi(page, {
+      state: {
+        ...THREE,
+        categories: { list: [ALIMENTI, LUNGA], byProduct: { latte: ALIMENTI.id } },
+      },
+    });
+    await page.goto('/volantini/categorie');
+    await expect(panel(page)).toBeHidden();
+    await page.getByRole('combobox', { name: 'Categoria' }).click();
+    await page.getByRole('option', { name: 'Alimenti' }).click();
+    await expect(productRows(page)).toHaveCount(1);
+    await page.getByRole('button', { name: 'Categorie', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: 'Categorie' });
+    await expect(drawer.getByRole('navigation', { name: 'Categorie' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      360,
+    );
+    await expectPanelFits(drawer.getByRole('navigation', { name: 'Categorie' }));
+    await drawer.getByRole('button', { name: 'Azioni per Alimenti' }).click();
+    await page.getByRole('menuitem', { name: 'Modifica' }).click();
+    await expect(drawer).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Modifica categoria' })).toBeVisible();
+  });
+
+  test('la spunta in testa sceglie e toglie solo i visibili, e appare a metà', async ({ page }) => {
+    await mockVolantiniApi(page, { state: THREE });
+    await page.goto('/volantini/categorie');
+    const bar = page.getByRole('region', { name: 'Prodotti scelti' });
+    await pick(page, 'burro').click();
+    await expect(pickAll(page)).toHaveAttribute('aria-checked', 'mixed');
+    await page.getByLabel('Cerca un prodotto').fill('a');
+    await expect(productRows(page)).toHaveCount(2);
+    await pickAll(page).click();
+    await expect(bar).toContainText('3 scelti');
+    await pickAll(page).click();
+    await expect(bar).toContainText('1 scelto');
+    await page.getByLabel('Cerca un prodotto').fill('');
+    await expect(pick(page, 'burro')).toBeChecked();
+    await expect(pickAll(page)).toHaveAttribute('aria-checked', 'mixed');
+  });
+
+  test('ordinare per categoria; senza categoria resta in fondo nei due versi', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      state: {
+        ...THREE,
+        categories: {
+          list: [ALIMENTI, PULIZIA],
+          byProduct: { latte: ALIMENTI.id, burro: PULIZIA.id },
+        },
+      },
+    });
+    await page.goto('/volantini/categorie');
+    await expect(productRows(page)).toHaveText([/burro/, /latte/, /pasta/]);
+    await products(page).getByRole('button', { name: 'Categoria' }).click();
+    await expect(productRows(page)).toHaveText([/latte/, /burro/, /pasta/]);
+    await expect(products(page).getByRole('columnheader', { name: 'Categoria' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    await products(page).getByRole('button', { name: 'Categoria' }).click();
+    await expect(productRows(page)).toHaveText([/burro/, /latte/, /pasta/]);
+    await expect(products(page).getByRole('columnheader', { name: 'Categoria' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
+  });
+
+  test('il primo tocco su Categoria ordina dalla A anche se in cima non ne hanno', async ({
+    page,
+  }) => {
+    const plain = Array.from({ length: 12 }, (_, i) => `arancia ${i + 1}`);
+    await mockVolantiniApi(page, {
+      state: {
+        presets: [
+          {
+            ...THREE.presets[0],
+            products: [...plain, 'zucca', 'zucchero'].map((name) => ({ name })),
+          },
+        ],
+        categories: {
+          list: [ALIMENTI, PULIZIA],
+          byProduct: { zucca: PULIZIA.id, zucchero: ALIMENTI.id },
+        },
+      },
+    });
+    await page.goto('/volantini/categorie');
+    await products(page).getByRole('button', { name: 'Categoria' }).click();
+    await expect(products(page).getByRole('columnheader', { name: 'Categoria' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    await expect(productRows(page).nth(0)).toContainText('zucchero');
+    await expect(productRows(page).nth(1)).toContainText('zucca');
+  });
+
+  test('nomi lunghi nel pannello: conteggi e menu restano dentro', async ({ page }) => {
+    const LUNGA = { ...PULIZIA, id: 'cat-lunga', name: 'Prodotti per la casa e per il bucato ok' };
+    await mockVolantiniApi(page, {
+      state: { ...THREE, categories: { list: [ALIMENTI, LUNGA], byProduct: {} } },
+    });
+    await page.goto('/volantini/categorie');
+    await expect(panel(page)).toBeVisible();
+    await expectPanelFits(panel(page));
+  });
+
+  test('toccare una riga la spunta; la casella cambia una volta sola', async ({ page }) => {
+    await mockVolantiniApi(page, { state: THREE });
+    await page.goto('/volantini/categorie');
+    await productRows(page).filter({ hasText: 'pasta' }).getByText('pasta').click();
+    await expect(pick(page, 'pasta')).toBeChecked();
+    await pick(page, 'pasta').click();
+    await expect(pick(page, 'pasta')).not.toBeChecked();
+    await pick(page, 'latte').click();
+    await expect(pick(page, 'latte')).toBeChecked();
+  });
+
+  test('300 prodotti: la tabella scorre dentro e la pagina non si allunga', async ({ page }) => {
+    const names = Array.from(
+      { length: 300 },
+      (_, i) => `prodotto ${String(i + 1).padStart(3, '0')}`,
+    );
+    await mockVolantiniApi(page, {
+      state: { presets: [{ ...THREE.presets[0], products: names.map((name) => ({ name })) }] },
+    });
+    await page.goto('/volantini/categorie');
+    await expect(productRows(page)).toHaveCount(300);
+    const box = await products(page).evaluate((table) => {
+      let el: HTMLElement | null = table.parentElement;
+      while (el && !['auto', 'scroll'].includes(getComputedStyle(el).overflowY))
+        el = el.parentElement;
+      return el && { scroll: el.scrollHeight, client: el.clientHeight };
+    });
+    expect(box?.scroll).toBeGreaterThan(box?.client ?? Number.POSITIVE_INFINITY);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2200);
   });
 
   test("due schede: una categoria data in una si vede nell'altra", async ({ context }) => {

@@ -19,8 +19,20 @@ export function presetProducts(presets: readonly Preset[]): string[] {
   return [...byKey.values()].sort((a, b) => a.localeCompare(b, 'it'));
 }
 
-/** `category`: 'tutte', 'nessuna' o l'id di una categoria (uno che non c'è più vale 'tutte'). */
+/** Il filtro "tutti i prodotti". */
+export const ALL_PRODUCTS = 'tutte';
+/** Il filtro "prodotti senza categoria". */
+export const WITHOUT_CATEGORY = 'nessuna';
+
+/** `category`: ALL_PRODUCTS, WITHOUT_CATEGORY o l'id di una categoria (uno che non c'è più vale ALL_PRODUCTS). */
 export type ProductFilter = { text: string; category: string };
+
+/** Il filtro come si vede: quello di una categoria che non c'è più torna "tutti". */
+export function shownFilter(filter: string, c: ProductCategories): string {
+  const known =
+    filter === ALL_PRODUCTS || filter === WITHOUT_CATEGORY || c.list.some((x) => x.id === filter);
+  return known ? filter : ALL_PRODUCTS;
+}
 
 export function filterProducts(
   products: readonly string[],
@@ -28,13 +40,12 @@ export function filterProducts(
   f: ProductFilter,
 ): string[] {
   const text = productKey(f.text);
-  const known = f.category === 'nessuna' || c.list.some((x) => x.id === f.category);
-  const category = known ? f.category : 'tutte';
+  const category = shownFilter(f.category, c);
   return products.filter((name) => {
     if (text && !productKey(name).includes(text)) return false;
-    if (category === 'tutte') return true;
+    if (category === ALL_PRODUCTS) return true;
     const id = categoryOf(c, name)?.id ?? null;
-    return category === 'nessuna' ? id === null : id === category;
+    return category === WITHOUT_CATEGORY ? id === null : id === category;
   });
 }
 

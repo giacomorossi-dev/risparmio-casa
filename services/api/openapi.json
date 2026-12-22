@@ -712,7 +712,7 @@
             "items": {
               "$ref": "#/components/schemas/VolantiniProductCategory"
             },
-            "maxItems": 50
+            "maxItems": 25
           },
           "byProduct": {
             "type": "object",
