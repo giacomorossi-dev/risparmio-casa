@@ -1,6 +1,13 @@
 import type { Preset, ProductCategories } from '@rc/dc/model';
 import { describe, expect, test } from 'vitest';
-import { assignMany, categoryCounts, filterProducts, presetProducts } from './categoryProducts.ts';
+import {
+  assignMany,
+  categoryCounts,
+  filterProducts,
+  presetProducts,
+  restoreAssignments,
+  snapshotAssignments,
+} from './categoryProducts.ts';
 
 const preset = (id: string, names: string[]): Preset => ({
   id,
@@ -58,5 +65,21 @@ describe('assignMany', () => {
 
   test('con null toglie la categoria', () => {
     expect(assignMany(c, ['latte', 'Burro'], null).byProduct).toEqual({ pril: 'p' });
+  });
+});
+
+describe('snapshotAssignments e restoreAssignments', () => {
+  test('rimettono le categorie di prima, anche «nessuna»', () => {
+    const names = ['Latte', 'pasta', 'Pril'];
+    const before = snapshotAssignments(c, names);
+    const after = assignMany(c, names, 'v');
+    expect(restoreAssignments(after, before).byProduct).toEqual(c.byProduct);
+  });
+
+  test('una categoria cancellata nel frattempo non torna', () => {
+    const before = snapshotAssignments(c, ['Pril']);
+    const moved = assignMany(c, ['Pril'], 'a');
+    const without = { ...moved, list: moved.list.filter((x) => x.id !== 'p') };
+    expect(restoreAssignments(without, before).byProduct).toEqual({ latte: 'a', burro: 'a' });
   });
 });

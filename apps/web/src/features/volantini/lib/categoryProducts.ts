@@ -68,3 +68,17 @@ export const assignMany = (
   names: Iterable<string>,
   id: string | null,
 ): ProductCategories => [...names].reduce((acc, name) => assignCategory(acc, name, id), c);
+
+/** Le categorie che alcuni prodotti hanno adesso (null: nessuna), da rimettere con `restoreAssignments`. */
+export type Assignments = ReadonlyMap<string, string | null>;
+
+export const snapshotAssignments = (c: ProductCategories, names: Iterable<string>): Assignments =>
+  new Map([...names].map((name) => [name, categoryOf(c, name)?.id ?? null]));
+
+/** Rimette le categorie salvate; una categoria cancellata nel frattempo diventa nessuna. */
+export const restoreAssignments = (c: ProductCategories, before: Assignments): ProductCategories =>
+  [...before].reduce(
+    (acc, [name, id]) =>
+      assignCategory(acc, name, id !== null && acc.list.some((x) => x.id === id) ? id : null),
+    c,
+  );
