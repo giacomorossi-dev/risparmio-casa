@@ -51,6 +51,10 @@ function RootComponent() {
           <Toaster
             position="bottom-center"
             containerAriaLabel="Avvisi"
+            // Più in alto del solito, su tutto il sito: sopra la barra delle azioni che
+            // nelle Categorie sta ferma in fondo (una riga; due sul telefono).
+            offset={{ bottom: 72 }}
+            mobileOffset={{ bottom: 112 }}
             // Sonner mette sul contenitore un carattere di sistema: qui quello del sito.
             toastOptions={{ classNames: { toast: 'cn-toast font-sans' } }}
           />
