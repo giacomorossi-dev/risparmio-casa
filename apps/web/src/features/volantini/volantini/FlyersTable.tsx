@@ -60,6 +60,12 @@ function Status({ f, inline = false }: { f: SavedFlyer; inline?: boolean }) {
   return (
     <div className={cn(inline ? 'flex items-center gap-2' : 'grid justify-items-start gap-1')}>
       <span className={cn('text-xs whitespace-nowrap', statusTone(f))}>{flyerStatus(f)}</span>
+      {/* Sul telefono da che pagina è saltato sta qui, non in una riga sua: «Non è spesa da pag. 4». */}
+      {inline && isSkipped(f) && (
+        <span className="text-muted-foreground text-xs whitespace-nowrap">
+          da pag. {f.skippedFromPage}
+        </span>
+      )}
       {f.status === 'downloading' && (
         <div
           role="progressbar"
@@ -98,25 +104,34 @@ function Thumb({ f, className }: { f: SavedFlyer; className?: string }) {
   );
 }
 
-function Shop({ f }: { f: SavedFlyer }) {
+function Shop({ f, className }: { f: SavedFlyer; className?: string }) {
   const { catalog } = useVolantini();
   const retailer = f.retailerSlug ? catalog.bySlug.get(f.retailerSlug) : undefined;
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
       {retailer && <RetailerLogo r={retailer} className="size-4" />}
       <span className="truncate">{f.retailerName}</span>
     </span>
   );
 }
 
-/** Il titolo e, sotto, da che pagina è stato saltato o perché la lettura non è riuscita. */
-function Title({ f, className }: { f: SavedFlyer; className?: string }) {
+/** Il titolo e, sotto, da che pagina è stato saltato (sul telefono lo dice lo stato) o perché la lettura non è riuscita. */
+function Title({
+  f,
+  className,
+  skipLine = true,
+}: {
+  f: SavedFlyer;
+  className?: string;
+  skipLine?: boolean;
+}) {
   return (
     <div className="grid min-w-0 gap-0.5">
-      <p className={cn('leading-snug font-medium', className)}>
+      {/* wrap-anywhere: anche una parola lunghissima va a capo, e non allarga la tabella. */}
+      <p className={cn('leading-snug font-medium wrap-anywhere', className)}>
         {calmTitle(f.title ?? f.retailerName)}
       </p>
-      {isSkipped(f) && (
+      {skipLine && isSkipped(f) && (
         <p className="text-muted-foreground text-xs">saltato da pag. {f.skippedFromPage}</p>
       )}
       {f.status === 'error' && !f.expired && f.error && (
@@ -165,9 +180,6 @@ function Wide({ flyers, actions }: Props) {
     <Table aria-label="Volantini">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead>
-            <span className="sr-only">Copertina</span>
-          </TableHead>
           <TableHead aria-sort={ariaSort(sorted('negozio'))}>
             <SortHeader label="Negozio" sorted={sorted('negozio')} onSort={() => flip('negozio')} />
           </TableHead>
@@ -189,14 +201,16 @@ function Wide({ flyers, actions }: Props) {
       <TableBody>
         {rows.map((f) => (
           <TableRow key={f.id}>
-            <TableCell className="py-1.5">
-              <Thumb f={f} className="w-9" />
+            <TableCell>
+              {/* max-w sul contenuto: su una cella di tabella non vale. */}
+              <Shop f={f} className="max-w-48" />
             </TableCell>
-            <TableCell className="max-w-48">
-              <Shop f={f} />
-            </TableCell>
-            <TableCell className="min-w-48 whitespace-normal">
-              <Title f={f} />
+            {/* La copertina accanto al titolo: in una colonna sua, per i lettori di schermo sarebbe vuota. */}
+            <TableCell className="min-w-48 py-1.5 whitespace-normal">
+              <div className="flex items-center gap-3">
+                <Thumb f={f} className="w-9" />
+                <Title f={f} />
+              </div>
             </TableCell>
             <TableCell className={cn('tabular-nums', f.expired && 'text-muted-foreground')}>
               {dayMonth(f.expiresOn) ?? '—'}
@@ -230,7 +244,7 @@ function Narrow({ flyers, actions }: Props) {
                   <span className="shrink-0 tabular-nums">· fino al {until}</span>
                 )}
               </p>
-              <Title f={f} className="text-sm" />
+              <Title f={f} className="text-sm" skipLine={false} />
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <Status f={f} inline />
                 <Actions f={f} actions={actions} />
