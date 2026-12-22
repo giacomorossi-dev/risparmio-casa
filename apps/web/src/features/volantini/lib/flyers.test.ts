@@ -190,6 +190,16 @@ describe('sortFlyers', () => {
     expect(names(sortFlyers([md, aldi], byDate))).toEqual(['Aldi ', 'MD ']);
   });
 
+  test('gli scaduti sempre in fondo, in ogni ordine', () => {
+    const old = flyer({ id: 'o', retailerName: 'Aldi', expiresOn: '2026-12-01', expired: true });
+    const list = [old, lidl, conadZ, conadA];
+    for (const sort of [byShop, { ...byShop, desc: true }, byDate, { ...byDate, desc: true }])
+      expect(sortFlyers(list, sort).at(-1)?.id, JSON.stringify(sort)).toBe('o');
+    // Fra gli scaduti, lo stesso ordine degli altri.
+    const older = flyer({ id: 'p', retailerName: 'Coop', expiresOn: '2026-11-30', expired: true });
+    expect(names(sortFlyers([older, old, lidl], byDate))).toEqual(['Lidl B', 'Coop ', 'Aldi ']);
+  });
+
   test('non cambia l’elenco che riceve', () => {
     const list = [lidl, conadA];
     sortFlyers(list, byShop);
