@@ -12,6 +12,43 @@ export function actionFor(f: SavedFlyer): 'download' | 'cancel' | 'retry' | 'rea
   return null;
 }
 
+/** Saltato perché non è spesa: letto fino a una pagina, poi lasciato. */
+export const isSkipped = (f: SavedFlyer): boolean =>
+  f.status === 'downloaded' && f.skippedFromPage !== null;
+
+/** Lo stato di un volantino in una parola o due, come lo mostra la scheda Volantini. */
+export function flyerStatus(f: SavedFlyer): string {
+  if (f.status === 'downloading') return `Pagina ${f.pagesRead} di ${f.pagesTotal ?? '?'}`;
+  if (f.status === 'queued') return 'In coda';
+  if (f.expired) return 'Scaduto';
+  if (isSkipped(f)) return 'Non è spesa';
+  if (f.status === 'downloaded') return 'Letto';
+  if (f.status === 'error') return 'Lettura non riuscita';
+  if (f.cancelled) return 'Annullato';
+  return 'Da leggere';
+}
+
+export interface FlyerSort {
+  key: 'negozio' | 'scadenza';
+  desc: boolean;
+}
+
+const byShop = (a: SavedFlyer, b: SavedFlyer) =>
+  a.retailerName.localeCompare(b.retailerName, 'it') ||
+  (a.title ?? '').localeCompare(b.title ?? '', 'it');
+
+/** Per negozio (poi titolo) o per scadenza; senza scadenza sempre in fondo. */
+export function sortFlyers(list: readonly SavedFlyer[], sort: FlyerSort): SavedFlyer[] {
+  const sign = sort.desc ? -1 : 1;
+  return [...list].sort((a, b) => {
+    if (sort.key === 'negozio') return sign * byShop(a, b);
+    if (a.expiresOn === b.expiresOn) return byShop(a, b);
+    if (a.expiresOn === null) return 1;
+    if (b.expiresOn === null) return -1;
+    return sign * a.expiresOn.localeCompare(b.expiresOn);
+  });
+}
+
 /**
  * The ids "Leggi i nuovi" queues: idle flyers that are not expired and were not
  * cancelled by hand (those go back one by one, with their own "Leggi").
