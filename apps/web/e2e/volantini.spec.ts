@@ -185,12 +185,13 @@ test.describe('volantini', () => {
     );
   });
 
-  test('il numero sulla scheda Volantini è quello dei letti', async ({ page }) => {
-    // Lidl letto; un saltato perché non è spesa non conta.
-    const saltato = { ...LIDL, id: 'iper', retailerName: 'Ipercoop', skippedFromPage: 3 };
-    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [...FLYERS.flyers, saltato] } });
+  test('la scheda Volantini non ha numero: quanti sono lo dice l’intestazione', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page);
     await page.goto('/volantini');
-    await expect(page.getByRole('tab', { name: 'Volantini (1 letto)' })).toBeVisible();
+    await expect(page.getByText(`${FLYERS.flyers.length} volantini attivi`)).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Volantini', exact: true })).toBeVisible();
   });
 
   test('togliere un prodotto si può annullare, con la sua ricerca', async ({ page }) => {
@@ -1528,10 +1529,12 @@ test.describe('volantini', () => {
     await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=volantini');
     const table = page.getByRole('table', { name: 'Volantini' });
-    for (const name of ['Negozio', 'Volantino', 'Fino al', 'Stato'])
+    for (const name of ['Negozio', 'Volantino', 'Fino al', 'Prodotti', 'Stato'])
       await expect(table.getByRole('columnheader', { name })).toBeVisible();
     const lidl = flyerRow(page, 'Lidl');
-    await expect(lidl).toContainText('Letto');
+    // Letto: i prodotti trovati, e nessuno stato da dire.
+    await expect(lidl).toContainText('42');
+    await expect(lidl).not.toContainText('Letto');
     // La copertina: l'immagine nel suo link nascosto.
     const box = await lidl.locator('a[aria-hidden] img').boundingBox();
     expect(box?.width).toBeLessThanOrEqual(48);
@@ -1597,6 +1600,21 @@ test.describe('volantini', () => {
     }
   });
 
+  test('sul telefono un volantino letto sta in due righe, coi prodotti trovati', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const read = { ...LIDL, title: 'Prezzi bassi ogni giorno', expiresOn: '2026-12-27' };
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [read] } });
+    await page.goto('/volantini?scheda=volantini');
+    const row = page.getByRole('list', { name: 'Volantini' }).getByRole('listitem');
+    await expect(row).toContainText('42 prodotti');
+    await expect(row).not.toContainText('Letto');
+    await expect(row.getByRole('link', { name: /^Apri il volantino Lidl/ })).toBeVisible();
+    const box = await row.boundingBox();
+    expect(box?.height).toBeLessThan(75);
+  });
+
   test('sul telefono un volantino saltato sta in poche righe', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     const skipped = {
@@ -1605,6 +1623,7 @@ test.describe('volantini', () => {
       title: 'Catalogo Addobbo Natale',
       skippedFromPage: 4,
       expiresOn: '2026-12-24',
+      productCount: 0,
     };
     await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [skipped] } });
     await page.goto('/volantini?scheda=volantini');
@@ -1613,6 +1632,8 @@ test.describe('volantini', () => {
     await expect(row).toHaveText(/^Catalogo Addobbo Natale.*Ipercoop/);
     await expect(row).toContainText('Non è spesa');
     await expect(row).toContainText('da pag. 4');
+    // Zero prodotti non si ripete: lo stato dice già com'è andata.
+    await expect(row).not.toContainText('0 prodotti');
     await expect(row.getByRole('button', { name: /^Leggi comunque/ })).toBeVisible();
     const box = await row.boundingBox();
     expect(box?.height).toBeLessThan(105);
@@ -1658,7 +1679,14 @@ test.describe('volantini', () => {
     await page.goto('/volantini?scheda=volantini');
     const headers = page.getByRole('table', { name: 'Volantini' }).getByRole('columnheader');
     // Prima il volantino, poi l'insegna.
-    await expect(headers).toHaveText(['Volantino', 'Negozio', 'Fino al', 'Stato', 'Azioni']);
+    await expect(headers).toHaveText([
+      'Volantino',
+      'Negozio',
+      'Fino al',
+      'Prodotti',
+      'Stato',
+      'Azioni',
+    ]);
   });
 
   test('il ventaglio delle copertine non fa scorrere la pagina di lato', async ({ page }) => {

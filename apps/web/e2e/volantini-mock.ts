@@ -45,6 +45,7 @@ export const LIDL = savedFlyer({
   status: 'downloaded',
   pagesRead: 24,
   pagesTotal: 24,
+  productCount: 42,
 });
 export const COOP = savedFlyer({
   id: 'coop',

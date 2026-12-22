@@ -6,6 +6,7 @@ import {
   type FlyerSort,
   flyerStatus,
   isBusy,
+  productsText,
   queueNotice,
   sortFlyers,
   toDownload,
@@ -136,7 +137,7 @@ describe('queueNotice', () => {
 });
 
 describe('flyerStatus', () => {
-  test('una parola per ogni stato, anche per i letti', () => {
+  test('una parola per ogni stato, i letti solo se non hanno trovato niente', () => {
     expect(flyerStatus(flyer({ status: 'downloading', pagesRead: 3, pagesTotal: 12 }))).toBe(
       'Pagina 3 di 12',
     );
@@ -144,7 +145,11 @@ describe('flyerStatus', () => {
     expect(flyerStatus(flyer({ status: 'queued' }))).toBe('In coda');
     expect(flyerStatus(flyer({ status: 'downloaded', expired: true }))).toBe('Scaduto');
     expect(flyerStatus(flyer({ status: 'downloaded', skippedFromPage: 2 }))).toBe('Non è spesa');
-    expect(flyerStatus(flyer({ status: 'downloaded' }))).toBe('Letto');
+    // Letto: niente da dire, se non che non ha trovato niente.
+    expect(flyerStatus(flyer({ status: 'downloaded', productCount: 5 }))).toBeNull();
+    expect(flyerStatus(flyer({ status: 'downloaded', productCount: 0 }))).toBe('Nessun prodotto');
+    // Saltato o scaduto lo dicono anche senza prodotti.
+    expect(flyerStatus(flyer({ status: 'downloaded', skippedFromPage: 1 }))).toBe('Non è spesa');
     expect(flyerStatus(flyer({ status: 'error' }))).toBe('Lettura non riuscita');
     expect(flyerStatus(flyer({ status: 'idle', cancelled: true }))).toBe('Annullato');
     expect(flyerStatus(flyer({ status: 'idle' }))).toBe('Da leggere');
@@ -205,5 +210,13 @@ describe('sortFlyers', () => {
     const list = [lidl, conadA];
     sortFlyers(list, byShop);
     expect(list).toEqual([lidl, conadA]);
+  });
+});
+
+describe('productsText', () => {
+  test('singolare e plurale', () => {
+    expect(productsText(1)).toBe('1 prodotto');
+    expect(productsText(292)).toBe('292 prodotti');
+    expect(productsText(0)).toBe('0 prodotti');
   });
 });

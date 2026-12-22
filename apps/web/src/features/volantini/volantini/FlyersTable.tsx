@@ -1,7 +1,8 @@
 // L'elenco della scheda Volantini: in tabella sul computer (da `lg`: sotto, le
 // colonne non ci stanno), in righe compatte sul telefono e sul tablet (nel DOM
 // c'è solo una delle due). Ogni volantino ha prima il titolo con la miniatura,
-// poi il negozio, la scadenza, lo stato e l'azione che serve.
+// poi il negozio, la scadenza, quanti prodotti ha trovato, lo stato (solo se
+// c'è qualcosa da dire) e l'azione che serve.
 
 import { flyerLabel, type SavedFlyer } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
@@ -21,7 +22,15 @@ import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { ServerText } from '../components/ServerText.tsx';
 import { ariaSort, type SortDirection, SortHeader } from '../components/SortHeader.tsx';
 import { dayMonth } from '../lib/dates.ts';
-import { actionFor, type FlyerSort, flyerStatus, isSkipped, sortFlyers } from '../lib/flyers.ts';
+import {
+  actionFor,
+  type FlyerSort,
+  flyerStatus,
+  hasProductCount,
+  isSkipped,
+  productsText,
+  sortFlyers,
+} from '../lib/flyers.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
 import type { FlyersState } from '../lib/useFlyers.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -55,11 +64,13 @@ function statusTone(f: SavedFlyer): string {
 
 /** Sul telefono la barra sta accanto alla parola, per non allungare la riga. */
 function Status({ f, inline = false }: { f: SavedFlyer; inline?: boolean }) {
+  const text = flyerStatus(f);
+  if (text === null) return null;
   const total = f.pagesTotal;
   const pct = total ? Math.round((f.pagesRead / total) * 100) : 0;
   return (
-    <div className={cn(inline ? 'flex items-center gap-2' : 'grid justify-items-start gap-1')}>
-      <span className={cn('text-xs whitespace-nowrap', statusTone(f))}>{flyerStatus(f)}</span>
+    <div className={cn(inline ? 'flex items-center gap-1.5' : 'grid justify-items-start gap-1')}>
+      <span className={cn('text-xs whitespace-nowrap', statusTone(f))}>{text}</span>
       {/* Sul telefono da che pagina è saltato sta qui, non in una riga sua: «Non è spesa da pag. 4». */}
       {inline && isSkipped(f) && (
         <span className="text-muted-foreground text-xs whitespace-nowrap">
@@ -143,28 +154,30 @@ function Title({
   );
 }
 
-function Actions({ f, actions }: { f: SavedFlyer; actions: FlyersState }) {
+const nameOf = (f: SavedFlyer) => flyerLabel(f.retailerName, f.title ?? undefined);
+
+const Open = ({ f }: { f: SavedFlyer }) => (
+  <OpenLink href={f.url} label={`Apri il volantino ${nameOf(f)}`} />
+);
+
+/** Leggi, Annulla, Riprova o Leggi comunque: quella che serve, se serve. */
+function ActionButton({ f, actions }: { f: SavedFlyer; actions: FlyersState }) {
   const action = actionFor(f);
-  const name = flyerLabel(f.retailerName, f.title ?? undefined);
+  if (!action) return null;
   const run = () => {
     if (action === 'cancel') actions.cancel(f.id);
     else if (action === 'readAll') actions.readAll(f.id);
     else actions.download([f.id]);
   };
   return (
-    <div className="flex items-center justify-end gap-3 text-sm">
-      <OpenLink href={f.url} label={`Apri il volantino ${name}`} />
-      {action && (
-        <Button
-          size="xs"
-          variant="outline"
-          aria-label={`${ACTION_LABEL[action]} ${name}`}
-          onClick={run}
-        >
-          {ACTION_LABEL[action]}
-        </Button>
-      )}
-    </div>
+    <Button
+      size="xs"
+      variant="outline"
+      aria-label={`${ACTION_LABEL[action]} ${nameOf(f)}`}
+      onClick={run}
+    >
+      {ACTION_LABEL[action]}
+    </Button>
   );
 }
 
@@ -192,6 +205,7 @@ function Wide({ flyers, actions }: Props) {
               onSort={() => flip('scadenza')}
             />
           </TableHead>
+          <TableHead className="text-right text-[0.8rem]">Prodotti</TableHead>
           <TableHead className="text-[0.8rem]">Stato</TableHead>
           <TableHead>
             <span className="sr-only">Azioni</span>
@@ -215,11 +229,17 @@ function Wide({ flyers, actions }: Props) {
             <TableCell className={cn('tabular-nums', f.expired && 'text-muted-foreground')}>
               {dayMonth(f.expiresOn) ?? '—'}
             </TableCell>
+            <TableCell className="text-right tabular-nums">
+              {hasProductCount(f) ? f.productCount : '—'}
+            </TableCell>
             <TableCell>
               <Status f={f} />
             </TableCell>
             <TableCell>
-              <Actions f={f} actions={actions} />
+              <div className="flex items-center justify-end gap-3 text-sm">
+                <Open f={f} />
+                <ActionButton f={f} actions={actions} />
+              </div>
             </TableCell>
           </TableRow>
         ))}
@@ -235,20 +255,35 @@ function Narrow({ flyers, actions }: Props) {
       {rows.map((f) => {
         const until = dayMonth(f.expiresOn);
         return (
-          <li key={f.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 py-2">
-            <Thumb f={f} className="w-10" />
+          <li key={f.id} className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3 py-2">
+            <Thumb f={f} className="w-9" />
             <div className="grid min-w-0 gap-0.5">
-              <Title f={f} className="text-sm" skipLine={false} />
+              <div className="flex items-start justify-between gap-3">
+                <Title f={f} className="text-sm" skipLine={false} />
+                <span className="shrink-0 text-sm">
+                  <Open f={f} />
+                </span>
+              </div>
               <p className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
                 <Shop f={f} />
                 {until && !f.expired && (
                   <span className="shrink-0 tabular-nums">· fino al {until}</span>
                 )}
+                {/* Zero no: lo dice lo stato («Nessun prodotto», «Non è spesa»…). */}
+                {hasProductCount(f) && f.productCount > 0 && (
+                  <span className="shrink-0 tabular-nums">· {productsText(f.productCount)}</span>
+                )}
               </p>
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <Status f={f} inline />
-                <Actions f={f} actions={actions} />
-              </div>
+              {/* Lo stato e l'azione, solo se c'è qualcosa da dire o da fare: un letto sta in due
+                  righe. Spazi stretti: a 360 px «Non è spesa da pag. 4» e «Leggi comunque» ci stanno. */}
+              {(flyerStatus(f) !== null || actionFor(f) !== null) && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <Status f={f} inline />
+                  <span className="ml-auto">
+                    <ActionButton f={f} actions={actions} />
+                  </span>
+                </div>
+              )}
             </div>
           </li>
         );

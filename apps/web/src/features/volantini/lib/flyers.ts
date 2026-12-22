@@ -16,17 +16,26 @@ export function actionFor(f: SavedFlyer): 'download' | 'cancel' | 'retry' | 'rea
 export const isSkipped = (f: SavedFlyer): boolean =>
   f.status === 'downloaded' && f.skippedFromPage !== null;
 
-/** Lo stato di un volantino in una parola o due, come lo mostra la scheda Volantini. */
-export function flyerStatus(f: SavedFlyer): string {
+/**
+ * Lo stato di un volantino in una parola o due, come lo mostra la scheda Volantini;
+ * null per un volantino letto che ha trovato prodotti: non c'è niente da dire.
+ */
+export function flyerStatus(f: SavedFlyer): string | null {
   if (f.status === 'downloading') return `Pagina ${f.pagesRead} di ${f.pagesTotal ?? '?'}`;
   if (f.status === 'queued') return 'In coda';
   if (f.expired) return 'Scaduto';
   if (isSkipped(f)) return 'Non è spesa';
-  if (f.status === 'downloaded') return 'Letto';
+  if (f.status === 'downloaded') return f.productCount === 0 ? 'Nessun prodotto' : null;
   if (f.status === 'error') return 'Lettura non riuscita';
   if (f.cancelled) return 'Annullato';
   return 'Da leggere';
 }
+
+export const productsText = (n: number): string => `${n} prodott${n === 1 ? 'o' : 'i'}`;
+
+/** Ha senso dire quanti prodotti ha: letto, o almeno una pagina letta. */
+export const hasProductCount = (f: SavedFlyer): boolean =>
+  f.status === 'downloaded' || f.pagesRead > 0;
 
 export interface FlyerSort {
   key: 'negozio' | 'scadenza';
