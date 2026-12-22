@@ -1,5 +1,6 @@
-// L'elenco della scheda Volantini: in tabella sul computer, in righe compatte
-// sul telefono (nel DOM c'è solo una delle due). Ogni volantino ha una
+// L'elenco della scheda Volantini: in tabella sul computer (da `lg`: sotto, le
+// colonne non ci stanno), in righe compatte sul telefono e sul tablet (nel DOM
+// c'è solo una delle due). Ogni volantino ha una
 // miniatura, il negozio, il titolo, la scadenza, lo stato e l'azione che serve.
 
 import { flyerLabel, type SavedFlyer } from '@rc/dc/model';
@@ -86,7 +87,8 @@ function Thumb({ f, className }: { f: SavedFlyer; className?: string }) {
           alt=""
           loading="lazy"
           className={cn(
-            'bg-muted aspect-[3/4] rounded-sm border object-cover object-top',
+            // max-w-none: con il max-width: 100% di Tailwind la tabella stretta la schiaccerebbe.
+            'bg-muted aspect-[3/4] max-w-none rounded-sm border object-cover object-top',
             (isSkipped(f) || f.expired) && 'opacity-45 grayscale',
             className,
           )}
@@ -163,7 +165,7 @@ function Wide({ flyers, actions }: Props) {
     <Table aria-label="Volantini">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead className="w-12">
+          <TableHead>
             <span className="sr-only">Copertina</span>
           </TableHead>
           <TableHead aria-sort={ariaSort(sorted('negozio'))}>
@@ -242,5 +244,5 @@ function Narrow({ flyers, actions }: Props) {
 }
 
 export function FlyersTable(props: Props) {
-  return useWide() ? <Wide {...props} /> : <Narrow {...props} />;
+  return useWide('lg') ? <Wide {...props} /> : <Narrow {...props} />;
 }

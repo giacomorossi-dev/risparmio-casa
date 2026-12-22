@@ -1560,6 +1560,41 @@ test.describe('volantini', () => {
     await expect(shops()).toHaveText([/Lidl$/, /MD$/, /Eurospin$/]);
   });
 
+  test('a ogni larghezza le miniature restano intere e niente esce di lato', async ({ page }) => {
+    // Come i dati veri: negozi e titoli lunghi, un saltato con «Leggi comunque».
+    const superstore = {
+      ...LIDL,
+      id: 'superstore',
+      retailerName: 'Conad Superstore',
+      title: 'Catalogo Giocattolo Superstore dal 12 novembre al 24 dicembre',
+      skippedFromPage: 3,
+      expiresOn: '2026-12-24',
+    };
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [...FLYERS.flyers, superstore] } });
+    await page.goto('/volantini?scheda=volantini');
+    for (const width of [768, 800, 900, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const list = page
+        .getByRole('tabpanel')
+        .getByRole('table', { name: 'Volantini' })
+        .or(page.getByRole('tabpanel').getByRole('list', { name: 'Volantini' }));
+      await expect(list).toBeVisible();
+      const sizes = await list.evaluate((el) => {
+        // Quello che scorre di lato: la pagina, o il riquadro della tabella.
+        const scrolls = (box: Element | null) => (box ? box.scrollWidth - box.clientWidth : 0);
+        const page = document.documentElement;
+        return {
+          sideways: Math.max(scrolls(page), scrolls(el.closest('[data-slot=table-container]'))),
+          thumbs: [...el.querySelectorAll('img')]
+            .filter((img) => img.closest('a[aria-hidden]'))
+            .map((img) => img.getBoundingClientRect().width),
+        };
+      });
+      expect(sizes.sideways, `${width} px`).toBe(0);
+      for (const w of sizes.thumbs) expect(w, `${width} px`).toBeGreaterThanOrEqual(32);
+    }
+  });
+
   test('sul telefono i volantini sono righe compatte', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockVolantiniApi(page);
