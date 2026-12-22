@@ -77,7 +77,7 @@ export function CategoriesPage() {
         <h2 className={cn(DISPLAY, 'text-4xl leading-none font-bold')}>Categorie</h2>
         <p className="text-muted-foreground">
           Raggruppano i prodotti nelle Offerte e negli scontrini della Lista della spesa. Spunta i
-          prodotti e scegli in fondo la categoria da dare a tutti.
+          prodotti e scegli nella barra in basso la categoria da dare a tutti.
         </p>
       </div>
       <div className="flex min-w-0 items-center gap-2 lg:hidden">

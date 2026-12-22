@@ -2510,6 +2510,36 @@ test.describe('volantini: categorie', () => {
     await expect(productRows(page).nth(1)).toContainText('zucca');
   });
 
+  for (const [width, height] of [
+    [1280, 720],
+    [360, 740],
+  ] as const) {
+    test(`a ${width}×${height} la riga delle azioni si vede senza scorrere la pagina`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await mockVolantiniApi(page, { state: THREE });
+      await page.goto('/volantini/categorie');
+      await pick(page, 'latte').click();
+      const bar = page.getByRole('region', { name: 'Prodotti scelti' });
+      await expect(bar).toContainText('1 scelto');
+      await expect(bar).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+  }
+
+  test('Nuova categoria sta in cima al pannello', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await mockVolantiniApi(page, {
+      state: { ...THREE, categories: { list: [ALIMENTI, PULIZIA], byProduct: {} } },
+    });
+    await page.goto('/volantini/categorie');
+    const fresh = page.getByRole('button', { name: 'Nuova categoria' });
+    await expect(fresh).toBeInViewport({ ratio: 1 });
+    const top = async (l: Locator) => (await l.boundingBox())?.y ?? Number.POSITIVE_INFINITY;
+    expect(await top(fresh)).toBeLessThan(await top(filterButton(page, 'Tutti')));
+  });
+
   test('nomi lunghi nel pannello: conteggi e menu restano dentro', async ({ page }) => {
     const LUNGA = { ...PULIZIA, id: 'cat-lunga', name: 'Prodotti per la casa e per il bucato ok' };
     await mockVolantiniApi(page, {
