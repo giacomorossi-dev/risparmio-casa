@@ -691,6 +691,12 @@
           },
           "purchased": {
             "type": "boolean"
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10000,
+            "default": 1
           }
         },
         "required": [

@@ -278,6 +278,8 @@ export const volantiniShoppingItems = pgTable(
     query: text('query'),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
     purchased: boolean('purchased').notNull().default(false),
+    // Quanti prenderne; le righe salvate prima valgono 1.
+    quantity: doublePrecision('quantity').notNull().default(1),
   },
   (t) => [primaryKey({ columns: [t.userId, t.position] })],
 );

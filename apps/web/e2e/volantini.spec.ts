@@ -33,6 +33,7 @@ const item = (over: Partial<ShoppingItem> & Pick<ShoppingItem, 'productName'>): 
   retailerSlug: 'conad',
   addedAt: 1,
   purchased: false,
+  quantity: 1,
   ...over,
 });
 

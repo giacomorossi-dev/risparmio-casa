@@ -94,6 +94,7 @@ export async function loadState(db: Database, userId: string): Promise<Volantini
     ...(r.page !== null && { page: r.page }),
     addedAt: r.addedAt.getTime(),
     purchased: r.purchased,
+    quantity: r.quantity,
   }));
 
   const s = settings[0];
@@ -223,6 +224,7 @@ export async function replaceShoppingList(
       page: i.page ?? null,
       addedAt: new Date(i.addedAt),
       purchased: i.purchased,
+      quantity: i.quantity,
     })),
   );
 }

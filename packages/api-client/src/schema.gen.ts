@@ -2290,6 +2290,8 @@ export interface components {
             page?: number;
             addedAt: number;
             purchased: boolean;
+            /** @default 1 */
+            quantity: number;
         };
         VolantiniProductCategories: {
             list: components["schemas"]["VolantiniProductCategory"][];

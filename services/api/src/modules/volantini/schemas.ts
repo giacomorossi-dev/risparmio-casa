@@ -215,6 +215,9 @@ export const VolantiniPresetSchema = z
   })
   .openapi('VolantiniPreset');
 
+// Gli stessi limiti che il sito controlla prima di mandare.
+const quantitySchema = z.number().finite().positive().max(MAX_QUANTITY);
+
 export const VolantiniShoppingItemSchema = z
   .object({
     productName: z.string(),
@@ -230,6 +233,8 @@ export const VolantiniShoppingItemSchema = z
     page: z.number().int().positive().optional(),
     addedAt: z.number().finite(),
     purchased: z.boolean(),
+    // Si può omettere (una scheda con la versione vecchia): vale 1.
+    quantity: quantitySchema.default(1),
   })
   .openapi('VolantiniShoppingItem');
 
@@ -308,7 +313,6 @@ const daySchema = z
   );
 // Gli stessi limiti che il sito controlla prima di mandare.
 const paidPriceSchema = z.number().finite().min(0).max(MAX_PAID_PRICE);
-const quantitySchema = z.number().finite().positive().max(MAX_QUANTITY);
 
 const newPurchaseFields = {
   id: z.string().min(1).max(64),

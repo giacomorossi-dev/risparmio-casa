@@ -1,0 +1,1 @@
+ALTER TABLE "volantini_shopping_items" ADD COLUMN "quantity" double precision DEFAULT 1 NOT NULL;

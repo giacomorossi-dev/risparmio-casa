@@ -18,6 +18,7 @@ import {
   withoutItem,
   withoutPurchased,
   withPurchased,
+  withQuantity,
 } from './shopping.ts';
 
 const row = (over: Partial<RowData> = {}): RowData => ({
@@ -33,6 +34,7 @@ const item = (over: Partial<ShoppingItem> = {}): ShoppingItem => ({
   ...row(),
   addedAt: 1,
   purchased: false,
+  quantity: 1,
   ...over,
 });
 /** 15/10/2026 at noon, local time. */
@@ -101,6 +103,29 @@ describe('cart', () => {
     const twice = toggleItem(once, row(), 11);
     expect(twice).toEqual([]);
     expect(toggleItem(twice, row(), 12)).toEqual([item({ addedAt: 12 })]);
+  });
+
+  test('toggleItem aggiunge con quantità 1', () => {
+    expect(toggleItem([], row(), 10)[0]?.quantity).toBe(1);
+  });
+
+  test('withQuantity cambia solo la voce con quella chiave', () => {
+    const a = item();
+    const b = item({ productName: 'Pane' });
+    expect(withQuantity([a, b], itemKey(a), 3)).toEqual([{ ...a, quantity: 3 }, b]);
+  });
+
+  test('una voce salvata senza quantità, o con una non valida, vale 1', () => {
+    const saved = [
+      { ...row({ productName: 'a' }) },
+      { ...row({ productName: 'b' }), quantity: 0 },
+      { ...row({ productName: 'c' }), quantity: 'x' },
+      { ...row({ productName: 'd' }), quantity: 10_001 },
+      { ...row({ productName: 'e' }), quantity: 2.5 },
+    ];
+    expect(parseShoppingList(JSON.stringify(saved)).map((i) => i.quantity)).toEqual([
+      1, 1, 1, 1, 2.5,
+    ]);
   });
 
   test('the same product found by another search is the same item', () => {
