@@ -81,8 +81,8 @@ function usePreview(
 /**
  * La categoria nell'editor. Finché non la si sceglie è quella del nome scritto
  * o, se non ne ha, quella del nome di prima (rinominando, segue il prodotto).
- * Le categorie valgono per tutti i preset: `saveCategory` salva subito quella
- * che il menu mostra, anche se poi la finestra del preset si annulla.
+ * Le categorie valgono per tutti i preset: `saveCategory` salva quella che il
+ * menu mostra, insieme al prodotto.
  */
 function useRuleCategory(original: string, name: string) {
   const { categories, changeCategories } = useVolantini();
@@ -174,6 +174,7 @@ export function RuleEditor({
     hint: useId(),
     category: useId(),
   };
+  const [frozenOthers, setFrozenOthers] = useState<readonly ProductQuery[] | null>(null);
   const {
     name,
     setName,
@@ -189,17 +190,17 @@ export function RuleEditor({
     valid,
     preview,
     result,
-  } = useRuleForm(rule, others, previewIn);
+  } = useRuleForm(rule, frozenOthers ?? others, previewIn);
   const { category, choose, saveCategory } = useRuleCategory(rule?.name ?? '', name);
   return (
     <form
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        // Il popover sta in un portale, ma gli eventi di React risalgono lo stesso:
-        // nell'editor del preset arriverebbero al form del preset e lo salverebbero.
-        e.stopPropagation();
         if (!valid) return;
+        // La finestra si chiude con un'animazione, e intanto il prodotto è già nel
+        // preset: il controllo del nome resta quello di adesso, senza dire «già usato».
+        setFrozenOthers(others);
         const next = result();
         saveCategory(next.name);
         onSave(next);

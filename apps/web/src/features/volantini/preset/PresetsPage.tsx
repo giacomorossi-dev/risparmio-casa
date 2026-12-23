@@ -1,5 +1,5 @@
 // La pagina Preset: un riquadro per preset, in ordine alfabetico, la finestra per
-// crearne uno nuovo o modificarlo e la conferma per eliminarlo. Le Offerte cercano
+// crearne uno nuovo o rinominarlo e la conferma per eliminarlo. Le Offerte cercano
 // in tutti.
 
 import type { Preset } from '@rc/dc/model';
