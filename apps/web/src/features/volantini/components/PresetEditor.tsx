@@ -64,7 +64,7 @@ function RetailerPicker({
         {selected.map((r) => (
           <li
             key={r.slug}
-            className="bg-secondary inline-flex items-center gap-1.5 rounded-full py-1 pr-1 pl-1.5 text-sm"
+            className="bg-secondary inline-flex items-center gap-2 rounded-full py-1 pr-1 pl-1 text-sm"
           >
             <Logo r={r} />
             {r.name}
@@ -109,7 +109,7 @@ function RetailerPicker({
                 type="button"
                 onClick={() => pick([...value, r.slug])}
                 className={cn(
-                  'hover:bg-accent inline-flex items-center gap-1.5 rounded-full border border-dashed py-1 pr-3 pl-1.5 text-sm',
+                  'hover:bg-accent inline-flex items-center gap-2 rounded-full border border-dashed py-1 pr-3 pl-1 text-sm',
                   FOCUS,
                 )}
               >
@@ -141,7 +141,7 @@ function CatalogInfo({ catalog }: { catalog: CatalogState }) {
   if (!status) return null;
   if (status.building)
     return (
-      <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+      <p className="text-muted-foreground flex items-center gap-1 text-xs">
         <Spinner /> Aggiornamento dell'elenco delle insegne
         {status.progress && ` ${status.progress.done}/${status.progress.total}`}
       </p>

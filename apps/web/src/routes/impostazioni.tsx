@@ -96,7 +96,7 @@ function LevelSetting({
           </Button>
         ))}
       </div>
-      <ul className="text-muted-foreground grid gap-0.5 text-sm">
+      <ul className="text-muted-foreground grid gap-1 text-sm">
         {LEVELS.map((l) => (
           <li key={l} id={`${hintId}-${l}`}>
             <span className="text-foreground">{DOWNLOAD_LEVELS[l].label}</span>:{' '}

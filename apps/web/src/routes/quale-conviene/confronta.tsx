@@ -1,7 +1,8 @@
 import { Button } from '@rc/ui/components/button';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { ArrowLeft, RotateCcw, Wand2 } from 'lucide-react';
+import { RotateCcw, Wand2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackLink } from '../../components/BackLink.tsx';
 import Comparator from '../../features/quale-conviene/components/Comparator.tsx';
 import CustomCategoryWizard from '../../features/quale-conviene/components/CustomCategoryWizard.tsx';
 import SectionIcon from '../../features/quale-conviene/components/SectionIcon.tsx';
@@ -185,13 +186,7 @@ function CustomComparePage() {
       )}
 
       <div className="border-t pt-6">
-        <Link
-          to="/quale-conviene"
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Torna alle categorie pronte
-        </Link>
+        <BackLink to="/quale-conviene">Torna alle categorie pronte</BackLink>
       </div>
     </div>
   );

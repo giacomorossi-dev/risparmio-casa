@@ -68,7 +68,7 @@ function GroupList({
   return (
     <nav aria-label={label} className={className}>
       {/* Una colonna che non si allarga: un nome lunghissimo si accorcia. */}
-      <ul className="grid grid-cols-1 gap-0.5">
+      <ul className="grid grid-cols-1 gap-1">
         {items.map((item) => {
           const current = item.key === chosen;
           return (
@@ -82,7 +82,7 @@ function GroupList({
                 aria-current={current || undefined}
                 onClick={() => onChoose(item.key)}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm',
+                  'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm',
                   FOCUS,
                   current
                     ? 'bg-accent text-accent-foreground font-medium'

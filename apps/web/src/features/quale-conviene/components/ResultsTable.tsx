@@ -85,7 +85,7 @@ export default function ResultsTable({ category, results }: Props) {
 
   return (
     <div
-      className="bg-card overflow-x-auto rounded-lg border shadow-sm [&_tbody_td]:py-3.5 [&_thead_th]:h-12"
+      className="bg-card overflow-x-auto rounded-lg border shadow-sm [&_tbody_td]:py-3 [&_thead_th]:h-12"
       role="region"
       aria-label="Risultati del confronto"
       aria-live="polite"
@@ -117,7 +117,7 @@ export default function ResultsTable({ category, results }: Props) {
             >
               <TableCell className="hidden font-medium sm:table-cell">
                 {!r.invalid && r.rank === 1 ? (
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-2">
                     {r.rank}
                     <Crown className="h-5 w-5 fill-yellow-400 text-yellow-500" />
                   </span>
@@ -126,7 +126,7 @@ export default function ResultsTable({ category, results }: Props) {
                 )}
               </TableCell>
               <TableCell className="font-medium">
-                <div className="flex flex-col gap-0.5">
+                <div className="flex flex-col gap-1">
                   <span className="flex items-center gap-1">
                     {/* On mobile we drop the rank column, so show the crown here instead. */}
                     {!r.invalid && r.rank === 1 && (

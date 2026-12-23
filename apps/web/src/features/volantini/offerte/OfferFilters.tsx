@@ -65,7 +65,7 @@ function ShopsMenu({
         </span>
         <ChevronDown aria-hidden />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 gap-0.5 p-1.5">
+      <PopoverContent align="start" className="w-64 gap-0 p-1">
         <div className="flex gap-1 pb-1">
           <Button variant="ghost" size="xs" onClick={() => onChange(new Set())}>
             Tutti
@@ -78,7 +78,7 @@ function ShopsMenu({
           // biome-ignore lint/a11y/noLabelWithoutControl: il controllo è il Checkbox di Base UI, dentro l'etichetta.
           <label
             key={shop}
-            className="hover:bg-muted flex cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-sm"
+            className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-sm px-2 py-2 text-sm"
           >
             <Checkbox
               aria-label={shop}
@@ -121,10 +121,10 @@ export function OfferFilters({
   return (
     <section
       aria-label="Filtri"
-      className="bg-background/95 supports-backdrop-filter:bg-background/80 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b py-2.5 backdrop-blur md:sticky md:top-0"
+      className="bg-background/95 supports-backdrop-filter:bg-background/80 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b py-3 backdrop-blur md:sticky md:top-0"
     >
       <div className="relative w-full sm:w-52">
-        <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+        <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2" />
         <Input
           aria-label="Filtra per nome"
           placeholder="Filtra per nome"

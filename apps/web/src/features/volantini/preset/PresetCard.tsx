@@ -16,7 +16,7 @@ import { RuleBar } from '../offerte/RuleBar.tsx';
 /** Una riga etichettata del riquadro. */
 function CardRow({ label, id, children }: { label: string; id: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1.5 sm:grid-cols-[6rem_1fr] sm:items-start sm:gap-x-6">
+    <div className="grid gap-2 sm:grid-cols-[6rem_1fr] sm:items-start sm:gap-x-6">
       <span id={id} className={cn(DISPLAY, 'text-lg leading-tight font-semibold sm:pt-1')}>
         {label}
       </span>
@@ -50,12 +50,12 @@ export function PresetCard({ preset, onEdit }: { preset: Preset; onEdit: () => v
         ) : (
           <ul
             aria-labelledby={ids.shops}
-            className="flex flex-wrap gap-x-3.5 gap-y-2 sm:gap-x-5 sm:pt-1"
+            className="flex flex-wrap gap-x-4 gap-y-2 sm:gap-x-5 sm:pt-1"
           >
             {retailers.map((r) => (
               <li
                 key={r.slug}
-                className="inline-flex items-center gap-1.5 text-xs sm:gap-2 sm:text-sm"
+                className="inline-flex items-center gap-1 text-xs sm:gap-2 sm:text-sm"
               >
                 <RetailerLogo r={r} className="size-5 sm:size-6" />
                 {/* Anche sul telefono: Conad e Conad City hanno loghi quasi uguali. */}

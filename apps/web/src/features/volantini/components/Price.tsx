@@ -22,8 +22,8 @@ export function Price({
       className={cn(
         DISPLAY,
         'leading-none whitespace-nowrap tabular-nums',
-        size === 'lg' && 'rounded-[0.3rem] px-1.5 py-0.5 text-[1.7rem] font-bold',
-        size === 'md' && 'rounded-[0.25rem] px-1 py-0.5 text-[1.35rem] font-bold',
+        size === 'lg' && 'rounded-[0.3rem] px-2 py-1 text-[1.7rem] font-bold',
+        size === 'md' && 'rounded-[0.25rem] px-1 py-1 text-[1.35rem] font-bold',
         size === 'sm' && 'text-lg font-semibold',
         lowest && 'bg-(--vl-yellow) text-(--vl-yellow-text)',
       )}

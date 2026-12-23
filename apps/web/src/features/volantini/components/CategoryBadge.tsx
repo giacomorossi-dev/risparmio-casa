@@ -28,7 +28,7 @@ export function CategoryBadge({
 }) {
   const { Icon } = CATEGORY_ICON[category?.icon ?? 'tag'];
   return (
-    <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
+    <span className={cn('inline-flex min-w-0 items-center gap-2', className)}>
       <span
         aria-hidden
         className="inline-grid size-6 shrink-0 place-items-center rounded-full"

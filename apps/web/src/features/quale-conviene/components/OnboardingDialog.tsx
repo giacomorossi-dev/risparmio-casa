@@ -170,7 +170,7 @@ function HowtoItem({
       <span className="bg-primary flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white">
         {index}
       </span>
-      <div className="space-y-0.5">
+      <div className="space-y-1">
         <p className="font-semibold">{title}</p>
         <p className="text-muted-foreground">{body}</p>
       </div>
@@ -204,7 +204,7 @@ function StepFooter({
         <ArrowLeft className="h-4 w-4" />
         Indietro
       </Button>
-      <div className="flex items-center gap-1.5" aria-hidden="true">
+      <div className="flex items-center gap-2" aria-hidden="true">
         {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: indicatori di passo a lunghezza fissa; l'indice È l'identità stabile

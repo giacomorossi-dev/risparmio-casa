@@ -245,7 +245,7 @@ export function FlyersTab({
       ? presetsText(presetsOfShop(presets, g.retailerSlug)) || undefined
       : undefined;
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <fieldset className="flex flex-wrap gap-1">

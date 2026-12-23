@@ -44,7 +44,7 @@ export const Header = () => {
                               className="text-primary mt-0.5 shrink-0 group-hover/app:text-white"
                               aria-hidden="true"
                             />
-                            <span className="flex flex-col gap-0.5">
+                            <span className="flex flex-col gap-1">
                               <span className="text-foreground leading-none font-medium group-hover/app:text-white">
                                 {t(`subapps.${app.slug}.title`)}
                               </span>

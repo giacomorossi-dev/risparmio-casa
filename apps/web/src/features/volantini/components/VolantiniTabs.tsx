@@ -26,7 +26,7 @@ function ListCount({ count }: { count: number }) {
     <span
       key={bumps}
       className={cn(
-        'bg-primary text-primary-foreground inline-grid min-w-5 place-items-center rounded-full px-1.5 font-sans text-xs font-semibold tabular-nums',
+        'bg-primary text-primary-foreground inline-grid min-w-5 place-items-center rounded-full px-1 font-sans text-xs font-semibold tabular-nums',
         bumps > 0 && 'vl-bump',
       )}
     >

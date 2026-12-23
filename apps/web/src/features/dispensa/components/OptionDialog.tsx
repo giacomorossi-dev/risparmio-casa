@@ -93,12 +93,12 @@ export function OptionDialog({
         </DialogHeader>
 
         <div className="grid gap-4">
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor={brandId}>Marca</Label>
             <Input id={brandId} value={brand} onChange={(e) => setBrand(e.target.value)} />
           </div>
 
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label>Negozio</Label>
             <Select items={storeItems} value={storeId} onValueChange={(v) => setStoreId(v ?? NONE)}>
               <SelectTrigger className="w-full">
@@ -116,7 +116,7 @@ export function OptionDialog({
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={qtyId}>Qtà/conf. ({product.unit})</Label>
               <Input
                 id={qtyId}
@@ -127,7 +127,7 @@ export function OptionDialog({
                 onChange={(e) => setPackageQty(Number(e.target.value))}
               />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={priceId}>Prezzo conf. (€)</Label>
               <Input
                 id={priceId}
@@ -150,7 +150,7 @@ export function OptionDialog({
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label>Qualità</Label>
               <Select
                 items={qualityItems}
@@ -170,7 +170,7 @@ export function OptionDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={noteId}>Note</Label>
               <Input id={noteId} value={note} onChange={(e) => setNote(e.target.value)} />
             </div>

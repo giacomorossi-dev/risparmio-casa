@@ -39,7 +39,7 @@ function RuleChip({
         <PopoverTrigger
           aria-label={`Rifinisci ${rule.name}${category ? `, categoria ${category.name}` : ''}`}
           className={cn(
-            'hover:bg-muted inline-flex items-center gap-1.5 rounded-l-full py-1 pr-1',
+            'hover:bg-muted inline-flex items-center gap-2 rounded-l-full py-1 pr-1',
             category ? 'pl-1' : 'pl-3',
             FOCUS,
           )}
@@ -130,7 +130,7 @@ export function RuleBar({
     setRemoved(null);
   };
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-2">
       <ul aria-labelledby={labelledBy} className="flex flex-wrap items-center gap-2">
         {rules.map((r, i) => (
           <RuleChip

@@ -142,7 +142,7 @@ export default function CustomCategoryWizard({ initialName = '', onComplete }: P
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="leading-tight font-semibold">{opt.title}</div>
-                    <div className="text-muted-foreground mt-0.5 text-sm">{opt.tagline}</div>
+                    <div className="text-muted-foreground mt-1 text-sm">{opt.tagline}</div>
                     <div className="text-muted-foreground mt-1 text-xs italic">{opt.example}</div>
                   </div>
                 </div>

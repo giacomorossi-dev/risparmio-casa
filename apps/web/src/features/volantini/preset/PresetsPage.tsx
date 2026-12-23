@@ -2,13 +2,12 @@
 // per crearne uno nuovo o modificarlo. Le Offerte cercano in tutti.
 
 import { Button } from '@rc/ui/components/button';
-import { cn } from '@rc/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { PresetEditor } from '../components/PresetEditor.tsx';
-import { DISPLAY } from '../components/Price.tsx';
+import { SubPageHeader } from '../components/SubPageHeader.tsx';
 import { sortedPresets } from '../lib/presetScope.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { PresetCard } from './PresetCard.tsx';
@@ -22,19 +21,10 @@ export function PresetsPage() {
   const open = (presetId: string | null) => setEditor({ open: true, presetId });
   return (
     <div className="grid grid-cols-1 gap-6">
-      <div className="grid justify-items-start gap-2">
-        <Link
-          to="/volantini"
-          className="text-muted-foreground text-sm underline underline-offset-4"
-        >
-          Torna a Volantini
-        </Link>
-        <h2 className={cn(DISPLAY, 'text-4xl leading-none font-bold')}>Preset</h2>
-        <p className="text-muted-foreground max-w-prose">
-          Un preset è un elenco di negozi e di prodotti da cercare nei loro volantini: per esempio
-          «Spesa della settimana» o «Detersivi». Le Offerte cercano in tutti i preset.
-        </p>
-      </div>
+      <SubPageHeader title="Preset">
+        Un preset è un elenco di negozi e di prodotti da cercare nei loro volantini: per esempio
+        «Spesa della settimana» o «Detersivi». Le Offerte cercano in tutti i preset.
+      </SubPageHeader>
       {presets.length === 0 ? (
         <div className="flex flex-wrap items-center gap-4">
           <Button onClick={() => open(null)}>

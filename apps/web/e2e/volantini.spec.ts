@@ -2214,7 +2214,8 @@ test.describe('volantini', () => {
     await expect(row).not.toContainText('0 prodotti');
     await expect(row.getByRole('button', { name: /^Leggi comunque/ })).toBeVisible();
     const box = await row.boundingBox();
-    expect(box?.height).toBeLessThan(105);
+    // Oggi ~110 px (spazi a multipli di 4): una riga in più ne aggiungerebbe almeno 20.
+    expect(box?.height).toBeLessThan(120);
   });
 
   test('una parola lunghissima nel titolo va a capo', async ({ page }) => {

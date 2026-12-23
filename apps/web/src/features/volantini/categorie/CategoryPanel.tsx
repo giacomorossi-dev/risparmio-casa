@@ -53,7 +53,7 @@ function FilterButton({
       aria-pressed={pressed}
       aria-label={`${label}, ${count} ${count === 1 ? 'prodotto' : 'prodotti'}`}
       onClick={onPress}
-      className="hover:bg-muted focus-visible:ring-ring aria-pressed:bg-primary/10 aria-pressed:text-foreground flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none focus-visible:ring-2 aria-pressed:font-semibold"
+      className="hover:bg-muted focus-visible:ring-ring aria-pressed:bg-primary/10 aria-pressed:text-foreground flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left outline-none focus-visible:ring-2 aria-pressed:font-semibold"
     >
       {mark}
       <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -79,7 +79,7 @@ function CategoryRow({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <li className="flex min-w-0 items-center gap-0.5">
+    <li className="flex min-w-0 items-center gap-1">
       <FilterButton
         mark={<CategoryBadge category={category} />}
         label={category.name}
@@ -159,7 +159,7 @@ export function CategoryPanel({
         )}
       </div>
       <ScrollArea className="min-h-0 flex-1">
-        <nav aria-label="Categorie" className="grid gap-0.5 p-1.5">
+        <nav aria-label="Categorie" className="grid gap-1 p-2">
           <FilterButton
             mark={
               <span aria-hidden className={PLAIN_MARK}>
@@ -183,7 +183,7 @@ export function CategoryPanel({
             onPress={() => onFilter(WITHOUT_CATEGORY)}
           />
           {list.length > 0 && (
-            <ul className="mt-1.5 grid min-w-0 gap-0.5 border-t pt-1.5">
+            <ul className="mt-2 grid min-w-0 gap-1 border-t pt-2">
               {list.map((c) => (
                 <CategoryRow
                   key={c.id}

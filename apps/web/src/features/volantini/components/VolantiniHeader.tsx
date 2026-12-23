@@ -67,7 +67,7 @@ function CoverFan({ onOpen }: { onOpen: () => void }) {
 }
 
 const HEADER_LINK =
-  'focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded-md underline-offset-4 outline-none hover:underline focus-visible:ring-3';
+  'focus-visible:ring-ring/50 inline-flex items-center gap-2 rounded-md underline-offset-4 outline-none hover:underline focus-visible:ring-3';
 
 export function VolantiniHeader({ onOpenFlyers }: { onOpenFlyers: () => void }) {
   const { ready, place, setPlace } = useVolantini();

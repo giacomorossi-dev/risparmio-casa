@@ -69,12 +69,12 @@ export function ProductDialog({
         </DialogHeader>
 
         <div className="grid gap-4">
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor={nameId}>Nome</Label>
             <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
 
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor={unitId}>Unità di misura</Label>
             <Input
               id={unitId}
@@ -90,7 +90,7 @@ export function ProductDialog({
             </datalist>
           </div>
 
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor={descId}>Descrizione</Label>
             <Textarea
               id={descId}
@@ -101,7 +101,7 @@ export function ProductDialog({
           </div>
 
           {tags.length > 0 && (
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label>Tag</Label>
               <div className="flex flex-wrap gap-3">
                 {tags.map((tag) => (

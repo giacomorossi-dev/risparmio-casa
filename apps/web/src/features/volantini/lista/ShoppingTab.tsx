@@ -40,17 +40,17 @@ function Item({ item }: { item: ShoppingItem }) {
   const until = dayMonth(item.validUntil);
   const expired = isExpired(item.validUntil);
   return (
-    <li className="grid grid-cols-[auto_1fr] gap-x-2.5">
+    <li className="grid grid-cols-[auto_1fr] gap-x-2">
       <Checkbox
         className="mt-0.5"
         checked={item.purchased}
         aria-label={`Preso: ${item.productName}`}
         onCheckedChange={(checked) => shopping.setPurchased(key, checked)}
       />
-      <div className="grid min-w-0 gap-0.5">
+      <div className="grid min-w-0 gap-1">
         <div
           className={cn(
-            'flex items-baseline gap-1.5',
+            'flex items-baseline gap-2',
             item.purchased && 'text-muted-foreground line-through',
           )}
         >
@@ -61,7 +61,7 @@ function Item({ item }: { item: ShoppingItem }) {
           )}
           <Price value={item.price} size="sm" />
         </div>
-        <div className="text-muted-foreground flex flex-wrap items-center gap-x-2.5 text-xs">
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-xs">
           <PageLink
             flyerUrl={item.flyerUrl}
             page={item.page}
@@ -77,7 +77,7 @@ function Item({ item }: { item: ShoppingItem }) {
           <button
             type="button"
             onClick={() => shopping.remove(key)}
-            className="hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-0.5 rounded-sm outline-none focus-visible:ring-2"
+            className="hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1 rounded-sm outline-none focus-visible:ring-2"
           >
             <X className="size-3" /> Togli
             <span className="sr-only"> {item.productName}</span>
@@ -99,12 +99,12 @@ function CategoryGroup({
   const id = useId();
   return (
     // biome-ignore lint/a11y/useSemanticElements: un fieldset è per i moduli; qui è un gruppo di voci col suo titolo
-    <div role="group" aria-labelledby={id} className="grid gap-2.5">
-      <h4 id={id} className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold">
+    <div role="group" aria-labelledby={id} className="grid gap-3">
+      <h4 id={id} className="text-muted-foreground flex items-center gap-1 text-xs font-semibold">
         <CategoryBadge category={category} className="[&>span]:size-5" />
         {category?.name ?? NO_CATEGORY}
       </h4>
-      <ul className="grid gap-3.5">
+      <ul className="grid gap-4">
         {items.map((i) => (
           <Item key={itemKey(i)} item={i} />
         ))}
@@ -124,7 +124,7 @@ function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
   return (
     <div className="vl-receipt-shadow">
       <section aria-label={`Lista ${shop}`} className="vl-receipt grid gap-4 px-5 pt-5">
-        <header className="grid justify-items-center gap-1.5 border-b-2 border-dashed pb-4 text-center">
+        <header className="grid justify-items-center gap-2 border-b-2 border-dashed pb-4 text-center">
           {retailer && <RetailerLogo r={retailer} className="size-9" />}
           <h3 className={cn(DISPLAY, 'text-3xl leading-none font-bold')}>{shop}</h3>
           <p className="text-muted-foreground text-xs">
@@ -132,7 +132,7 @@ function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
           </p>
         </header>
         {groups.length === 1 && groups[0]?.category === null ? (
-          <ul className="grid gap-3.5">
+          <ul className="grid gap-4">
             {items.map((i) => (
               <Item key={itemKey(i)} item={i} />
             ))}
@@ -144,7 +144,7 @@ function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
             ))}
           </div>
         )}
-        <footer className="flex items-baseline gap-1.5 border-t-2 border-dashed pt-3">
+        <footer className="flex items-baseline gap-2 border-t-2 border-dashed pt-3">
           <span className={cn(DISPLAY, 'text-xl font-semibold')}>Da spendere</span>
           <span aria-hidden className="vl-dots" />
           <span className={cn(DISPLAY, 'text-2xl font-bold tabular-nums')}>

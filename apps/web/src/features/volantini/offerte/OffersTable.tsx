@@ -114,7 +114,7 @@ function Shop({ row, grouping }: { row: RowData; grouping: Grouping }) {
   const byShop = grouping === 'negozio';
   return (
     // Largo almeno quanto «Conad Superstore»: in tabella il nome lungo del prodotto lo schiaccerebbe.
-    <span className="grid min-w-40 gap-0.5">
+    <span className="grid min-w-40 gap-1">
       {!byShop && (
         <span className="flex min-w-0 items-center gap-2">
           {retailer && <RetailerLogo r={retailer} className="size-5" />}
@@ -184,7 +184,7 @@ function SortHead({
   );
 }
 
-const CELL = 'py-1.5 pr-4 align-middle';
+const CELL = 'py-2 pr-4 align-middle';
 
 function ProductRows({ product, grouping }: { product: ProductBlock; grouping: Grouping }) {
   const { purchases } = useVolantini();
@@ -210,7 +210,7 @@ function ProductRows({ product, grouping }: { product: ProductBlock; grouping: G
       <td className={cn(CELL, 'text-right')}>
         <PriceCell line={line} paid={last?.paidPrice ?? null} />
       </td>
-      <td className="py-1.5 text-right whitespace-nowrap">
+      <td className="py-2 text-right whitespace-nowrap">
         {canAdd(line.row) && <AddToList row={line.row} size="xs" />}
       </td>
     </tr>
@@ -298,7 +298,7 @@ function CompactLine({
   const titleOnTop = grouping === 'negozio' && title !== undefined;
   const link = { flyerUrl: row.flyerUrl, page: row.page, shop: row.flyerName };
   return (
-    <li className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-0.5">
+    <li className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-1">
       <span className="flex min-w-0 items-center gap-2 text-sm">
         {grouping !== 'negozio' ? (
           <>
@@ -326,10 +326,10 @@ function CompactProduct({ product, grouping }: { product: ProductBlock; grouping
   const { purchases } = useVolantini();
   const last = lastPurchaseLike(product.name, purchases.list ?? []);
   return (
-    <li className="grid gap-1.5 py-3">
+    <li className="grid gap-2 py-3">
       <p className="text-sm leading-snug font-medium">{product.name}</p>
       {last && <LastPaid last={last} />}
-      <ul className="grid gap-2.5">
+      <ul className="grid gap-3">
         {product.lines.map((line) => (
           <CompactLine
             key={lineKey(line.row)}

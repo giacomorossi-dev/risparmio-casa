@@ -48,7 +48,7 @@ export function AddProduct({ filterPreset }: { filterPreset: string | null }) {
   };
   const items = sorted.map((p) => ({ value: p.id, label: p.name }));
   return (
-    <div className="grid max-w-4xl gap-1.5">
+    <div className="grid max-w-4xl gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Input
           aria-label="Aggiungi un prodotto"

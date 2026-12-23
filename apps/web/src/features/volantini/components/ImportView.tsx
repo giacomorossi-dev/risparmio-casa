@@ -6,11 +6,12 @@ import { Button } from '@rc/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@rc/ui/components/card';
 import { Label } from '@rc/ui/components/label';
 import { Textarea } from '@rc/ui/components/textarea';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
+import { SubPageHeader } from './SubPageHeader.tsx';
 
 type ImportSummary = Schemas['VolantiniImportSummary'];
 
@@ -56,7 +57,7 @@ function Summary({ summary }: { summary: ImportSummary }) {
     <div className="grid gap-3 text-sm">
       <div>
         <p className="font-medium">{count(summary.presets.length, 'preset', 'preset')}</p>
-        <ul className="mt-1 grid gap-0.5">
+        <ul className="mt-1 grid gap-1">
           {summary.presets.map((p, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: due preset possono avere lo stesso nome
             <li key={i}>
@@ -142,14 +143,9 @@ export function ImportView() {
   };
 
   return (
-    <div className="space-y-4">
-      <Link to="/volantini" className="text-muted-foreground text-sm underline underline-offset-4">
-        Torna a Volantini
-      </Link>
+    <div className="grid gap-6">
+      <SubPageHeader title="Importa da dove-conviene" />
       <Card>
-        <CardHeader>
-          <CardTitle>Importa da dove-conviene</CardTitle>
-        </CardHeader>
         <CardContent className="grid gap-4">
           <ol className="list-decimal space-y-1 pl-5 text-sm">
             <li>Apri dove-conviene (http://localhost:5180) nel browser.</li>

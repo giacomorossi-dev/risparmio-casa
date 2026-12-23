@@ -162,12 +162,12 @@ export function RuleEditor({
         onSave(next);
       }}
     >
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor={ids.name}>Nome</Label>
         <Input id={ids.name} value={name} onChange={(e) => setName(e.target.value)} />
         {taken && <p className="text-destructive text-xs">{NAME_TAKEN}</p>}
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor={ids.expression}>Cosa cercare</Label>
         <Input
           id={ids.expression}
@@ -181,7 +181,7 @@ export function RuleEditor({
           escludere, le virgolette per una frase.
         </p>
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor={ids.price}>Prezzo massimo</Label>
         <Input
           id={ids.price}
@@ -195,7 +195,7 @@ export function RuleEditor({
           <p className="text-destructive text-xs">Scrivi un prezzo, per esempio 3,50</p>
         )}
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor={ids.category}>Categoria</Label>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <CategorySelect
@@ -215,7 +215,7 @@ export function RuleEditor({
           )}
         </div>
       </div>
-      <div aria-live="polite" className="bg-muted grid gap-0.5 rounded-md px-3 py-2 text-sm">
+      <div aria-live="polite" className="bg-muted grid gap-1 rounded-md px-3 py-2 text-sm">
         <p className={empty ? 'text-destructive' : undefined}>{describeRule(parsed)}</p>
         {typeof preview === 'number' && (
           <p className="text-muted-foreground">
