@@ -1,7 +1,7 @@
 // L'editor dei preset, in una finestra sola: nome, negozi, prodotti; in fondo
-// Elimina (con conferma sul posto), Duplica, Annulla, Salva.
+// Annulla e Salva. Duplica ed Elimina stanno nel riquadro del preset.
 
-import { copyName, isNameTaken, type Preset, type ProductQuery } from '@rc/dc/model';
+import { isNameTaken, type Preset, type ProductQuery } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import {
   Dialog,
@@ -171,55 +171,6 @@ interface Draft {
 
 const EMPTY: Draft = { name: '', retailers: [], products: [] };
 
-/** Annulla, Elimina (con conferma sul posto), Duplica, Salva. */
-function Footer({
-  preset,
-  onDuplicate,
-  onDelete,
-  onClose,
-}: {
-  preset: Preset | null;
-  onDuplicate: () => void;
-  onDelete: () => void;
-  onClose: () => void;
-}) {
-  const [confirming, setConfirming] = useState(false);
-  return (
-    <DialogFooter className="flex-row flex-wrap items-center sm:justify-between">
-      <div className="flex gap-2">
-        {preset &&
-          (confirming ? (
-            <>
-              <Button variant="destructive" size="sm" onClick={onDelete}>
-                Sì, elimina «{preset.name}»
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
-                No
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
-                Elimina
-              </Button>
-              <Button variant="ghost" size="sm" onClick={onDuplicate}>
-                Duplica
-              </Button>
-            </>
-          ))}
-      </div>
-      <div className="flex gap-2">
-        <Button variant="outline" onClick={onClose}>
-          Annulla
-        </Button>
-        <Button type="submit" form="preset-form">
-          Salva
-        </Button>
-      </div>
-    </DialogFooter>
-  );
-}
-
 /** Cosa non va nel nome, o null. */
 function nameProblem(presets: readonly Preset[], name: string, id: string | undefined) {
   if (!name.trim()) return 'Scrivi un nome.';
@@ -324,18 +275,14 @@ export function PresetEditor({
             />
           </fieldset>
         </form>
-        <Footer
-          preset={preset}
-          onClose={onClose}
-          onDuplicate={() => {
-            v.createPreset({ ...draft, name: copyName(v.presets, draft.name || 'preset') });
-            onClose();
-          }}
-          onDelete={() => {
-            if (preset) v.removePreset(preset.id);
-            onClose();
-          }}
-        />
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Annulla
+          </Button>
+          <Button type="submit" form="preset-form">
+            Salva
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

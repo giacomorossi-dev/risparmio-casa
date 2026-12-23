@@ -1,10 +1,12 @@
-// Il riquadro di un preset nella pagina Preset: nome, Modifica, negozi e prodotti
-// (le categorie si gestiscono dall'intestazione).
+// Il riquadro di un preset nella pagina Preset: nome con Modifica, Duplica ed Elimina
+// (che chiede conferma alla pagina), negozi e prodotti (le categorie si gestiscono
+// dall'intestazione).
 
-import type { Preset } from '@rc/dc/model';
+import { copyName, type Preset } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
+import { toast } from '@rc/ui/components/sonner';
 import { cn } from '@rc/ui/lib/utils';
-import { Pencil } from 'lucide-react';
+import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
 import { DISPLAY } from '../components/Price.tsx';
@@ -25,10 +27,27 @@ function CardRow({ label, id, children }: { label: string; id: string; children:
   );
 }
 
-export function PresetCard({ preset, onEdit }: { preset: Preset; onEdit: () => void }) {
+export function PresetCard({
+  preset,
+  onEdit,
+  onDelete,
+}: {
+  preset: Preset;
+  onEdit: () => void;
+  /** Chiede la conferma; `from` è il pulsante, dove torna il fuoco se si risponde No. */
+  onDelete: (from: HTMLElement) => void;
+}) {
   const v = useVolantini();
   const ids = { title: useId(), shops: useId(), products: useId() };
   const retailers = knownRetailers(preset.retailers, v.catalog.bySlug);
+  const duplicate = () => {
+    const copy = v.createPreset({
+      name: copyName(v.presets, preset.name),
+      retailers: preset.retailers,
+      products: preset.products,
+    });
+    toast(`Duplicato in «${copy.name}».`);
+  };
   return (
     <section
       aria-labelledby={ids.title}
@@ -38,9 +57,17 @@ export function PresetCard({ preset, onEdit }: { preset: Preset; onEdit: () => v
         <h3 id={ids.title} className={cn(DISPLAY, 'text-3xl leading-none font-bold')}>
           {preset.name}
         </h3>
-        <Button variant="ghost" size="sm" onClick={onEdit}>
-          <Pencil /> Modifica
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" size="sm" onClick={onEdit}>
+            <Pencil /> Modifica
+          </Button>
+          <Button variant="ghost" size="sm" onClick={duplicate}>
+            <Copy /> Duplica
+          </Button>
+          <Button variant="destructive" size="sm" onClick={(e) => onDelete(e.currentTarget)}>
+            <Trash2 /> Elimina
+          </Button>
+        </div>
       </div>
       <CardRow label="Negozi" id={ids.shops}>
         {retailers.length === 0 ? (

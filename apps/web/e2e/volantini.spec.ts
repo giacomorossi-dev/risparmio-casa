@@ -1144,14 +1144,14 @@ test.describe('volantini', () => {
       .toBe(true);
   });
 
-  test('duplica un preset come "Copia di Spesa"', async ({ page }) => {
+  test('duplica un preset dal suo riquadro come "Copia di Spesa"', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Modifica' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Modifica il preset' });
-    await dialog.getByRole('button', { name: 'Duplica' }).click();
+    const card = page.getByRole('region', { name: 'Spesa', exact: true });
+    await card.getByRole('button', { name: 'Duplica' }).click();
 
-    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Copia di Spesa', exact: true })).toBeVisible();
     await expect.poll(() => mock.puts.some((p) => p.path === '/api/volantini/presets')).toBe(true);
     const put = mock.puts.find((p) => p.path === '/api/volantini/presets');
     if (!put) throw new Error('manca il salvataggio dei preset');
@@ -1160,19 +1160,37 @@ test.describe('volantini', () => {
     expect(presets.find((p) => p.name === 'Copia di Spesa')?.retailers).toEqual(['conad', 'lidl']);
   });
 
-  test('elimina un preset dopo la conferma', async ({ page }) => {
+  test('elimina un preset dal suo riquadro, solo dopo la conferma', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Modifica' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Modifica il preset' });
-    await dialog.getByRole('button', { name: 'Elimina' }).click();
-    await expect(dialog.getByRole('button', { name: 'Sì, elimina «Spesa»' })).toBeVisible();
-    expect(mock.puts).toHaveLength(0);
-    await dialog.getByRole('button', { name: 'Sì, elimina «Spesa»' }).click();
+    const card = page.getByRole('region', { name: 'Spesa', exact: true });
+    const remove = card.getByRole('button', { name: 'Elimina' });
 
+    // «No» non tocca niente e riporta il fuoco su Elimina.
+    await remove.click();
+    const confirm = page.getByRole('alertdialog', { name: 'Eliminare «Spesa»?' });
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole('button', { name: 'No' }).click();
+    await expect(confirm).toBeHidden();
+    await expect(remove).toBeFocused();
+    expect(mock.puts).toHaveLength(0);
+
+    await remove.click();
+    await confirm.getByRole('button', { name: 'Sì, elimina' }).click();
     await expect.poll(() => mock.puts.some((p) => p.path === '/api/volantini/presets')).toBe(true);
     const put = mock.puts.find((p) => p.path === '/api/volantini/presets');
     expect(put?.body).toEqual({ presets: [] });
+    // Il riquadro non c'è più: il fuoco va sul pulsante per crearne uno.
+    await expect(page.getByRole('button', { name: 'Crea il primo preset' })).toBeFocused();
+  });
+
+  test('la finestra del preset non ha più Elimina e Duplica', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Modifica' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Modifica il preset' });
+    await expect(dialog.getByRole('button', { name: 'Salva' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /Elimina|Duplica/ })).toHaveCount(0);
   });
 
   test('la lista ha uno scontrino per negozio con quanto resta da spendere', async ({ page }) => {

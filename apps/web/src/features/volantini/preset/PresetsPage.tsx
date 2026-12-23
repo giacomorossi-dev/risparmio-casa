@@ -1,10 +1,21 @@
-// La pagina Preset: un riquadro per preset, in ordine alfabetico, e la finestra
-// per crearne uno nuovo o modificarlo. Le Offerte cercano in tutti.
+// La pagina Preset: un riquadro per preset, in ordine alfabetico, la finestra per
+// crearne uno nuovo o modificarlo e la conferma per eliminarlo. Le Offerte cercano
+// in tutti.
 
+import type { Preset } from '@rc/dc/model';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@rc/ui/components/alert-dialog';
 import { Button } from '@rc/ui/components/button';
 import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { PresetEditor } from '../components/PresetEditor.tsx';
 import { SubPageHeader } from '../components/SubPageHeader.tsx';
@@ -13,7 +24,19 @@ import { useVolantini } from '../lib/useVolantini.tsx';
 import { PresetCard } from './PresetCard.tsx';
 
 export function PresetsPage() {
-  const { presets } = useVolantini();
+  const { presets, removePreset } = useVolantini();
+  const [deleting, setDeleting] = useState<Preset | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  // Dopo No il fuoco torna su Elimina; dopo Sì quel riquadro non c'è più: va sul
+  // pulsante per crearne uno («Nuovo preset» o, se non ne resta nessuno, «Crea il primo»).
+  const finalFocus = () => (opener.current?.isConnected ? opener.current : createButton.current);
+  const askDelete = (p: Preset, from: HTMLElement) => {
+    opener.current = from;
+    setDeleting(p);
+    setDeleteOpen(true);
+  };
   const [editor, setEditor] = useState<{ open: boolean; presetId: string | null }>({
     open: false,
     presetId: null,
@@ -27,7 +50,7 @@ export function PresetsPage() {
       </SubPageHeader>
       {presets.length === 0 ? (
         <div className="flex flex-wrap items-center gap-4">
-          <Button onClick={() => open(null)}>
+          <Button ref={createButton} onClick={() => open(null)}>
             <Plus /> Crea il primo preset
           </Button>
           <Link to="/volantini/importa" className="text-sm underline underline-offset-4">
@@ -36,11 +59,16 @@ export function PresetsPage() {
         </div>
       ) : (
         <>
-          <Button className="justify-self-start" onClick={() => open(null)}>
+          <Button ref={createButton} className="justify-self-start" onClick={() => open(null)}>
             <Plus /> Nuovo preset
           </Button>
           {sortedPresets(presets).map((p) => (
-            <PresetCard key={p.id} preset={p} onEdit={() => open(p.id)} />
+            <PresetCard
+              key={p.id}
+              preset={p}
+              onEdit={() => open(p.id)}
+              onDelete={(from) => askDelete(p, from)}
+            />
           ))}
         </>
       )}
@@ -49,6 +77,29 @@ export function PresetsPage() {
         presetId={editor.presetId}
         onClose={() => setEditor({ open: false, presetId: editor.presetId })}
       />
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent finalFocus={finalFocus}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Eliminare «{deleting?.name}»?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Le Offerte non cercano più i suoi prodotti, e le sue insegne che nessun altro preset
+              usa non si leggono più. Lista della spesa e acquisti restano come sono.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (deleting) removePreset(deleting.id);
+                setDeleteOpen(false);
+              }}
+            >
+              Sì, elimina
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
