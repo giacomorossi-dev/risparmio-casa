@@ -1,10 +1,10 @@
-// La scheda Offerte: "Cosa cerco" in alto; sotto, le offerte dei volantini già
-// letti, con i filtri fermi in alto: a sinistra i gruppi (prodotti del preset,
-// insegne o categorie), a destra le offerte di quello scelto. La ricerca
-// riparte da sola.
+// La scheda Offerte: in alto si aggiunge un prodotto a un preset; sotto, le offerte
+// dei volantini già letti di tutti i preset (o di quello del filtro), con i filtri
+// fermi in alto: a sinistra i gruppi (prodotti dei preset, insegne o categorie), a
+// destra le offerte di quello scelto. La ricerca riparte da sola.
 
-import { type Flyer, placeKey, type RowData } from '@rc/dc/model';
-import { Button } from '@rc/ui/components/button';
+import { type Flyer, type Preset, placeKey, type RowData } from '@rc/dc/model';
+import { Button, buttonVariants } from '@rc/ui/components/button';
 import { Spinner } from '@rc/ui/components/spinner';
 import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
@@ -13,11 +13,17 @@ import type { GroupNavigation } from '../components/GroupPanes.tsx';
 import { filterOffers, NO_OFFER_FILTER, type OfferFilter, shopsOf } from '../lib/offerFilters.ts';
 import { offerSections } from '../lib/offerTable.ts';
 import { useOfferView } from '../lib/offerView.ts';
+import {
+  mergeResults,
+  type PresetResult,
+  scopedPresets,
+  searchedNames,
+} from '../lib/presetScope.ts';
 import { groupByQuery } from '../lib/results.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
+import { AddProduct } from './AddProduct.tsx';
 import { OfferFilters } from './OfferFilters.tsx';
 import { OffersTable } from './OffersTable.tsx';
-import { SearchSetup } from './SearchSetup.tsx';
 
 const rowsOf = (flyers: readonly Flyer[]): RowData[] =>
   flyers.flatMap((flyer) =>
@@ -37,23 +43,22 @@ const rowsOf = (flyers: readonly Flyer[]): RowData[] =>
   );
 
 interface ShownSearch {
-  flyers: Flyer[];
-  /** Una ricerca per questo preset ha già risposto: solo allora "nessuna offerta" è vero. */
+  /** Le risposte delle ricerche, una per preset. */
+  results: PresetResult[];
+  /** Una ricerca ha già risposto: solo allora "nessuna offerta" è vero. */
   answered: boolean;
   /** Perché l'ultima ricerca non è riuscita, o null. */
   error: string | null;
 }
 
-/** I volantini della ricerca precedente restano a schermo finché arriva la nuova. */
-function useShownFlyers(presetId: string | null): ShownSearch {
+/** Le risposte della ricerca precedente restano a schermo finché arriva la nuova. */
+function useShownResults(): ShownSearch {
   const { search } = useVolantini();
-  const [last, setLast] = useState<{ presetId: string | null; flyers: Flyer[] } | null>(null);
-  if (search.phase === 'done' && last?.flyers !== search.flyers)
-    setLast({ presetId, flyers: search.flyers });
-  const own = last?.presetId === presetId ? last : null;
+  const [last, setLast] = useState<PresetResult[] | null>(null);
+  if (search.phase === 'done' && last !== search.results) setLast(search.results);
   return {
-    flyers: search.phase === 'done' ? search.flyers : (own?.flyers ?? []),
-    answered: search.phase === 'done' || own !== null,
+    results: search.phase === 'done' ? search.results : (last ?? []),
+    answered: search.phase === 'done' || last !== null,
     error: search.phase === 'failed' ? (search.error ?? 'errore sconosciuto') : null,
   };
 }
@@ -71,23 +76,27 @@ function useLiveSearch(key: string | null, blocked: boolean, start: () => void) 
   }, [key, blocked]);
 }
 
-/** I filtri valgono per un preset: cambiandolo ripartono vuoti. */
-function useFilter(presetId: string | null) {
-  const [state, setState] = useState({ presetId, filter: NO_OFFER_FILTER });
-  const filter = state.presetId === presetId ? state.filter : NO_OFFER_FILTER;
-  return [filter, (f: OfferFilter) => setState({ presetId, filter: f })] as const;
-}
-
 /** In quanti volantini cerco, quanti mancano, o perché la ricerca non parte o non è riuscita. */
-function SearchStatus({ shown, onGoToFlyers }: { shown: ShownSearch; onGoToFlyers: () => void }) {
-  const { activeFlyers, searchBlocker, search, startSearch } = useVolantini();
+function SearchStatus({
+  shown,
+  scoped,
+  onGoToFlyers,
+}: {
+  shown: ShownSearch;
+  /** I preset del filtro: si contano i volantini delle loro insegne. */
+  scoped: readonly Preset[];
+  onGoToFlyers: () => void;
+}) {
+  const { flyers, searchBlocker, search, startSearch } = useVolantini();
+  const slugs = new Set(scoped.flatMap((p) => p.retailers));
+  const all = (flyers.data?.flyers ?? []).filter(
+    (f) => f.retailerSlug !== null && slugs.has(f.retailerSlug),
+  );
   const running =
     search.phase === 'running' ||
     (searchBlocker === null && !shown.answered && shown.error === null);
-  const read = activeFlyers.filter(
-    (f) => f.status === 'downloaded' && f.skippedFromPage === null,
-  ).length;
-  const toRead = activeFlyers.filter((f) => !f.expired && f.status !== 'downloaded').length;
+  const read = all.filter((f) => f.status === 'downloaded' && f.skippedFromPage === null).length;
+  const toRead = all.filter((f) => !f.expired && f.status !== 'downloaded').length;
   return (
     <p
       aria-live="polite"
@@ -116,15 +125,11 @@ function SearchStatus({ shown, onGoToFlyers }: { shown: ShownSearch; onGoToFlyer
 }
 
 export function OfferteTab({
-  onEditPreset,
-  onNewPreset,
   onGoToFlyers,
   group,
   onGroup,
   onBack,
 }: {
-  onEditPreset: (id: string) => void;
-  onNewPreset: () => void;
   onGoToFlyers: () => void;
   /** Il gruppo scelto, dall'indirizzo. */
   group: string | undefined;
@@ -132,32 +137,40 @@ export function OfferteTab({
   onBack: () => void;
 }) {
   const v = useVolantini();
-  const { active, place, searchBlocker } = v;
+  const { presets, place, searchBlocker } = v;
   // Non i volantini letti: quando uno finisce di leggersi la ricerca la ripete il provider.
-  const key = active
-    ? JSON.stringify([active.id, active.retailers, active.products, placeKey(place)])
-    : null;
+  const key =
+    presets.length > 0
+      ? JSON.stringify([presets.map((p) => [p.id, p.retailers, p.products]), placeKey(place)])
+      : null;
   useLiveSearch(key, searchBlocker !== null, v.startSearch);
-  const shown = useShownFlyers(active?.id ?? null);
-  const { flyers } = shown;
-  const [filter, setFilter] = useFilter(active?.id ?? null);
+  const shown = useShownResults();
+  const [filter, setFilter] = useState<OfferFilter>(NO_OFFER_FILTER);
+  // Il preset del filtro (non si ricorda); uno che sparisce vale «Tutti».
+  const [presetFilter, setPresetFilter] = useState<string | null>(null);
+  const chosen = presets.some((p) => p.id === presetFilter) ? presetFilter : null;
+  const scoped = useMemo(() => scopedPresets(presets, chosen), [presets, chosen]);
+  const flyers = useMemo(
+    () => mergeResults(shown.results, new Set(scoped.map((p) => p.id))),
+    [shown.results, scoped],
+  );
   const rows = useMemo(() => rowsOf(flyers), [flyers]);
   const shops = useMemo(() => shopsOf(rows), [rows]);
   const filtering =
-    filter.text.trim() !== '' || filter.hiddenShops.size > 0 || filter.validUntil !== null;
-  const names = useMemo(() => active?.products.map((p) => p.name) ?? [], [active]);
-  const [{ grouping: saved, sort }, setView] = useOfferView();
+    chosen !== null ||
+    filter.text.trim() !== '' ||
+    filter.hiddenShops.size > 0 ||
+    filter.validUntil !== null;
+  const names = useMemo(() => searchedNames(scoped), [scoped]);
+  const [{ grouping, sort }, setView] = useOfferView();
   const { categories } = v;
-  const withCategories = categories.list.length > 0;
-  // Per categoria senza più categorie: per prodotto (quello salvato resta).
-  const grouping = saved === 'categoria' && !withCategories ? 'ricerca' : saved;
   const sections = useMemo(
     () =>
       offerSections(groupByQuery(filterOffers(rows, filter), names), grouping, sort, categories),
     [rows, filter, names, grouping, sort, categories],
   );
 
-  if (!active)
+  if (presets.length === 0)
     return (
       <div className="grid max-w-prose justify-items-start gap-3">
         <p>
@@ -165,9 +178,9 @@ export function OfferteTab({
           «Spesa della settimana» o «Detersivi».
         </p>
         <div className="flex flex-wrap items-center gap-4">
-          <Button onClick={onNewPreset}>
+          <Link to="/volantini/preset" className={buttonVariants()}>
             <Plus /> Crea il primo preset
-          </Button>
+          </Link>
           <Link to="/volantini/importa" className="text-sm underline underline-offset-4">
             Importa i dati di dove-conviene
           </Link>
@@ -178,24 +191,25 @@ export function OfferteTab({
   const results = searchBlocker === null && shown.answered;
   return (
     <div className="grid gap-8">
-      <div className="max-w-4xl">
-        <SearchSetup onEditPreset={onEditPreset} onNewPreset={onNewPreset} />
-      </div>
-      {active.products.length === 0 ? (
+      <AddProduct filterPreset={chosen} />
+      {searchedNames(presets).length === 0 ? (
         <p className="text-muted-foreground">
           Aggiungi un prodotto qui sopra per vedere le offerte nei volantini.
         </p>
       ) : (
         <div className="grid gap-3">
-          <SearchStatus shown={shown} onGoToFlyers={onGoToFlyers} />
-          {searchBlocker === null && rows.length > 0 && (
+          <SearchStatus shown={shown} scoped={scoped} onGoToFlyers={onGoToFlyers} />
+          {/* Anche con il filtro per preset che lascia zero righe: si deve poter tornare a Tutti. */}
+          {searchBlocker === null && (rows.length > 0 || chosen !== null) && (
             <OfferFilters
+              presets={presets}
+              preset={chosen}
+              onPreset={setPresetFilter}
               shops={shops}
               filter={filter}
               onChange={setFilter}
               grouping={grouping}
               onGrouping={(g) => setView({ grouping: g, sort })}
-              withCategories={withCategories}
             />
           )}
           {results && sections.length === 0 && (
@@ -210,7 +224,7 @@ export function OfferteTab({
               sections={sections}
               grouping={grouping}
               sort={sort}
-              onSort={(s) => setView({ grouping: saved, sort: s })}
+              onSort={(s) => setView({ grouping, sort: s })}
               filtering={filtering}
               group={group}
               onGroup={onGroup}

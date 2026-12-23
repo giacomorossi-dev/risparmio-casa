@@ -171,13 +171,13 @@ function Line({
       ? purchase.flyerPrice
       : null;
   return (
-    <li className="grid gap-1.5">
-      <div className="flex items-baseline gap-1.5">
+    <li className="grid gap-2">
+      <div className="flex items-baseline gap-2">
         <span className="min-w-0 text-sm leading-snug">{name}</span>
         <span aria-hidden className="vl-dots" />
         <span className="text-sm font-semibold tabular-nums">{euro(paid)}</span>
       </div>
-      <div className="text-muted-foreground flex flex-wrap items-center gap-x-2.5 text-xs">
+      <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-xs">
         <span className="tabular-nums">
           {comma(purchase.quantity)} × {priceText(purchase.paidPrice)} €
         </span>
@@ -237,12 +237,12 @@ function TripReceipt({
         aria-label={`Spesa da ${trip.retailerName}, ${day}`}
         className="vl-receipt grid gap-4 px-5 pt-5 pb-5"
       >
-        <header className="grid justify-items-center gap-1.5 border-b-2 border-dashed pb-4 text-center">
+        <header className="grid justify-items-center gap-2 border-b-2 border-dashed pb-4 text-center">
           {retailer && <RetailerLogo r={retailer} className="size-9" />}
           <h3 className={cn(DISPLAY, 'text-3xl leading-none font-bold')}>{trip.retailerName}</h3>
           <p className="text-muted-foreground text-xs first-letter:uppercase">{day}</p>
         </header>
-        <ul className="grid gap-3.5">
+        <ul className="grid gap-4">
           {trip.purchases.map((p) => (
             <Line
               key={p.id}
@@ -253,7 +253,7 @@ function TripReceipt({
             />
           ))}
         </ul>
-        <footer className="flex items-baseline gap-1.5 border-t-2 border-dashed pt-3">
+        <footer className="flex items-baseline gap-2 border-t-2 border-dashed pt-3">
           <span className={cn(DISPLAY, 'text-xl font-semibold')}>Totale</span>
           <span aria-hidden className="vl-dots" />
           <span className={cn(DISPLAY, 'text-2xl font-bold tabular-nums')}>{euro(trip.total)}</span>

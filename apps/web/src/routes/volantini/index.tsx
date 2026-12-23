@@ -1,8 +1,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { PurchasesTab } from '../../features/volantini/acquisti/PurchasesTab.tsx';
 import type { GroupNavigation } from '../../features/volantini/components/GroupPanes.tsx';
-import { PresetEditor } from '../../features/volantini/components/PresetEditor.tsx';
 import {
   isTab,
   PANEL_ID,
@@ -54,18 +53,12 @@ function VolantiniPage() {
   };
   const show = (t: Tab) =>
     void navigate({ search: t === 'offerte' ? {} : { scheda: t }, replace: true });
-  const [editor, setEditor] = useState<{ open: boolean; presetId: string | null }>({
-    open: false,
-    presetId: null,
-  });
   return (
     <div className="grid gap-8">
       <VolantiniTabs tab={tab} onChange={show} />
       <div id={PANEL_ID} role="tabpanel" aria-labelledby={tabId(tab)}>
         {tab === 'offerte' ? (
           <OfferteTab
-            onEditPreset={(id) => setEditor({ open: true, presetId: id })}
-            onNewPreset={() => setEditor({ open: true, presetId: null })}
             onGoToFlyers={() => show('volantini')}
             group={gruppo}
             onGroup={showGroup}
@@ -79,11 +72,6 @@ function VolantiniPage() {
           <PurchasesTab />
         )}
       </div>
-      <PresetEditor
-        open={editor.open}
-        presetId={editor.presetId}
-        onClose={() => setEditor({ open: false, presetId: editor.presetId })}
-      />
     </div>
   );
 }

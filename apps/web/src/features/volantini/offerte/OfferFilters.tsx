@@ -2,6 +2,7 @@
 // prodotto, insegne, "valide almeno fino al", come raggruppare e, sul
 // telefono (dove non ci sono le intestazioni della tabella), come ordinare.
 
+import type { Preset } from '@rc/dc/model';
 import { Button, buttonVariants } from '@rc/ui/components/button';
 import { Checkbox } from '@rc/ui/components/checkbox';
 import { Input } from '@rc/ui/components/input';
@@ -17,6 +18,7 @@ import { cn } from '@rc/ui/lib/utils';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { useId } from 'react';
 
+import { PresetMenu } from '../components/PresetMenu.tsx';
 import type { OfferFilter } from '../lib/offerFilters.ts';
 import type { Grouping, SortKey } from '../lib/offerTable.ts';
 
@@ -63,7 +65,7 @@ function ShopsMenu({
         </span>
         <ChevronDown aria-hidden />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 gap-0.5 p-1.5">
+      <PopoverContent align="start" className="w-64 gap-0 p-1">
         <div className="flex gap-1 pb-1">
           <Button variant="ghost" size="xs" onClick={() => onChange(new Set())}>
             Tutti
@@ -76,7 +78,7 @@ function ShopsMenu({
           // biome-ignore lint/a11y/noLabelWithoutControl: il controllo è il Checkbox di Base UI, dentro l'etichetta.
           <label
             key={shop}
-            className="hover:bg-muted flex cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-sm"
+            className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-sm px-2 py-2 text-sm"
           >
             <Checkbox
               aria-label={shop}
@@ -92,30 +94,34 @@ function ShopsMenu({
 }
 
 export function OfferFilters({
+  presets,
+  preset,
+  onPreset,
   shops,
   filter,
   onChange,
   grouping,
   onGrouping,
-  withCategories,
 }: {
+  presets: readonly Preset[];
+  /** Il preset scelto, o null per tutti. */
+  preset: string | null;
+  onPreset: (id: string | null) => void;
   /** Le insegne dei risultati. */
   shops: readonly string[];
   filter: OfferFilter;
   onChange: (next: OfferFilter) => void;
   grouping: Grouping;
   onGrouping: (g: Grouping) => void;
-  /** Senza categorie create, il raggruppamento per categoria non c'è. */
-  withCategories: boolean;
 }) {
   const dateId = useId();
   return (
     <section
       aria-label="Filtri"
-      className="bg-background/95 supports-backdrop-filter:bg-background/80 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b py-2.5 backdrop-blur md:sticky md:top-0"
+      className="bg-background/95 supports-backdrop-filter:bg-background/80 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b py-3 backdrop-blur md:sticky md:top-0"
     >
       <div className="relative w-full sm:w-52">
-        <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+        <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2" />
         <Input
           aria-label="Filtra per nome"
           placeholder="Filtra per nome"
@@ -124,13 +130,12 @@ export function OfferFilters({
           className="h-8 pl-8"
         />
       </div>
-      {shops.length > 1 && (
-        <ShopsMenu
-          shops={shops}
-          hidden={filter.hiddenShops}
-          onChange={(hiddenShops) => onChange({ ...filter, hiddenShops })}
-        />
-      )}
+      <PresetMenu presets={presets} preset={preset} onPreset={onPreset} />
+      <ShopsMenu
+        shops={shops}
+        hidden={filter.hiddenShops}
+        onChange={(hiddenShops) => onChange({ ...filter, hiddenShops })}
+      />
       <div className="flex items-center gap-2 text-sm">
         <label htmlFor={dateId} className="text-muted-foreground">
           Valide almeno fino al
@@ -160,7 +165,7 @@ export function OfferFilters({
             <span className="sm:hidden">Per</span>
             <span className="max-sm:hidden">Raggruppa per</span>
           </span>
-          {GROUPINGS.filter((g) => withCategories || g.value !== 'categoria').map((g) => (
+          {GROUPINGS.map((g) => (
             <Button
               key={g.value}
               size="sm"

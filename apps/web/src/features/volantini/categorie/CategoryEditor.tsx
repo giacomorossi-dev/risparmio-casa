@@ -142,7 +142,7 @@ function EditorBody({
       )}
       <fieldset>
         <legend className="sr-only">Colore</legend>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {CATEGORY_COLORS.map((key) => (
             <label
               key={key}

@@ -15,12 +15,10 @@ import {
 } from '@rc/ui/components/alert-dialog';
 import { Button } from '@rc/ui/components/button';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@rc/ui/components/drawer';
-import { cn } from '@rc/ui/lib/utils';
-import { Link } from '@tanstack/react-router';
 import { Tags } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 
-import { DISPLAY } from '../components/Price.tsx';
+import { SubPageHeader } from '../components/SubPageHeader.tsx';
 import { ALL_PRODUCTS, presetProducts } from '../lib/categoryProducts.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { CategoryEditor } from './CategoryEditor.tsx';
@@ -66,20 +64,11 @@ export function CategoriesPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-5">
-      <div className="grid justify-items-start gap-2">
-        <Link
-          to="/volantini"
-          className="text-muted-foreground text-sm underline underline-offset-4"
-        >
-          Torna a Volantini
-        </Link>
-        <h2 className={cn(DISPLAY, 'text-4xl leading-none font-bold')}>Categorie</h2>
-        <p className="text-muted-foreground">
-          Raggruppano i prodotti nelle Offerte e negli scontrini della Lista della spesa. Spunta i
-          prodotti e scegli nella barra in basso la categoria da dare a tutti.
-        </p>
-      </div>
+    <div className="grid grid-cols-1 gap-6">
+      <SubPageHeader title="Categorie">
+        Raggruppano i prodotti nelle Offerte e negli scontrini della Lista della spesa. Spunta i
+        prodotti e scegli nella barra in basso la categoria da dare a tutti.
+      </SubPageHeader>
       <div className="flex min-w-0 items-center gap-2 lg:hidden">
         <CategoryFilter value={filter} onChange={setFilter} />
         <Button ref={drawerButton} variant="outline" onClick={() => setDrawerOpen(true)}>

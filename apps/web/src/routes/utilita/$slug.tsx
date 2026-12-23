@@ -1,7 +1,9 @@
 import { Button } from '@rc/ui/components/button';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
-import { ArrowLeft, Info, Pin } from 'lucide-react';
+import { Info, Pin } from 'lucide-react';
 import { Suspense } from 'react';
+
+import { BackLink } from '../../components/BackLink.tsx';
 
 import { getTool } from '../../features/utilita/catalog.tsx';
 import { TOOL_COMPONENTS } from '../../features/utilita/lazy.tsx';
@@ -35,7 +37,7 @@ function ToolPage() {
     <div className="space-y-6">
       <nav
         aria-label="breadcrumb"
-        className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm"
+        className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm"
       >
         <Link to="/" className="hover:text-foreground transition-colors hover:underline">
           Home
@@ -80,13 +82,7 @@ function ToolPage() {
       )}
 
       <div className="border-t pt-6">
-        <Link
-          to="/utilita"
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm transition-colors"
-        >
-          <ArrowLeft className="size-4" />
-          Torna alle utilità
-        </Link>
+        <BackLink to="/utilita">Torna alle utilità</BackLink>
       </div>
     </div>
   );

@@ -168,8 +168,10 @@ export const LocationPicker = ({ place, onChange, open, onOpenChange, triggerRef
         onClick={toggle}
         aria-expanded={open}
         aria-controls={panelId}
-        className="focus-visible:ring-ring/50 flex min-w-0 items-center gap-1.5 rounded-md text-sm outline-none focus-visible:ring-3"
+        className="focus-visible:ring-ring/50 flex min-w-0 items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-3"
       >
+        {/* Come Preset e Categorie accanto, anche la località ha la sua icona. */}
+        <MapPin aria-hidden className="text-muted-foreground size-4 shrink-0" />
         <span className="text-muted-foreground shrink-0">Sei qui:</span>
         {/* Keeps "Sei qui: Rimini" readable as one phrase for screen readers. */}{' '}
         <span className="truncate font-semibold">{placeLabel(place)}</span>
@@ -214,7 +216,7 @@ export const LocationPicker = ({ place, onChange, open, onOpenChange, triggerRef
                   type="button"
                   aria-label="Cancella"
                   onClick={() => setQuery('')}
-                  className="bg-muted-foreground/60 text-background hover:bg-muted-foreground absolute top-1/2 right-2.5 grid size-5 -translate-y-1/2 place-items-center rounded-full"
+                  className="bg-muted-foreground/60 text-background hover:bg-muted-foreground absolute top-1/2 right-2 grid size-5 -translate-y-1/2 place-items-center rounded-full"
                 >
                   <X className="size-3" strokeWidth={3} />
                 </button>
@@ -249,7 +251,7 @@ export const LocationPicker = ({ place, onChange, open, onOpenChange, triggerRef
                 </div>
               )}
             </div>
-            <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
+            <p className="text-muted-foreground flex items-center gap-2 text-sm">
               oppure
               <Button
                 variant="link"

@@ -65,11 +65,11 @@ export function ProductCard({
         </div>
 
         {productTags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {productTags.map((tag) => (
               <span
                 key={tag.id}
-                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs"
+                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs leading-none"
                 style={{ backgroundColor: `${tag.color}22`, color: tag.color }}
               >
                 <span
@@ -96,7 +96,7 @@ export function ProductCard({
             </span>
             <span className="text-muted-foreground ml-1 text-sm">in scorta</span>
             {low && (
-              <span className="bg-destructive/10 text-destructive ml-2 rounded-full px-2 py-0.5 text-xs">
+              <span className="bg-destructive/10 text-destructive ml-2 rounded-full px-2 py-1 text-xs leading-none">
                 in esaurimento
               </span>
             )}
@@ -118,14 +118,14 @@ export function ProductCard({
         </div>
 
         {/* Opzioni d'acquisto */}
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           {product.options.map((opt) => {
             const price = unitPrice(opt);
             const isBest = best?.id === opt.id;
             return (
               <div
                 key={opt.id}
-                className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-sm ${
+                className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${
                   isBest ? 'border-primary bg-primary/5' : ''
                 }`}
               >
@@ -133,7 +133,7 @@ export function ProductCard({
                   <span className="font-medium">{opt.brand ?? 'Senza marca'}</span>
                   {opt.quality ? <span className="ml-1">{'⭐'.repeat(opt.quality)}</span> : null}
                   {isBest && (
-                    <span className="bg-primary text-primary-foreground ml-1.5 rounded-full px-1.5 py-0.5 text-[10px]">
+                    <span className="bg-primary text-primary-foreground ml-2 rounded-full px-2 py-1 text-[10px] leading-none">
                       più conveniente
                     </span>
                   )}

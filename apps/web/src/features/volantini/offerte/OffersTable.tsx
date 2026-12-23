@@ -3,7 +3,7 @@
 // quelle del gruppo scelto. Sotto `lg` uno alla volta: l'elenco, poi il gruppo,
 // con il ritorno all'elenco. Il gruppo scelto sta nell'indirizzo (`?gruppo=`).
 
-import type { RowData } from '@rc/dc/model';
+import type { Preset, RowData } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
 import { ArrowUp } from 'lucide-react';
@@ -28,6 +28,7 @@ import {
   type Section,
   type SortKey,
 } from '../lib/offerTable.ts';
+import { presetsOfProduct, presetsOfShop, presetsText } from '../lib/presetScope.ts';
 import { euro } from '../lib/price.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -80,11 +81,22 @@ function GroupMark({ section, size }: { section: Section; size: string }) {
 }
 
 /** Una voce dell'elenco a sinistra. */
-const paneItem = (s: Section): PaneItem => {
+/** I preset del prodotto o dell'insegna; per categoria nessuno (ne raccoglie molti). */
+function noteOf(s: Section, grouping: Grouping, presets: readonly Preset[]): string | undefined {
+  if (grouping === 'categoria') return undefined;
+  const of =
+    grouping === 'negozio'
+      ? presetsOfShop(presets, s.retailerSlug)
+      : presetsOfProduct(presets, s.title);
+  return presetsText(of) || undefined;
+}
+
+const paneItem = (s: Section, note: string | undefined): PaneItem => {
   const n = offerCount(s);
   return {
     key: s.key,
     title: s.title,
+    note,
     mark: <GroupMark section={s} size="size-5" />,
     count: n,
     unit: n === 1 ? ' offerta' : ' offerte',
@@ -102,7 +114,7 @@ function Shop({ row, grouping }: { row: RowData; grouping: Grouping }) {
   const byShop = grouping === 'negozio';
   return (
     // Largo almeno quanto «Conad Superstore»: in tabella il nome lungo del prodotto lo schiaccerebbe.
-    <span className="grid min-w-40 gap-0.5">
+    <span className="grid min-w-40 gap-1">
       {!byShop && (
         <span className="flex min-w-0 items-center gap-2">
           {retailer && <RetailerLogo r={retailer} className="size-5" />}
@@ -172,7 +184,7 @@ function SortHead({
   );
 }
 
-const CELL = 'py-1.5 pr-4 align-middle';
+const CELL = 'py-2 pr-4 align-middle';
 
 function ProductRows({ product, grouping }: { product: ProductBlock; grouping: Grouping }) {
   const { purchases } = useVolantini();
@@ -198,7 +210,7 @@ function ProductRows({ product, grouping }: { product: ProductBlock; grouping: G
       <td className={cn(CELL, 'text-right')}>
         <PriceCell line={line} paid={last?.paidPrice ?? null} />
       </td>
-      <td className="py-1.5 text-right whitespace-nowrap">
+      <td className="py-2 text-right whitespace-nowrap">
         {canAdd(line.row) && <AddToList row={line.row} size="xs" />}
       </td>
     </tr>
@@ -286,7 +298,7 @@ function CompactLine({
   const titleOnTop = grouping === 'negozio' && title !== undefined;
   const link = { flyerUrl: row.flyerUrl, page: row.page, shop: row.flyerName };
   return (
-    <li className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-0.5">
+    <li className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-1">
       <span className="flex min-w-0 items-center gap-2 text-sm">
         {grouping !== 'negozio' ? (
           <>
@@ -314,10 +326,10 @@ function CompactProduct({ product, grouping }: { product: ProductBlock; grouping
   const { purchases } = useVolantini();
   const last = lastPurchaseLike(product.name, purchases.list ?? []);
   return (
-    <li className="grid gap-1.5 py-3">
+    <li className="grid gap-2 py-3">
       <p className="text-sm leading-snug font-medium">{product.name}</p>
       {last && <LastPaid last={last} />}
-      <ul className="grid gap-2.5">
+      <ul className="grid gap-3">
         {product.lines.map((line) => (
           <CompactLine
             key={lineKey(line.row)}
@@ -409,9 +421,10 @@ function Group({
 }
 
 export function OffersTable({ sections, grouping, group, onGroup, onBack, ...rest }: Props) {
+  const { presets } = useVolantini();
   return (
     <GroupPanes
-      items={sections.map(paneItem)}
+      items={sections.map((s) => paneItem(s, noteOf(s, grouping, presets)))}
       label={LIST_LABEL[grouping]}
       group={group}
       onGroup={onGroup}

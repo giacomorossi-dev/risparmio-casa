@@ -99,7 +99,7 @@ export function StockMovementDialog({
 
         <div className="grid gap-4">
           <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={qtyId}>Quantità (pezzi)</Label>
               <Input
                 id={qtyId}
@@ -110,7 +110,7 @@ export function StockMovementDialog({
                 onChange={(e) => setQuantity(Math.floor(Number(e.target.value)))}
               />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={dateId}>Data</Label>
               <Input
                 id={dateId}
@@ -121,7 +121,7 @@ export function StockMovementDialog({
             </div>
           </div>
 
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label>Negozio {isAdd ? '' : '(opzionale)'}</Label>
             <Select items={storeItems} value={storeId} onValueChange={(v) => setStoreId(v ?? NONE)}>
               <SelectTrigger className="w-full">
@@ -139,7 +139,7 @@ export function StockMovementDialog({
           </div>
 
           {isAdd && product.options.length > 0 && (
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label>Opzione acquistata (opzionale)</Label>
               <Select
                 items={optionItems}

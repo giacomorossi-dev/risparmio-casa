@@ -16,7 +16,7 @@ export const OpenLink = ({ href, label }: { href: string; label: string }) => (
     aria-label={label}
     className={cn(
       FOCUS,
-      'text-primary -mx-1 -my-1 inline-flex items-center gap-0.5 px-1 py-1 font-medium underline-offset-2 hover:underline',
+      'text-primary -mx-1 -my-1 inline-flex items-center gap-1 px-1 py-1 font-medium underline-offset-2 hover:underline',
     )}
   >
     Apri

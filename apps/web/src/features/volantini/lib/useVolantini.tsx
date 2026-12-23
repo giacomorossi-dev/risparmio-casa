@@ -11,7 +11,6 @@ import {
   itemKey,
   keepKnown,
   localDay,
-  mostRecent,
   NO_CATEGORIES,
   type Place,
   type Preset,
@@ -22,7 +21,6 @@ import {
   type PurchasePatch,
   type RowData,
   resolveLegacyRetailers,
-  type SavedFlyer,
   type ShoppingItem,
   toBuyCount,
   toggleItem,
@@ -47,10 +45,10 @@ import { makeApiClient } from '../../../lib/api.ts';
 import { knownRetailers } from './retailers.ts';
 import { createSaver, type SaveState } from './saver.ts';
 import { shouldRepeat } from './search.ts';
-import { searchBlocker } from './searchBlocker.ts';
+import { searchable, searchBlocker } from './searchBlocker.ts';
 import { type CatalogState, useCatalog } from './useCatalog.ts';
 import { type FlyersState, useFlyers } from './useFlyers.ts';
-import { useSearch } from './useSearch.ts';
+import { type PresetSearchRequest, useSearch } from './useSearch.ts';
 
 export type Purchases = {
   /** null finché non si sono letti. */
@@ -81,9 +79,6 @@ export type Volantini = {
   save: SaveState;
   catalog: CatalogState;
   presets: Preset[];
-  active: Preset | null;
-  activeId: string | null;
-  selectPreset(id: string): void;
   createPreset(d: PresetDraft): Preset;
   updatePreset(id: string, d: PresetDraft): void;
   removePreset(id: string): void;
@@ -108,20 +103,21 @@ export type Volantini = {
   setPlace(p: Place): void;
   /** The flyers of the place for the retailers of every preset: the queue reads them all. */
   flyers: FlyersState;
-  /** The flyers of the active preset's retailers. */
-  activeFlyers: SavedFlyer[];
   search: ReturnType<typeof useSearch>;
   searchBlocker: string | null;
   /** Downloaded flyers near the place; null until they are known. */
   downloaded: number | null;
   startSearch(): void;
-  /** How many offers a rule finds among the active preset's read flyers; null when it can't tell. */
-  previewRule(rule: ProductQuery): Promise<number | null>;
+  /** How many offers a rule finds in these retailers' read flyers; null when it can't tell. */
+  previewRule(rule: ProductQuery, retailers: readonly string[]): Promise<number | null>;
   /** Rilegge lo stato dal server (dopo un'importazione), senza salvare nulla. */
   reload(): Promise<void>;
 };
 
-/** Preset attivo e località come si salvano: località null finché non se ne sceglie una. */
+/**
+ * Impostazioni come si salvano: località null finché non se ne sceglie una. Il preset
+ * attivo non lo usa più nessuno: resta com'era.
+ */
 interface Settings {
   activePresetId: string | null;
   place: Place | null;
@@ -334,10 +330,6 @@ function useOtherTabs(onChange: () => void): () => void {
   return useCallback(() => channel.current?.postMessage('salvato'), []);
 }
 
-/** Il preset attivo salvato se esiste ancora, altrimenti il più recente. */
-const initialActiveId = (presets: readonly Preset[], stored: string | null): string | null =>
-  presets.some((p) => p.id === stored) ? stored : (mostRecent(presets)?.id ?? null);
-
 function useVolantiniState(client: ApiClient): Volantini {
   const catalog = useCatalog(client);
   const search = useSearch(client);
@@ -386,7 +378,7 @@ function useVolantiniState(client: ApiClient): Volantini {
   const applyState = (data: NonNullable<Awaited<ReturnType<typeof fetchState>>>) => {
     loadPresets(data.presets);
     loadSettings({
-      activePresetId: initialActiveId(data.presets, data.activePresetId),
+      activePresetId: data.activePresetId,
       place: data.place,
     });
     loadItems(data.shoppingList);
@@ -444,35 +436,20 @@ function useVolantiniState(client: ApiClient): Volantini {
         : stored.map((p) => resolveLegacyRetailers(p, catalog.retailers)),
     [stored, catalog.retailers],
   );
-  const activeId = settings.activePresetId;
-  const active = presets.find((p) => p.id === activeId) ?? null;
-  const setActiveId = (id: string | null) => changeSettings((s) => ({ ...s, activePresetId: id }));
-
-  const selectPreset = (id: string) => {
-    setActiveId(id);
-    search.reset();
-  };
-
+  // Cambiando i preset la ricerca riparte da sola (la chiave delle Offerte li contiene tutti):
+  // le offerte di prima restano a schermo finché arriva la nuova.
   const createPreset = (draft: PresetDraft): Preset => {
     const preset = buildPreset({ ...draft, retailers: keepKnown(draft.retailers, known) });
     changePresets((prev) => [...prev, preset]);
-    setActiveId(preset.id);
-    search.reset();
     return preset;
   };
 
   const updatePreset = (id: string, draft: PresetDraft) => {
     changePresets((prev) => prev.map((p) => (p.id === id ? applyDraft(p, draft, known) : p)));
-    // The results no longer match the edited preset.
-    if (id === activeId) search.reset();
   };
 
   const removePreset = (id: string) => {
-    const left = changePresets((prev) => prev.filter((p) => p.id !== id));
-    if (activeId === id) {
-      search.reset();
-      setActiveId(mostRecent(left)?.id ?? null);
-    }
+    changePresets((prev) => prev.filter((p) => p.id !== id));
   };
 
   // ---- shopping list (useShoppingList) ----
@@ -535,40 +512,45 @@ function useVolantiniState(client: ApiClient): Volantini {
     savers.presets.idle,
   );
 
-  // Offerte guarda solo le insegne del preset attivo.
-  const activeSlugs = new Set(active?.retailers ?? []);
-  const activeFlyers = (flyers.data?.flyers ?? []).filter(
-    (f) => f.retailerSlug !== null && activeSlugs.has(f.retailerSlug),
-  );
-  const downloadedFlyers = flyers.data
-    ? activeFlyers.filter((f) => f.status === 'downloaded').map((f) => f.id)
-    : null;
+  // I volantini sono già quelli delle insegne di tutti i preset.
+  const downloadedOf = (slugs: readonly string[] | null) =>
+    (flyers.data?.flyers ?? []).filter(
+      (f) =>
+        f.status === 'downloaded' &&
+        (slugs === null || (f.retailerSlug !== null && slugs.includes(f.retailerSlug))),
+    );
+  const downloadedFlyers = flyers.data ? downloadedOf(null).map((f) => f.id) : null;
   const downloaded = downloadedFlyers?.length ?? null;
-  const blocker = searchBlocker(active, catalog, downloaded);
+  const blocker = searchBlocker(presets, catalog, downloaded);
 
-  const searchRequest = () =>
-    active && !blocker
-      ? {
+  // Una ricerca per preset: ognuno cerca le sue regole nei suoi negozi.
+  const searchRequests = (): PresetSearchRequest[] | null =>
+    blocker
+      ? null
+      : searchable(presets, catalog.bySlug).map((p) => ({
+          presetId: p.id,
           place,
-          retailers: knownRetailers(active.retailers, catalog.bySlug).map(toSelection),
-          products: active.products,
-        }
-      : null;
+          retailers: knownRetailers(p.retailers, catalog.bySlug).map(toSelection),
+          products: p.products,
+        }));
 
   const downloadedKey = downloadedFlyers ? [...downloadedFlyers].sort().join(',') : null;
   // The downloaded flyers each search started with, to tell when it went stale.
   const keyAtStart = useRef<string | null>(null);
   const run = (repeat: boolean) => {
-    const request = searchRequest();
-    if (!request) return;
+    const requests = searchRequests();
+    if (!requests) return;
     keyAtStart.current = downloadedKey;
-    void search.start(request, { repeat });
+    void search.start(requests, { repeat });
   };
   const startSearch = () => run(false);
 
-  const previewRule = async (rule: ProductQuery): Promise<number | null> => {
-    const retailers = active ? knownRetailers(active.retailers, catalog.bySlug) : [];
-    if (retailers.length === 0 || !downloaded) return null;
+  const previewRule = async (
+    rule: ProductQuery,
+    slugs: readonly string[],
+  ): Promise<number | null> => {
+    const retailers = knownRetailers(slugs, catalog.bySlug);
+    if (retailers.length === 0 || downloadedOf(slugs).length === 0) return null;
     try {
       const { data, response } = await client.POST('/api/volantini/search', {
         body: {
@@ -598,9 +580,6 @@ function useVolantiniState(client: ApiClient): Volantini {
     save,
     catalog,
     presets,
-    active,
-    activeId,
-    selectPreset,
     createPreset,
     updatePreset,
     removePreset,
@@ -611,7 +590,6 @@ function useVolantiniState(client: ApiClient): Volantini {
     place,
     setPlace,
     flyers,
-    activeFlyers,
     search,
     searchBlocker: blocker,
     downloaded,

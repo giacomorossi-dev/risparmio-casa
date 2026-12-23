@@ -1,5 +1,6 @@
 // La data table dei prodotti dei preset (TanStack Table 9 + Table di shadcn):
-// spunte, ordinamento per prodotto o categoria, ricerca. Scorre nel suo
+// spunte, ordinamento per prodotto o categoria, ricerca; sotto ogni prodotto i suoi
+// preset e il menu per vedere quelli di un preset solo. Scorre nel suo
 // riquadro con l'intestazione ferma; con qualcosa di spuntato, sotto, la barra
 // che dà o toglie la stessa categoria a tutti gli scelti, ferma in fondo allo
 // schermo. Dopo, un avviso (sopra la barra, non dentro) con Annulla per 4 secondi. Niente
@@ -43,16 +44,24 @@ import { Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
+import { PresetMenu } from '../components/PresetMenu.tsx';
 import { ariaSort, SortHeader } from '../components/SortHeader.tsx';
 import {
   assignMany,
   filterProducts,
+  productPresets,
   restoreAssignments,
   snapshotAssignments,
 } from '../lib/categoryProducts.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
-type ProductRow = { key: string; name: string; category: ProductCategory | null };
+type ProductRow = {
+  key: string;
+  name: string;
+  category: ProductCategory | null;
+  /** I suoi preset, «Discount, Spesa». */
+  presets: string;
+};
 
 const features = tableFeatures({
   rowSelectionFeature,
@@ -150,8 +159,12 @@ export function ProductsTable({
   filter: string;
   className?: string;
 }) {
-  const { categories, changeCategories } = useVolantini();
+  const { categories, changeCategories, presets } = useVolantini();
   const [text, setText] = useState('');
+  // Il filtro per preset non si ricorda; un preset che sparisce vale Tutti.
+  const [presetId, setPresetId] = useState<string | null>(null);
+  const preset = presets.find((p) => p.id === presetId) ?? null;
+  const presetsOf = useMemo(() => productPresets(presets), [presets]);
   const [sorting, setSorting] = useState<SortingState>([{ id: 'prodotto', desc: false }]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   // Un avviso alla volta: l'ultima azione è quella che si annulla. Un id nuovo a
@@ -180,8 +193,8 @@ export function ProductsTable({
   }, [products]);
 
   const visible = useMemo(
-    () => filterProducts(products, categories, { text, category: filter }),
-    [products, categories, text, filter],
+    () => filterProducts(products, categories, { text, category: filter, preset }),
+    [products, categories, text, filter, preset],
   );
   const data = useMemo(
     () =>
@@ -189,8 +202,9 @@ export function ProductsTable({
         key: productKey(name),
         name,
         category: categoryOf(categories, name) ?? null,
+        presets: (presetsOf.get(productKey(name)) ?? []).map((p) => p.name).join(', '),
       })),
-    [visible, categories],
+    [visible, categories, presetsOf],
   );
   const table = useTable({
     features,
@@ -269,8 +283,9 @@ export function ProductsTable({
   return (
     <div className={cn('flex min-h-0 flex-col gap-2', className)}>
       <div className="bg-card flex h-[65dvh] min-h-0 flex-col overflow-hidden rounded-xl border lg:h-auto lg:flex-1">
-        <div className="flex items-center gap-3 border-b p-2">
-          <InputGroup className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b p-2">
+          {/* Sul telefono la ricerca sopra, il menu dei preset e il numero sotto. */}
+          <InputGroup className="min-w-40 flex-1 max-sm:basis-full">
             <InputGroupInput
               ref={searchRef}
               aria-label="Cerca un prodotto"
@@ -282,7 +297,8 @@ export function ProductsTable({
               <Search />
             </InputGroupAddon>
           </InputGroup>
-          <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
+          <PresetMenu presets={presets} preset={presetId} onPreset={setPresetId} />
+          <span className="text-muted-foreground ml-auto shrink-0 text-sm tabular-nums">
             {productCount(visible.length)}
           </span>
         </div>
@@ -348,7 +364,14 @@ export function ProductsTable({
                           onClick={(e) => e.stopPropagation()}
                         />
                       </TableCell>
-                      <TableCell className="truncate font-medium">{r.name}</TableCell>
+                      <TableCell className="truncate font-medium">
+                        {r.name}
+                        {r.presets && (
+                          <span className="text-muted-foreground block truncate text-xs font-normal">
+                            {r.presets}
+                          </span>
+                        )}
+                      </TableCell>
                       <TableCell>
                         {r.category ? (
                           <CategoryBadge

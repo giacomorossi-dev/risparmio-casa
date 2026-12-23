@@ -113,7 +113,7 @@ export default function EntryForm({ index, category, entry, onChange, onRemove }
       </div>
 
       {/* Top-right cluster: invalid warning + remove button */}
-      <div className="absolute top-2 right-2 z-10 flex items-center gap-0.5">
+      <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
         {isInvalid && (
           <span
             role="img"
@@ -266,7 +266,7 @@ export default function EntryForm({ index, category, entry, onChange, onRemove }
         </div>
 
         {isInvalid && (
-          <p className="text-destructive flex items-center gap-1.5 text-sm font-medium">
+          <p className="text-destructive flex items-center gap-2 text-sm font-medium">
             <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
             Prodotto non valido
           </p>

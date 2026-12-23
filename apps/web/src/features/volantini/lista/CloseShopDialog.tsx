@@ -65,7 +65,7 @@ function Line({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void 
   const badPrice = draft.taken && priceOf(draft) === null;
   return (
     <li className="grid gap-2 border-b border-dashed pb-3 last:border-b-0">
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-2">
         <Checkbox
           className="mt-0.5"
           checked={draft.taken}
@@ -77,7 +77,7 @@ function Line({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void 
         </span>
       </div>
       {draft.taken && (
-        <div className="flex flex-wrap items-center gap-2 pl-6.5 text-sm">
+        <div className="flex flex-wrap items-center gap-2 pl-6 text-sm">
           <Input
             aria-label={`Quantità di ${name}`}
             aria-invalid={badQuantity}
@@ -189,7 +189,7 @@ export function CloseShopDialog({
             ))}
           </ul>
         </form>
-        <div className="flex items-baseline gap-1.5 border-t-2 border-dashed pt-3">
+        <div className="flex items-baseline gap-2 border-t-2 border-dashed pt-3">
           <span className={cn(DISPLAY, 'text-xl font-semibold')}>Speso</span>
           <span aria-hidden className="vl-dots" />
           <span className={cn(DISPLAY, 'text-2xl font-bold tabular-nums')}>{euro(total)}</span>

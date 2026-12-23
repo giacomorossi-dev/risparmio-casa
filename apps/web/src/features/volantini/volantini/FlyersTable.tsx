@@ -53,7 +53,7 @@ interface Props {
   actions: FlyersState;
 }
 
-const PILL = 'rounded-sm px-1.5 py-0.5 font-semibold';
+const PILL = 'rounded-sm px-2 py-1 leading-none font-semibold';
 
 /** Giallo i saltati, rosso la coda, in rosso il testo degli errori, spenti scaduti e da leggere. */
 function statusTone(f: SavedFlyer): string {
@@ -73,7 +73,7 @@ function Status({ f, inline = false }: { f: SavedFlyer; inline?: boolean }) {
   const total = f.pagesTotal;
   const pct = total ? Math.round((f.pagesRead / total) * 100) : 0;
   return (
-    <div className={cn(inline ? 'flex items-center gap-1.5' : 'grid justify-items-start gap-1')}>
+    <div className={cn(inline ? 'flex items-center gap-2' : 'grid justify-items-start gap-1')}>
       <span className={cn('text-xs whitespace-nowrap', statusTone(f))}>{text}</span>
       {/* Sul telefono da che pagina è saltato sta qui, non in una riga sua: «Non è spesa da pag. 4». */}
       {inline && isSkipped(f) && (
@@ -133,7 +133,7 @@ function Title({
   skipLine?: boolean;
 }) {
   return (
-    <div className="grid min-w-0 gap-0.5">
+    <div className="grid min-w-0 gap-1">
       {/* Va a capo anche una parola lunghissima (wrap-anywhere), e non allarga la tabella. */}
       <p className={cn('leading-snug font-medium', className)}>
         <FlyerLink
@@ -203,7 +203,7 @@ function Wide({ flyers, actions }: Props) {
         {rows.map((f) => (
           <TableRow key={f.id}>
             {/* La copertina accanto al titolo: in una colonna sua, per i lettori di schermo sarebbe vuota. */}
-            <TableCell className="min-w-48 py-1.5 whitespace-normal">
+            <TableCell className="min-w-48 py-2 whitespace-normal">
               <div className="flex items-center gap-3">
                 <Thumb f={f} className="w-9" />
                 <Title f={f} />
@@ -244,7 +244,7 @@ function Narrow({ flyers, actions }: Props) {
         return (
           <li key={f.id} className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3 py-2">
             <Thumb f={f} className="w-9" />
-            <div className="grid min-w-0 gap-0.5">
+            <div className="grid min-w-0 gap-1">
               <Title f={f} className="text-sm" skipLine={false} />
               {about.length > 0 && (
                 <p className="text-muted-foreground text-xs tabular-nums">{about.join(' · ')}</p>

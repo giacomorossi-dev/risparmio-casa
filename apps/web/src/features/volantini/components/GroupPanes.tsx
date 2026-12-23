@@ -21,6 +21,8 @@ export interface PaneItem {
   key: string;
   /** Il nome nell'elenco. */
   title: string;
+  /** Sotto il nome, piccolo e chiaro: per esempio i preset del prodotto. */
+  note?: string | undefined;
   /** Logo, icona o segno prima del nome. */
   mark?: ReactNode;
   count: number;
@@ -66,7 +68,7 @@ function GroupList({
   return (
     <nav aria-label={label} className={className}>
       {/* Una colonna che non si allarga: un nome lunghissimo si accorcia. */}
-      <ul className="grid grid-cols-1 gap-0.5">
+      <ul className="grid grid-cols-1 gap-1">
         {items.map((item) => {
           const current = item.key === chosen;
           return (
@@ -80,7 +82,7 @@ function GroupList({
                 aria-current={current || undefined}
                 onClick={() => onChoose(item.key)}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm',
+                  'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm',
                   FOCUS,
                   current
                     ? 'bg-accent text-accent-foreground font-medium'
@@ -88,8 +90,18 @@ function GroupList({
                 )}
               >
                 {item.mark}
-                <span className="block min-w-0 flex-1 truncate first-letter:uppercase">
-                  {item.title}
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate first-letter:uppercase">{item.title}</span>
+                  {item.note && (
+                    <span
+                      className={cn(
+                        'truncate text-xs font-normal',
+                        current ? 'text-accent-foreground/75' : 'text-muted-foreground',
+                      )}
+                    >
+                      {item.note}
+                    </span>
+                  )}
                 </span>
                 <span
                   className={cn(

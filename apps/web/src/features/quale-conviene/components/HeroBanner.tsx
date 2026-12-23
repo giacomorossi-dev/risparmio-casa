@@ -48,7 +48,7 @@ function useCountUp(target: number, duration: number) {
 function Stat({ to, suffix, label }: { to: number; suffix?: string | undefined; label: string }) {
   const n = useCountUp(to, COUNT_UP_DURATION);
   return (
-    <li className="flex items-baseline gap-1.5">
+    <li className="flex items-baseline gap-2">
       <span className="text-lg font-semibold tabular-nums">
         {n}
         {suffix}

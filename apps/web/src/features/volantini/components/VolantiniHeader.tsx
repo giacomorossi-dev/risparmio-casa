@@ -1,8 +1,11 @@
-// L'intestazione di Volantini: il titolo, i volantini attivi, la località, la
-// coda al lavoro e, dal tablet in su, il ventaglio delle copertine.
+// L'intestazione di Volantini: il titolo, la località, i link a preset e categorie
+// (valgono per tutta la pagina), la coda al lavoro e, dal tablet in su, il ventaglio
+// delle copertine.
 
 import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
+import { Link } from '@tanstack/react-router';
+import { Layers, Tags } from 'lucide-react';
 import { type CSSProperties, useRef, useState } from 'react';
 
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -63,11 +66,13 @@ function CoverFan({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+const HEADER_LINK =
+  'focus-visible:ring-ring/50 inline-flex items-center gap-2 rounded-md underline-offset-4 outline-none hover:underline focus-visible:ring-3';
+
 export function VolantiniHeader({ onOpenFlyers }: { onOpenFlyers: () => void }) {
-  const { ready, place, setPlace, flyers } = useVolantini();
+  const { ready, place, setPlace } = useVolantini();
   const [locationOpen, setLocationOpen] = useState(false);
   const locationTrigger = useRef<HTMLButtonElement>(null);
-  const live = (flyers.data?.flyers ?? []).filter((f) => !f.expired).length;
   return (
     // Relative: il pannello della località si apre sotto l'intestazione.
     <header className="relative flex items-end justify-between gap-6">
@@ -76,11 +81,6 @@ export function VolantiniHeader({ onOpenFlyers }: { onOpenFlyers: () => void }) 
           Volantini
         </h1>
         <div className="text-muted-foreground flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          {flyers.data && (
-            <span>
-              {live} volantin{live === 1 ? 'o' : 'i'} attiv{live === 1 ? 'o' : 'i'}
-            </span>
-          )}
           {/* Solo con lo stato caricato: prima la località non è ancora quella salvata. */}
           {ready && (
             <LocationPicker
@@ -91,6 +91,12 @@ export function VolantiniHeader({ onOpenFlyers }: { onOpenFlyers: () => void }) 
               triggerRef={locationTrigger}
             />
           )}
+          <Link to="/volantini/preset" className={HEADER_LINK}>
+            <Layers className="size-4" /> Preset
+          </Link>
+          <Link to="/volantini/categorie" className={HEADER_LINK}>
+            <Tags className="size-4" /> Categorie
+          </Link>
           <QueueStatus onOpen={onOpenFlyers} />
         </div>
       </div>
