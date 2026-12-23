@@ -7,7 +7,7 @@ import type { PlaceFlyers, SavedFlyer } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
 import { LoaderCircle, RefreshCw } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
 import { type GroupNavigation, GroupPanes, type PaneItem } from '../components/GroupPanes.tsx';
@@ -18,6 +18,7 @@ import { isSkipped, queueNotice, type ShopGroup, shopGroups, toDownload } from '
 import { calmTitle } from '../lib/sameProduct.ts';
 import type { FlyersState } from '../lib/useFlyers.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
+import { useWide } from '../lib/useWide.ts';
 import { ShopFlyers } from './FlyersTable.tsx';
 
 type Filter = 'all' | 'read' | 'skipped' | 'toRead' | 'expired';
@@ -141,6 +142,40 @@ function shopItem(g: ShopGroup, logo: ReactNode): PaneItem {
   };
 }
 
+/**
+ * Il filtro che vale: uno rimasto senza volantini (la coda ha letto l'ultimo da leggere)
+ * sparisce, e si torna a Tutti, anche se poi ne ricompare uno.
+ */
+function useActiveFilter(
+  filter: Filter,
+  counts: ReadonlyMap<Filter, number>,
+  setFilter: (f: Filter) => void,
+): Filter {
+  const active: Filter = filter === 'all' || (counts.get(filter) ?? 0) > 0 ? filter : 'all';
+  useEffect(() => {
+    if (active !== filter) setFilter(active);
+  }, [active, filter, setFilter]);
+  return active;
+}
+
+/**
+ * Sul telefono, un'insegna aperta che un filtro (o la coda) toglie dall'elenco: si torna
+ * all'elenco anche nell'indirizzo, così non si riapre da sola quando ricompare. Una volta
+ * sola per insegna: tornare indietro nella cronologia non è immediato.
+ */
+function useLeaveGoneShop(gone: boolean, group: string | undefined, onBack: () => void) {
+  const left = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!gone) {
+      left.current = undefined;
+      return;
+    }
+    if (left.current === group) return;
+    left.current = group;
+    onBack();
+  }, [gone, group, onBack]);
+}
+
 export function FlyersTab({
   group,
   onGroup,
@@ -153,7 +188,19 @@ export function FlyersTab({
 }) {
   const { flyers, catalog } = useVolantini();
   const [filter, setFilter] = useState<Filter>('all');
+  const wide = useWide('lg');
   const data = flyers.data;
+  const all = data?.flyers ?? [];
+  // I numeri dei filtri e «Leggi i nuovi» contano tutte le insegne.
+  const counts = new Map(FILTERS.map((x) => [x.key, all.filter(x.test).length]));
+  const active = useActiveFilter(filter, counts, setFilter);
+  const test = FILTERS.find((x) => x.key === active)?.test ?? (() => true);
+  const groups = shopGroups(all.filter(test));
+  useLeaveGoneShop(
+    !wide && data != null && group !== undefined && !groups.some((g) => g.key === group),
+    group,
+    onBack,
+  );
   if (!flyers.canScan)
     return (
       <p className="text-muted-foreground">
@@ -161,11 +208,7 @@ export function FlyersTab({
       </p>
     );
   if (!data) return <p className="text-muted-foreground">Caricamento…</p>;
-  // I numeri dei filtri e «Leggi i nuovi» contano tutte le insegne.
   const idle = toDownload(data.flyers);
-  const counts = new Map(FILTERS.map((x) => [x.key, data.flyers.filter(x.test).length]));
-  const test = FILTERS.find((x) => x.key === filter)?.test ?? (() => true);
-  const groups = shopGroups(data.flyers.filter(test));
   const logo = (g: ShopGroup) => {
     const retailer = g.retailerSlug ? catalog.bySlug.get(g.retailerSlug) : undefined;
     return retailer && <RetailerLogo r={retailer} className="size-5" />;
@@ -180,8 +223,8 @@ export function FlyersTab({
               <Button
                 key={x.key}
                 size="sm"
-                variant={filter === x.key ? 'secondary' : 'ghost'}
-                aria-pressed={filter === x.key}
+                variant={active === x.key ? 'secondary' : 'ghost'}
+                aria-pressed={active === x.key}
                 onClick={() => setFilter(x.key)}
               >
                 {x.label}

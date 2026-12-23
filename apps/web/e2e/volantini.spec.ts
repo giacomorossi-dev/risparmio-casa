@@ -97,7 +97,6 @@ const section = async (page: Page, title: RegExp) => {
   await groupButton(page, title).click();
   return page.getByRole('region', { name: title });
 };
-/** La riga di un volantino nella tabella della scheda Volantini, dal nome dell'insegna. */
 /** L'elenco delle insegne della scheda Volantini. */
 const shopsNav = (page: Page) => page.getByRole('navigation', { name: 'Negozi' });
 /** Apre un'insegna dall'elenco: accanto sul computer, al posto dell'elenco sul telefono. */
@@ -1945,10 +1944,12 @@ test.describe('volantini', () => {
   test("la coda che avanza non cambia l'insegna scelta", async ({ page }) => {
     const reading = { ...COOP, pagesRead: 1, pagesTotal: 3 };
     const read = { ...COOP, status: 'downloaded' as const, pagesRead: 3, pagesTotal: 3 };
+    // Conad viene prima di Coop: se la scelta si perdesse, si vedrebbe Conad.
+    const conad = { ...CONAD, status: 'downloaded' as const };
     await mockVolantiniApi(page, {
       flyers: [
-        { ...FLYERS, flyers: [LIDL, reading, MD] },
-        { ...FLYERS, flyers: [LIDL, { ...read, productCount: 7 }, MD] },
+        { ...FLYERS, flyers: [conad, LIDL, reading, MD] },
+        { ...FLYERS, flyers: [conad, LIDL, { ...read, productCount: 7 }, MD] },
       ],
     });
     await page.goto('/volantini?scheda=volantini');
@@ -1960,6 +1961,58 @@ test.describe('volantini', () => {
       'aria-current',
       'true',
     );
+    await expect(page).toHaveURL(/gruppo=coop/);
+  });
+
+  test("sul telefono, l'insegna nascosta da un filtro non si riapre da sola", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const reading = { ...COOP, pagesRead: 1, pagesTotal: 3 };
+    const read = { ...COOP, status: 'downloaded' as const, pagesRead: 3, pagesTotal: 3 };
+    await mockVolantiniApi(page, {
+      flyers: [
+        { ...FLYERS, flyers: [LIDL, reading] },
+        { ...FLYERS, flyers: [LIDL, reading] },
+        { ...FLYERS, flyers: [LIDL, { ...read, productCount: 7 }] },
+      ],
+    });
+    await page.goto('/volantini?scheda=volantini');
+    await openShop(page, 'Coop');
+    await expect(page.getByRole('region', { name: /Coop$/ })).toBeVisible();
+    await page
+      .getByRole('group', { name: 'Mostra' })
+      .getByRole('button', { name: /^Letti/ })
+      .click();
+    await expect(page).not.toHaveURL(/gruppo=/);
+    // Coop finisce la lettura e passa il filtro: compare nell'elenco, senza aprirsi.
+    await expect(shopsNav(page).getByRole('button', { name: /^Coop/ })).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(page.getByRole('region', { name: /Coop$/ })).toHaveCount(0);
+  });
+
+  test('un filtro che resta senza volantini torna a Tutti', async ({ page }) => {
+    const reading = { ...COOP, pagesRead: 1, pagesTotal: 3 };
+    const read = { ...COOP, status: 'downloaded' as const, pagesRead: 3, pagesTotal: 3 };
+    await mockVolantiniApi(page, {
+      flyers: [
+        { ...FLYERS, flyers: [LIDL, reading] },
+        { ...FLYERS, flyers: [LIDL, reading] },
+        { ...FLYERS, flyers: [LIDL, { ...read, productCount: 7 }] },
+      ],
+    });
+    await page.goto('/volantini?scheda=volantini');
+    const filters = page.getByRole('group', { name: 'Mostra' });
+    await filters.getByRole('button', { name: /^Da leggere/ }).click();
+    await expect(shopsNav(page).getByRole('button')).toHaveCount(1);
+    // L'ultimo da leggere è letto: il filtro sparisce, e si vede tutto.
+    await expect(filters.getByRole('button', { name: /^Da leggere/ })).toHaveCount(0, {
+      timeout: 10_000,
+    });
+    await expect(filters.getByRole('button', { name: /^Tutti/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(shopsNav(page).getByRole('button')).toHaveCount(2);
   });
 
   test('sul telefono la riga dice scadenza e prodotti, senza il negozio', async ({ page }) => {
