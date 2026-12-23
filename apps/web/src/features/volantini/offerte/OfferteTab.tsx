@@ -1,10 +1,10 @@
-// La scheda Offerte: "Cosa cerco" in alto; sotto, le offerte dei volantini già
-// letti, con i filtri fermi in alto: a sinistra i gruppi (prodotti del preset,
-// insegne o categorie), a destra le offerte di quello scelto. La ricerca
-// riparte da sola.
+// La scheda Offerte: in alto si aggiunge un prodotto a un preset; sotto, le offerte
+// dei volantini già letti di tutti i preset (o di quello del filtro), con i filtri
+// fermi in alto: a sinistra i gruppi (prodotti dei preset, insegne o categorie), a
+// destra le offerte di quello scelto. La ricerca riparte da sola.
 
-import { type Flyer, placeKey, type RowData } from '@rc/dc/model';
-import { Button } from '@rc/ui/components/button';
+import { type Flyer, type Preset, placeKey, type RowData } from '@rc/dc/model';
+import { Button, buttonVariants } from '@rc/ui/components/button';
 import { Spinner } from '@rc/ui/components/spinner';
 import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
@@ -13,12 +13,17 @@ import type { GroupNavigation } from '../components/GroupPanes.tsx';
 import { filterOffers, NO_OFFER_FILTER, type OfferFilter, shopsOf } from '../lib/offerFilters.ts';
 import { offerSections } from '../lib/offerTable.ts';
 import { useOfferView } from '../lib/offerView.ts';
-import { mergeResults, type PresetResult, searchedNames } from '../lib/presetScope.ts';
+import {
+  mergeResults,
+  type PresetResult,
+  scopedPresets,
+  searchedNames,
+} from '../lib/presetScope.ts';
 import { groupByQuery } from '../lib/results.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
+import { AddProduct } from './AddProduct.tsx';
 import { OfferFilters } from './OfferFilters.tsx';
 import { OffersTable } from './OffersTable.tsx';
-import { SearchSetup } from './SearchSetup.tsx';
 
 const rowsOf = (flyers: readonly Flyer[]): RowData[] =>
   flyers.flatMap((flyer) =>
@@ -72,9 +77,18 @@ function useLiveSearch(key: string | null, blocked: boolean, start: () => void) 
 }
 
 /** In quanti volantini cerco, quanti mancano, o perché la ricerca non parte o non è riuscita. */
-function SearchStatus({ shown, onGoToFlyers }: { shown: ShownSearch; onGoToFlyers: () => void }) {
-  const { flyers, presets, searchBlocker, search, startSearch } = useVolantini();
-  const slugs = new Set(presets.flatMap((p) => p.retailers));
+function SearchStatus({
+  shown,
+  scoped,
+  onGoToFlyers,
+}: {
+  shown: ShownSearch;
+  /** I preset del filtro: si contano i volantini delle loro insegne. */
+  scoped: readonly Preset[];
+  onGoToFlyers: () => void;
+}) {
+  const { flyers, searchBlocker, search, startSearch } = useVolantini();
+  const slugs = new Set(scoped.flatMap((p) => p.retailers));
   const all = (flyers.data?.flyers ?? []).filter(
     (f) => f.retailerSlug !== null && slugs.has(f.retailerSlug),
   );
@@ -111,15 +125,11 @@ function SearchStatus({ shown, onGoToFlyers }: { shown: ShownSearch; onGoToFlyer
 }
 
 export function OfferteTab({
-  onEditPreset,
-  onNewPreset,
   onGoToFlyers,
   group,
   onGroup,
   onBack,
 }: {
-  onEditPreset: (id: string) => void;
-  onNewPreset: () => void;
   onGoToFlyers: () => void;
   /** Il gruppo scelto, dall'indirizzo. */
   group: string | undefined;
@@ -136,15 +146,22 @@ export function OfferteTab({
   useLiveSearch(key, searchBlocker !== null, v.startSearch);
   const shown = useShownResults();
   const [filter, setFilter] = useState<OfferFilter>(NO_OFFER_FILTER);
+  // Il preset del filtro (non si ricorda); uno che sparisce vale «Tutti».
+  const [presetFilter, setPresetFilter] = useState<string | null>(null);
+  const chosen = presets.some((p) => p.id === presetFilter) ? presetFilter : null;
+  const scoped = useMemo(() => scopedPresets(presets, chosen), [presets, chosen]);
   const flyers = useMemo(
-    () => mergeResults(shown.results, new Set(presets.map((p) => p.id))),
-    [shown.results, presets],
+    () => mergeResults(shown.results, new Set(scoped.map((p) => p.id))),
+    [shown.results, scoped],
   );
   const rows = useMemo(() => rowsOf(flyers), [flyers]);
   const shops = useMemo(() => shopsOf(rows), [rows]);
   const filtering =
-    filter.text.trim() !== '' || filter.hiddenShops.size > 0 || filter.validUntil !== null;
-  const names = useMemo(() => searchedNames(presets), [presets]);
+    chosen !== null ||
+    filter.text.trim() !== '' ||
+    filter.hiddenShops.size > 0 ||
+    filter.validUntil !== null;
+  const names = useMemo(() => searchedNames(scoped), [scoped]);
   const [{ grouping: saved, sort }, setView] = useOfferView();
   const { categories } = v;
   const withCategories = categories.list.length > 0;
@@ -164,9 +181,9 @@ export function OfferteTab({
           «Spesa della settimana» o «Detersivi».
         </p>
         <div className="flex flex-wrap items-center gap-4">
-          <Button onClick={onNewPreset}>
+          <Link to="/volantini/preset" className={buttonVariants()}>
             <Plus /> Crea il primo preset
-          </Button>
+          </Link>
           <Link to="/volantini/importa" className="text-sm underline underline-offset-4">
             Importa i dati di dove-conviene
           </Link>
@@ -177,18 +194,20 @@ export function OfferteTab({
   const results = searchBlocker === null && shown.answered;
   return (
     <div className="grid gap-8">
-      <div className="max-w-4xl">
-        <SearchSetup onEditPreset={onEditPreset} onNewPreset={onNewPreset} />
-      </div>
-      {names.length === 0 ? (
+      <AddProduct filterPreset={chosen} />
+      {searchedNames(presets).length === 0 ? (
         <p className="text-muted-foreground">
           Aggiungi un prodotto qui sopra per vedere le offerte nei volantini.
         </p>
       ) : (
         <div className="grid gap-3">
-          <SearchStatus shown={shown} onGoToFlyers={onGoToFlyers} />
-          {searchBlocker === null && rows.length > 0 && (
+          <SearchStatus shown={shown} scoped={scoped} onGoToFlyers={onGoToFlyers} />
+          {/* Anche con il filtro per preset che lascia zero righe: si deve poter tornare a Tutti. */}
+          {searchBlocker === null && (rows.length > 0 || chosen !== null) && (
             <OfferFilters
+              presets={presets}
+              preset={chosen}
+              onPreset={setPresetFilter}
               shops={shops}
               filter={filter}
               onChange={setFilter}

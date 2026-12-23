@@ -3,7 +3,7 @@
 // quelle del gruppo scelto. Sotto `lg` uno alla volta: l'elenco, poi il gruppo,
 // con il ritorno all'elenco. Il gruppo scelto sta nell'indirizzo (`?gruppo=`).
 
-import type { RowData } from '@rc/dc/model';
+import type { Preset, RowData } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
 import { ArrowUp } from 'lucide-react';
@@ -28,6 +28,7 @@ import {
   type Section,
   type SortKey,
 } from '../lib/offerTable.ts';
+import { presetsOfProduct, presetsOfShop, presetsText } from '../lib/presetScope.ts';
 import { euro } from '../lib/price.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -80,11 +81,22 @@ function GroupMark({ section, size }: { section: Section; size: string }) {
 }
 
 /** Una voce dell'elenco a sinistra. */
-const paneItem = (s: Section): PaneItem => {
+/** Con due o più preset: i preset del prodotto o dell'insegna; per categoria nessuno. */
+function noteOf(s: Section, grouping: Grouping, presets: readonly Preset[]): string | undefined {
+  if (presets.length < 2 || grouping === 'categoria') return undefined;
+  const of =
+    grouping === 'negozio'
+      ? presetsOfShop(presets, s.retailerSlug)
+      : presetsOfProduct(presets, s.title);
+  return presetsText(of) || undefined;
+}
+
+const paneItem = (s: Section, note: string | undefined): PaneItem => {
   const n = offerCount(s);
   return {
     key: s.key,
     title: s.title,
+    note,
     mark: <GroupMark section={s} size="size-5" />,
     count: n,
     unit: n === 1 ? ' offerta' : ' offerte',
@@ -409,9 +421,10 @@ function Group({
 }
 
 export function OffersTable({ sections, grouping, group, onGroup, onBack, ...rest }: Props) {
+  const { presets } = useVolantini();
   return (
     <GroupPanes
-      items={sections.map(paneItem)}
+      items={sections.map((s) => paneItem(s, noteOf(s, grouping, presets)))}
       label={LIST_LABEL[grouping]}
       group={group}
       onGroup={onGroup}
