@@ -1,28 +1,24 @@
 // La scheda Volantini: i volantini delle insegne di tutti i preset, perché la
-// coda li legge tutti. Filtri per stato e per insegna, la coda in alto, e
-// l'elenco (`FlyersTable`) con l'azione che serve a ognuno.
+// coda li legge tutti. In alto i filtri per stato, la ricerca e la coda; sotto,
+// in due riquadri (`GroupPanes`), le insegne col numero di volantini e i
+// volantini di quella scelta (`ShopFlyers`), con l'azione che serve a ognuno.
 
 import type { PlaceFlyers, SavedFlyer } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@rc/ui/components/select';
 import { cn } from '@rc/ui/lib/utils';
-import { RefreshCw } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { LoaderCircle, RefreshCw } from 'lucide-react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
+import { type GroupNavigation, GroupPanes, type PaneItem } from '../components/GroupPanes.tsx';
+import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { ServerText } from '../components/ServerText.tsx';
 import { autoScanText } from '../lib/autoScan.ts';
-import { isSkipped, queueNotice, toDownload } from '../lib/flyers.ts';
+import { isSkipped, queueNotice, type ShopGroup, shopGroups, toDownload } from '../lib/flyers.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
 import type { FlyersState } from '../lib/useFlyers.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
-import { FlyersTable } from './FlyersTable.tsx';
+import { ShopFlyers } from './FlyersTable.tsx';
 
 type Filter = 'all' | 'read' | 'skipped' | 'toRead' | 'expired';
 
@@ -37,8 +33,6 @@ const FILTERS: { key: Filter; label: string; test: (f: SavedFlyer) => boolean }[
   { key: 'toRead', label: 'Da leggere', test: (f) => !f.expired && f.status !== 'downloaded' },
   { key: 'expired', label: 'Scaduti', test: (f) => f.expired },
 ];
-
-const ALL_SHOPS = 'all';
 
 /** Cosa sta leggendo la coda, quanti ne aspettano, e se è ferma perché. */
 function QueueBar({ data, flyers }: { data: PlaceFlyers; flyers: FlyersState }) {
@@ -74,36 +68,6 @@ function QueueBar({ data, flyers }: { data: PlaceFlyers; flyers: FlyersState }) 
         </p>
       )}
     </div>
-  );
-}
-
-/** Le insegne, dal menu: tutte o una. */
-function ShopFilter({
-  shops,
-  value,
-  onChange,
-}: {
-  shops: string[];
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  const items = [
-    { value: ALL_SHOPS, label: 'Tutti i negozi' },
-    ...shops.map((s) => ({ value: s, label: s })),
-  ];
-  return (
-    <Select items={items} value={value} onValueChange={(v) => onChange(v ?? ALL_SHOPS)}>
-      <SelectTrigger aria-label="Negozio" size="sm" className="min-w-40">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((i) => (
-          <SelectItem key={i.value} value={i.value}>
-            {i.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 }
 
@@ -152,10 +116,43 @@ function AutoScanLine({ searching }: { searching: boolean }) {
   );
 }
 
-export function FlyersTab() {
-  const { flyers } = useVolantini();
+/** Un'insegna nell'elenco: logo, nome, quanti volantini, e un segno se uno è in errore o in coda. */
+function shopItem(g: ShopGroup, logo: ReactNode): PaneItem {
+  const n = g.flyers.length;
+  const reading = g.flyers.some((f) => f.status === 'downloading');
+  return {
+    key: g.key,
+    title: g.name,
+    mark: logo,
+    count: n,
+    unit: [
+      n === 1 ? ' volantino' : ' volantini',
+      g.failed && ', con un errore',
+      g.busy && (reading ? ', in lettura' : ', in coda'),
+    ]
+      .filter(Boolean)
+      .join(''),
+    after: (g.failed || g.busy) && (
+      <span aria-hidden className="flex shrink-0 items-center gap-1">
+        {g.failed && <span className="bg-destructive size-2 rounded-full" />}
+        {g.busy && <LoaderCircle className="text-primary size-3.5 motion-safe:animate-spin" />}
+      </span>
+    ),
+  };
+}
+
+export function FlyersTab({
+  group,
+  onGroup,
+  onBack,
+}: {
+  /** L'insegna nell'indirizzo, se c'è. */
+  group: string | undefined;
+  onGroup: (key: string, how: GroupNavigation) => void;
+  onBack: () => void;
+}) {
+  const { flyers, catalog } = useVolantini();
   const [filter, setFilter] = useState<Filter>('all');
-  const [shop, setShop] = useState(ALL_SHOPS);
   const data = flyers.data;
   if (!flyers.canScan)
     return (
@@ -164,23 +161,19 @@ export function FlyersTab() {
       </p>
     );
   if (!data) return <p className="text-muted-foreground">Caricamento…</p>;
-  const shops = [...new Set(data.flyers.map((f) => f.retailerName))].sort((a, b) =>
-    a.localeCompare(b, 'it'),
-  );
-  // Un negozio sparito dall'elenco (cambio di località, volantini cancellati) torna a tutti:
-  // con un negozio solo il menu non c'è e la griglia resterebbe vuota.
-  const chosen = shops.includes(shop) ? shop : ALL_SHOPS;
-  const ofShop = data.flyers.filter((f) => chosen === ALL_SHOPS || f.retailerName === chosen);
-  // Solo quelli del negozio scelto: il pulsante parla di quello che si vede.
-  const idle = toDownload(ofShop);
-  const counts = new Map(FILTERS.map((x) => [x.key, ofShop.filter(x.test).length]));
+  // I numeri dei filtri e «Leggi i nuovi» contano tutte le insegne.
+  const idle = toDownload(data.flyers);
+  const counts = new Map(FILTERS.map((x) => [x.key, data.flyers.filter(x.test).length]));
   const test = FILTERS.find((x) => x.key === filter)?.test ?? (() => true);
-  const shown = ofShop.filter(test);
+  const groups = shopGroups(data.flyers.filter(test));
+  const logo = (g: ShopGroup) => {
+    const retailer = g.retailerSlug ? catalog.bySlug.get(g.retailerSlug) : undefined;
+    return retailer && <RetailerLogo r={retailer} className="size-5" />;
+  };
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {shops.length > 1 && <ShopFilter shops={shops} value={chosen} onChange={setShop} />}
           <fieldset className="flex flex-wrap gap-1">
             <legend className="sr-only">Mostra</legend>
             {FILTERS.filter((x) => x.key === 'all' || (counts.get(x.key) ?? 0) > 0).map((x) => (
@@ -229,7 +222,17 @@ export function FlyersTab() {
           Nessun volantino trovato qui: premi «Cerca volantini nuovi».
         </p>
       ) : (
-        <FlyersTable flyers={shown} actions={flyers} />
+        <GroupPanes
+          items={groups.map((g) => shopItem(g, logo(g)))}
+          label="Negozi"
+          group={group}
+          onGroup={onGroup}
+          onBack={onBack}
+          detail={(key, pane) => {
+            const g = groups.find((x) => x.key === key);
+            return g && <ShopFlyers group={g} pane={pane} actions={flyers} />;
+          }}
+        />
       )}
     </div>
   );

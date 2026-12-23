@@ -65,7 +65,8 @@ function GroupList({
   }, [returnTo]);
   return (
     <nav aria-label={label} className={className}>
-      <ul className="grid gap-0.5">
+      {/* Una colonna che non si allarga: un nome lunghissimo si accorcia. */}
+      <ul className="grid grid-cols-1 gap-0.5">
         {items.map((item) => {
           const current = item.key === chosen;
           return (

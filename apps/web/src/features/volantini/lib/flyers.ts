@@ -33,6 +33,8 @@ export function flyerStatus(f: SavedFlyer): string | null {
 
 export const productsText = (n: number): string => `${n} prodott${n === 1 ? 'o' : 'i'}`;
 
+export const flyersText = (n: number): string => `${n} volantin${n === 1 ? 'o' : 'i'}`;
+
 /** Ha senso dire quanti prodotti ha: letto, o almeno una pagina letta. */
 export const hasProductCount = (f: SavedFlyer): boolean =>
   f.status === 'downloaded' || f.pagesRead > 0;
