@@ -3731,6 +3731,20 @@ test.describe('Volantini: la scheda per preset', () => {
     await expect(filters.getByRole('button', { name: /^Tutti/ })).toContainText('5');
   });
 
+  test('un preset senza volantini scelto nel filtro lo dice', async ({ page }) => {
+    const empty: Preset = {
+      ...TWO_PRESETS[0],
+      id: 'vuoto',
+      name: 'Vuoto',
+      retailers: [],
+    } as Preset;
+    await mockVolantiniApi(page, { state: { presets: [...TWO_PRESETS, empty] } });
+    await page.goto('/volantini?scheda=volantini');
+    await page.getByRole('combobox', { name: 'Preset', exact: true }).click();
+    await page.getByRole('option', { name: 'Vuoto' }).click();
+    await expect(page.getByText('Nessun volantino per le insegne di questo preset.')).toBeVisible();
+  });
+
   test('con un preset solo la scheda non ha il filtro per preset', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=volantini');

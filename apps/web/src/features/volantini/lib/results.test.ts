@@ -20,6 +20,17 @@ describe('groupByQuery', () => {
       rows: names(g.rows),
     }));
 
+  test('the same product spelled differently in two presets is one group, with both offers', () => {
+    // «Coca-Cola» in un preset, «coca cola» nell'altro: per sameRuleName è lo stesso prodotto.
+    const rows = [
+      row('Coca Cola 1,5 l', { query: 'coca cola', flyerName: 'Lidl' }),
+      row('Coca-Cola zero', { query: 'Coca-Cola', flyerName: 'Conad' }),
+    ];
+    expect(groups(rows, ['coca cola'])).toEqual([
+      { query: 'coca cola', rows: ['Coca Cola 1,5 l', 'Coca-Cola zero'] },
+    ]);
+  });
+
   test("one group per searched product, in the preset's order, even with no offers", () => {
     const rows = [row('Latte intero', { query: 'latte' }), row('Pane', { query: 'pane' })];
     expect(groups(rows, ['pane', 'nutella', 'latte'])).toEqual([

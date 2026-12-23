@@ -1,8 +1,6 @@
 // The offers grouped by searched product, kept out of the components so it
 // can be tested.
-import type { RowData } from '@rc/dc/model';
-
-const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+import { productKey, type RowData } from '@rc/dc/model';
 
 export interface ProductGroup {
   /** The searched product, as typed in the preset. */
@@ -12,7 +10,9 @@ export interface ProductGroup {
 }
 
 /** "Caffè ", " caffe" and "CAFFÈ" are the same searched product. */
-const queryKey = (q: string) => fold(q).trim().replace(/\s+/g, ' ');
+// Come sameRuleName: anche la punteggiatura non conta («Coca-Cola» e «coca cola»), così
+// lo stesso prodotto scritto diverso in due preset è un gruppo solo.
+const queryKey = (q: string) => productKey(q);
 
 /**
  * One group per searched product, in the preset's order, with or without

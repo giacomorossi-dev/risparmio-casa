@@ -16,12 +16,6 @@ export type PresetSearchRequest = SearchRequest & { presetId: string };
 
 const UNREACHABLE = 'la connessione con il server si è interrotta: è ancora acceso?';
 
-/**
- * One search at a time over the downloaded flyers: one POST /api/volantini/search
- * per preset, all together; one that fails makes the search fail.
- * Only the latest request may change the state: a new search or a reset makes
- * an older answer, arriving late, count for nothing.
- */
 /** The answer of one preset's search, or the status of a wrong answer. */
 async function searchOne(
   client: ApiClient,
@@ -37,6 +31,12 @@ async function searchOne(
   return response.ok && data ? { presetId, flyers: data.flyers } : response.status;
 }
 
+/**
+ * One search at a time over the downloaded flyers: one POST /api/volantini/search
+ * per preset, all together; one that fails makes the search fail.
+ * Only the latest request may change the state: a new search or a reset makes
+ * an older answer, arriving late, count for nothing.
+ */
 export function useSearch(client: ApiClient) {
   const [state, setState] = useState<SearchState>(IDLE);
   /** Changes with every new search and every reset, not when a search repeats by itself. */

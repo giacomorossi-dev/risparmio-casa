@@ -193,6 +193,14 @@ function usePresetScope(flyers: readonly SavedFlyer[] | undefined) {
   return { chosen, choose: setPresetFilter, all };
 }
 
+/** Perché l'elenco è vuoto: nessun volantino qui, o nessuno delle insegne del preset scelto. */
+const emptyText = (total: number, shown: number): string | null =>
+  total === 0
+    ? 'Nessun volantino trovato qui: premi «Cerca volantini nuovi».'
+    : shown === 0
+      ? 'Nessun volantino per le insegne di questo preset.'
+      : null;
+
 export function FlyersTab({
   group,
   onGroup,
@@ -208,7 +216,7 @@ export function FlyersTab({
   const wide = useWide('lg');
   const data = flyers.data;
   const { chosen, choose, all } = usePresetScope(data?.flyers);
-  // I numeri dei filtri e «Leggi i nuovi» contano tutte le insegne.
+  // I numeri dei filtri e «Leggi i nuovi» contano tutte le insegne (del preset scelto, se c'è).
   const counts = new Map(FILTERS.map((x) => [x.key, all.filter(x.test).length]));
   const active = useActiveFilter(filter, counts, setFilter);
   const test = FILTERS.find((x) => x.key === active)?.test ?? (() => true);
@@ -226,6 +234,7 @@ export function FlyersTab({
     );
   if (!data) return <p className="text-muted-foreground">Caricamento…</p>;
   const idle = toDownload(all);
+  const empty = emptyText(data.flyers.length, all.length);
   const logo = (g: ShopGroup) => {
     const retailer = g.retailerSlug ? catalog.bySlug.get(g.retailerSlug) : undefined;
     return retailer && <RetailerLogo r={retailer} className="size-5" />;
@@ -285,10 +294,8 @@ export function FlyersTab({
         </ul>
       )}
       <QueueBar data={data} flyers={flyers} />
-      {data.flyers.length === 0 ? (
-        <p className="text-muted-foreground">
-          Nessun volantino trovato qui: premi «Cerca volantini nuovi».
-        </p>
+      {empty ? (
+        <p className="text-muted-foreground">{empty}</p>
       ) : (
         <GroupPanes
           items={groups.map((g) => shopItem(g, logo(g), note(g)))}

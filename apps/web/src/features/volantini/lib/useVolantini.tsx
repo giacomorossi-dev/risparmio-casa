@@ -330,8 +330,6 @@ function useOtherTabs(onChange: () => void): () => void {
   return useCallback(() => channel.current?.postMessage('salvato'), []);
 }
 
-/** Il preset attivo salvato se esiste ancora, altrimenti il più recente. */
-
 function useVolantiniState(client: ApiClient): Volantini {
   const catalog = useCatalog(client);
   const search = useSearch(client);
