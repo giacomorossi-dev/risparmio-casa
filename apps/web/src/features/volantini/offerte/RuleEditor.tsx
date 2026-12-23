@@ -14,7 +14,7 @@ import { Button } from '@rc/ui/components/button';
 import { DialogFooter } from '@rc/ui/components/dialog';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
-import { useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 
 import { CategorySelect } from '../components/CategorySelect.tsx';
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -156,6 +156,7 @@ export function RuleEditor({
   onCancel,
   submitLabel,
   previewIn = null,
+  lead,
 }: {
   /** Il prodotto da modificare; null: uno nuovo. */
   rule: ProductQuery | null;
@@ -166,6 +167,8 @@ export function RuleEditor({
   onSave: (next: ProductQuery) => void;
   onCancel: () => void;
   submitLabel: 'Aggiungi' | 'Salva';
+  /** Un campo prima del nome (il preset), che scorre con gli altri. */
+  lead?: ReactNode;
 }) {
   const ids = {
     name: useId(),
@@ -193,8 +196,9 @@ export function RuleEditor({
   } = useRuleForm(rule, frozenOthers ?? others, previewIn);
   const { category, choose, saveCategory } = useRuleCategory(rule?.name ?? '', name);
   return (
+    // Su uno schermo basso i campi scorrono, Annulla e Aggiungi restano in vista.
     <form
-      className="grid gap-4"
+      className="flex min-h-0 flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (!valid) return;
@@ -206,68 +210,71 @@ export function RuleEditor({
         onSave(next);
       }}
     >
-      <div className="grid gap-2">
-        <Label htmlFor={ids.name}>Nome</Label>
-        <Input id={ids.name} value={name} onChange={(e) => setName(e.target.value)} />
-        {taken && (
-          <p role="alert" className="text-destructive text-xs">
-            {NAME_TAKEN}
+      <div className="-m-1 grid min-h-0 flex-1 gap-4 overflow-y-auto p-1">
+        {lead}
+        <div className="grid gap-2">
+          <Label htmlFor={ids.name}>Nome</Label>
+          <Input id={ids.name} value={name} onChange={(e) => setName(e.target.value)} />
+          {taken && (
+            <p role="alert" className="text-destructive text-xs">
+              {NAME_TAKEN}
+            </p>
+          )}
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={ids.expression}>Cosa cercare</Label>
+          <Input
+            id={ids.expression}
+            value={expression}
+            placeholder={name.trim() || 'pizza or italpizza -buitoni'}
+            aria-describedby={ids.hint}
+            onChange={(e) => setExpression(e.target.value)}
+          />
+          <p id={ids.hint} className="text-muted-foreground text-xs">
+            Parole a inizio parola; <code>or</code> per le alternative, <code>-parola</code> per
+            escludere, le virgolette per una frase.
           </p>
-        )}
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={ids.expression}>Cosa cercare</Label>
-        <Input
-          id={ids.expression}
-          value={expression}
-          placeholder={name.trim() || 'pizza or italpizza -buitoni'}
-          aria-describedby={ids.hint}
-          onChange={(e) => setExpression(e.target.value)}
-        />
-        <p id={ids.hint} className="text-muted-foreground text-xs">
-          Parole a inizio parola; <code>or</code> per le alternative, <code>-parola</code> per
-          escludere, le virgolette per una frase.
-        </p>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={ids.price}>Prezzo massimo</Label>
-        <Input
-          id={ids.price}
-          value={price}
-          inputMode="decimal"
-          placeholder="nessuno"
-          className="max-w-32"
-          onChange={(e) => setPrice(e.target.value)}
-        />
-        {maxPrice === null && (
-          <p className="text-destructive text-xs">Scrivi un prezzo, per esempio 3,50</p>
-        )}
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={ids.category}>Categoria</Label>
-        <CategorySelect
-          id={ids.category}
-          label="Categoria"
-          size="default"
-          value={category}
-          onChange={choose}
-        />
-      </div>
-      <div
-        aria-live="polite"
-        className="bg-muted grid gap-1 rounded-md px-3 py-2 text-sm empty:hidden"
-      >
-        {!untouched && (
-          <>
-            <p className={empty ? 'text-destructive' : undefined}>{describeRule(parsed)}</p>
-            {typeof preview === 'number' && (
-              <p className="text-muted-foreground">
-                trova {preview} offert{preview === 1 ? 'a' : 'e'}
-              </p>
-            )}
-            {preview === 'waiting' && <p className="text-muted-foreground">…</p>}
-          </>
-        )}
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={ids.price}>Prezzo massimo</Label>
+          <Input
+            id={ids.price}
+            value={price}
+            inputMode="decimal"
+            placeholder="nessuno"
+            className="max-w-32"
+            onChange={(e) => setPrice(e.target.value)}
+          />
+          {maxPrice === null && (
+            <p className="text-destructive text-xs">Scrivi un prezzo, per esempio 3,50</p>
+          )}
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={ids.category}>Categoria</Label>
+          <CategorySelect
+            id={ids.category}
+            label="Categoria"
+            size="default"
+            value={category}
+            onChange={choose}
+          />
+        </div>
+        <div
+          aria-live="polite"
+          className="bg-muted grid gap-1 rounded-md px-3 py-2 text-sm empty:hidden"
+        >
+          {!untouched && (
+            <>
+              <p className={empty ? 'text-destructive' : undefined}>{describeRule(parsed)}</p>
+              {typeof preview === 'number' && (
+                <p className="text-muted-foreground">
+                  trova {preview} offert{preview === 1 ? 'a' : 'e'}
+                </p>
+              )}
+              {preview === 'waiting' && <p className="text-muted-foreground">…</p>}
+            </>
+          )}
+        </div>
       </div>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel}>
