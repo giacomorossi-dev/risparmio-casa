@@ -214,13 +214,32 @@ test.describe('volantini', () => {
     );
   });
 
-  test('la scheda Volantini non ha numero: quanti sono lo dice l’intestazione', async ({
+  test('la scheda Volantini non ha numero, e nemmeno l’intestazione', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await expect(page.getByRole('tab', { name: 'Volantini', exact: true })).toBeVisible();
+    await expect(page.getByText(/volantin[oi] attiv[oi]/)).toHaveCount(0);
+  });
+
+  test("preset e categorie si gestiscono dall'intestazione, non dalle Offerte", async ({
     page,
   }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
-    await expect(page.getByText(`${FLYERS.flyers.length} volantini attivi`)).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Volantini', exact: true })).toBeVisible();
+    const header = page
+      .locator('header')
+      .filter({ has: page.getByRole('heading', { name: 'Volantini' }) });
+    await expect(header.getByRole('link', { name: 'Preset', exact: true })).toHaveAttribute(
+      'href',
+      '/volantini/preset',
+    );
+    await expect(header.getByRole('link', { name: 'Categorie', exact: true })).toHaveAttribute(
+      'href',
+      '/volantini/categorie',
+    );
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('textbox', { name: 'Aggiungi un prodotto' })).toBeVisible();
+    await expect(panel.getByRole('link', { name: /Gestisci i preset|Categorie/ })).toHaveCount(0);
   });
 
   test('togliere un prodotto si può annullare, con la sua ricerca', async ({ page }) => {

@@ -1,10 +1,10 @@
-// Il riquadro di un preset nella pagina Preset: nome, Modifica, negozi e prodotti.
+// Il riquadro di un preset nella pagina Preset: nome, Modifica, negozi e prodotti
+// (le categorie si gestiscono dall'intestazione).
 
 import type { Preset } from '@rc/dc/model';
-import { Button, buttonVariants } from '@rc/ui/components/button';
+import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
-import { Link } from '@tanstack/react-router';
-import { Pencil, Tags } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
 import { DISPLAY } from '../components/Price.tsx';
@@ -66,26 +66,18 @@ export function PresetCard({ preset, onEdit }: { preset: Preset; onEdit: () => v
         )}
       </CardRow>
       <CardRow label="Prodotti" id={ids.products}>
-        <div className="grid gap-2">
-          <RuleBar
-            labelledBy={ids.products}
-            previewIn={preset.retailers}
-            rules={preset.products}
-            onChange={(products) =>
-              v.updatePreset(preset.id, {
-                name: preset.name,
-                retailers: preset.retailers,
-                products,
-              })
-            }
-          />
-          <Link
-            to="/volantini/categorie"
-            className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'justify-self-start')}
-          >
-            <Tags /> Categorie
-          </Link>
-        </div>
+        <RuleBar
+          labelledBy={ids.products}
+          previewIn={preset.retailers}
+          rules={preset.products}
+          onChange={(products) =>
+            v.updatePreset(preset.id, {
+              name: preset.name,
+              retailers: preset.retailers,
+              products,
+            })
+          }
+        />
       </CardRow>
     </section>
   );

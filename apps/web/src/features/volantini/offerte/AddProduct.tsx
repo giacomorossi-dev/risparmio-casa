@@ -1,9 +1,8 @@
 // Sopra le Offerte: aggiungere un prodotto a un preset (con due o più, il menu dice a
-// quale), e i link alla pagina dei preset e alle categorie. Rifinire una regola si fa
+// quale). Preset e categorie si gestiscono dall'intestazione; rifinire una regola si fa
 // nella pagina Preset.
 
 import { sameRuleName } from '@rc/dc/model';
-import { buttonVariants } from '@rc/ui/components/button';
 import { Input } from '@rc/ui/components/input';
 import {
   Select,
@@ -13,15 +12,11 @@ import {
   SelectValue,
 } from '@rc/ui/components/select';
 import { cn } from '@rc/ui/lib/utils';
-import { Link } from '@tanstack/react-router';
-import { Layers, Tags } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { sortedPresets } from '../lib/presetScope.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { NAME_TAKEN } from './RuleEditor.tsx';
-
-const LINK = cn(buttonVariants({ variant: 'ghost', size: 'sm' }));
 
 export function AddProduct({ filterPreset }: { filterPreset: string | null }) {
   const v = useVolantini();
@@ -97,14 +92,6 @@ export function AddProduct({ filterPreset }: { filterPreset: string | null }) {
             </SelectContent>
           </Select>
         )}
-        <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
-          <Link to="/volantini/preset" className={LINK}>
-            <Layers /> Gestisci i preset
-          </Link>
-          <Link to="/volantini/categorie" className={LINK}>
-            <Tags /> Categorie
-          </Link>
-        </div>
       </div>
       <p
         id={hintId}
