@@ -42,6 +42,15 @@ export function PresetsPage() {
     presetId: null,
   });
   const open = (presetId: string | null) => setEditor({ open: true, presetId });
+  // Un preset appena creato non ha negozi: chiusa la finestra, il fuoco va sul suo
+  // «Aggiungi negozi» (deciso a finestra smontata, quando il riquadro nuovo c'è).
+  const created = useRef<string | null>(null);
+  const addShops = useRef(new Map<string, HTMLButtonElement>());
+  const editorFocus = () => {
+    const id = created.current;
+    created.current = null;
+    return (id && addShops.current.get(id)) || true;
+  };
   return (
     <div className="grid grid-cols-1 gap-6">
       <SubPageHeader title="Preset">
@@ -67,6 +76,10 @@ export function PresetsPage() {
               key={p.id}
               preset={p}
               onEdit={() => open(p.id)}
+              addShopsRef={(el) => {
+                if (el) addShops.current.set(p.id, el);
+                else addShops.current.delete(p.id);
+              }}
               onDelete={(from) => askDelete(p, from)}
             />
           ))}
@@ -76,6 +89,10 @@ export function PresetsPage() {
         open={editor.open}
         presetId={editor.presetId}
         onClose={() => setEditor({ open: false, presetId: editor.presetId })}
+        onCreated={(p) => {
+          created.current = p.id;
+        }}
+        finalFocus={editorFocus}
       />
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent finalFocus={finalFocus}>
