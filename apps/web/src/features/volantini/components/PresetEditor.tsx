@@ -314,7 +314,7 @@ export function PresetEditor({
               manageCategories={false}
               rules={draft.products}
               onChange={(products) => setDraft({ ...draft, products })}
-              previewable={preset !== null && preset.id === v.activeId}
+              previewIn={draft.retailers}
             />
           </fieldset>
         </form>

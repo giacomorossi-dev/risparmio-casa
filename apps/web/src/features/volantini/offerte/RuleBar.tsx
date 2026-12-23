@@ -21,14 +21,14 @@ function RuleChip({
   onChange,
   onRemove,
   manageCategories,
-  previewable,
+  previewIn,
 }: {
   rule: ProductQuery;
   others: readonly ProductQuery[];
   onChange: (next: ProductQuery) => void;
   onRemove: () => void;
   manageCategories: boolean;
-  previewable: boolean;
+  previewIn: readonly string[] | null;
 }) {
   const [open, setOpen] = useState(false);
   const category = categoryOf(useVolantini().categories, rule.name);
@@ -57,7 +57,7 @@ function RuleChip({
             <RuleEditor
               rule={rule}
               others={others}
-              previewable={previewable}
+              previewIn={previewIn}
               onSave={(next) => {
                 onChange(next);
                 setOpen(false);
@@ -88,14 +88,14 @@ export function RuleBar({
   rules,
   onChange,
   labelledBy,
-  previewable = true,
+  previewIn = null,
   manageCategories = true,
 }: {
   rules: readonly ProductQuery[];
   onChange: (next: ProductQuery[]) => void;
   labelledBy?: string;
-  /** L'anteprima "trova N offerte" cerca nei negozi del preset attivo: solo per quello. */
-  previewable?: boolean;
+  /** I negozi in cui l'anteprima "trova N offerte" cerca; null o assente: niente anteprima. */
+  previewIn?: readonly string[] | null;
   /** Il link alla pagina delle categorie; non nella finestra del preset, che si perderebbe. */
   manageCategories?: boolean;
 }) {
@@ -137,7 +137,7 @@ export function RuleBar({
             key={r.name}
             rule={r}
             others={rules.filter((_, j) => j !== i)}
-            previewable={previewable}
+            previewIn={previewIn}
             onChange={(next) => onChange(rules.map((x, j) => (j === i ? next : x)))}
             onRemove={() => remove(i)}
             manageCategories={manageCategories}

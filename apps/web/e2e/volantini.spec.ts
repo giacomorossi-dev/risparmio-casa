@@ -1,5 +1,12 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import type { ProductCategories, Purchase, ShoppingItem } from '@rc/dc/model';
+import type {
+  Preset,
+  Product,
+  ProductCategories,
+  Purchase,
+  SearchResult,
+  ShoppingItem,
+} from '@rc/dc/model';
 
 import {
   BOLOGNA,
@@ -12,6 +19,7 @@ import {
   MD,
   mockVolantiniApi,
   SEARCH,
+  type SearchBody,
 } from './volantini-mock.ts';
 
 // L'API di Volantini è tutta simulata nel browser (volantini-mock.ts): niente
@@ -1053,7 +1061,7 @@ test.describe('volantini', () => {
     await expect(search).toBeFocused();
   });
 
-  test('crea un preset e lo rende attivo', async ({ page }) => {
+  test('crea un preset', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini');
     await page.getByRole('button', { name: 'Nuovo preset' }).click();
@@ -1068,14 +1076,14 @@ test.describe('volantini', () => {
     await dialog.getByRole('button', { name: 'Salva' }).click();
 
     await expect(dialog).toBeHidden();
-    await expect.poll(() => mock.puts.map((p) => p.path)).toContain('/api/volantini/settings');
+    await expect.poll(() => mock.puts.map((p) => p.path)).toContain('/api/volantini/presets');
     const presets = mock.puts.find((p) => p.path === '/api/volantini/presets')?.body as {
       presets: { id: string; name: string; retailers: string[]; products: unknown[] }[];
     };
     const frutta = presets.presets.find((p) => p.name === 'Frutta');
     expect(frutta).toMatchObject({ retailers: ['conad'], products: [{ name: 'mele' }] });
-    const settings = mock.puts.find((p) => p.path === '/api/volantini/settings')?.body;
-    expect(settings).toMatchObject({ activePresetId: frutta?.id });
+    // Non c'è più un preset attivo da salvare: si cerca in tutti.
+    expect(mock.puts.map((p) => p.path)).not.toContain('/api/volantini/settings');
   });
 
   test('i negozi suggeriti sono solo negozi, anche cercando', async ({ page }) => {
@@ -3477,5 +3485,105 @@ test.describe('volantini: categorie', () => {
     await expect(two.getByRole('button', { name: 'Rifinisci latte' })).toHaveAccessibleName(
       'Rifinisci latte, categoria Alimenti',
     );
+  });
+});
+
+/** Due preset: Spesa da Conad, Discount da Lidl; latte in entrambi, con parole diverse. */
+const TWO_PRESETS: Preset[] = [
+  {
+    id: 'spesa',
+    name: 'Spesa',
+    retailers: ['conad'],
+    products: [{ name: 'latte' }, { name: 'pasta' }],
+    createdAt: 1,
+    updatedAt: 1,
+  },
+  {
+    id: 'discount',
+    name: 'Discount',
+    retailers: ['lidl'],
+    products: [{ name: 'latte', expression: 'latte -soia' }, { name: 'caffè' }],
+    createdAt: 2,
+    updatedAt: 2,
+  },
+];
+
+/** Cosa trova ogni negozio per ogni prodotto cercato. */
+const FOUND: Record<string, Record<string, Product>> = {
+  conad: {
+    latte: { name: 'Latte di soia', imageUrl: null, price: 1.5, query: 'latte', page: 4 },
+    pasta: { name: 'Pasta 500 g', imageUrl: null, price: 0.79, query: 'pasta', page: 6 },
+  },
+  lidl: {
+    latte: { name: 'Latte intero 1 l', imageUrl: null, price: 1.09, query: 'latte', page: 2 },
+    caffè: { name: 'Caffè 250 g', imageUrl: null, price: 2.99, query: 'caffè', page: 5 },
+  },
+};
+
+/** Risponde dal corpo: un volantino per negozio cercato, con quello che trova lì. */
+const byBody = (body: SearchBody): SearchResult => {
+  const [conad, lidl] = SEARCH.flyers;
+  if (!conad || !lidl) throw new Error('il mock ha due volantini');
+  return {
+    flyers: body.retailers.map((r) => ({
+      ...(r.slug === 'conad' ? conad : lidl),
+      products: body.products.flatMap((p) => {
+        const found = FOUND[r.slug ?? '']?.[p.name];
+        return found ? [found] : [];
+      }),
+    })),
+    notDownloaded: 0,
+  };
+};
+
+/** I corpi delle ricerche fatte: negozi e prodotti, per confrontarli. */
+const searchBodies = (mock: { posts: { path: string; body: unknown }[] }) =>
+  mock.posts
+    .filter((p) => p.path === '/api/volantini/search')
+    .map((p) => {
+      const b = p.body as SearchBody;
+      return JSON.stringify([b.retailers.map((r) => r.slug), b.products]);
+    });
+
+const productsNav = (page: Page) => page.getByRole('navigation', { name: 'Prodotti' });
+
+test.describe('Volantini: preset insieme', () => {
+  test('cerca in tutti i preset, ognuno nei suoi negozi', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: { presets: TWO_PRESETS },
+      searchFor: byBody,
+    });
+    await page.goto('/volantini');
+    await productsNav(page).getByRole('button', { name: /caffè/i }).click();
+    await expect(offer(page, 'Caffè 250 g')).toBeVisible();
+    const bodies = searchBodies(mock);
+    expect(bodies).toContain(JSON.stringify([['conad'], [{ name: 'latte' }, { name: 'pasta' }]]));
+    expect(bodies).toContain(
+      JSON.stringify([['lidl'], [{ name: 'latte', expression: 'latte -soia' }, { name: 'caffè' }]]),
+    );
+  });
+
+  test('un preset senza negozi non blocca la ricerca degli altri', async ({ page }) => {
+    const [spesa, discount] = TWO_PRESETS;
+    if (!spesa || !discount) throw new Error('due preset');
+    await mockVolantiniApi(page, {
+      state: { presets: [{ ...spesa, retailers: [] }, discount] },
+      searchFor: byBody,
+    });
+    await page.goto('/volantini');
+    await productsNav(page).getByRole('button', { name: /caffè/i }).click();
+    await expect(offer(page, 'Caffè 250 g')).toBeVisible();
+    await expect(page.getByText('I preset non hanno negozi')).toHaveCount(0);
+  });
+
+  test('una ricerca che fallisce lo dice e si può riprovare', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      state: { presets: TWO_PRESETS },
+      searchFor: byBody,
+      failSearch: (body) => body.retailers.some((r) => r.slug === 'lidl'),
+    });
+    await page.goto('/volantini');
+    await expect(page.getByText(/La ricerca non è riuscita/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Riprova la ricerca' })).toBeVisible();
   });
 });

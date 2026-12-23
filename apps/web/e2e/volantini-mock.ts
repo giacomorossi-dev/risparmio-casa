@@ -210,6 +210,12 @@ const bodyOf = (data: string | null): unknown => {
   }
 };
 
+/** Il corpo di POST /search: una ricerca per preset. */
+export interface SearchBody {
+  retailers: { slug?: string; name: string }[];
+  products: { name: string; expression?: string }[];
+}
+
 /** Intercetta nel browser ogni richiesta a **\/api/volantini/** con dati fissi. */
 export async function mockVolantiniApi(
   /** Un contesto: tutte le sue pagine parlano con lo stesso server finto. */
@@ -219,9 +225,9 @@ export async function mockVolantiniApi(
     /** The answer of Cerca; with a list, each search gives the next and the last repeats. */
     search?: SearchResult | SearchResult[];
     /** Answers a search from its body (wins over `search` when it returns a result). */
-    searchFor?: (body: {
-      products: { name: string; expression?: string }[];
-    }) => SearchResult | null;
+    searchFor?: (body: SearchBody) => SearchResult | null;
+    /** Le ricerche con questo corpo rispondono 500. */
+    failSearch?: (body: SearchBody) => boolean;
     importSummary?: ImportSummary;
     /** I PUT rispondono 500 (API in errore). */
     failPuts?: boolean;
@@ -323,7 +329,8 @@ export async function mockVolantiniApi(
   /** The search and flyers routes: the search answer, flyer reads, scan and the 204 actions. */
   const searchPost = (path: string, body: unknown) => {
     if (path === '/api/volantini/search') {
-      const custom = opts.searchFor?.(body as { products: { name: string }[] });
+      if (opts.failSearch?.(body as SearchBody)) return empty(500);
+      const custom = opts.searchFor?.(body as SearchBody);
       if (custom) return json(custom);
       const next = searches[Math.min(searched, searches.length - 1)];
       searched += 1;

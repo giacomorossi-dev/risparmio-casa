@@ -11,10 +11,11 @@ import {
 import { cn } from '@rc/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
 import { Pencil, Plus, Tags } from 'lucide-react';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 import { DISPLAY } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
+import { sortedPresets } from '../lib/presetScope.ts';
 import { knownRetailers } from '../lib/retailers.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { RuleBar } from './RuleBar.tsx';
@@ -40,7 +41,9 @@ export function SearchSetup({
 }) {
   const v = useVolantini();
   const ids = { preset: useId(), shops: useId(), products: useId() };
-  const active = v.active;
+  // Il preset mostrato qui: non decide più cosa si cerca (si cerca in tutti).
+  const [shown, setShown] = useState<string | null>(null);
+  const active = v.presets.find((p) => p.id === shown) ?? sortedPresets(v.presets)[0];
   if (!active) return null;
   const retailers = knownRetailers(active.retailers, v.catalog.bySlug);
   const items = [...v.presets]
@@ -50,7 +53,7 @@ export function SearchSetup({
     <section aria-label="Cosa cerco" className="bg-muted/70 grid gap-5 rounded-2xl p-5 sm:p-6">
       <SetupRow label="Preset" id={ids.preset}>
         <div className="flex flex-wrap items-center gap-2">
-          <Select items={items} value={active.id} onValueChange={(id) => id && v.selectPreset(id)}>
+          <Select items={items} value={active.id} onValueChange={(id) => id && setShown(id)}>
             <SelectTrigger aria-labelledby={ids.preset} className="bg-background min-w-48">
               <SelectValue />
             </SelectTrigger>
@@ -97,6 +100,7 @@ export function SearchSetup({
         <div className="grid gap-2">
           <RuleBar
             labelledBy={ids.products}
+            previewIn={active.retailers}
             rules={active.products}
             onChange={(products) =>
               v.updatePreset(active.id, {

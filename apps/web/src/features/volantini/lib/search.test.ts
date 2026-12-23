@@ -1,11 +1,16 @@
-import { CATEGORIES, type Category, type SearchResult } from '@rc/dc/model';
+import { CATEGORIES, type Category } from '@rc/dc/model';
 import { describe, expect, test } from 'vitest';
+import type { PresetResult } from './presetScope.ts';
 import { failed, finished, IDLE, shouldRepeat, started } from './search.ts';
 
-const answer: SearchResult = {
-  flyers: [{ name: 'Conad', imageUrl: '', category: CATEGORIES[0] as Category, products: [] }],
-  notDownloaded: 2,
-};
+/** Una risposta per preset. */
+const answer: PresetResult[] = [
+  {
+    presetId: 'spesa',
+    flyers: [{ name: 'Conad', imageUrl: '', category: CATEGORIES[0] as Category, products: [] }],
+  },
+  { presetId: 'discount', flyers: [] },
+];
 
 describe('search state', () => {
   test('a new search starts empty, whatever was there before', () => {
@@ -18,13 +23,8 @@ describe('search state', () => {
     expect(started(before, true)).toEqual({ ...before, phase: 'running' });
   });
 
-  test('the answer becomes the state', () => {
-    expect(finished(answer)).toEqual({
-      phase: 'done',
-      flyers: answer.flyers,
-      notDownloaded: 2,
-      error: null,
-    });
+  test('the answers, one per preset, become the state', () => {
+    expect(finished(answer)).toEqual({ phase: 'done', results: answer, error: null });
   });
 
   test('a failure carries its reason and keeps the previous results', () => {
@@ -32,7 +32,7 @@ describe('search state', () => {
     expect(state).toMatchObject({
       phase: 'failed',
       error: 'il server ha risposto 500',
-      flyers: answer.flyers,
+      results: answer,
     });
     expect(started(state, true).error).toBeNull();
   });

@@ -48,11 +48,16 @@ export function ruleOf(
 }
 
 /** Quante offerte trova la regola, 250 ms dopo l'ultima modifica; null finché non si sa. */
-function usePreview(rule: ProductQuery, enabled: boolean): number | null | 'waiting' {
+function usePreview(
+  rule: ProductQuery,
+  slugs: readonly string[] | null,
+  valid: boolean,
+): number | null | 'waiting' {
   const { previewRule } = useVolantini();
   const [count, setCount] = useState<number | null | 'waiting'>(null);
-  const key = JSON.stringify(rule);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: key è la regola; previewRule cambia a ogni render
+  const key = JSON.stringify([rule, slugs]);
+  const enabled = slugs !== null && valid;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: key è la regola coi negozi; previewRule cambia a ogni render
   useEffect(() => {
     if (!enabled) {
       setCount(null);
@@ -61,7 +66,7 @@ function usePreview(rule: ProductQuery, enabled: boolean): number | null | 'wait
     let current = true;
     setCount('waiting');
     const timer = setTimeout(() => {
-      void previewRule(rule).then((n) => {
+      void previewRule(rule, slugs).then((n) => {
         if (current) setCount(n);
       });
     }, 250);
@@ -100,11 +105,11 @@ export function RuleEditor({
   onRemove,
   onCancel,
   manageCategories = false,
-  previewable = true,
+  previewIn = null,
 }: {
   rule: ProductQuery;
-  /** Se mostrare quante offerte trova (nei negozi del preset attivo). */
-  previewable?: boolean;
+  /** I negozi in cui contare quante offerte trova; null: non lo si mostra. */
+  previewIn?: readonly string[] | null;
   /** Le altre regole del preset: il nome non deve ripeterne uno. */
   others: readonly ProductQuery[];
   onSave: (next: ProductQuery) => void;
@@ -140,7 +145,8 @@ export function RuleEditor({
       expression: effective,
       ...(maxPrice != null && { maxPrice }),
     },
-    previewable && !empty && maxPrice !== null,
+    previewIn,
+    !empty && maxPrice !== null,
   );
   return (
     <form

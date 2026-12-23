@@ -1,20 +1,18 @@
-// The search's state: one JSON answer from POST /api/volantini/search over the
-// flyers already downloaded.
-import type { Flyer, SearchResult } from '@rc/dc/model';
+// The search's state: one JSON answer from POST /api/volantini/search per
+// preset, over the flyers already downloaded.
+import type { PresetResult } from './presetScope.ts';
 
 export type SearchPhase = 'idle' | 'running' | 'done' | 'failed';
 
 export interface SearchState {
   phase: SearchPhase;
-  /** The downloaded flyers searched, with the products they matched (possibly none). */
-  flyers: Flyer[];
-  /** Flyers of the chosen retailers that are not downloaded yet. */
-  notDownloaded: number;
+  /** For each preset, the downloaded flyers searched, with the products they matched. */
+  results: PresetResult[];
   /** Why the search failed. */
   error: string | null;
 }
 
-export const IDLE: SearchState = { phase: 'idle', flyers: [], notDownloaded: 0, error: null };
+export const IDLE: SearchState = { phase: 'idle', results: [], error: null };
 
 /**
  * A search begins. One that repeats by itself keeps the previous flyers (so
@@ -24,10 +22,9 @@ export const IDLE: SearchState = { phase: 'idle', flyers: [], notDownloaded: 0, 
 export const started = (prev: SearchState, repeat: boolean): SearchState =>
   repeat ? { ...prev, phase: 'running', error: null } : { ...IDLE, phase: 'running' };
 
-export const finished = ({ flyers, notDownloaded }: SearchResult): SearchState => ({
+export const finished = (results: PresetResult[]): SearchState => ({
   phase: 'done',
-  flyers,
-  notDownloaded,
+  results,
   error: null,
 });
 
