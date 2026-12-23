@@ -8,6 +8,7 @@ import {
   isBusy,
   productsText,
   queueNotice,
+  shopGroups,
   sortFlyers,
   toDownload,
 } from './flyers.ts';
@@ -218,5 +219,46 @@ describe('productsText', () => {
     expect(productsText(1)).toBe('1 prodotto');
     expect(productsText(292)).toBe('292 prodotti');
     expect(productsText(0)).toBe('0 prodotti');
+  });
+});
+
+describe('shopGroups', () => {
+  test('un gruppo per insegna, per nome, coi suoi volantini', () => {
+    const g = shopGroups([
+      flyer({ id: 'a', retailerSlug: 'conad-city', retailerName: 'Conad City' }),
+      flyer({ id: 'b', retailerSlug: 'conad', retailerName: 'Conad' }),
+      flyer({ id: 'c', retailerSlug: 'conad', retailerName: 'Conad' }),
+    ]);
+    expect(g.map((x) => [x.key, x.name, x.flyers.map((f) => f.id)])).toEqual([
+      ['conad', 'Conad', ['b', 'c']],
+      ['conad-city', 'Conad City', ['a']],
+    ]);
+  });
+
+  test('senza slug la chiave è il nome', () => {
+    const [g] = shopGroups([flyer({ id: 'a', retailerSlug: null, retailerName: 'Il Gigante' })]);
+    expect(g?.key).toBe('Il Gigante');
+    expect(g?.retailerSlug).toBeNull();
+  });
+
+  test('failed: un errore non scaduto; busy: in coda o in lettura', () => {
+    const [a, b, c, d] = shopGroups([
+      flyer({ id: '1', retailerSlug: 'a', retailerName: 'A', status: 'error' }),
+      flyer({ id: '2', retailerSlug: 'b', retailerName: 'B', status: 'error', expired: true }),
+      flyer({ id: '3', retailerSlug: 'c', retailerName: 'C', status: 'queued' }),
+      flyer({ id: '4', retailerSlug: 'd', retailerName: 'D', status: 'downloading' }),
+    ]);
+    expect([a?.failed, a?.busy, b?.failed, c?.failed, c?.busy, d?.busy]).toEqual([
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  test('nessun volantino, nessun gruppo', () => {
+    expect(shopGroups([])).toEqual([]);
   });
 });
