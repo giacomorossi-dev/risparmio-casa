@@ -176,8 +176,12 @@ function Shop({ row, grouping }: { row: RowData; grouping: Grouping }) {
           !byShop && retailer && 'pl-7',
         )}
       >
-        {row.flyerTitle && <span className="truncate">{calmTitle(row.flyerTitle)}</span>}
-        <PageLink flyerUrl={row.flyerUrl} page={row.page} shop={row.flyerName} />
+        <PageLink
+          flyerUrl={row.flyerUrl}
+          page={row.page}
+          shop={row.flyerName}
+          title={row.flyerTitle && calmTitle(row.flyerTitle)}
+        />
       </span>
     </span>
   );
@@ -322,49 +326,66 @@ function GroupTable({
 
 // ---- Il gruppo in righe compatte (telefono) ---------------------------------
 
+/**
+ * Una riga del telefono: negozio, prezzo, Aggiungi; sotto il titolo del volantino (il link),
+ * la scadenza e il prezzo al kg o l. Raggruppando per negozio il titolo sta in alto, al suo posto.
+ */
+function CompactLine({
+  line,
+  grouping,
+  paid,
+}: {
+  line: OfferLine;
+  grouping: Grouping;
+  paid: number | null;
+}) {
+  const { catalog } = useVolantini();
+  const { row } = line;
+  const retailer = row.retailerSlug ? catalog.bySlug.get(row.retailerSlug) : undefined;
+  const title = row.flyerTitle ? calmTitle(row.flyerTitle) : undefined;
+  const titleOnTop = grouping === 'negozio' && title !== undefined;
+  const link = { flyerUrl: row.flyerUrl, page: row.page, shop: row.flyerName };
+  return (
+    <li className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-0.5">
+      <span className="flex min-w-0 items-center gap-2 text-sm">
+        {grouping !== 'negozio' ? (
+          <>
+            {retailer && <RetailerLogo r={retailer} className="size-5" />}
+            <span className="truncate">{row.flyerName}</span>
+          </>
+        ) : titleOnTop ? (
+          <PageLink {...link} title={title} className="text-muted-foreground" />
+        ) : (
+          <span className="text-muted-foreground truncate">{row.flyerName}</span>
+        )}
+      </span>
+      <PriceCell line={line} paid={paid} />
+      <span className="justify-self-end">{canAdd(row) && <AddToList row={row} size="xs" />}</span>
+      <span className="text-muted-foreground col-span-full flex flex-wrap items-center gap-x-3 text-xs">
+        {!titleOnTop && <PageLink {...link} title={title} />}
+        <Until row={row} />
+        {line.unit && <span className="tabular-nums">{unitText(line)}</span>}
+      </span>
+    </li>
+  );
+}
+
 function CompactProduct({ product, grouping }: { product: ProductBlock; grouping: Grouping }) {
-  const { purchases, catalog } = useVolantini();
+  const { purchases } = useVolantini();
   const last = lastPurchaseLike(product.name, purchases.list ?? []);
   return (
     <li className="grid gap-1.5 py-3">
       <p className="text-sm leading-snug font-medium">{product.name}</p>
       {last && <LastPaid last={last} />}
       <ul className="grid gap-2.5">
-        {product.lines.map((line) => {
-          const { row } = line;
-          const retailer = row.retailerSlug ? catalog.bySlug.get(row.retailerSlug) : undefined;
-          return (
-            <li
-              key={lineKey(row)}
-              className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-0.5"
-            >
-              <span className="flex min-w-0 items-center gap-2 text-sm">
-                {grouping !== 'negozio' ? (
-                  <>
-                    {retailer && <RetailerLogo r={retailer} className="size-5" />}
-                    <span className="truncate">{row.flyerName}</span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground truncate">
-                    {calmTitle(row.flyerTitle ?? row.flyerName)}
-                  </span>
-                )}
-              </span>
-              <PriceCell line={line} paid={last?.paidPrice ?? null} />
-              <span className="justify-self-end">
-                {canAdd(row) && <AddToList row={row} size="xs" />}
-              </span>
-              <span className="text-muted-foreground col-span-full flex flex-wrap items-center gap-x-3 text-xs">
-                {grouping !== 'negozio' && row.flyerTitle && (
-                  <span className="max-w-full truncate">{calmTitle(row.flyerTitle)}</span>
-                )}
-                <PageLink flyerUrl={row.flyerUrl} page={row.page} shop={row.flyerName} />
-                <Until row={row} />
-                {line.unit && <span className="tabular-nums">{unitText(line)}</span>}
-              </span>
-            </li>
-          );
-        })}
+        {product.lines.map((line) => (
+          <CompactLine
+            key={lineKey(line.row)}
+            line={line}
+            grouping={grouping}
+            paid={last?.paidPrice ?? null}
+          />
+        ))}
       </ul>
     </li>
   );

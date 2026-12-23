@@ -62,8 +62,12 @@ function Item({ item }: { item: ShoppingItem }) {
           <Price value={item.price} size="sm" />
         </div>
         <div className="text-muted-foreground flex flex-wrap items-center gap-x-2.5 text-xs">
-          {item.flyerTitle && <span>{calmTitle(item.flyerTitle)}</span>}
-          <PageLink flyerUrl={item.flyerUrl} page={item.page} shop={item.flyerName} />
+          <PageLink
+            flyerUrl={item.flyerUrl}
+            page={item.page}
+            shop={item.flyerName}
+            title={item.flyerTitle && calmTitle(item.flyerTitle)}
+          />
           {until &&
             (expired ? (
               <span className="text-destructive">scaduto il {until}</span>
