@@ -555,6 +555,50 @@ test.describe('volantini', () => {
     await expect(card.getByRole('button', { name: 'Aggiungi negozi' })).toBeVisible();
   });
 
+  test('negozi e prodotti stanno in due colonne sul computer, in una sul telefono', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    const card = page.getByRole('region', { name: 'Spesa', exact: true });
+    for (const name of ['Negozi', 'Prodotti']) {
+      const items = card.getByRole('list', { name }).getByRole('listitem');
+      const [a, b] = [await items.nth(0).boundingBox(), await items.nth(1).boundingBox()];
+      // Due voci affiancate, larghe metà elenco ciascuna (non pillole strette).
+      expect(a?.y).toBe(b?.y);
+      expect(a?.width).toBeGreaterThan(250);
+      expect(a?.width).toBe(b?.width);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const shops = card.getByRole('list', { name: 'Negozi' }).getByRole('listitem');
+    expect((await shops.nth(1).boundingBox())?.y).toBeGreaterThan(
+      (await shops.nth(0).boundingBox())?.y ?? 0,
+    );
+  });
+
+  test('oltre 10 negozi, gli altri a richiesta', async ({ page }) => {
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      name: `Negozio ${i + 1}`,
+      slug: `negozio-${i + 1}`,
+      imageUrl: `https://img.test/n${i + 1}.png`,
+      category: { name: 'Iper e super', url: 'https://www.doveconviene.it/iper-e-super' },
+      kind: 'store' as const,
+    }));
+    const mock = await mockVolantiniApi(page, { catalog: { retailers: many } });
+    mock.state.presets = mock.state.presets.map((p) => ({
+      ...p,
+      retailers: many.map((r) => r.slug),
+    }));
+    await page.goto('/volantini/preset');
+    const card = page.getByRole('region', { name: 'Spesa', exact: true });
+    const items = card.getByRole('list', { name: 'Negozi' }).getByRole('listitem');
+    await expect(items).toHaveCount(10);
+    await card.getByRole('button', { name: 'Mostra tutti i 12 negozi' }).click();
+    await expect(items).toHaveCount(12);
+    await expect(items.last()).toContainText('Negozio 12');
+  });
+
   test('sul telefono i negozi del preset hanno anche il nome', async ({ page }) => {
     // Conad e Conad City hanno loghi quasi uguali: il nome li distingue.
     await page.setViewportSize({ width: 390, height: 844 });

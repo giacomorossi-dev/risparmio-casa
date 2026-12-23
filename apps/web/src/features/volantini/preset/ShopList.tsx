@@ -1,10 +1,18 @@
-// I negozi di un preset nel suo riquadro: pillole con il logo, il nome (anche sul
-// telefono: Conad e Conad City hanno loghi quasi uguali) e la × che toglie subito (al
-// posto della pillola, «Rimettilo»); poi «Aggiungi negozi», che apre la scelta.
+// I negozi di un preset nel suo riquadro: un `Item` per negozio con il logo, il nome
+// (anche sul telefono: Conad e Conad City hanno loghi quasi uguali) e la × che toglie
+// subito (al suo posto, «Rimettilo»), in due colonne dal tablet, i primi 10 e gli altri
+// a richiesta; poi «Aggiungi negozi», che apre la scelta.
 
 import type { Preset } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
-import { cn } from '@rc/ui/lib/utils';
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from '@rc/ui/components/item';
 import { Plus, X } from 'lucide-react';
 import { type Ref, useRef, useState } from 'react';
 
@@ -13,8 +21,7 @@ import { ShopsDialog } from '../components/ShopsDialog.tsx';
 import { knownRetailers } from '../lib/retailers.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { Removed } from './Removed.tsx';
-
-const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
+import { firstOnes, ITEM_GRID, SHOWN, ShowAll } from './ShowAll.tsx';
 
 export function ShopList({
   preset,
@@ -28,6 +35,7 @@ export function ShopList({
 }) {
   const v = useVolantini();
   const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
   // L'ultimo negozio tolto e dov'era.
   const [removed, setRemoved] = useState<{ slug: string; name: string; at: number } | null>(null);
   const retailers = knownRetailers(preset.retailers, v.catalog.bySlug);
@@ -50,53 +58,62 @@ export function ShopList({
     focusRemove.current = gone.slug;
     save(preset.retailers.toSpliced(Math.min(gone.at, preset.retailers.length), 0, gone.slug));
   };
-  const pills = retailers.map((r) => (
-    <li
-      key={r.slug}
-      className="bg-background inline-flex items-center gap-2 rounded-full border py-1 pr-1 pl-1 text-sm"
-    >
-      <RetailerLogo r={r} />
-      <span>{r.name}</span>
-      <button
-        ref={(el) => {
-          if (el && focusRemove.current === r.slug) {
-            focusRemove.current = null;
-            el.focus();
-          }
-        }}
-        type="button"
-        aria-label={`Togli ${r.name}`}
-        onClick={() => remove(r.slug, r.name)}
-        className={cn('hover:bg-muted rounded-full p-1', FOCUS)}
-      >
-        <X className="size-3.5" />
-      </button>
-    </li>
+  const items = retailers.map((r) => (
+    <Item key={r.slug} role="listitem" variant="outline" size="sm" className="bg-background">
+      <ItemMedia>
+        <RetailerLogo r={r} className="size-8" />
+      </ItemMedia>
+      <ItemContent className="min-w-0">
+        <ItemTitle>{r.name}</ItemTitle>
+      </ItemContent>
+      <ItemActions>
+        <Button
+          ref={(el) => {
+            if (el && focusRemove.current === r.slug) {
+              focusRemove.current = null;
+              el.focus();
+            }
+          }}
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Togli ${r.name}`}
+          onClick={() => remove(r.slug, r.name)}
+        >
+          <X />
+        </Button>
+      </ItemActions>
+    </Item>
   ));
-  if (gone)
-    pills.splice(
+  const at = gone && retailers.filter((r) => preset.retailers.indexOf(r.slug) < gone.at).length;
+  if (gone && at !== null)
+    items.splice(
       // Il posto tra i negozi che si vedono (un'insegna sconosciuta non ha pillola).
-      retailers.filter((r) => preset.retailers.indexOf(r.slug) < gone.at).length,
+      at,
       0,
-      <Removed key={`tolto:${gone.slug}`} name={gone.name} shape="pill" onRestore={restore} />,
+      <Removed key={`tolto:${gone.slug}`} name={gone.name} onRestore={restore} />,
     );
   return (
     <div className="grid gap-2">
-      {pills.length > 0 && (
-        <ul aria-labelledby={labelledBy} className="flex flex-wrap gap-2">
-          {pills}
-        </ul>
+      {items.length > 0 && (
+        <ItemGroup aria-labelledby={labelledBy} className={ITEM_GRID}>
+          {firstOnes(items, all, at)}
+        </ItemGroup>
       )}
-      <Button
-        ref={addRef}
-        variant="outline"
-        size="sm"
-        className="justify-self-start"
-        onClick={() => setOpen(true)}
-      >
-        <Plus /> Aggiungi negozi
-      </Button>
-      <ShopsDialog open={open} onOpenChange={setOpen} preset={preset} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button ref={addRef} variant="outline" size="sm" onClick={() => setOpen(true)}>
+          <Plus /> Aggiungi negozi
+        </Button>
+        <ShowAll count={retailers.length} noun="negozi" all={all} onToggle={() => setAll(!all)} />
+      </div>
+      <ShopsDialog
+        open={open}
+        onOpenChange={setOpen}
+        preset={preset}
+        // I negozi nuovi vanno in fondo: oltre il decimo, l'elenco si apre per mostrarli.
+        onSaved={(next) => {
+          if (next.length > SHOWN) setAll(true);
+        }}
+      />
     </div>
   );
 }

@@ -1,9 +1,19 @@
-// I prodotti di un preset nel suo riquadro: una riga per prodotto con Modifica e la ×
-// (al posto della riga tolta, «Rimettilo»), le prime 10 e le altre a richiesta, e
-// «Aggiungi un prodotto». Aggiungere e modificare si fanno nella finestra del prodotto.
+// I prodotti di un preset nel suo riquadro: un `Item` per prodotto (categoria, nome, cosa
+// cerca e fino a che prezzo) con Modifica e la × (al suo posto, «Rimettilo»), in due
+// colonne dal tablet, i primi 10 e gli altri a richiesta, e «Aggiungi un prodotto».
+// Aggiungere e modificare si fanno nella finestra del prodotto.
 
 import { categoryOf, type Preset, type ProductQuery, sameRuleName } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from '@rc/ui/components/item';
 import { Pencil, Plus, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -12,16 +22,7 @@ import { ProductDialog } from '../components/ProductDialog.tsx';
 import { euro } from '../lib/price.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { Removed } from './Removed.tsx';
-
-/** Quante righe si vedono prima di «Mostra tutti». */
-const SHOWN = 10;
-
-/** «i 10», ma «gli 11», «gli 8», «gli 80». */
-export function theNumber(n: number): string {
-  const digits = String(n);
-  const head = Number(digits.slice(0, ((digits.length - 1) % 3) + 1));
-  return `${digits.startsWith('8') || head === 11 ? 'gli' : 'i'} ${n}`;
-}
+import { firstOnes, ITEM_GRID, SHOWN, ShowAll } from './ShowAll.tsx';
 
 function ProductRow({
   rule,
@@ -39,38 +40,39 @@ function ProductRow({
   const category = categoryOf(useVolantini().categories, rule.name);
   const refined = rule.expression !== undefined && rule.expression.trim() !== '';
   return (
-    <li className="bg-background flex items-center gap-2 rounded-lg border py-1 pr-1 pl-3">
-      {/* Alta come il segno della categoria: righe con e senza categoria alte uguali. */}
-      <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 py-1 text-sm">
-        {category && <CategoryBadge category={category} withName nameClassName="sr-only" />}
-        <span className="font-medium">{rule.name}</span>
-        {refined && (
-          <span className="text-muted-foreground text-xs">cerca «{rule.expression}»</span>
-        )}
-        <span className="text-muted-foreground text-xs">
+    <Item role="listitem" variant="outline" size="sm" className="bg-background">
+      <ItemMedia>
+        <CategoryBadge category={category} withName nameClassName="sr-only" />
+      </ItemMedia>
+      <ItemContent className="min-w-0">
+        <ItemTitle className="line-clamp-2">{rule.name}</ItemTitle>
+        <ItemDescription>
+          {refined && `cerca «${rule.expression}» · `}
           {rule.maxPrice === undefined ? 'qualsiasi prezzo' : `fino a ${euro(rule.maxPrice)}`}
-        </span>
-      </div>
-      <Button
-        ref={editRef}
-        variant="ghost"
-        size="sm"
-        aria-label={`Modifica ${rule.name}`}
-        onClick={onEdit}
-      >
-        <Pencil />
-        <span className="hidden sm:inline">Modifica</span>
-      </Button>
-      <Button
-        ref={removeRef}
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Togli ${rule.name}`}
-        onClick={onRemove}
-      >
-        <X />
-      </Button>
-    </li>
+        </ItemDescription>
+      </ItemContent>
+      <ItemActions className="gap-0">
+        <Button
+          ref={editRef}
+          variant="ghost"
+          size="sm"
+          aria-label={`Modifica ${rule.name}`}
+          onClick={onEdit}
+        >
+          <Pencil />
+          <span className="hidden sm:inline">Modifica</span>
+        </Button>
+        <Button
+          ref={removeRef}
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Togli ${rule.name}`}
+          onClick={onRemove}
+        >
+          <X />
+        </Button>
+      </ItemActions>
+    </Item>
   );
 }
 
@@ -129,30 +131,20 @@ export function ProductList({ preset, labelledBy }: { preset: Preset; labelledBy
     rows.splice(
       Math.min(gone.at, rows.length),
       0,
-      <Removed
-        key={`tolto:${gone.rule.name}`}
-        name={gone.rule.name}
-        shape="row"
-        onRestore={restore}
-      />,
+      <Removed key={`tolto:${gone.rule.name}`} name={gone.rule.name} onRestore={restore} />,
     );
-  const shown = all ? rows : rows.slice(0, SHOWN + (gone && gone.at < SHOWN ? 1 : 0));
   return (
     <div className="grid gap-2">
       {rows.length > 0 && (
-        <ul aria-labelledby={labelledBy} className="grid gap-2">
-          {shown}
-        </ul>
+        <ItemGroup aria-labelledby={labelledBy} className={ITEM_GRID}>
+          {firstOnes(rows, all, gone?.at ?? null)}
+        </ItemGroup>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={() => setDialog({ open: true, rule: null })}>
           <Plus /> Aggiungi un prodotto
         </Button>
-        {products.length > SHOWN && (
-          <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
-            {all ? 'Mostra meno' : `Mostra tutti ${theNumber(products.length)} prodotti`}
-          </Button>
-        )}
+        <ShowAll count={products.length} noun="prodotti" all={all} onToggle={() => setAll(!all)} />
       </div>
       <ProductDialog
         open={dialog.open}

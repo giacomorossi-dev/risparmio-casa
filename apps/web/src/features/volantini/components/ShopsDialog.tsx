@@ -33,10 +33,13 @@ export function ShopsDialog({
   open,
   onOpenChange,
   preset,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   preset: Preset;
+  /** Dopo il salvataggio, con i negozi salvati. */
+  onSaved?: (retailers: string[]) => void;
 }) {
   const v = useVolantini();
   const [draft, setDraft] = useShopDraft(open, preset.retailers);
@@ -72,6 +75,7 @@ export function ShopsDialog({
                 retailers: draft,
                 products: preset.products,
               });
+              onSaved?.(draft);
               onOpenChange(false);
             }}
           >
