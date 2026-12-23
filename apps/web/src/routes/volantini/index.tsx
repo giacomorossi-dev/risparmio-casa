@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { PurchasesTab } from '../../features/volantini/acquisti/PurchasesTab.tsx';
+import type { GroupNavigation } from '../../features/volantini/components/GroupPanes.tsx';
 import { PresetEditor } from '../../features/volantini/components/PresetEditor.tsx';
 import {
   isTab,
@@ -10,13 +11,13 @@ import {
   VolantiniTabs,
 } from '../../features/volantini/components/VolantiniTabs.tsx';
 import { ShoppingTab } from '../../features/volantini/lista/ShoppingTab.tsx';
-import type { GroupNavigation } from '../../features/volantini/offerte/OffersTable.tsx';
 import { OfferteTab } from '../../features/volantini/offerte/OfferteTab.tsx';
 import { FlyersTab } from '../../features/volantini/volantini/FlyersTab.tsx';
 
 export const Route = createFileRoute('/volantini/')({
   // La scheda sta nell'indirizzo (una sconosciuta vale Offerte), e con lei il
-  // gruppo delle Offerte scelto.
+  // gruppo scelto: un gruppo delle Offerte o un'insegna della scheda Volantini.
+  // Cambiando scheda il gruppo si perde.
   validateSearch: (search: Record<string, unknown>): { scheda?: Tab; gruppo?: string } => ({
     ...(isTab(search.scheda) && search.scheda !== 'offerte' && { scheda: search.scheda }),
     ...(typeof search.gruppo === 'string' && search.gruppo !== '' && { gruppo: search.gruppo }),
@@ -38,7 +39,10 @@ function VolantiniPage() {
     pushed.current = key !== null && how === 'push';
     // Senza tornare in cima: il gruppo si apre dove si è toccato.
     void navigate({
-      search: key === null ? {} : { gruppo: key },
+      search: {
+        ...(tab !== 'offerte' && { scheda: tab }),
+        ...(key !== null && { gruppo: key }),
+      },
       replace: how === 'replace',
       resetScroll: false,
     });
@@ -68,7 +72,7 @@ function VolantiniPage() {
             onBack={backToGroups}
           />
         ) : tab === 'volantini' ? (
-          <FlyersTab />
+          <FlyersTab group={gruppo} onGroup={showGroup} onBack={backToGroups} />
         ) : tab === 'lista' ? (
           <ShoppingTab onGoToOffers={() => show('offerte')} />
         ) : (

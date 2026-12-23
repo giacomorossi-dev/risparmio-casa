@@ -33,6 +33,8 @@ export function flyerStatus(f: SavedFlyer): string | null {
 
 export const productsText = (n: number): string => `${n} prodott${n === 1 ? 'o' : 'i'}`;
 
+export const flyersText = (n: number): string => `${n} volantin${n === 1 ? 'o' : 'i'}`;
+
 /** Ha senso dire quanti prodotti ha: letto, o almeno una pagina letta. */
 export const hasProductCount = (f: SavedFlyer): boolean =>
   f.status === 'downloaded' || f.pagesRead > 0;
@@ -60,6 +62,46 @@ export function sortFlyers(list: readonly SavedFlyer[], sort: FlyerSort): SavedF
     if (b.expiresOn === null) return -1;
     return sign * a.expiresOn.localeCompare(b.expiresOn);
   });
+}
+
+/** Un'insegna nella scheda Volantini, coi suoi volantini. */
+export interface ShopGroup {
+  /** Lo slug; il nome se manca. Conad, Conad City e Conad Superstore sono insegne diverse. */
+  key: string;
+  name: string;
+  retailerSlug: string | null;
+  /** Nell'ordine ricevuto. */
+  flyers: SavedFlyer[];
+  /** Un volantino non scaduto la cui lettura non è riuscita. */
+  failed: boolean;
+  /** Un volantino in lettura o in coda. */
+  busy: boolean;
+}
+
+/** Le insegne dei volantini, per nome. */
+export function shopGroups(flyers: readonly SavedFlyer[]): ShopGroup[] {
+  const groups = new Map<string, ShopGroup>();
+  for (const f of flyers) {
+    const key = f.retailerSlug ?? f.retailerName;
+    let g = groups.get(key);
+    if (!g) {
+      g = {
+        key,
+        name: f.retailerName,
+        retailerSlug: f.retailerSlug,
+        flyers: [],
+        failed: false,
+        busy: false,
+      };
+      groups.set(key, g);
+    }
+    g.flyers.push(f);
+    if (f.status === 'error' && !f.expired) g.failed = true;
+    if (f.status === 'queued' || f.status === 'downloading') g.busy = true;
+  }
+  return [...groups.values()].sort(
+    (a, b) => a.name.localeCompare(b.name, 'it') || a.key.localeCompare(b.key, 'it'),
+  );
 }
 
 /**

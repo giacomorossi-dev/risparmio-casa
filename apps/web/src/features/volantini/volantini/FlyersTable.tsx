@@ -1,8 +1,9 @@
-// L'elenco della scheda Volantini: in tabella sul computer (da `lg`: sotto, le
-// colonne non ci stanno), in righe compatte sul telefono e sul tablet (nel DOM
-// c'è solo una delle due). Ogni volantino ha prima il titolo con la miniatura,
-// poi il negozio, la scadenza, quanti prodotti ha trovato, lo stato (solo se
-// c'è qualcosa da dire) e l'azione che serve.
+// I volantini di un'insegna nella scheda Volantini (`ShopFlyers`, il riquadro
+// destro o, sotto `lg`, al posto dell'elenco delle insegne): in tabella sul
+// computer, in righe compatte sul telefono e sul tablet (nel DOM c'è solo una
+// delle due). Ogni volantino ha il titolo con la miniatura, la scadenza, quanti
+// prodotti ha trovato, lo stato (solo se c'è qualcosa da dire) e l'azione che
+// serve. Ordinati per scadenza, gli scaduti in fondo.
 
 import { flyerLabel, type SavedFlyer } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
@@ -15,8 +16,9 @@ import {
   TableRow,
 } from '@rc/ui/components/table';
 import { cn } from '@rc/ui/lib/utils';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 
+import { type DetailPane, PaneHeader } from '../components/GroupPanes.tsx';
 import { FlyerLink } from '../components/PageLink.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { ServerText } from '../components/ServerText.tsx';
@@ -26,9 +28,11 @@ import {
   actionFor,
   type FlyerSort,
   flyerStatus,
+  flyersText,
   hasProductCount,
   isSkipped,
   productsText,
+  type ShopGroup,
   sortFlyers,
 } from '../lib/flyers.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
@@ -44,7 +48,7 @@ const ACTION_LABEL = {
 } as const;
 
 interface Props {
-  /** Già filtrati per negozio e stato: l'ordine lo decide l'elenco. */
+  /** Quelli di un'insegna, già filtrati per stato: l'ordine lo decide l'elenco. */
   flyers: readonly SavedFlyer[];
   actions: FlyersState;
 }
@@ -115,17 +119,6 @@ function Thumb({ f, className }: { f: SavedFlyer; className?: string }) {
   );
 }
 
-function Shop({ f, className }: { f: SavedFlyer; className?: string }) {
-  const { catalog } = useVolantini();
-  const retailer = f.retailerSlug ? catalog.bySlug.get(f.retailerSlug) : undefined;
-  return (
-    <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
-      {retailer && <RetailerLogo r={retailer} className="size-4" />}
-      <span className="truncate">{f.retailerName}</span>
-    </span>
-  );
-}
-
 /**
  * Il titolo, che apre il volantino (senza titolo, il nome del negozio), e sotto da che pagina è
  * stato saltato (sul telefono lo dice lo stato) o perché la lettura non è riuscita.
@@ -185,28 +178,19 @@ function ActionButton({ f, actions }: { f: SavedFlyer; actions: FlyersState }) {
 }
 
 function Wide({ flyers, actions }: Props) {
-  const [sort, setSort] = useState<FlyerSort>({ key: 'negozio', desc: false });
+  // Un'insegna sola: si ordina per scadenza, nei due versi.
+  const [sort, setSort] = useState<FlyerSort>({ key: 'scadenza', desc: false });
   const rows = useMemo(() => sortFlyers(flyers, sort), [flyers, sort]);
-  const sorted = (key: FlyerSort['key']): SortDirection =>
-    sort.key === key && (sort.desc ? 'desc' : 'asc');
-  // La stessa colonna si inverte; un'altra parte dal crescente.
-  const flip = (key: FlyerSort['key']) =>
-    setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: false }));
+  const sorted: SortDirection = sort.desc ? 'desc' : 'asc';
+  const flip = () => setSort((s) => ({ key: 'scadenza', desc: !s.desc }));
   return (
     <Table aria-label="Volantini">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           {/* Come le intestazioni che ordinano, che sono pulsanti piccoli. */}
           <TableHead className="text-[0.8rem]">Volantino</TableHead>
-          <TableHead aria-sort={ariaSort(sorted('negozio'))}>
-            <SortHeader label="Negozio" sorted={sorted('negozio')} onSort={() => flip('negozio')} />
-          </TableHead>
-          <TableHead aria-sort={ariaSort(sorted('scadenza'))}>
-            <SortHeader
-              label="Fino al"
-              sorted={sorted('scadenza')}
-              onSort={() => flip('scadenza')}
-            />
+          <TableHead aria-sort={ariaSort(sorted)}>
+            <SortHeader label="Fino al" sorted={sorted} onSort={flip} />
           </TableHead>
           <TableHead className="text-right text-[0.8rem]">Prodotti</TableHead>
           <TableHead className="text-[0.8rem]">Stato</TableHead>
@@ -224,10 +208,6 @@ function Wide({ flyers, actions }: Props) {
                 <Thumb f={f} className="w-9" />
                 <Title f={f} />
               </div>
-            </TableCell>
-            <TableCell>
-              {/* max-w sul contenuto: su una cella di tabella non vale. */}
-              <Shop f={f} className="max-w-48" />
             </TableCell>
             <TableCell className={cn('tabular-nums', f.expired && 'text-muted-foreground')}>
               {dayMonth(f.expiresOn) ?? '—'}
@@ -251,26 +231,24 @@ function Wide({ flyers, actions }: Props) {
 }
 
 function Narrow({ flyers, actions }: Props) {
-  const rows = useMemo(() => sortFlyers(flyers, { key: 'negozio', desc: false }), [flyers]);
+  const rows = useMemo(() => sortFlyers(flyers, { key: 'scadenza', desc: false }), [flyers]);
   return (
     <ul aria-label="Volantini" className="divide-y border-y">
       {rows.map((f) => {
         const until = dayMonth(f.expiresOn);
+        // Zero prodotti no: lo dice lo stato («Nessun prodotto», «Non è spesa»…).
+        const about = [
+          until && !f.expired && `fino al ${until}`,
+          hasProductCount(f) && f.productCount > 0 && productsText(f.productCount),
+        ].filter(Boolean);
         return (
           <li key={f.id} className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3 py-2">
             <Thumb f={f} className="w-9" />
             <div className="grid min-w-0 gap-0.5">
               <Title f={f} className="text-sm" skipLine={false} />
-              <p className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
-                <Shop f={f} />
-                {until && !f.expired && (
-                  <span className="shrink-0 tabular-nums">· fino al {until}</span>
-                )}
-                {/* Zero no: lo dice lo stato («Nessun prodotto», «Non è spesa»…). */}
-                {hasProductCount(f) && f.productCount > 0 && (
-                  <span className="shrink-0 tabular-nums">· {productsText(f.productCount)}</span>
-                )}
-              </p>
+              {about.length > 0 && (
+                <p className="text-muted-foreground text-xs tabular-nums">{about.join(' · ')}</p>
+              )}
               {/* Lo stato e l'azione, solo se c'è qualcosa da dire o da fare: un letto sta in due
                   righe. Spazi stretti: a 360 px «Non è spesa da pag. 4» e «Leggi comunque» ci stanno. */}
               {(flyerStatus(f) !== null || actionFor(f) !== null) && (
@@ -289,6 +267,36 @@ function Narrow({ flyers, actions }: Props) {
   );
 }
 
-export function FlyersTable(props: Props) {
+function FlyersTable(props: Props) {
   return useWide('lg') ? <Wide {...props} /> : <Narrow {...props} />;
+}
+
+/** I volantini di un'insegna: il titolo (col ritorno all'elenco, quando sta al suo posto) e l'elenco. */
+export function ShopFlyers({
+  group,
+  pane,
+  actions,
+}: {
+  group: ShopGroup;
+  pane: DetailPane;
+  actions: FlyersState;
+}) {
+  const { catalog } = useVolantini();
+  const id = useId();
+  const retailer = group.retailerSlug ? catalog.bySlug.get(group.retailerSlug) : undefined;
+  return (
+    <section aria-labelledby={id} className="grid min-w-0 content-start gap-2">
+      <PaneHeader
+        id={id}
+        title={group.name}
+        mark={retailer && <RetailerLogo r={retailer} className="size-6" />}
+        count={flyersText(group.flyers.length)}
+        label="Negozi"
+        backLabel="Torna ai negozi"
+        onBack={pane.onBack}
+        focusTitle={pane.focusTitle}
+      />
+      <FlyersTable flyers={group.flyers} actions={actions} />
+    </section>
+  );
 }
