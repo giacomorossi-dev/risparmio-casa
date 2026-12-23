@@ -111,14 +111,21 @@ export function ProductDialog({
   );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent finalFocus={finalFocus} className="sm:max-w-md">
+      <DialogContent
+        finalFocus={finalFocus}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-md"
+      >
         <DialogHeader>
           <DialogTitle className={cn(DISPLAY, 'text-3xl font-bold')}>
             {rule ? `Modifica «${rule.name}»` : 'Nuovo prodotto'}
           </DialogTitle>
         </DialogHeader>
-        {choosePreset && <PresetField presets={v.presets} value={preset.id} onChange={setChosen} />}
         <RuleEditor
+          lead={
+            choosePreset && (
+              <PresetField presets={v.presets} value={preset.id} onChange={setChosen} />
+            )
+          }
           key={session}
           rule={rule}
           others={others}

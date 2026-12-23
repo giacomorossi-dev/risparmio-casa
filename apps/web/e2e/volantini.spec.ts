@@ -283,6 +283,24 @@ test.describe('volantini', () => {
     await expect(page.getByRole('textbox', { name: 'Aggiungi un prodotto' })).toHaveCount(0);
   });
 
+  test('su un telefono piccolo la finestra del prodotto sta nello schermo', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    const mock = await mockVolantiniApi(page);
+    mock.state.presets = TWO_PRESETS;
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    // Il più alto possibile: ogni campo pieno e il nome già usato, con il suo avviso.
+    await dialog.getByLabel('Nome').fill('latte');
+    await dialog.getByLabel('Cosa cercare').fill('latte intero -soia -senza');
+    await dialog.getByLabel('Prezzo massimo').fill('1,50');
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    const box = await dialog.boundingBox();
+    expect(box?.y).toBeGreaterThanOrEqual(0);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(640);
+    await expect(dialog.getByRole('button', { name: 'Aggiungi' })).toBeInViewport({ ratio: 1 });
+  });
+
   test('aggiungere un prodotto chiede tutto in una finestra', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini/preset');
@@ -3323,6 +3341,19 @@ test.describe('volantini: categorie', () => {
     await expect(notice(page)).toHaveCount(0, { timeout: 3000 });
   });
 
+  for (const width of [768, 1280])
+    test(`a ${width} px, in fondo alla pagina, l’avviso sta sopra la barra`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await mockVolantiniApi(page, {
+        state: { ...THREE, categories: { list: [ALIMENTI], byProduct: {} } },
+      });
+      await page.goto('/volantini/categorie');
+      await moveTo(page, 'latte');
+      await pick(page, 'pasta').click();
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await expectNoticeAboveBar(page);
+    });
+
   test('sul telefono l’avviso sta sopra la barra, che sta in due righe', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await mockVolantiniApi(page, {
@@ -3334,10 +3365,16 @@ test.describe('volantini: categorie', () => {
     const bar = page.getByRole('region', { name: 'Prodotti scelti' });
     await expect(bar).toContainText('1 scelto');
     expect((await bar.boundingBox())?.height).toBeLessThan(95);
-    // In cima alla pagina la tabella va oltre lo schermo: la barra sta ferma in fondo.
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expectNoticeAboveBar(page);
-    await expect(notice(page)).toBeInViewport({ ratio: 1 });
+    // In cima e in fondo alla pagina (dove sotto la tabella c'è il piè di pagina).
+    for (const top of [true, false]) {
+      await page.evaluate((t) => window.scrollTo(0, t ? 0 : document.body.scrollHeight), top);
+      await expectNoticeAboveBar(page);
+      await expect(notice(page)).toBeInViewport({ ratio: 1 });
+    }
+    // In fondo, la barra non copre l'ultimo prodotto.
+    const last = await page.getByRole('row').last().boundingBox();
+    const b = await bar.boundingBox();
+    expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual(b?.y ?? 0);
   });
 
   test('Annulla con altri prodotti spuntati lascia la scelta com’è', async ({ page }) => {

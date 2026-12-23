@@ -108,45 +108,51 @@ function SelectionBar({
   const { categories } = useVolantini();
   const list = sortedCategories(categories.list);
   return (
-    <section
-      aria-label="Prodotti scelti"
-      // La tabella può finire sotto lo schermo: la barra resta in vista. Sotto i 600 px
-      // (dove Sonner usa l'offset del telefono) in due righe: numero e X, poi le azioni.
-      className="bg-card/95 sticky bottom-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 shadow-lg backdrop-blur"
-    >
-      <span className="text-sm font-semibold tabular-nums">
-        {count} scelt{count === 1 ? 'o' : 'i'}
-      </span>
-      <span className="flex-1" />
-      <ButtonGroup className="max-[600px]:order-last max-[600px]:w-full">
-        <Select
-          items={list.map((c) => ({ value: c.id, label: c.name }))}
-          value={null}
-          onValueChange={(v) => {
-            if (typeof v === 'string') onAssign(v);
-          }}
-          disabled={list.length === 0}
-        >
-          <SelectTrigger aria-label="Assegna a" size="sm" className="min-w-32 max-[600px]:flex-1">
-            <SelectValue placeholder="Assegna a…" />
-          </SelectTrigger>
-          <SelectContent>
-            {list.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                <CategoryBadge category={c} withName />
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button variant="outline" size="sm" onClick={onClear}>
-          Togli la categoria
+    <>
+      {/* Sotto la tabella, lo spazio della barra: in fondo alla pagina non copre i prodotti. */}
+      <div aria-hidden className="h-24 min-[601px]:h-16 lg:hidden" />
+      <section
+        aria-label="Prodotti scelti"
+        // Ferma in fondo allo schermo, al centro, anche in fondo alla pagina: nel flusso il
+        // piè di pagina la spingerebbe in su, sotto l'avviso di Sonner (che sta più in alto
+        // apposta). Sotto i 600 px (dove Sonner usa l'offset del telefono) in due righe:
+        // numero e X, poi le azioni.
+        className="bg-card/95 fixed inset-x-4 bottom-3 z-20 mx-auto flex max-w-2xl flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 shadow-lg backdrop-blur"
+      >
+        <span className="text-sm font-semibold tabular-nums">
+          {count} scelt{count === 1 ? 'o' : 'i'}
+        </span>
+        <span className="flex-1" />
+        <ButtonGroup className="max-[600px]:order-last max-[600px]:w-full">
+          <Select
+            items={list.map((c) => ({ value: c.id, label: c.name }))}
+            value={null}
+            onValueChange={(v) => {
+              if (typeof v === 'string') onAssign(v);
+            }}
+            disabled={list.length === 0}
+          >
+            <SelectTrigger aria-label="Assegna a" size="sm" className="min-w-32 max-[600px]:flex-1">
+              <SelectValue placeholder="Assegna a…" />
+            </SelectTrigger>
+            <SelectContent>
+              {list.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  <CategoryBadge category={c} withName />
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button variant="outline" size="sm" onClick={onClear}>
+            Togli la categoria
+          </Button>
+        </ButtonGroup>
+        <Button variant="ghost" size="sm" onClick={onCancel}>
+          <X aria-hidden />
+          <span className="max-sm:sr-only">Annulla la scelta</span>
         </Button>
-      </ButtonGroup>
-      <Button variant="ghost" size="sm" onClick={onCancel}>
-        <X aria-hidden />
-        <span className="max-sm:sr-only">Annulla la scelta</span>
-      </Button>
-    </section>
+      </section>
+    </>
   );
 }
 
