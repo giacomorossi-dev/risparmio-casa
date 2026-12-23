@@ -17,7 +17,7 @@ import {
 import { cn } from '@rc/ui/lib/utils';
 import { useMemo, useState } from 'react';
 
-import { OpenLink } from '../components/PageLink.tsx';
+import { FlyerLink } from '../components/PageLink.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { ServerText } from '../components/ServerText.tsx';
 import { ariaSort, type SortDirection, SortHeader } from '../components/SortHeader.tsx';
@@ -93,11 +93,11 @@ function Status({ f, inline = false }: { f: SavedFlyer; inline?: boolean }) {
   );
 }
 
-/** La copertina in piccolo: apre il volantino, ma per tastiera e lettori di schermo il link è "Apri". */
+/** La copertina in piccolo: apre il volantino, ma per tastiera e lettori di schermo il link è il titolo. */
 function Thumb({ f, className }: { f: SavedFlyer; className?: string }) {
   return (
     <span className="block">
-      {/* biome-ignore lint/a11y/useAnchorContent: doppione di "Apri" per chi clicca la copertina; tastiera e lettori di schermo hanno "Apri". */}
+      {/* biome-ignore lint/a11y/useAnchorContent: doppione del titolo per chi clicca la copertina; tastiera e lettori di schermo hanno il titolo. */}
       <a href={f.url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden>
         <img
           src={f.imageUrl}
@@ -126,7 +126,10 @@ function Shop({ f, className }: { f: SavedFlyer; className?: string }) {
   );
 }
 
-/** Il titolo e, sotto, da che pagina è stato saltato (sul telefono lo dice lo stato) o perché la lettura non è riuscita. */
+/**
+ * Il titolo, che apre il volantino (senza titolo, il nome del negozio), e sotto da che pagina è
+ * stato saltato (sul telefono lo dice lo stato) o perché la lettura non è riuscita.
+ */
 function Title({
   f,
   className,
@@ -138,9 +141,13 @@ function Title({
 }) {
   return (
     <div className="grid min-w-0 gap-0.5">
-      {/* wrap-anywhere: anche una parola lunghissima va a capo, e non allarga la tabella. */}
-      <p className={cn('leading-snug font-medium wrap-anywhere', className)}>
-        {calmTitle(f.title ?? f.retailerName)}
+      {/* Va a capo anche una parola lunghissima (wrap-anywhere), e non allarga la tabella. */}
+      <p className={cn('leading-snug font-medium', className)}>
+        <FlyerLink
+          href={f.url}
+          title={calmTitle(f.title ?? f.retailerName)}
+          where={f.title ? `volantino ${f.retailerName}` : 'volantino'}
+        />
       </p>
       {skipLine && isSkipped(f) && (
         <p className="text-muted-foreground text-xs">saltato da pag. {f.skippedFromPage}</p>
@@ -155,10 +162,6 @@ function Title({
 }
 
 const nameOf = (f: SavedFlyer) => flyerLabel(f.retailerName, f.title ?? undefined);
-
-const Open = ({ f }: { f: SavedFlyer }) => (
-  <OpenLink href={f.url} label={`Apri il volantino ${nameOf(f)}`} />
-);
 
 /** Leggi, Annulla, Riprova o Leggi comunque: quella che serve, se serve. */
 function ActionButton({ f, actions }: { f: SavedFlyer; actions: FlyersState }) {
@@ -237,7 +240,6 @@ function Wide({ flyers, actions }: Props) {
             </TableCell>
             <TableCell>
               <div className="flex items-center justify-end gap-3 text-sm">
-                <Open f={f} />
                 <ActionButton f={f} actions={actions} />
               </div>
             </TableCell>
@@ -258,12 +260,7 @@ function Narrow({ flyers, actions }: Props) {
           <li key={f.id} className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3 py-2">
             <Thumb f={f} className="w-9" />
             <div className="grid min-w-0 gap-0.5">
-              <div className="flex items-start justify-between gap-3">
-                <Title f={f} className="text-sm" skipLine={false} />
-                <span className="shrink-0 text-sm">
-                  <Open f={f} />
-                </span>
-              </div>
+              <Title f={f} className="text-sm" skipLine={false} />
               <p className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
                 <Shop f={f} />
                 {until && !f.expired && (

@@ -370,7 +370,54 @@ test.describe('volantini', () => {
     expect(sideways).toBe(0);
   });
 
-  test('ogni offerta ha "Apri", che apre il volantino a quella pagina', async ({ page }) => {
+  test('il titolo del volantino apre il volantino a quella pagina, senza un "Apri" a parte', async ({
+    page,
+  }) => {
+    const [conad, lidl] = SEARCH.flyers;
+    if (!conad || !lidl) throw new Error('il mock ha due volantini');
+    await mockVolantiniApi(page, {
+      search: { ...SEARCH, flyers: [{ ...conad, title: 'Buone Feste' }, lidl] },
+    });
+    await page.goto('/volantini');
+    const row = offer(page, 'Latte intero 1 l');
+    const link = row.getByRole('link', { name: 'Buone Feste, volantino Conad a pagina 12' });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', /flyerPage=12/);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(row.getByRole('link')).toHaveCount(1);
+    await expect(row.getByText('Apri', { exact: true })).toHaveCount(0);
+    // Raggruppando per negozio il titolo sta da solo, ed è sempre il link.
+    await page
+      .getByRole('group', { name: 'Raggruppa per' })
+      .getByRole('button', { name: 'Negozio' })
+      .click();
+    await groupButton(page, /^Conad/).click();
+    await expect(
+      offer(page, 'Latte intero 1 l').getByRole('link', {
+        name: 'Buone Feste, volantino Conad a pagina 12',
+      }),
+    ).toBeVisible();
+    await expect(offer(page, 'Latte intero 1 l').getByText('Apri', { exact: true })).toHaveCount(0);
+  });
+
+  test('sul telefono il titolo del volantino è il link, senza "Apri"', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const [conad, lidl] = SEARCH.flyers;
+    if (!conad || !lidl) throw new Error('il mock ha due volantini');
+    await mockVolantiniApi(page, {
+      search: { ...SEARCH, flyers: [{ ...conad, title: 'Buone Feste' }, lidl] },
+    });
+    await page.goto('/volantini');
+    await groupButton(page, /^latte/).click();
+    const offers = page.getByRole('tabpanel').getByRole('region');
+    await expect(
+      offers.getByRole('link', { name: 'Buone Feste, volantino Conad a pagina 12' }),
+    ).toBeVisible();
+    await expect(offers.getByText('Apri', { exact: true })).toHaveCount(0);
+  });
+
+  test('senza titolo del volantino, "Apri" apre il volantino a quella pagina', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');
     const row = offer(page, 'Latte intero 1 l');
@@ -1101,6 +1148,20 @@ test.describe('volantini', () => {
     expect(put?.body).toEqual({ items: [{ ...LATTE, purchased: true }, PANE, PASTA] });
   });
 
+  test('nella lista il titolo del volantino apre la pagina del prodotto', async ({ page }) => {
+    await mockVolantiniApi(page, {
+      state: { shoppingList: [{ ...LATTE, flyerTitle: 'Buone Feste', page: 12 }] },
+    });
+    await page.goto('/volantini?scheda=lista');
+    const latte = page
+      .getByRole('region', { name: 'Lista Conad' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Latte intero 1 l' });
+    const link = latte.getByRole('link', { name: 'Buone Feste, volantino Conad a pagina 12' });
+    await expect(link).toHaveAttribute('href', /flyerPage=12/);
+    await expect(latte.getByText('Apri', { exact: true })).toHaveCount(0);
+  });
+
   test('lo scontrino conta la quantità', async ({ page }) => {
     await mockVolantiniApi(page, {
       state: { shoppingList: [{ ...LATTE, quantity: 2 }, PANE, PASTA] },
@@ -1771,13 +1832,18 @@ test.describe('volantini', () => {
     await expect(flyerRow(page, 'Lidl').getByRole('button')).toHaveCount(0);
   });
 
-  test('ogni volantino ha "Apri", che apre il volantino', async ({ page }) => {
-    await mockVolantiniApi(page);
+  test('il titolo di ogni volantino lo apre, senza un "Apri" a parte', async ({ page }) => {
+    const titled = { ...LIDL, title: 'Prezzi bassi ogni giorno' };
+    await mockVolantiniApi(page, { flyers: { ...FLYERS, flyers: [titled, COOP] } });
     await page.goto('/volantini?scheda=volantini');
     const lidl = flyerRow(page, 'Lidl');
-    const link = lidl.getByRole('link', { name: /^Apri il volantino Lidl/ });
+    const link = lidl.getByRole('link', { name: 'Prezzi bassi ogni giorno, volantino Lidl' });
     await expect(link).toBeVisible();
-    await expect(link.getByText('Apri', { exact: true })).toBeVisible();
+    await expect(lidl.getByText('Apri', { exact: true })).toHaveCount(0);
+    // Senza titolo il nome è quello del negozio.
+    await expect(
+      flyerRow(page, 'Coop').getByRole('link', { name: 'Coop, volantino' }),
+    ).toBeVisible();
     await expect(link).toHaveAttribute('href', LIDL.url);
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -1870,7 +1936,10 @@ test.describe('volantini', () => {
     const row = page.getByRole('list', { name: 'Volantini' }).getByRole('listitem');
     await expect(row).toContainText('42 prodotti');
     await expect(row).not.toContainText('Letto');
-    await expect(row.getByRole('link', { name: /^Apri il volantino Lidl/ })).toBeVisible();
+    await expect(
+      row.getByRole('link', { name: 'Prezzi bassi ogni giorno, volantino Lidl' }),
+    ).toBeVisible();
+    await expect(row.getByText('Apri', { exact: true })).toHaveCount(0);
     const box = await row.boundingBox();
     expect(box?.height).toBeLessThan(75);
   });
@@ -1984,7 +2053,7 @@ test.describe('volantini', () => {
     }
     const coop = list.getByRole('listitem').filter({ hasText: 'Coop' });
     await expect(coop.getByRole('button', { name: 'Annulla Coop' })).toBeVisible();
-    await expect(coop.getByRole('link', { name: /^Apri il volantino Coop/ })).toBeVisible();
+    await expect(coop.getByRole('link', { name: 'Coop, volantino' })).toBeVisible();
     await expect(coop).toContainText('Pagina 12 di 40');
     const sideways = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
