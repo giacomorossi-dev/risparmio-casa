@@ -244,7 +244,8 @@ test.describe('volantini', () => {
       '/volantini/categorie',
     );
     const panel = page.getByRole('tabpanel');
-    await expect(panel.getByRole('textbox', { name: 'Aggiungi un prodotto' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Aggiungi un prodotto' })).toBeVisible();
+    await expect(panel.getByRole('textbox', { name: 'Aggiungi un prodotto' })).toHaveCount(0);
     await expect(panel.getByRole('link', { name: /Gestisci i preset|Categorie/ })).toHaveCount(0);
   });
 
@@ -280,6 +281,9 @@ test.describe('volantini', () => {
     const add = page.getByRole('button', { name: 'Aggiungi un prodotto' });
     await add.click();
     const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    // Prima di scrivere niente non c'è un errore: solo Aggiungi spento.
+    await expect(dialog.getByText(/non trova niente/)).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Aggiungi' })).toBeDisabled();
     await dialog.getByLabel('Nome').fill('yogurt');
     // «Cosa cercare» segue il nome finché non lo si cambia.
     await expect(dialog.getByLabel('Cosa cercare')).toHaveValue('yogurt');
@@ -598,7 +602,7 @@ test.describe('volantini', () => {
     await mockVolantiniApi(page, { search: ricca() });
     await page.goto('/volantini');
     await groupButton(page, /^latte/).click();
-    const add = page.getByRole('button', { name: /^Aggiungi/ });
+    const add = page.getByRole('button', { name: /^Aggiungi .+ da / });
     await expect(add.first()).toBeVisible();
     while ((await add.count()) > 0) await add.first().click();
     await expect(page.getByRole('combobox', { name: /^Quantità di/ })).toHaveCount(3);
@@ -3793,28 +3797,84 @@ test.describe('Volantini: preset insieme', () => {
       state: { presets: TWO_PRESETS },
       searchFor: byBody,
     });
+    const products = () => {
+      const body = mock.puts.findLast((p) => p.path === '/api/volantini/presets')?.body as
+        | { presets: Preset[] }
+        | undefined;
+      return body?.presets.map((p) => [p.id, p.products.map((r) => r.name)]);
+    };
     await page.goto('/volantini');
-    await page.getByRole('combobox', { name: 'Aggiungilo al preset' }).click();
+    await page.getByRole('combobox', { name: 'Preset', exact: true }).click();
+    await page.getByRole('option', { name: 'Discount' }).click();
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    // Di partenza il preset del filtro.
+    const preset = dialog.getByRole('combobox', { name: 'Preset' });
+    await expect(preset).toContainText('Discount');
+    // Discount ha già il caffè: non si aggiunge; in Spesa sì.
+    await dialog.getByLabel('Nome').fill('caffè');
+    await expect(dialog.getByText("C'è già un prodotto con questo nome")).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Aggiungi' })).toBeDisabled();
+    await preset.click();
     await page.getByRole('option', { name: 'Spesa' }).click();
-    const field = page.getByRole('textbox', { name: 'Aggiungi un prodotto' });
-    await field.fill('caffè');
-    await field.press('Enter');
+    await expect(dialog.getByText("C'è già un prodotto con questo nome")).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Aggiungi' })).toBeEnabled();
+
+    await dialog.getByLabel('Nome').fill('yogurt');
+    await preset.click();
+    await page.getByRole('option', { name: 'Discount' }).click();
+    await dialog.getByRole('button', { name: 'Aggiungi' }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(products).toEqual([
+      ['spesa', ['latte', 'pasta']],
+      ['discount', ['latte', 'caffè', 'yogurt']],
+    ]);
+    await expect(page.getByText('Aggiunto «yogurt» a Discount.')).toBeVisible();
+  });
+
+  test('con un preset solo la finestra non chiede il preset', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await expect(dialog.getByLabel('Nome')).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Preset' })).toHaveCount(0);
+  });
+
+  test('il preset della finestra sparito ripiega sul primo', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: {
+        presets: [
+          ...TWO_PRESETS,
+          {
+            id: 'bevande',
+            name: 'Bevande',
+            retailers: ['conad'],
+            products: [{ name: 'latte' }, { name: 'pasta' }],
+            createdAt: 3,
+            updatedAt: 3,
+          },
+        ],
+      },
+      searchFor: byBody,
+      applyPuts: true,
+    });
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    const preset = dialog.getByRole('combobox', { name: 'Preset' });
+    await preset.click();
+    await page.getByRole('option', { name: 'Discount' }).click();
+    await expect(preset).toContainText('Discount');
+    // Un'altra scheda cancella Discount.
+    mock.state.presets = mock.state.presets.filter((p) => p.id !== 'discount');
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(preset).toContainText('Bevande');
+    await dialog.getByLabel('Nome').fill('acqua');
+    await dialog.getByRole('button', { name: 'Aggiungi' }).click();
     await expect
-      .poll(() => {
-        const body = mock.puts.findLast((p) => p.path === '/api/volantini/presets')?.body as
-          | { presets: Preset[] }
-          | undefined;
-        return body?.presets.map((p) => [p.id, p.products.map((r) => r.name)]);
-      })
-      .toEqual([
-        ['spesa', ['latte', 'pasta', 'caffè']],
-        ['discount', ['latte', 'caffè']],
-      ]);
-    const saved = mock.puts.length;
-    await field.fill('caffè');
-    await field.press('Enter');
-    await expect(page.getByText("C'è già un prodotto con questo nome")).toBeVisible();
-    expect(mock.puts.length).toBe(saved);
+      .poll(() => mock.state.presets.find((p) => p.id === 'bevande')?.products.map((r) => r.name))
+      .toEqual(['latte', 'pasta', 'acqua']);
   });
 
   test("raggruppando per negozio la nota dice i preset dell'insegna", async ({ page }) => {

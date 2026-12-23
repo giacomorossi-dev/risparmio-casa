@@ -29,7 +29,8 @@ function ProductRow({
   const refined = rule.expression !== undefined && rule.expression.trim() !== '';
   return (
     <li className="bg-background flex items-center gap-2 rounded-lg border py-1 pr-1 pl-3">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 py-1 text-sm">
+      {/* Alta come il segno della categoria: righe con e senza categoria alte uguali. */}
+      <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 py-1 text-sm">
         {category && <CategoryBadge category={category} withName nameClassName="sr-only" />}
         <span className="font-medium">{rule.name}</span>
         {refined && (

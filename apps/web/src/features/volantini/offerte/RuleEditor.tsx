@@ -133,6 +133,8 @@ function useRuleForm(
   return {
     name,
     setName,
+    // Un prodotto nuovo prima che si scriva qualcosa: niente regola da descrivere.
+    untouched: rule === null && name === '' && typedExpression === null,
     expression,
     setExpression,
     price,
@@ -175,6 +177,7 @@ export function RuleEditor({
   const {
     name,
     setName,
+    untouched,
     expression,
     setExpression,
     price,
@@ -249,14 +252,21 @@ export function RuleEditor({
           onChange={choose}
         />
       </div>
-      <div aria-live="polite" className="bg-muted grid gap-1 rounded-md px-3 py-2 text-sm">
-        <p className={empty ? 'text-destructive' : undefined}>{describeRule(parsed)}</p>
-        {typeof preview === 'number' && (
-          <p className="text-muted-foreground">
-            trova {preview} offert{preview === 1 ? 'a' : 'e'}
-          </p>
+      <div
+        aria-live="polite"
+        className="bg-muted grid gap-1 rounded-md px-3 py-2 text-sm empty:hidden"
+      >
+        {!untouched && (
+          <>
+            <p className={empty ? 'text-destructive' : undefined}>{describeRule(parsed)}</p>
+            {typeof preview === 'number' && (
+              <p className="text-muted-foreground">
+                trova {preview} offert{preview === 1 ? 'a' : 'e'}
+              </p>
+            )}
+            {preview === 'waiting' && <p className="text-muted-foreground">…</p>}
+          </>
         )}
-        {preview === 'waiting' && <p className="text-muted-foreground">…</p>}
       </div>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel}>
