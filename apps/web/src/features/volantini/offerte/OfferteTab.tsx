@@ -9,14 +9,14 @@ import { Spinner } from '@rc/ui/components/spinner';
 import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-
+import type { GroupNavigation } from '../components/GroupPanes.tsx';
 import { filterOffers, NO_OFFER_FILTER, type OfferFilter, shopsOf } from '../lib/offerFilters.ts';
 import { offerSections } from '../lib/offerTable.ts';
 import { useOfferView } from '../lib/offerView.ts';
 import { groupByQuery } from '../lib/results.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { OfferFilters } from './OfferFilters.tsx';
-import { type GroupNavigation, OffersTable } from './OffersTable.tsx';
+import { OffersTable } from './OffersTable.tsx';
 import { SearchSetup } from './SearchSetup.tsx';
 
 const rowsOf = (flyers: readonly Flyer[]): RowData[] =>

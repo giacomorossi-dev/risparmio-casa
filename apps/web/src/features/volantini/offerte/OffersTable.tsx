@@ -1,20 +1,26 @@
-// Le offerte in due riquadri: a sinistra l'elenco dei gruppi (prodotti del
-// preset, insegne o categorie) col numero di offerte, a destra quelle del
-// gruppo scelto. Sotto `lg` uno alla volta: l'elenco, poi il gruppo, con il
-// ritorno all'elenco. Il gruppo scelto sta nell'indirizzo (`?gruppo=`).
+// Le offerte in due riquadri (`GroupPanes`): a sinistra l'elenco dei gruppi
+// (prodotti del preset, insegne o categorie) col numero di offerte, a destra
+// quelle del gruppo scelto. Sotto `lg` uno alla volta: l'elenco, poi il gruppo,
+// con il ritorno all'elenco. Il gruppo scelto sta nell'indirizzo (`?gruppo=`).
 
 import type { RowData } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
-import { ArrowLeft, ArrowUp, ChevronRight } from 'lucide-react';
-import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
+import { type ReactNode, useId, useState } from 'react';
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
+import {
+  type DetailPane,
+  type GroupNavigation,
+  GroupPanes,
+  PaneHeader,
+  type PaneItem,
+} from '../components/GroupPanes.tsx';
 import { PageLink } from '../components/PageLink.tsx';
-import { DISPLAY, Price } from '../components/Price.tsx';
+import { Price } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { lastPurchaseLike } from '../lib/lastPurchase.ts';
 import {
-  chosenSection,
   type Grouping,
   type OfferLine,
   offerCount,
@@ -31,9 +37,6 @@ import { SortMenu } from './OfferFilters.tsx';
 
 const FIRST_PRODUCTS = 10;
 const FOCUS = 'focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2';
-
-/** Come scegliere un gruppo: sostituendo l'indirizzo o aggiungendo un passo alla cronologia. */
-export type GroupNavigation = 'push' | 'replace';
 
 interface Props {
   sections: readonly Section[];
@@ -76,80 +79,17 @@ function GroupMark({ section, size }: { section: Section; size: string }) {
   return null;
 }
 
-// ---- L'elenco dei gruppi ---------------------------------------------------
-
-function GroupList({
-  sections,
-  grouping,
-  chosen,
-  onChoose,
-  opens = false,
-  returnTo = null,
-  className,
-}: {
-  sections: readonly Section[];
-  grouping: Grouping;
-  chosen: string | undefined;
-  onChoose: (key: string) => void;
-  /** Toccare apre il gruppo al posto dell'elenco: lo dice la freccia. */
-  opens?: boolean;
-  /** Il gruppo da cui si torna: il fuoco ci ritorna, e con lui lo schermo. */
-  returnTo?: string | null;
-  className?: string;
-}) {
-  const buttons = useRef(new Map<string, HTMLButtonElement>());
-  useEffect(() => {
-    if (returnTo === null) return;
-    // Dopo che il router ha rimesso lo scorrimento della pagina.
-    const frame = requestAnimationFrame(() => buttons.current.get(returnTo)?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [returnTo]);
-  return (
-    <nav aria-label={LIST_LABEL[grouping]} className={className}>
-      <ul className="grid gap-0.5">
-        {sections.map((s) => {
-          const n = offerCount(s);
-          const current = s.key === chosen;
-          return (
-            <li key={s.key}>
-              <button
-                type="button"
-                ref={(b) => {
-                  if (b) buttons.current.set(s.key, b);
-                  else buttons.current.delete(s.key);
-                }}
-                aria-current={current || undefined}
-                onClick={() => onChoose(s.key)}
-                className={cn(
-                  'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm',
-                  FOCUS,
-                  current
-                    ? 'bg-accent text-accent-foreground font-medium'
-                    : 'hover:bg-muted text-foreground',
-                )}
-              >
-                <GroupMark section={s} size="size-5" />
-                <span className="block min-w-0 flex-1 truncate first-letter:uppercase">
-                  {s.title}
-                </span>
-                <span
-                  className={cn(
-                    'shrink-0 text-xs tabular-nums',
-                    n === 0 && !current && 'text-muted-foreground',
-                  )}
-                >
-                  {n}
-                  <span className="sr-only"> offert{n === 1 ? 'a' : 'e'}</span>
-                </span>
-                {opens && <ChevronRight aria-hidden className="text-muted-foreground size-4" />}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
-}
+/** Una voce dell'elenco a sinistra. */
+const paneItem = (s: Section): PaneItem => {
+  const n = offerCount(s);
+  return {
+    key: s.key,
+    title: s.title,
+    mark: <GroupMark section={s} size="size-5" />,
+    count: n,
+    unit: n === 1 ? ' offerta' : ' offerte',
+  };
+};
 
 // ---- Pezzi delle righe -----------------------------------------------------
 
@@ -399,22 +339,17 @@ function Group({
   sort,
   onSort,
   filtering,
-  onBack,
-  focusTitle,
+  pane,
 }: {
   section: Section;
   grouping: Grouping;
   sort: SortKey;
   onSort: (s: SortKey) => void;
   filtering: boolean;
-  /** Solo quando l'elenco non sta accanto. */
-  onBack: (() => void) | null;
-  /** Vero se il gruppo l'ha appena aperto un tocco nell'elenco: il titolo prende il fuoco. */
-  focusTitle?: RefObject<boolean>;
+  pane: DetailPane;
 }) {
   const table = useWide();
   const titleId = useId();
-  const title = useRef<HTMLHeadingElement>(null);
   const [all, setAll] = useState<ReadonlySet<string>>(new Set());
   const open = all.has(section.key);
   const shown = open ? section.products : section.products.slice(0, FIRST_PRODUCTS);
@@ -436,48 +371,19 @@ function Group({
     </Button>
   );
 
-  // Aperto dall'elenco: chi usa la tastiera o un lettore di schermo parte dal titolo. Non
-  // quando ricompare da solo (un filtro tolto mentre si scrive, lo schermo che si stringe).
-  useEffect(() => {
-    if (!focusTitle?.current) return;
-    focusTitle.current = false;
-    title.current?.focus();
-  }, [focusTitle]);
-
   return (
     <section aria-labelledby={titleId} className="grid min-w-0 content-start gap-2">
-      {onBack && (
-        <div className="flex items-center justify-between gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-ml-2.5"
-            aria-label={BACK_LABEL[grouping]}
-            onClick={onBack}
-          >
-            <ArrowLeft />
-            {LIST_LABEL[grouping]}
-          </Button>
-          {!table && <SortMenu sort={sort} onSort={onSort} />}
-        </div>
-      )}
-      <div className="border-foreground flex items-center gap-3 border-b-2 pb-1">
-        <h3
-          id={titleId}
-          ref={title}
-          tabIndex={-1}
-          className={cn(
-            DISPLAY,
-            'flex min-w-0 items-center gap-2 text-[1.6rem] leading-none font-bold outline-none',
-          )}
-        >
-          <GroupMark section={section} size="size-6" />
-          <span className="inline-block truncate first-letter:uppercase">{section.title}</span>
-        </h3>
-        <span className="text-muted-foreground ml-auto shrink-0 text-sm">
-          {offersText(offerCount(section))}
-        </span>
-      </div>
+      <PaneHeader
+        id={titleId}
+        title={section.title}
+        mark={<GroupMark section={section} size="size-6" />}
+        count={offersText(offerCount(section))}
+        label={LIST_LABEL[grouping]}
+        backLabel={BACK_LABEL[grouping]}
+        onBack={pane.onBack}
+        focusTitle={pane.focusTitle}
+        tools={!table && <SortMenu sort={sort} onSort={onSort} />}
+      />
       {section.products.length === 0 ? (
         <p className="text-muted-foreground py-3 text-sm">{emptyText(filtering)}</p>
       ) : table ? (
@@ -503,41 +409,17 @@ function Group({
 }
 
 export function OffersTable({ sections, grouping, group, onGroup, onBack, ...rest }: Props) {
-  const twoPanes = useWide('lg');
-  // L'ultimo gruppo aperto dall'elenco, per tornarci.
-  const [opened, setOpened] = useState<string | null>(null);
-  const tapped = useRef(false);
-  if (twoPanes) {
-    const chosen = chosenSection(sections, group);
-    return (
-      <div className="grid grid-cols-[15rem_minmax(0,1fr)] items-start gap-8">
-        <GroupList
-          sections={sections}
-          grouping={grouping}
-          chosen={chosen?.key}
-          onChoose={(key) => onGroup(key, 'replace')}
-          className="sticky top-28 max-h-[calc(100dvh-8rem)] overflow-y-auto pt-1"
-        />
-        {chosen && <Group section={chosen} grouping={grouping} {...rest} onBack={null} />}
-      </div>
-    );
-  }
-  const chosen = sections.find((s) => s.key === group);
-  return chosen ? (
-    <Group section={chosen} grouping={grouping} {...rest} onBack={onBack} focusTitle={tapped} />
-  ) : (
-    <GroupList
-      sections={sections}
-      grouping={grouping}
-      chosen={undefined}
-      onChoose={(key) => {
-        setOpened(key);
-        tapped.current = true;
-        onGroup(key, 'push');
+  return (
+    <GroupPanes
+      items={sections.map(paneItem)}
+      label={LIST_LABEL[grouping]}
+      group={group}
+      onGroup={onGroup}
+      onBack={onBack}
+      detail={(key, pane) => {
+        const section = sections.find((s) => s.key === key);
+        return section && <Group section={section} grouping={grouping} {...rest} pane={pane} />;
       }}
-      opens
-      returnTo={opened}
-      className="[&_button]:py-3"
     />
   );
 }

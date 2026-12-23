@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { PurchasesTab } from '../../features/volantini/acquisti/PurchasesTab.tsx';
+import type { GroupNavigation } from '../../features/volantini/components/GroupPanes.tsx';
 import { PresetEditor } from '../../features/volantini/components/PresetEditor.tsx';
 import {
   isTab,
@@ -10,7 +11,6 @@ import {
   VolantiniTabs,
 } from '../../features/volantini/components/VolantiniTabs.tsx';
 import { ShoppingTab } from '../../features/volantini/lista/ShoppingTab.tsx';
-import type { GroupNavigation } from '../../features/volantini/offerte/OffersTable.tsx';
 import { OfferteTab } from '../../features/volantini/offerte/OfferteTab.tsx';
 import { FlyersTab } from '../../features/volantini/volantini/FlyersTab.tsx';
 

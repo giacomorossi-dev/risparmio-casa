@@ -155,7 +155,7 @@ export const offerCount = (section: Section): number =>
   section.products.reduce((n, p) => n + p.lines.length, 0);
 
 /** Il gruppo scelto, se c'è ancora; altrimenti il primo. */
-export const chosenSection = (
-  sections: readonly Section[],
+export const chosenSection = <T extends { key: string }>(
+  sections: readonly T[],
   key: string | undefined,
-): Section | undefined => sections.find((s) => s.key === key) ?? sections[0];
+): T | undefined => sections.find((s) => s.key === key) ?? sections[0];
