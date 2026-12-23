@@ -2515,7 +2515,9 @@ test.describe('volantini', () => {
       })
       .toEqual(['conad', 'lidl']);
     await expect(shopsNav(page).getByRole('button')).toHaveCount(2);
-    await expect(await flyerRow(page, 'Lidl')).toHaveCount(1);
+    // Con due preset il nome del pulsante ha anche i preset dell'insegna, prima del numero.
+    await shopsNav(page).getByRole('button', { name: /^Lidl/ }).click();
+    await expect(shopRows(page, 'Lidl')).toHaveCount(1);
     await expect(shopRows(page, 'Conad')).toHaveCount(0);
   });
 
@@ -3684,6 +3686,40 @@ test.describe('Volantini: preset insieme', () => {
 
 const WARNING = (n: number) =>
   `Leggo i volantini di tutte le insegne dei preset (ora ${n}): ogni insegna in più allunga la lettura dei volantini nuovi.`;
+
+test.describe('Volantini: la scheda per preset', () => {
+  test('sotto ogni insegna i suoi preset', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { presets: TWO_PRESETS } });
+    await page.goto('/volantini?scheda=volantini');
+    await expect(shopsNav(page).getByRole('button', { name: /^Conad/ })).toContainText('Spesa');
+    await expect(shopsNav(page).getByRole('button', { name: /^Lidl/ })).toContainText('Discount');
+  });
+
+  test('il filtro per preset restringe insegne, numeri e Leggi i nuovi', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { presets: TWO_PRESETS } });
+    await page.goto('/volantini?scheda=volantini');
+    const filters = page.getByRole('group', { name: 'Mostra' });
+    // Eurospin, da leggere, non sta in nessuno dei due preset: lo conta solo «Tutti».
+    await expect(page.getByRole('button', { name: 'Leggi il nuovo' })).toBeVisible();
+    await page.getByRole('combobox', { name: 'Preset', exact: true }).click();
+    await page.getByRole('option', { name: 'Spesa' }).click();
+    await expect(shopsNav(page).getByRole('button')).toHaveCount(1);
+    await expect(shopsNav(page).getByRole('button', { name: /^Conad/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^Tutti/ })).toContainText('1');
+    await expect(page.getByRole('button', { name: 'Leggi il nuovo' })).toHaveCount(0);
+    await page.getByRole('combobox', { name: 'Preset', exact: true }).click();
+    await page.getByRole('option', { name: 'Tutti' }).click();
+    await expect(filters.getByRole('button', { name: /^Tutti/ })).toContainText('5');
+  });
+
+  test('con un preset solo la scheda non ha il filtro per preset', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini?scheda=volantini');
+    await expect(shopsNav(page).getByRole('button', { name: /^Conad/ })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Preset', exact: true })).toHaveCount(0);
+    await expect(shopsNav(page).getByRole('button', { name: /^Conad/ })).not.toContainText('Spesa');
+  });
+});
 
 test('con un preset solo niente riferimenti né filtro', async ({ page }) => {
   await mockVolantiniApi(page);

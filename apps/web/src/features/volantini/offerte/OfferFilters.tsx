@@ -18,9 +18,9 @@ import { cn } from '@rc/ui/lib/utils';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { useId } from 'react';
 
+import { PresetMenu } from '../components/PresetMenu.tsx';
 import type { OfferFilter } from '../lib/offerFilters.ts';
 import type { Grouping, SortKey } from '../lib/offerTable.ts';
-import { sortedPresets } from '../lib/presetScope.ts';
 
 const SORTS: { value: SortKey; label: string }[] = [
   { value: 'prezzo', label: 'Prezzo' },
@@ -90,46 +90,6 @@ function ShopsMenu({
         ))}
       </PopoverContent>
     </Popover>
-  );
-}
-
-/** Il valore del menu per «tutti i preset» (gli id dei preset sono uuid). */
-const ALL_PRESETS = '*';
-
-/** Con due o più preset: le offerte di uno solo, o di tutti. */
-function PresetMenu({
-  presets,
-  preset,
-  onPreset,
-}: {
-  presets: readonly Preset[];
-  preset: string | null;
-  onPreset: (id: string | null) => void;
-}) {
-  const items = [
-    { value: ALL_PRESETS, label: 'Tutti' },
-    ...sortedPresets(presets).map((p) => ({ value: p.id, label: p.name })),
-  ];
-  return (
-    <Select
-      items={items}
-      value={preset ?? ALL_PRESETS}
-      onValueChange={(v) => onPreset(v && v !== ALL_PRESETS ? v : null)}
-    >
-      <SelectTrigger aria-label="Preset" size="sm">
-        <span aria-hidden className="text-muted-foreground">
-          Preset:
-        </span>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((p) => (
-          <SelectItem key={p.value} value={p.value}>
-            {p.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 }
 

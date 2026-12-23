@@ -11,10 +11,12 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
 import { type GroupNavigation, GroupPanes, type PaneItem } from '../components/GroupPanes.tsx';
+import { PresetMenu } from '../components/PresetMenu.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { ServerText } from '../components/ServerText.tsx';
 import { autoScanText } from '../lib/autoScan.ts';
 import { isSkipped, queueNotice, type ShopGroup, shopGroups, toDownload } from '../lib/flyers.ts';
+import { presetsOfShop, presetsText } from '../lib/presetScope.ts';
 import { calmTitle } from '../lib/sameProduct.ts';
 import type { FlyersState } from '../lib/useFlyers.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -118,12 +120,13 @@ function AutoScanLine({ searching }: { searching: boolean }) {
 }
 
 /** Un'insegna nell'elenco: logo, nome, quanti volantini, e un segno se uno è in errore o in coda. */
-function shopItem(g: ShopGroup, logo: ReactNode): PaneItem {
+function shopItem(g: ShopGroup, logo: ReactNode, note: string | undefined): PaneItem {
   const n = g.flyers.length;
   const reading = g.flyers.some((f) => f.status === 'downloading');
   return {
     key: g.key,
     title: g.name,
+    note,
     mark: logo,
     count: n,
     unit: [
@@ -176,6 +179,20 @@ function useLeaveGoneShop(gone: boolean, group: string | undefined, onBack: () =
   }, [gone, group, onBack]);
 }
 
+/**
+ * Il preset del filtro (non si ricorda; uno che sparisce vale «Tutti») e i volantini
+ * delle sue insegne: con un preset scelto, tutta la scheda guarda solo quelli.
+ */
+function usePresetScope(flyers: readonly SavedFlyer[] | undefined) {
+  const { presets } = useVolantini();
+  const [presetFilter, setPresetFilter] = useState<string | null>(null);
+  const chosen = presets.find((p) => p.id === presetFilter) ?? null;
+  const all = (flyers ?? []).filter(
+    (f) => !chosen || (f.retailerSlug !== null && chosen.retailers.includes(f.retailerSlug)),
+  );
+  return { chosen, choose: setPresetFilter, all };
+}
+
 export function FlyersTab({
   group,
   onGroup,
@@ -186,11 +203,11 @@ export function FlyersTab({
   onGroup: (key: string, how: GroupNavigation) => void;
   onBack: () => void;
 }) {
-  const { flyers, catalog } = useVolantini();
+  const { flyers, catalog, presets } = useVolantini();
   const [filter, setFilter] = useState<Filter>('all');
   const wide = useWide('lg');
   const data = flyers.data;
-  const all = data?.flyers ?? [];
+  const { chosen, choose, all } = usePresetScope(data?.flyers);
   // I numeri dei filtri e «Leggi i nuovi» contano tutte le insegne.
   const counts = new Map(FILTERS.map((x) => [x.key, all.filter(x.test).length]));
   const active = useActiveFilter(filter, counts, setFilter);
@@ -208,11 +225,16 @@ export function FlyersTab({
       </p>
     );
   if (!data) return <p className="text-muted-foreground">Caricamento…</p>;
-  const idle = toDownload(data.flyers);
+  const idle = toDownload(all);
   const logo = (g: ShopGroup) => {
     const retailer = g.retailerSlug ? catalog.bySlug.get(g.retailerSlug) : undefined;
     return retailer && <RetailerLogo r={retailer} className="size-5" />;
   };
+  // Con due o più preset, sotto l'insegna i preset in cui sta.
+  const note = (g: ShopGroup) =>
+    presets.length > 1
+      ? presetsText(presetsOfShop(presets, g.retailerSlug)) || undefined
+      : undefined;
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -232,6 +254,9 @@ export function FlyersTab({
               </Button>
             ))}
           </fieldset>
+          {presets.length > 1 && (
+            <PresetMenu presets={presets} preset={chosen?.id ?? null} onPreset={choose} />
+          )}
         </div>
         <div className="flex gap-2">
           <Button
@@ -266,7 +291,7 @@ export function FlyersTab({
         </p>
       ) : (
         <GroupPanes
-          items={groups.map((g) => shopItem(g, logo(g)))}
+          items={groups.map((g) => shopItem(g, logo(g), note(g)))}
           label="Negozi"
           group={group}
           onGroup={onGroup}
