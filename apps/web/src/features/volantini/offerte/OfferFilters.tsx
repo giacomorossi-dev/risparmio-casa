@@ -102,7 +102,6 @@ export function OfferFilters({
   onChange,
   grouping,
   onGrouping,
-  withCategories,
 }: {
   presets: readonly Preset[];
   /** Il preset scelto, o null per tutti. */
@@ -114,8 +113,6 @@ export function OfferFilters({
   onChange: (next: OfferFilter) => void;
   grouping: Grouping;
   onGrouping: (g: Grouping) => void;
-  /** Senza categorie create, il raggruppamento per categoria non c'è. */
-  withCategories: boolean;
 }) {
   const dateId = useId();
   return (
@@ -133,14 +130,12 @@ export function OfferFilters({
           className="h-8 pl-8"
         />
       </div>
-      {presets.length > 1 && <PresetMenu presets={presets} preset={preset} onPreset={onPreset} />}
-      {shops.length > 1 && (
-        <ShopsMenu
-          shops={shops}
-          hidden={filter.hiddenShops}
-          onChange={(hiddenShops) => onChange({ ...filter, hiddenShops })}
-        />
-      )}
+      <PresetMenu presets={presets} preset={preset} onPreset={onPreset} />
+      <ShopsMenu
+        shops={shops}
+        hidden={filter.hiddenShops}
+        onChange={(hiddenShops) => onChange({ ...filter, hiddenShops })}
+      />
       <div className="flex items-center gap-2 text-sm">
         <label htmlFor={dateId} className="text-muted-foreground">
           Valide almeno fino al
@@ -170,7 +165,7 @@ export function OfferFilters({
             <span className="sm:hidden">Per</span>
             <span className="max-sm:hidden">Raggruppa per</span>
           </span>
-          {GROUPINGS.filter((g) => withCategories || g.value !== 'categoria').map((g) => (
+          {GROUPINGS.map((g) => (
             <Button
               key={g.value}
               size="sm"

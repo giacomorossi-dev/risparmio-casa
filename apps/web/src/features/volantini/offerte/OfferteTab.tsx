@@ -162,11 +162,8 @@ export function OfferteTab({
     filter.hiddenShops.size > 0 ||
     filter.validUntil !== null;
   const names = useMemo(() => searchedNames(scoped), [scoped]);
-  const [{ grouping: saved, sort }, setView] = useOfferView();
+  const [{ grouping, sort }, setView] = useOfferView();
   const { categories } = v;
-  const withCategories = categories.list.length > 0;
-  // Per categoria senza più categorie: per prodotto (quello salvato resta).
-  const grouping = saved === 'categoria' && !withCategories ? 'ricerca' : saved;
   const sections = useMemo(
     () =>
       offerSections(groupByQuery(filterOffers(rows, filter), names), grouping, sort, categories),
@@ -213,7 +210,6 @@ export function OfferteTab({
               onChange={setFilter}
               grouping={grouping}
               onGrouping={(g) => setView({ grouping: g, sort })}
-              withCategories={withCategories}
             />
           )}
           {results && sections.length === 0 && (
@@ -228,7 +224,7 @@ export function OfferteTab({
               sections={sections}
               grouping={grouping}
               sort={sort}
-              onSort={(s) => setView({ grouping: saved, sort: s })}
+              onSort={(s) => setView({ grouping, sort: s })}
               filtering={filtering}
               group={group}
               onGroup={onGroup}

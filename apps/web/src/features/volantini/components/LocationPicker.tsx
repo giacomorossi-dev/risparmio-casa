@@ -170,6 +170,8 @@ export const LocationPicker = ({ place, onChange, open, onOpenChange, triggerRef
         aria-controls={panelId}
         className="focus-visible:ring-ring/50 flex min-w-0 items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-3"
       >
+        {/* Come Preset e Categorie accanto, anche la località ha la sua icona. */}
+        <MapPin aria-hidden className="text-muted-foreground size-4 shrink-0" />
         <span className="text-muted-foreground shrink-0">Sei qui:</span>
         {/* Keeps "Sei qui: Rimini" readable as one phrase for screen readers. */}{' '}
         <span className="truncate font-semibold">{placeLabel(place)}</span>

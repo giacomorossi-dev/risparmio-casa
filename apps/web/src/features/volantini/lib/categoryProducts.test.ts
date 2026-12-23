@@ -5,6 +5,7 @@ import {
   categoryCounts,
   filterProducts,
   presetProducts,
+  productPresets,
   restoreAssignments,
   snapshotAssignments,
 } from './categoryProducts.ts';
@@ -36,7 +37,29 @@ describe('presetProducts', () => {
   });
 });
 
+describe('productPresets', () => {
+  test('per ogni prodotto i preset che lo hanno, in ordine alfabetico, anche scritto diverso', () => {
+    const spesa = preset('Spesa', ['Latte', 'pasta']);
+    const discount = preset('Discount', ['latte ', 'caffè']);
+    const map = productPresets([spesa, discount]);
+    expect(map.get('latte')?.map((p) => p.name)).toEqual(['Discount', 'Spesa']);
+    expect(map.get('pasta')?.map((p) => p.name)).toEqual(['Spesa']);
+    expect(map.get('caffe')?.map((p) => p.name)).toEqual(['Discount']);
+  });
+});
+
 describe('filterProducts', () => {
+  test('per preset: solo i suoi prodotti, anche scritti diversi', () => {
+    const spesa = preset('Spesa', ['LATTE', 'Burro']);
+    expect(filterProducts(products, c, { text: '', category: 'tutte', preset: spesa })).toEqual([
+      'Burro',
+      'Latte',
+    ]);
+    expect(filterProducts(products, c, { text: '', category: 'tutte', preset: null })).toEqual(
+      products,
+    );
+  });
+
   test('per nome, senza maiuscole', () => {
     expect(filterProducts(products, c, { text: 'LAT', category: 'tutte' })).toEqual(['Latte']);
   });

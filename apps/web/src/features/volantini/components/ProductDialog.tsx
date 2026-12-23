@@ -1,7 +1,7 @@
 // La finestra di un prodotto: aggiungerne uno a un preset o modificarlo. Salva da sé nel
 // preset: un prodotto nuovo va in fondo, uno modificato sostituisce quello col suo nome di
-// partenza (se nel frattempo un'altra scheda l'ha tolto, va in fondo). Dalle Offerte, con
-// due o più preset, un menu dice in quale: se quello scelto sparisce, il primo.
+// partenza (se nel frattempo un'altra scheda l'ha tolto, va in fondo). Dalle Offerte un
+// menu dice in quale (anche con un preset solo): se quello scelto sparisce, il primo.
 
 import { type Preset, type ProductQuery, sameRuleName } from '@rc/dc/model';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@rc/ui/components/dialog';
@@ -90,7 +90,7 @@ export function ProductDialog({
   onOpenChange: (open: boolean) => void;
   /** Il preset in cui si aggiunge o si modifica (con `choosePreset`, quello di partenza). */
   presetId: string | null;
-  /** Con due o più preset, un menu per sceglierlo. */
+  /** Un menu per sceglierlo (c'è anche con un preset solo). */
   choosePreset?: boolean;
   /** Il prodotto da modificare; null: uno nuovo. */
   rule: ProductQuery | null;
@@ -117,9 +117,7 @@ export function ProductDialog({
             {rule ? `Modifica «${rule.name}»` : 'Nuovo prodotto'}
           </DialogTitle>
         </DialogHeader>
-        {choosePreset && v.presets.length > 1 && (
-          <PresetField presets={v.presets} value={preset.id} onChange={setChosen} />
-        )}
+        {choosePreset && <PresetField presets={v.presets} value={preset.id} onChange={setChosen} />}
         <RuleEditor
           key={session}
           rule={rule}

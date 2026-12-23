@@ -9,6 +9,8 @@ import {
   productKey,
 } from '@rc/dc/model';
 
+import { sortedPresets } from './presetScope.ts';
+
 /** I prodotti di tutti i preset, una volta sola per nome (vince il primo), in ordine alfabetico. */
 export function presetProducts(presets: readonly Preset[]): string[] {
   const byKey = new Map<string, string>();
@@ -19,13 +21,27 @@ export function presetProducts(presets: readonly Preset[]): string[] {
   return [...byKey.values()].sort((a, b) => a.localeCompare(b, 'it'));
 }
 
+/** Prodotto (`productKey`) → i preset che lo hanno, in ordine alfabetico. */
+export function productPresets(presets: readonly Preset[]): Map<string, Preset[]> {
+  const map = new Map<string, Preset[]>();
+  for (const preset of sortedPresets(presets)) {
+    for (const key of new Set(preset.products.map((p) => productKey(p.name)))) {
+      map.set(key, [...(map.get(key) ?? []), preset]);
+    }
+  }
+  return map;
+}
+
 /** Il filtro "tutti i prodotti". */
 export const ALL_PRODUCTS = 'tutte';
 /** Il filtro "prodotti senza categoria". */
 export const WITHOUT_CATEGORY = 'nessuna';
 
-/** `category`: ALL_PRODUCTS, WITHOUT_CATEGORY o l'id di una categoria (uno che non c'è più vale ALL_PRODUCTS). */
-export type ProductFilter = { text: string; category: string };
+/**
+ * `category`: ALL_PRODUCTS, WITHOUT_CATEGORY o l'id di una categoria (uno che non c'è più vale
+ * ALL_PRODUCTS); `preset`: solo i suoi prodotti (null o assente: di tutti).
+ */
+export type ProductFilter = { text: string; category: string; preset?: Preset | null };
 
 /** Il filtro come si vede: quello di una categoria che non c'è più torna "tutti". */
 export function shownFilter(filter: string, c: ProductCategories): string {
@@ -41,8 +57,10 @@ export function filterProducts(
 ): string[] {
   const text = productKey(f.text);
   const category = shownFilter(f.category, c);
+  const inPreset = f.preset ? new Set(f.preset.products.map((p) => productKey(p.name))) : null;
   return products.filter((name) => {
     if (text && !productKey(name).includes(text)) return false;
+    if (inPreset && !inPreset.has(productKey(name))) return false;
     if (category === ALL_PRODUCTS) return true;
     const id = categoryOf(c, name)?.id ?? null;
     return category === WITHOUT_CATEGORY ? id === null : id === category;

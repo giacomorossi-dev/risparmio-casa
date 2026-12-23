@@ -239,11 +239,8 @@ export function FlyersTab({
     const retailer = g.retailerSlug ? catalog.bySlug.get(g.retailerSlug) : undefined;
     return retailer && <RetailerLogo r={retailer} className="size-5" />;
   };
-  // Con due o più preset, sotto l'insegna i preset in cui sta.
-  const note = (g: ShopGroup) =>
-    presets.length > 1
-      ? presetsText(presetsOfShop(presets, g.retailerSlug)) || undefined
-      : undefined;
+  // Sotto l'insegna i preset in cui sta.
+  const note = (g: ShopGroup) => presetsText(presetsOfShop(presets, g.retailerSlug)) || undefined;
   return (
     <div className="grid gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -263,9 +260,7 @@ export function FlyersTab({
               </Button>
             ))}
           </fieldset>
-          {presets.length > 1 && (
-            <PresetMenu presets={presets} preset={chosen?.id ?? null} onPreset={choose} />
-          )}
+          <PresetMenu presets={presets} preset={chosen?.id ?? null} onPreset={choose} />
         </div>
         <div className="flex gap-2">
           <Button

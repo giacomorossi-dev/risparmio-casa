@@ -1,5 +1,5 @@
-// Con due o più preset, nelle Offerte e nella scheda Volantini: guardare un preset solo o
-// tutti. Il filtro non si ricorda.
+// Nelle Offerte, nella scheda Volantini e nelle Categorie: guardare un preset solo o
+// tutti. C'è sempre, anche con un preset solo; il filtro non si ricorda.
 
 import type { Preset } from '@rc/dc/model';
 import {
@@ -15,7 +15,7 @@ import { sortedPresets } from '../lib/presetScope.ts';
 /** Il valore del menu per «tutti i preset» (gli id dei preset sono uuid). */
 const ALL_PRESETS = '*';
 
-/** Con due o più preset: le offerte di uno solo, o di tutti. */
+/** Quello che appartiene a un preset solo, o a tutti. */
 export function PresetMenu({
   presets,
   preset,

@@ -81,9 +81,9 @@ function GroupMark({ section, size }: { section: Section; size: string }) {
 }
 
 /** Una voce dell'elenco a sinistra. */
-/** Con due o più preset: i preset del prodotto o dell'insegna; per categoria nessuno. */
+/** I preset del prodotto o dell'insegna; per categoria nessuno (ne raccoglie molti). */
 function noteOf(s: Section, grouping: Grouping, presets: readonly Preset[]): string | undefined {
-  if (presets.length < 2 || grouping === 'categoria') return undefined;
+  if (grouping === 'categoria') return undefined;
   const of =
     grouping === 'negozio'
       ? presetsOfShop(presets, s.retailerSlug)
