@@ -268,7 +268,6 @@ export function PresetEditor({
           <fieldset className="grid gap-2">
             <legend className={cn(DISPLAY, 'mb-2 text-lg font-semibold')}>Prodotti</legend>
             <RuleBar
-              manageCategories={false}
               rules={draft.products}
               onChange={(products) => setDraft({ ...draft, products })}
               previewIn={draft.retailers}

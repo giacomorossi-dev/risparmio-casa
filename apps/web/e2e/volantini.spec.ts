@@ -121,6 +121,12 @@ const shopRows = (page: Page, shop: string) =>
     .filter({ has: page.getByRole('cell') });
 
 /** Apre l'insegna e dà le righe dei suoi volantini (sul computer). */
+/** La riga di un prodotto nel riquadro del preset: quella col suo «Modifica». */
+const productRow = (scope: Page | Locator, name: string) =>
+  scope
+    .getByRole('listitem')
+    .filter({ has: scope.getByRole('button', { name: `Modifica ${name}`, exact: true }) });
+
 const flyerRow = async (page: Page, shop: string) => {
   await openShop(page, shop);
   return shopRows(page, shop);
@@ -248,11 +254,119 @@ test.describe('volantini', () => {
     mock.state.presets = mock.state.presets.map((p) => ({ ...p, products: rules }));
     await page.goto('/volantini/preset');
     await page.getByRole('button', { name: 'Togli latte' }).click();
-    await expect(page.getByRole('button', { name: 'Rifinisci latte' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Modifica latte' })).toHaveCount(0);
     await expect(page.getByText('Tolto «latte».')).toBeVisible();
     await page.getByRole('button', { name: 'Rimettilo' }).click();
     await expect.poll(() => mock.state.presets[0]?.products).toEqual(rules);
     await expect(page.getByText('Tolto «latte».')).toHaveCount(0);
+  });
+
+  test('i prodotti del preset sono righe con Modifica e Togli', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    const card = page.getByRole('region', { name: 'Spesa', exact: true });
+    const rows = card.getByRole('list', { name: 'Prodotti' }).getByRole('listitem');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText('latte');
+    await expect(rows.nth(1)).toContainText('pasta');
+    await expect(card.getByRole('button', { name: 'Modifica latte', exact: true })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Togli latte', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Aggiungi un prodotto' })).toHaveCount(0);
+  });
+
+  test('aggiungere un prodotto chiede tutto in una finestra', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    const add = page.getByRole('button', { name: 'Aggiungi un prodotto' });
+    await add.click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await dialog.getByLabel('Nome').fill('yogurt');
+    // «Cosa cercare» segue il nome finché non lo si cambia.
+    await expect(dialog.getByLabel('Cosa cercare')).toHaveValue('yogurt');
+    await dialog.getByLabel('Cosa cercare').fill('yogurt -soia');
+    await dialog.getByLabel('Prezzo massimo').fill('1,20');
+    await dialog.getByRole('button', { name: 'Aggiungi' }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect
+      .poll(() => mock.puts.find((p) => p.path === '/api/volantini/presets')?.body)
+      .toMatchObject({
+        presets: [
+          {
+            products: [
+              { name: 'latte' },
+              { name: 'pasta' },
+              { name: 'yogurt', expression: 'yogurt -soia', maxPrice: 1.2 },
+            ],
+          },
+        ],
+      });
+    await expect(productRow(page, 'yogurt')).toBeVisible();
+    await expect(add).toBeFocused();
+  });
+
+  test('oltre 10 prodotti, gli altri a richiesta', async ({ page }) => {
+    const many = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ name: `p${String(i + 1).padStart(2, '0')}` }));
+    const mock = await mockVolantiniApi(page);
+    mock.state.presets = mock.state.presets.map((p) => ({ ...p, products: many(12) }));
+    await page.goto('/volantini/preset');
+    const rows = page.getByRole('list', { name: 'Prodotti' }).getByRole('listitem');
+    await expect(rows).toHaveCount(10);
+    await page.getByRole('button', { name: 'Mostra tutti i 12 prodotti' }).click();
+    await expect(rows).toHaveCount(12);
+    await page.getByRole('button', { name: 'Mostra meno' }).click();
+    await expect(rows).toHaveCount(10);
+
+    mock.state.presets = mock.state.presets.map((p) => ({ ...p, products: many(10) }));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByRole('button', { name: 'Modifica p10', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Mostra tutti/ })).toHaveCount(0);
+  });
+
+  test('un prodotto aggiunto oltre il decimo si vede', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    mock.state.presets = mock.state.presets.map((p) => ({
+      ...p,
+      products: Array.from({ length: 10 }, (_, i) => ({ name: `p${i + 1}` })),
+    }));
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await dialog.getByLabel('Nome').fill('zucchine');
+    await dialog.getByRole('button', { name: 'Aggiungi' }).click();
+    await expect(page.getByRole('list', { name: 'Prodotti' }).getByRole('listitem')).toHaveCount(
+      11,
+    );
+    await expect(productRow(page, 'zucchine')).toBeVisible();
+  });
+
+  test("modificando si sostituisce il prodotto con quel nome, anche se l'ordine è cambiato", async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page, { applyPuts: true });
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Modifica pasta', exact: true }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «pasta»' });
+    await expect(editor.getByLabel('Nome')).toHaveValue('pasta');
+    // Intanto un'altra scheda ha cambiato l'ordine.
+    mock.state.presets = mock.state.presets.map((p) => ({
+      ...p,
+      products: [{ name: 'pasta' }, { name: 'latte' }],
+    }));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    // Con la finestra aperta il resto della pagina è nascosto ai lettori di schermo.
+    await expect(
+      page
+        .getByRole('list', { name: 'Prodotti', includeHidden: true })
+        .getByRole('listitem', { includeHidden: true })
+        .first(),
+    ).toContainText('pasta');
+    await editor.getByLabel('Prezzo massimo').fill('2');
+    await editor.getByRole('button', { name: 'Salva' }).click();
+    await expect
+      .poll(() => mock.state.presets[0]?.products)
+      .toEqual([{ name: 'pasta', maxPrice: 2 }, { name: 'latte' }]);
   });
 
   test('sul telefono i negozi del preset hanno anche il nome', async ({ page }) => {
@@ -556,8 +670,8 @@ test.describe('volantini', () => {
       searchFor: (body) => (body.products[0]?.expression === 'pasta -barilla' ? three : null),
     });
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Rifinisci pasta' }).click();
-    const editor = page.getByRole('dialog', { name: 'pasta' });
+    await page.getByRole('button', { name: 'Modifica pasta' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «pasta»' });
     await editor.getByLabel('Cosa cercare').fill('pasta -barilla');
     await expect(editor.getByText('trova pasta; esclude barilla')).toBeVisible();
     await expect(editor.getByText('trova 3 offerte')).toBeVisible();
@@ -589,8 +703,8 @@ test.describe('volantini', () => {
   test('una regola senza parole da cercare lo dice e non si salva', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Rifinisci pasta' }).click();
-    const editor = page.getByRole('dialog', { name: 'pasta' });
+    await page.getByRole('button', { name: 'Modifica pasta' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «pasta»' });
     await editor.getByLabel('Cosa cercare').fill('-barilla');
     await expect(
       editor.getByText('non trova niente: scrivi almeno una parola da cercare'),
@@ -601,8 +715,8 @@ test.describe('volantini', () => {
   test('rinominare una regola non cambia cosa cerca', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
-    const editor = page.getByRole('dialog', { name: 'latte' });
+    await page.getByRole('button', { name: 'Modifica latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «latte»' });
     // "Cosa cercare" parte dal nome: rinominando, la ricerca resta quella.
     await expect(editor.getByLabel('Cosa cercare')).toHaveValue('latte');
     await editor.getByLabel('Nome').fill('Latte fresco');
@@ -620,8 +734,8 @@ test.describe('volantini', () => {
   test('una regola non si rinomina con il nome di un altro prodotto', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
-    const editor = page.getByRole('dialog', { name: 'latte' });
+    await page.getByRole('button', { name: 'Modifica latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «latte»' });
     await editor.getByLabel('Nome').fill('PASTA');
     await expect(editor.getByText("C'è già un prodotto con questo nome")).toBeVisible();
     await expect(editor.getByRole('button', { name: 'Salva' })).toBeDisabled();
@@ -632,8 +746,8 @@ test.describe('volantini', () => {
   }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
-    const editor = page.getByRole('dialog', { name: 'latte' });
+    await page.getByRole('button', { name: 'Modifica latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «latte»' });
     await editor.getByLabel('Nome').fill('');
     // Il server toglie le regole senza nome: l'anteprima direbbe sempre 0.
     await expect
@@ -648,13 +762,11 @@ test.describe('volantini', () => {
   test('un prezzo massimo si scrive con la virgola', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
-    const editor = page.getByRole('dialog', { name: 'latte' });
+    await page.getByRole('button', { name: 'Modifica latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «latte»' });
     await editor.getByLabel('Prezzo massimo').fill('1,5');
     await editor.getByRole('button', { name: 'Salva' }).click();
-    await expect(page.getByRole('button', { name: 'Rifinisci latte' })).toContainText(
-      'fino a 1,50 €',
-    );
+    await expect(productRow(page, 'latte')).toContainText('fino a 1,50 €');
     await expect.poll(() => mock.puts.some((p) => p.path === '/api/volantini/presets')).toBe(true);
     const saved = mock.puts.find((p) => p.path === '/api/volantini/presets')?.body as {
       presets: { products: unknown[] }[];
@@ -667,11 +779,12 @@ test.describe('volantini', () => {
 
   test('un nome di prodotto già usato non si aggiunge', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
-    await page.goto('/volantini');
-    const add = page.getByRole('textbox', { name: 'Aggiungi un prodotto' });
-    await add.fill('Làtte');
-    await add.press('Enter');
-    await expect(page.getByText("C'è già un prodotto con questo nome")).toBeVisible();
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await dialog.getByLabel('Nome').fill('Làtte');
+    await expect(dialog.getByText("C'è già un prodotto con questo nome")).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Aggiungi' })).toBeDisabled();
     await page.waitForTimeout(500);
     expect(mock.puts).toHaveLength(0);
   });
@@ -735,7 +848,7 @@ test.describe('volantini', () => {
   test("rifinire una regola nell'editor del preset non chiude la finestra", async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Modifica' }).click();
+    await page.getByRole('button', { name: 'Modifica', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Modifica il preset' });
     await dialog.getByRole('button', { name: 'Rifinisci latte' }).click();
     const rule = page.getByRole('dialog', { name: 'latte' });
@@ -1187,7 +1300,7 @@ test.describe('volantini', () => {
   test('la finestra del preset non ha più Elimina e Duplica', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Modifica' }).click();
+    await page.getByRole('button', { name: 'Modifica', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Modifica il preset' });
     await expect(dialog.getByRole('button', { name: 'Salva' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Elimina|Duplica/ })).toHaveCount(0);
@@ -2699,13 +2812,15 @@ test.describe('volantini: categorie', () => {
     await expect(editor).toBeVisible();
   });
 
-  test("dall'editor del prodotto «Gestisci le categorie…» porta alla pagina", async ({ page }) => {
+  test('la finestra del prodotto non ha Togli né Gestisci le categorie', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
-    await page.getByRole('link', { name: 'Gestisci le categorie…' }).click();
-    await expect(page).toHaveURL(/\/volantini\/categorie$/);
-    await expect(page.getByRole('heading', { name: 'Categorie', level: 2 })).toBeVisible();
+    await page.getByRole('button', { name: 'Modifica latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «latte»' });
+    await expect(editor.getByRole('button', { name: 'Salva' })).toBeVisible();
+    await expect(editor.getByRole('button', { name: 'Annulla' })).toBeVisible();
+    await expect(editor.getByRole('button', { name: /Togli/ })).toHaveCount(0);
+    await expect(editor.getByRole('link', { name: /Gestisci le categorie/ })).toHaveCount(0);
   });
 
   test('la categoria si sceglie anche dal prodotto e lo segue quando si rinomina', async ({
@@ -2715,15 +2830,13 @@ test.describe('volantini: categorie', () => {
       state: { categories: { list: [ALIMENTI, PULIZIA], byProduct: {} } },
     });
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
-    const editor = page.getByRole('dialog', { name: 'latte' });
+    await page.getByRole('button', { name: 'Modifica latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «latte»' });
     await editor.getByRole('combobox', { name: 'Categoria' }).click();
     await page.getByRole('option', { name: 'Alimenti' }).click();
     await editor.getByLabel('Nome').fill('latte intero');
     await editor.getByRole('button', { name: 'Salva' }).click();
-    await expect(page.getByRole('button', { name: 'Rifinisci latte intero' })).toHaveAccessibleName(
-      'Rifinisci latte intero, categoria Alimenti',
-    );
+    await expect(productRow(page, 'latte intero')).toContainText('Alimenti');
     await expect.poll(() => lastCategories(mock)?.byProduct['latte intero']).toBe(ALIMENTI.id);
   });
 
@@ -2741,9 +2854,8 @@ test.describe('volantini: categorie', () => {
     await expect.poll(() => lastCategories(mock)).toEqual({ list: [PULIZIA], byProduct: {} });
     await page.getByRole('link', { name: 'Torna a Volantini' }).click();
     await page.getByRole('link', { name: 'Preset', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Rifinisci latte' })).toHaveAccessibleName(
-      'Rifinisci latte',
-    );
+    await expect(productRow(page, 'latte')).toBeVisible();
+    await expect(productRow(page, 'latte')).not.toContainText('Alimenti');
   });
 
   test('raggruppa per categoria: una sezione per categoria, Senza categoria in fondo', async ({
@@ -2893,16 +3005,14 @@ test.describe('volantini: categorie', () => {
       },
     });
     await page.goto('/volantini/preset');
-    await page.getByRole('button', { name: 'Rifinisci latte' }).click();
-    const editor = page.getByRole('dialog', { name: 'latte' });
+    await page.getByRole('button', { name: 'Modifica latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «latte»' });
     const select = editor.getByRole('combobox', { name: 'Categoria' });
     await expect(select).toContainText('Alimenti');
     await editor.getByLabel('Nome').fill('latte intero');
     await expect(select).toContainText('Pulizia casa');
     await editor.getByRole('button', { name: 'Salva' }).click();
-    await expect(page.getByRole('button', { name: 'Rifinisci latte intero' })).toHaveAccessibleName(
-      'Rifinisci latte intero, categoria Pulizia casa',
-    );
+    await expect(productRow(page, 'latte intero')).toContainText('Pulizia casa');
     expect(lastCategories(mock)?.byProduct['latte intero'] ?? PULIZIA.id).toBe(PULIZIA.id);
   });
 
@@ -2962,9 +3072,7 @@ test.describe('volantini: categorie', () => {
     await expect(filterButton(page, 'Alimenti')).toHaveAccessibleName('Alimenti, 3 prodotti');
     await page.getByRole('link', { name: 'Torna a Volantini' }).click();
     await page.getByRole('link', { name: 'Preset', exact: true }).click();
-    await expect(page.getByRole('button', { name: /^Rifinisci latte/ })).toHaveAccessibleName(
-      'Rifinisci latte, categoria Alimenti',
-    );
+    await expect(productRow(page, 'latte')).toContainText('Alimenti');
   });
 
   test('senza niente di spuntato la barra non c’è', async ({ page }) => {
@@ -3521,15 +3629,13 @@ test.describe('volantini: categorie', () => {
     const two = await context.newPage();
     await one.goto('/volantini/preset');
     await two.goto('/volantini/preset');
-    await expect(two.getByRole('button', { name: 'Rifinisci latte' })).toBeVisible();
-    await one.getByRole('button', { name: 'Rifinisci latte' }).click();
-    const rule = one.getByRole('dialog', { name: 'latte' });
+    await expect(two.getByRole('button', { name: 'Modifica latte' })).toBeVisible();
+    await one.getByRole('button', { name: 'Modifica latte' }).click();
+    const rule = one.getByRole('dialog', { name: 'Modifica «latte»' });
     await rule.getByRole('combobox', { name: 'Categoria' }).click();
     await one.getByRole('option', { name: 'Alimenti' }).click();
     await rule.getByRole('button', { name: 'Salva' }).click();
-    await expect(two.getByRole('button', { name: 'Rifinisci latte' })).toHaveAccessibleName(
-      'Rifinisci latte, categoria Alimenti',
-    );
+    await expect(productRow(two, 'latte')).toContainText('Alimenti');
   });
 });
 
@@ -3795,10 +3901,12 @@ test.describe('Volantini: pagina Preset', () => {
     await expect(cards.nth(1)).toHaveAccessibleName('Spesa');
     const discount = page.getByRole('region', { name: 'Discount' });
     await expect(discount.getByText('Lidl')).toBeVisible();
-    await expect(discount.getByRole('button', { name: /^Rifinisci caffè/ })).toBeVisible();
+    await expect(
+      discount.getByRole('button', { name: 'Modifica caffè', exact: true }),
+    ).toBeVisible();
     const spesa = page.getByRole('region', { name: 'Spesa' });
     await expect(spesa.getByText('Conad')).toBeVisible();
-    await expect(spesa.getByRole('button', { name: /^Rifinisci pasta/ })).toBeVisible();
+    await expect(spesa.getByRole('button', { name: 'Modifica pasta', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Torna a Volantini' })).toHaveAttribute(
       'href',
       '/volantini',
@@ -3830,7 +3938,7 @@ test.describe('Volantini: pagina Preset', () => {
     await page.goto('/volantini/preset');
     await page
       .getByRole('region', { name: 'Discount' })
-      .getByRole('button', { name: /^Rifinisci latte/ })
+      .getByRole('button', { name: 'Modifica latte', exact: true })
       .click();
     await expect
       .poll(() =>
@@ -3850,7 +3958,7 @@ test.describe('Volantini: pagina Preset', () => {
     await page.goto('/volantini/preset');
     await page
       .getByRole('region', { name: 'Spesa' })
-      .getByRole('button', { name: 'Modifica' })
+      .getByRole('button', { name: 'Modifica', exact: true })
       .click();
     const dialog = page.getByRole('dialog', { name: 'Modifica il preset' });
     await expect(dialog.getByText(WARNING(2))).toBeVisible();

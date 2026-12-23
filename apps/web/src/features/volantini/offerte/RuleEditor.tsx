@@ -1,5 +1,5 @@
-// Il piccolo editor di una regola: nome, cosa cercare, prezzo massimo; sotto,
-// la regola in chiaro e quante offerte trova mentre si scrive.
+// Il modulo di un prodotto (una regola), nella sua finestra: nome, cosa cercare, prezzo
+// massimo, categoria; sotto, la regola in chiaro e quante offerte trova mentre si scrive.
 
 import {
   assignCategory,
@@ -11,9 +11,9 @@ import {
   sameRuleName,
 } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
+import { DialogFooter } from '@rc/ui/components/dialog';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
-import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useState } from 'react';
 
 import { CategorySelect } from '../components/CategorySelect.tsx';
@@ -98,39 +98,21 @@ function useRuleCategory(original: string, name: string) {
   return { category, choose: setChosen, saveCategory };
 }
 
-export function RuleEditor({
-  rule,
-  others,
-  onSave,
-  onRemove,
-  onCancel,
-  manageCategories = false,
-  previewIn = null,
-}: {
-  rule: ProductQuery;
-  /** I negozi in cui contare quante offerte trova; null: non lo si mostra. */
-  previewIn?: readonly string[] | null;
-  /** Le altre regole del preset: il nome non deve ripeterne uno. */
-  others: readonly ProductQuery[];
-  onSave: (next: ProductQuery) => void;
-  onRemove: () => void;
-  onCancel: () => void;
-  /** Mostra il link alla pagina delle categorie. */
-  manageCategories?: boolean;
-}) {
-  const ids = {
-    name: useId(),
-    expression: useId(),
-    price: useId(),
-    hint: useId(),
-    category: useId(),
-  };
-  const [name, setName] = useState(rule.name);
-  const { category, choose, saveCategory } = useRuleCategory(rule.name, name);
-  // Parte dal nome: rinominando, cosa cerca resta quello (si salva solo se è diverso dal nome).
-  const [expression, setExpression] = useState(rule.expression ?? rule.name);
+/** I campi del modulo e cosa ne viene: la regola, se è valida, l'anteprima. */
+function useRuleForm(
+  rule: ProductQuery | null,
+  others: readonly ProductQuery[],
+  previewIn: readonly string[] | null,
+) {
+  const [name, setName] = useState(rule?.name ?? '');
+  // Modificando parte dal nome: rinominando, cosa cerca resta quello (si salva solo se è
+  // diverso dal nome). Aggiungendo segue il nome finché non lo si cambia (null).
+  const [typedExpression, setExpression] = useState<string | null>(
+    rule ? (rule.expression ?? rule.name) : null,
+  );
+  const expression = typedExpression ?? name;
   const [price, setPrice] = useState(
-    rule.maxPrice === undefined ? '' : String(rule.maxPrice).replace('.', ','),
+    rule?.maxPrice === undefined ? '' : String(rule.maxPrice).replace('.', ','),
   );
   const maxPrice = parseMaxPrice(price);
   const effective = ruleExpression({ name, expression });
@@ -148,6 +130,64 @@ export function RuleEditor({
     previewIn,
     !empty && maxPrice !== null,
   );
+  return {
+    name,
+    setName,
+    expression,
+    setExpression,
+    price,
+    setPrice,
+    maxPrice,
+    parsed,
+    empty,
+    taken,
+    valid,
+    preview,
+    result: () => ruleOf(name, expression, maxPrice ?? undefined),
+  };
+}
+
+export function RuleEditor({
+  rule,
+  others,
+  onSave,
+  onCancel,
+  submitLabel,
+  previewIn = null,
+}: {
+  /** Il prodotto da modificare; null: uno nuovo. */
+  rule: ProductQuery | null;
+  /** I negozi in cui contare quante offerte trova; null: non lo si mostra. */
+  previewIn?: readonly string[] | null;
+  /** Le altre regole del preset: il nome non deve ripeterne uno. */
+  others: readonly ProductQuery[];
+  onSave: (next: ProductQuery) => void;
+  onCancel: () => void;
+  submitLabel: 'Aggiungi' | 'Salva';
+}) {
+  const ids = {
+    name: useId(),
+    expression: useId(),
+    price: useId(),
+    hint: useId(),
+    category: useId(),
+  };
+  const {
+    name,
+    setName,
+    expression,
+    setExpression,
+    price,
+    setPrice,
+    maxPrice,
+    parsed,
+    empty,
+    taken,
+    valid,
+    preview,
+    result,
+  } = useRuleForm(rule, others, previewIn);
+  const { category, choose, saveCategory } = useRuleCategory(rule?.name ?? '', name);
   return (
     <form
       className="grid gap-4"
@@ -157,7 +197,7 @@ export function RuleEditor({
         // nell'editor del preset arriverebbero al form del preset e lo salverebbero.
         e.stopPropagation();
         if (!valid) return;
-        const next = ruleOf(name, expression, maxPrice ?? undefined);
+        const next = result();
         saveCategory(next.name);
         onSave(next);
       }}
@@ -165,7 +205,11 @@ export function RuleEditor({
       <div className="grid gap-2">
         <Label htmlFor={ids.name}>Nome</Label>
         <Input id={ids.name} value={name} onChange={(e) => setName(e.target.value)} />
-        {taken && <p className="text-destructive text-xs">{NAME_TAKEN}</p>}
+        {taken && (
+          <p role="alert" className="text-destructive text-xs">
+            {NAME_TAKEN}
+          </p>
+        )}
       </div>
       <div className="grid gap-2">
         <Label htmlFor={ids.expression}>Cosa cercare</Label>
@@ -197,23 +241,13 @@ export function RuleEditor({
       </div>
       <div className="grid gap-2">
         <Label htmlFor={ids.category}>Categoria</Label>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <CategorySelect
-            id={ids.category}
-            label="Categoria"
-            size="default"
-            value={category}
-            onChange={choose}
-          />
-          {manageCategories && (
-            <Link
-              to="/volantini/categorie"
-              className="text-primary text-sm font-medium underline-offset-4 hover:underline"
-            >
-              Gestisci le categorie…
-            </Link>
-          )}
-        </div>
+        <CategorySelect
+          id={ids.category}
+          label="Categoria"
+          size="default"
+          value={category}
+          onChange={choose}
+        />
       </div>
       <div aria-live="polite" className="bg-muted grid gap-1 rounded-md px-3 py-2 text-sm">
         <p className={empty ? 'text-destructive' : undefined}>{describeRule(parsed)}</p>
@@ -224,18 +258,14 @@ export function RuleEditor({
         )}
         {preview === 'waiting' && <p className="text-muted-foreground">…</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="ghost" className="text-destructive" onClick={onRemove}>
-          Togli
-        </Button>
-        <span className="flex-1" />
+      <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel}>
           Annulla
         </Button>
         <Button type="submit" disabled={!valid}>
-          Salva
+          {submitLabel}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

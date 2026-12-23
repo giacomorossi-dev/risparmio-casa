@@ -13,7 +13,7 @@ import { DISPLAY } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
 import { knownRetailers } from '../lib/retailers.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
-import { RuleBar } from '../offerte/RuleBar.tsx';
+import { ProductList } from './ProductList.tsx';
 
 /** Una riga etichettata del riquadro. */
 function CardRow({ label, id, children }: { label: string; id: string; children: ReactNode }) {
@@ -93,18 +93,7 @@ export function PresetCard({
         )}
       </CardRow>
       <CardRow label="Prodotti" id={ids.products}>
-        <RuleBar
-          labelledBy={ids.products}
-          previewIn={preset.retailers}
-          rules={preset.products}
-          onChange={(products) =>
-            v.updatePreset(preset.id, {
-              name: preset.name,
-              retailers: preset.retailers,
-              products,
-            })
-          }
-        />
+        <ProductList preset={preset} labelledBy={ids.products} />
       </CardRow>
     </section>
   );

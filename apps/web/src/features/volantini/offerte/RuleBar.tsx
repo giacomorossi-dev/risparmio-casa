@@ -20,14 +20,12 @@ function RuleChip({
   others,
   onChange,
   onRemove,
-  manageCategories,
   previewIn,
 }: {
   rule: ProductQuery;
   others: readonly ProductQuery[];
   onChange: (next: ProductQuery) => void;
   onRemove: () => void;
-  manageCategories: boolean;
   previewIn: readonly string[] | null;
 }) {
   const [open, setOpen] = useState(false);
@@ -58,16 +56,12 @@ function RuleChip({
               rule={rule}
               others={others}
               previewIn={previewIn}
+              submitLabel="Salva"
               onSave={(next) => {
                 onChange(next);
                 setOpen(false);
               }}
-              onRemove={() => {
-                setOpen(false);
-                onRemove();
-              }}
               onCancel={() => setOpen(false)}
-              manageCategories={manageCategories}
             />
           )}
         </PopoverContent>
@@ -89,15 +83,12 @@ export function RuleBar({
   onChange,
   labelledBy,
   previewIn = null,
-  manageCategories = true,
 }: {
   rules: readonly ProductQuery[];
   onChange: (next: ProductQuery[]) => void;
   labelledBy?: string;
   /** I negozi in cui l'anteprima "trova N offerte" cerca; null o assente: niente anteprima. */
   previewIn?: readonly string[] | null;
-  /** Il link alla pagina delle categorie; non nella finestra del preset, che si perderebbe. */
-  manageCategories?: boolean;
 }) {
   const [text, setText] = useState('');
   const [taken, setTaken] = useState(false);
@@ -140,7 +131,6 @@ export function RuleBar({
             previewIn={previewIn}
             onChange={(next) => onChange(rules.map((x, j) => (j === i ? next : x)))}
             onRemove={() => remove(i)}
-            manageCategories={manageCategories}
           />
         ))}
         <li className="min-w-48 flex-1">
