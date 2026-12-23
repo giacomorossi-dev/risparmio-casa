@@ -16,6 +16,7 @@ import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
 import { Plus, RefreshCw, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { shopCount } from '../lib/presetScope.ts';
 import type { CatalogState } from '../lib/useCatalog.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { RuleBar } from '../offerte/RuleBar.tsx';
@@ -307,6 +308,11 @@ export function PresetEditor({
               value={draft.retailers}
               onChange={(retailers) => setDraft({ ...draft, retailers })}
             />
+            <p className="text-muted-foreground text-sm">
+              Leggo i volantini di tutte le insegne dei preset (ora{' '}
+              {shopCount(v.presets, { id: preset?.id ?? null, retailers: draft.retailers })}): ogni
+              insegna in più allunga la lettura dei volantini nuovi.
+            </p>
           </fieldset>
           <fieldset className="grid gap-2">
             <legend className={cn(DISPLAY, 'mb-2 text-lg font-semibold')}>Prodotti</legend>

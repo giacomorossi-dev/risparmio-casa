@@ -1,8 +1,10 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 
-// I preset ora si scelgono e si modificano nella scheda Offerte.
+import { PresetsPage } from '../../features/volantini/preset/PresetsPage.tsx';
+
 export const Route = createFileRoute('/volantini/preset')({
-  beforeLoad: () => {
-    throw redirect({ to: '/volantini', replace: true });
-  },
+  head: () => ({
+    meta: [{ title: 'Preset · Volantini · Risparmio Casa' }],
+  }),
+  component: PresetsPage,
 });

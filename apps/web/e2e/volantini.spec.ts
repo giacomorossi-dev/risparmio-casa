@@ -184,8 +184,6 @@ test.describe('volantini', () => {
     await mockVolantiniApi(page);
     await page.goto('/volantini/lista');
     await expect(tab(page, 'Lista della spesa')).toHaveAttribute('aria-selected', 'true');
-    await page.goto('/volantini/preset');
-    await expect(tab(page, 'Offerte')).toHaveAttribute('aria-selected', 'true');
     await page.goto('/volantini?scheda=boh');
     await expect(tab(page, 'Offerte')).toHaveAttribute('aria-selected', 'true');
   });
@@ -3585,5 +3583,92 @@ test.describe('Volantini: preset insieme', () => {
     await page.goto('/volantini');
     await expect(page.getByText(/La ricerca non è riuscita/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Riprova la ricerca' })).toBeVisible();
+  });
+});
+
+const WARNING = (n: number) =>
+  `Leggo i volantini di tutte le insegne dei preset (ora ${n}): ogni insegna in più allunga la lettura dei volantini nuovi.`;
+
+test.describe('Volantini: pagina Preset', () => {
+  test('il link Preset porta alla pagina, che mostra un riquadro per preset', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { presets: TWO_PRESETS } });
+    await page.goto('/volantini');
+    await page.getByRole('link', { name: 'Preset', exact: true }).click();
+    await expect(page).toHaveURL(/\/volantini\/preset$/);
+    const cards = page.getByRole('region');
+    await expect(cards.first()).toHaveAccessibleName('Discount');
+    await expect(cards.nth(1)).toHaveAccessibleName('Spesa');
+    const discount = page.getByRole('region', { name: 'Discount' });
+    await expect(discount.getByText('Lidl')).toBeVisible();
+    await expect(discount.getByRole('button', { name: /^Rifinisci caffè/ })).toBeVisible();
+    const spesa = page.getByRole('region', { name: 'Spesa' });
+    await expect(spesa.getByText('Conad')).toBeVisible();
+    await expect(spesa.getByRole('button', { name: /^Rifinisci pasta/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Torna a Volantini' })).toHaveAttribute(
+      'href',
+      '/volantini',
+    );
+  });
+
+  test('nuovo preset dalla pagina', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { state: { presets: TWO_PRESETS } });
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Nuovo preset' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo preset' });
+    await dialog.getByLabel('Nome').fill('Bevande');
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect(page.getByRole('region', { name: 'Bevande' })).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          (
+            mock.puts.findLast((p) => p.path === '/api/volantini/presets')?.body as
+              | { presets: unknown[] }
+              | undefined
+          )?.presets.length,
+      )
+      .toBe(3);
+  });
+
+  test("l'anteprima di una regola conta nei negozi del suo preset", async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { state: { presets: TWO_PRESETS } });
+    await page.goto('/volantini/preset');
+    await page
+      .getByRole('region', { name: 'Discount' })
+      .getByRole('button', { name: /^Rifinisci latte/ })
+      .click();
+    await expect
+      .poll(() =>
+        mock.posts
+          .filter((p) => p.path === '/api/volantini/search')
+          .map((p) => (p.body as SearchBody).retailers.map((r) => r.slug).join(',')),
+      )
+      .toContain('lidl');
+    const slugs = mock.posts
+      .filter((p) => p.path === '/api/volantini/search')
+      .map((p) => (p.body as SearchBody).retailers.map((r) => r.slug).join(','));
+    expect(slugs).not.toContain('conad');
+  });
+
+  test("l'avviso dice quante insegne si leggono", async ({ page }) => {
+    await mockVolantiniApi(page, { state: { presets: TWO_PRESETS } });
+    await page.goto('/volantini/preset');
+    await page
+      .getByRole('region', { name: 'Spesa' })
+      .getByRole('button', { name: 'Modifica' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Modifica il preset' });
+    await expect(dialog.getByText(WARNING(2))).toBeVisible();
+    await dialog.getByRole('button', { name: 'Togli Conad' }).click();
+    await expect(dialog.getByText(WARNING(1))).toBeVisible();
+  });
+
+  test('senza preset la pagina invita a crearne uno', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { presets: [], activePresetId: null } });
+    await page.goto('/volantini/preset');
+    await expect(page.getByRole('heading', { name: 'Preset', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/volantini\/preset$/);
+    await page.getByRole('button', { name: 'Crea il primo preset' }).click();
+    await expect(page.getByRole('dialog', { name: 'Nuovo preset' })).toBeVisible();
   });
 });

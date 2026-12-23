@@ -3,6 +3,8 @@
 
 import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
+import { Link } from '@tanstack/react-router';
+import { Layers } from 'lucide-react';
 import { type CSSProperties, useRef, useState } from 'react';
 
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -91,6 +93,12 @@ export function VolantiniHeader({ onOpenFlyers }: { onOpenFlyers: () => void }) 
               triggerRef={locationTrigger}
             />
           )}
+          <Link
+            to="/volantini/preset"
+            className="focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded-md underline-offset-4 outline-none hover:underline focus-visible:ring-3"
+          >
+            <Layers className="size-4" /> Preset
+          </Link>
           <QueueStatus onOpen={onOpenFlyers} />
         </div>
       </div>
