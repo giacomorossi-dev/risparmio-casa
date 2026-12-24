@@ -14,7 +14,7 @@ import { Button } from '@rc/ui/components/button';
 import { DialogFooter } from '@rc/ui/components/dialog';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useId, useState } from 'react';
 
 import { CategorySelect } from '../components/CategorySelect.tsx';
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -157,6 +157,7 @@ export function RuleEditor({
   submitLabel,
   previewIn = null,
   lead,
+  nameRef,
 }: {
   /** Il prodotto da modificare; null: uno nuovo. */
   rule: ProductQuery | null;
@@ -169,6 +170,8 @@ export function RuleEditor({
   submitLabel: 'Aggiungi' | 'Salva';
   /** Un campo prima del nome (il preset), che scorre con gli altri. */
   lead?: ReactNode;
+  /** Il campo del nome: la finestra parte da lì. */
+  nameRef?: Ref<HTMLInputElement> | undefined;
 }) {
   const ids = {
     name: useId(),
@@ -214,7 +217,12 @@ export function RuleEditor({
         {lead}
         <div className="grid gap-2">
           <Label htmlFor={ids.name}>Nome</Label>
-          <Input id={ids.name} value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            ref={nameRef}
+            id={ids.name}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
           {taken && (
             <p role="alert" className="text-destructive text-xs">
               {NAME_TAKEN}

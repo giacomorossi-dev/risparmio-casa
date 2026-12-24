@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from '@rc/ui/components/select';
 import { cn } from '@rc/ui/lib/utils';
-import { type ComponentProps, useId, useState } from 'react';
+import { type ComponentProps, useId, useRef, useState } from 'react';
 
 import { sortedPresets } from '../lib/presetScope.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -99,6 +99,7 @@ export function ProductDialog({
 }) {
   const v = useVolantini();
   const { session, chosen, setChosen } = useOpenSession(open);
+  const nameRef = useRef<HTMLInputElement>(null);
   // Quello scelto nel menu, se c'è ancora; se no quello di partenza; se no il primo.
   const preset =
     v.presets.find((p) => p.id === chosen) ??
@@ -112,6 +113,9 @@ export function ProductDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        // Si parte dal nome, non dal menu del preset (il primo campo): scrivendo subito il
+        // nome, lo spazio aprirebbe il menu.
+        initialFocus={() => nameRef.current ?? true}
         finalFocus={finalFocus}
         className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-md"
       >
@@ -121,6 +125,7 @@ export function ProductDialog({
           </DialogTitle>
         </DialogHeader>
         <RuleEditor
+          nameRef={nameRef}
           lead={
             choosePreset && (
               <PresetField presets={v.presets} value={preset.id} onChange={setChosen} />
