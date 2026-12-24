@@ -283,6 +283,20 @@ test.describe('volantini', () => {
     await expect(page.getByRole('textbox', { name: 'Aggiungi un prodotto' })).toHaveCount(0);
   });
 
+  test('dalle Offerte la finestra parte dal nome: si scrive subito, senza aprire il menu', async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page);
+    mock.state.presets = TWO_PRESETS;
+    await page.goto('/volantini');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await expect(dialog.getByLabel('Nome')).toBeFocused();
+    await page.keyboard.type('yogurt greco');
+    await expect(dialog.getByLabel('Nome')).toHaveValue('yogurt greco');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+  });
+
   test('su un telefono piccolo la finestra del prodotto sta nello schermo', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
     const mock = await mockVolantiniApi(page);
