@@ -5,6 +5,7 @@ import {
   assignCategory,
   categoryOf,
   describeRule,
+  MAX_CATEGORIES,
   type ProductQuery,
   parseRule,
   ruleExpression,
@@ -14,9 +15,12 @@ import { Button } from '@rc/ui/components/button';
 import { DialogFooter } from '@rc/ui/components/dialog';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
+import { Plus } from 'lucide-react';
 import { type ReactNode, type Ref, useEffect, useId, useState } from 'react';
 
+import { CategoryEditor } from '../categorie/CategoryEditor.tsx';
 import { CategorySelect } from '../components/CategorySelect.tsx';
+import { euro } from '../lib/price.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
 export const NAME_TAKEN = "C'è già un prodotto con questo nome";
@@ -198,6 +202,8 @@ export function RuleEditor({
     result,
   } = useRuleForm(rule, frozenOthers ?? others, previewIn);
   const { category, choose, saveCategory } = useRuleCategory(rule?.name ?? '', name);
+  const { categories } = useVolantini();
+  const [creating, setCreating] = useState(false);
   return (
     // Su uno schermo basso i campi scorrono, Annulla e Aggiungi restano in vista.
     <form
@@ -239,8 +245,9 @@ export function RuleEditor({
             onChange={(e) => setExpression(e.target.value)}
           />
           <p id={ids.hint} className="text-muted-foreground text-xs">
-            Parole a inizio parola; <code>or</code> per le alternative, <code>-parola</code> per
-            escludere, le virgolette per una frase.
+            Di solito basta il nome. Per affinare: <code>or</code> per le alternative (
+            <code>latte or yogurt</code>), <code>-parola</code> per escludere (<code>-soia</code>),
+            le virgolette per le parole di fila (<code>"latte intero"</code>).
           </p>
         </div>
         <div className="grid gap-2">
@@ -259,12 +266,30 @@ export function RuleEditor({
         </div>
         <div className="grid gap-2">
           <Label htmlFor={ids.category}>Categoria</Label>
-          <CategorySelect
-            id={ids.category}
-            label="Categoria"
-            size="default"
-            value={category}
-            onChange={choose}
+          {/* Senza categorie il menu avrebbe solo «Nessuna»: se ne crea una da qui. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <CategorySelect
+              id={ids.category}
+              label="Categoria"
+              size="default"
+              value={category}
+              onChange={choose}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={categories.list.length >= MAX_CATEGORIES}
+              onClick={() => setCreating(true)}
+            >
+              <Plus /> Nuova categoria
+            </Button>
+          </div>
+          <CategoryEditor
+            category={null}
+            open={creating}
+            onOpenChange={setCreating}
+            finalFocus={() => document.getElementById(ids.category)}
+            onSaved={(saved) => choose(saved.id)}
           />
         </div>
         <div
@@ -273,7 +298,10 @@ export function RuleEditor({
         >
           {!untouched && (
             <>
-              <p className={empty ? 'text-destructive' : undefined}>{describeRule(parsed)}</p>
+              <p className={empty ? 'text-destructive' : undefined}>
+                {describeRule(parsed)}
+                {!empty && typeof maxPrice === 'number' && `, fino a ${euro(maxPrice)}`}
+              </p>
               {typeof preview === 'number' && (
                 <p className="text-muted-foreground">
                   trova {preview} offert{preview === 1 ? 'a' : 'e'}

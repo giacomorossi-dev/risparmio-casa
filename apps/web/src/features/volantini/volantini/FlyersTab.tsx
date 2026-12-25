@@ -4,9 +4,10 @@
 // volantini di quella scelta (`ShopFlyers`), con l'azione che serve a ognuno.
 
 import type { PlaceFlyers, SavedFlyer } from '@rc/dc/model';
-import { Button } from '@rc/ui/components/button';
+import { Button, buttonVariants } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
-import { LoaderCircle, RefreshCw } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
@@ -228,9 +229,18 @@ export function FlyersTab({
   );
   if (!flyers.canScan)
     return (
-      <p className="text-muted-foreground">
-        Scegli i negozi in un preset per vedere i loro volantini.
-      </p>
+      <div className="grid max-w-prose justify-items-start gap-3">
+        <p>Scegli i negozi in un preset per vedere i loro volantini.</p>
+        <Link to="/volantini/preset" className={buttonVariants()}>
+          {presets.length === 0 ? (
+            <>
+              <Plus /> Crea il primo preset
+            </>
+          ) : (
+            'Vai ai preset'
+          )}
+        </Link>
+      </div>
     );
   if (!data) return <p className="text-muted-foreground">Caricamento…</p>;
   const idle = toDownload(all);

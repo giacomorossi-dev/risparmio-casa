@@ -193,20 +193,20 @@ function Line({
               Correggi<span className="sr-only"> {name}</span>
             </button>
             <button type="button" className={ACTION} onClick={() => setConfirming(true)}>
-              Cancella<span className="sr-only"> {name}</span>
+              Elimina<span className="sr-only"> {name}</span>
             </button>
           </>
         )}
         {confirming && (
           <span className="text-foreground flex items-center gap-2">
-            Cancellarlo?
+            Eliminarlo?
             <Button
               variant="destructive"
               size="xs"
               disabled={removing}
               onClick={() => void remove()}
             >
-              Sì, cancella
+              Sì, elimina
             </Button>
             <Button variant="outline" size="xs" onClick={() => setConfirming(false)}>
               No

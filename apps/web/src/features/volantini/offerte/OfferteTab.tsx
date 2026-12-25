@@ -177,6 +177,11 @@ export function OfferteTab({
           Un preset è un elenco di negozi e di prodotti da cercare nei loro volantini: per esempio
           «Spesa della settimana» o «Detersivi».
         </p>
+        {/* Senza località scelta vale Rimini: chi abita altrove lo deve sapere subito. */}
+        <p className="text-muted-foreground text-sm">
+          I volantini sono quelli dei negozi vicini a {place.name}: se non è la tua zona, cambiala
+          da «Sei qui» qui sopra.
+        </p>
         <div className="flex flex-wrap items-center gap-4">
           <Link to="/volantini/preset" className={buttonVariants()}>
             <Plus /> Crea il primo preset
@@ -199,8 +204,8 @@ export function OfferteTab({
       ) : (
         <div className="grid gap-3">
           <SearchStatus shown={shown} scoped={scoped} onGoToFlyers={onGoToFlyers} />
-          {/* Anche con il filtro per preset che lascia zero righe: si deve poter tornare a Tutti. */}
-          {searchBlocker === null && (rows.length > 0 || chosen !== null) && (
+          {/* Anche senza offerte: la barra non compare e sparisce secondo i risultati. */}
+          {searchBlocker === null && (
             <OfferFilters
               presets={presets}
               preset={chosen}

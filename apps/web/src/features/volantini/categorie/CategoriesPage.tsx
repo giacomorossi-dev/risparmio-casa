@@ -119,7 +119,7 @@ export function CategoriesPage() {
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent finalFocus={finalFocus}>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancellare «{deleting?.name}»?</AlertDialogTitle>
+            <AlertDialogTitle>Eliminare «{deleting?.name}»?</AlertDialogTitle>
             <AlertDialogDescription>
               I suoi prodotti restano senza categoria.
             </AlertDialogDescription>
@@ -134,7 +134,7 @@ export function CategoriesPage() {
                 setDeleteOpen(false);
               }}
             >
-              Sì, cancella
+              Sì, elimina
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

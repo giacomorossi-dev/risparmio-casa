@@ -293,7 +293,7 @@ function usePurchases(
       announce();
       return true;
     } catch (err) {
-      setError(`Acquisto non cancellato: ${failure(err)}`);
+      setError(`Acquisto non eliminato: ${failure(err)}`);
       return false;
     }
   };

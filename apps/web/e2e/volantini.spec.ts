@@ -4,6 +4,7 @@ import type {
   Product,
   ProductCategories,
   Purchase,
+  Retailer,
   SearchResult,
   ShoppingItem,
 } from '@rc/dc/model';
@@ -527,7 +528,7 @@ test.describe('volantini', () => {
     // Annulla non salva niente.
     await add.click();
     await expect(search).toBeFocused();
-    // Lidl non sta tra gli iper e supermercati: si cerca.
+    // Si cerca anche Lidl, che sta tra le catene più diffuse.
     await search.fill('lid');
     await dialog.getByRole('button', { name: /Lidl/ }).click();
     await dialog.getByRole('button', { name: 'Annulla' }).click();
@@ -1975,9 +1976,9 @@ test.describe('volantini', () => {
     const mock = await mockVolantiniApi(page, { purchases: ACQUISTI });
     await page.goto('/volantini?scheda=acquisti');
     const conad = trips(page).first();
-    await conad.getByRole('button', { name: 'Cancella Burro 250 g' }).click();
+    await conad.getByRole('button', { name: 'Elimina Burro 250 g' }).click();
     expect(mock.deletes).toHaveLength(0);
-    await conad.getByRole('button', { name: 'Sì, cancella' }).click();
+    await conad.getByRole('button', { name: 'Sì, elimina' }).click();
     await expect.poll(() => mock.deletes).toEqual(['/api/volantini/purchases/p2']);
     await expect(conad).not.toContainText('Burro 250 g');
     await expect(conad).toContainText(/Totale.*2,38 €/);
@@ -1998,16 +1999,16 @@ test.describe('volantini', () => {
       .toEqual([{ path: '/api/volantini/purchases/p1', body: { quantity: 3 } }]);
   });
 
-  test('un doppio clic su «Sì, cancella» cancella una volta sola', async ({ page }) => {
+  test('un doppio clic su «Sì, elimina» elimina una volta sola', async ({ page }) => {
     const mock = await mockVolantiniApi(page, { purchases: ACQUISTI });
     await page.goto('/volantini?scheda=acquisti');
     const conad = trips(page).first();
-    await conad.getByRole('button', { name: 'Cancella Burro 250 g' }).click();
-    await conad.getByRole('button', { name: 'Sì, cancella' }).dblclick();
+    await conad.getByRole('button', { name: 'Elimina Burro 250 g' }).click();
+    await conad.getByRole('button', { name: 'Sì, elimina' }).dblclick();
     await expect(conad).not.toContainText('Burro 250 g');
     await page.waitForTimeout(500);
     expect(mock.deletes).toEqual(['/api/volantini/purchases/p2']);
-    await expect(page.getByText('Acquisto non cancellato')).toHaveCount(0);
+    await expect(page.getByText('Acquisto non eliminato')).toHaveCount(0);
   });
 
   test('una chiusura non riuscita e annullata non lascia errori negli Acquisti', async ({
@@ -2951,7 +2952,7 @@ test.describe('volantini: categorie', () => {
   const panel = (page: Page) => page.getByRole('navigation', { name: 'Categorie' });
   const filterButton = (page: Page, label: string) =>
     panel(page).getByRole('button', { name: new RegExp(`^${label},`) });
-  const categoryAction = async (page: Page, name: string, action: 'Modifica' | 'Cancella') => {
+  const categoryAction = async (page: Page, name: string, action: 'Modifica' | 'Elimina') => {
     await panel(page)
       .getByRole('button', { name: `Azioni per ${name}` })
       .click();
@@ -2974,7 +2975,7 @@ test.describe('volantini: categorie', () => {
   // L'avviso in vista: quello sostituito resta un attimo nel DOM mentre esce.
   const notice = (page: Page) => page.locator('[data-sonner-toast]:not([data-removed="true"])');
   const confirmDelete = (page: Page) =>
-    page.getByRole('alertdialog').getByRole('button', { name: 'Sì, cancella' }).click();
+    page.getByRole('alertdialog').getByRole('button', { name: 'Sì, elimina' }).click();
 
   test('la pagina delle categorie: esempi e conteggi', async ({ page }) => {
     const mock = await mockVolantiniApi(page, { applyPuts: true });
@@ -3059,11 +3060,11 @@ test.describe('volantini: categorie', () => {
       state: { categories: { list: [ALIMENTI, PULIZIA], byProduct: { latte: ALIMENTI.id } } },
     });
     await page.goto('/volantini/categorie');
-    await categoryAction(page, 'Alimenti', 'Cancella');
+    await categoryAction(page, 'Alimenti', 'Elimina');
     const confirm = page.getByRole('alertdialog');
-    await expect(confirm).toHaveAccessibleName('Cancellare «Alimenti»?');
+    await expect(confirm).toHaveAccessibleName('Eliminare «Alimenti»?');
     await expect(confirm).toHaveAccessibleDescription('I suoi prodotti restano senza categoria.');
-    await confirm.getByRole('button', { name: 'Sì, cancella' }).click();
+    await confirm.getByRole('button', { name: 'Sì, elimina' }).click();
     await expect(confirm).toBeHidden();
     await expect.poll(() => lastCategories(mock)).toEqual({ list: [PULIZIA], byProduct: {} });
     await page.getByRole('link', { name: 'Torna a Volantini' }).click();
@@ -3467,7 +3468,7 @@ test.describe('volantini: categorie', () => {
     await page.goto('/volantini/categorie');
     await filterButton(page, 'Pulizia casa').click();
     await expect(page.getByText('Nessun prodotto con questi filtri.')).toBeVisible();
-    await categoryAction(page, 'Pulizia casa', 'Cancella');
+    await categoryAction(page, 'Pulizia casa', 'Elimina');
     await confirmDelete(page);
     await expect(productRows(page)).toHaveCount(3);
     await expect(filterButton(page, 'Tutti')).toHaveAttribute('aria-pressed', 'true');
@@ -3593,7 +3594,7 @@ test.describe('volantini: categorie', () => {
       state: { categories: { list: [ALIMENTI, PULIZIA], byProduct: {} } },
     });
     await page.goto('/volantini/categorie');
-    await categoryAction(page, 'Alimenti', 'Cancella');
+    await categoryAction(page, 'Alimenti', 'Elimina');
     await confirmDelete(page);
     await expect(page.getByRole('alertdialog')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Nuova categoria' })).toBeFocused();
@@ -3656,13 +3657,13 @@ test.describe('volantini: categorie', () => {
     await expect(products(page)).not.toContainText('pasta');
   });
 
-  test('la finestrella di modifica non ha più Cancella', async ({ page }) => {
+  test('la finestrella di modifica non ha più Elimina', async ({ page }) => {
     await mockVolantiniApi(page, { state: { categories: { list: [ALIMENTI], byProduct: {} } } });
     await page.goto('/volantini/categorie');
     await categoryAction(page, 'Alimenti', 'Modifica');
     const editor = page.getByRole('dialog', { name: 'Modifica categoria' });
     await expect(editor.getByRole('button', { name: 'Salva' })).toBeVisible();
-    await expect(editor.getByRole('button', { name: 'Cancella' })).toHaveCount(0);
+    await expect(editor.getByRole('button', { name: 'Elimina' })).toHaveCount(0);
   });
 
   test('sul telefono il filtro è un menu e le categorie stanno in un drawer', async ({ page }) => {
@@ -4310,5 +4311,164 @@ test.describe('Volantini: pagina Preset', () => {
     await expect(page).toHaveURL(/\/volantini\/preset$/);
     await page.getByRole('button', { name: 'Crea il primo preset' }).click();
     await expect(page.getByRole('dialog', { name: 'Nuovo preset' })).toBeVisible();
+  });
+});
+
+const shop = (name: string, slug: string, category = 'iper-e-super'): Retailer => ({
+  name,
+  slug,
+  imageUrl: `https://img.test/${slug}.png`,
+  category: { name: category, url: `https://www.doveconviene.it/${category}` },
+  kind: 'store',
+});
+
+test.describe('Volantini: scelta dei negozi', () => {
+  const CATALOG = [
+    shop('A&O', 'a-o'),
+    shop('Pet Store Conad', 'pet-store-conad', 'animali'),
+    shop('Conad', 'conad'),
+    shop('Conad City', 'conad-city'),
+    shop('Lidl', 'lidl', 'discount'),
+  ];
+  const openShops = async (page: Page) => {
+    const mock = await mockVolantiniApi(page, { catalog: { retailers: CATALOG } });
+    mock.state.presets = mock.state.presets.map((p) => ({ ...p, retailers: [] }));
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Aggiungi negozi' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Negozi di «Spesa»' });
+    return {
+      mock,
+      dialog,
+      search: dialog.getByRole('textbox', { name: 'Cerca un negozio da aggiungere' }),
+    };
+  };
+
+  test('cercando «conad» e premendo Invio si aggiunge Conad, non «Pet Store Conad»', async ({
+    page,
+  }) => {
+    const { dialog, search } = await openShops(page);
+    await search.fill('conad');
+    await search.press('Enter');
+    await expect(dialog.getByRole('button', { name: 'Togli Conad', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Togli Pet Store Conad' })).toHaveCount(0);
+  });
+
+  test('prima di cercare propone le catene più diffuse, non le prime in ordine alfabetico', async ({
+    page,
+  }) => {
+    const { dialog } = await openShops(page);
+    await expect(dialog.getByText('Le più diffuse')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Conad', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Lidl', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'A&O', exact: true })).toHaveCount(0);
+  });
+
+  test('aggiunto un negozio con un clic, scrivendo si comincia una ricerca nuova', async ({
+    page,
+  }) => {
+    const { dialog, search } = await openShops(page);
+    await search.fill('conad');
+    await dialog.getByRole('button', { name: 'Conad', exact: true }).click();
+    await expect(search).toBeFocused();
+    // La ricerca resta, per aggiungere anche Conad City…
+    await expect(dialog.getByRole('button', { name: 'Conad City', exact: true })).toBeVisible();
+    // …ma è selezionata: scrivendo la si sostituisce.
+    await page.keyboard.type('lid');
+    await expect(search).toHaveValue('lid');
+    await expect(dialog.getByRole('button', { name: 'Lidl', exact: true })).toBeVisible();
+  });
+});
+
+test.describe('Volantini: giro da utente', () => {
+  test('aggiunte le categorie di esempio, il fuoco va su «Nuova categoria»', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/categorie');
+    await page.getByRole('button', { name: 'Aggiungi le categorie di esempio' }).click();
+    await expect(page.getByRole('button', { name: /^Alimenti/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nuova categoria' })).toBeFocused();
+  });
+
+  test('la prima volta dice di quale zona sono i volantini', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { presets: [], place: null } });
+    await page.goto('/volantini');
+    await expect(
+      page.getByText('I volantini sono quelli dei negozi vicini a Rimini'),
+    ).toBeVisible();
+  });
+
+  test('la scheda Volantini senza preset porta a crearne uno', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { presets: [] } });
+    await page.goto('/volantini?scheda=volantini');
+    await page.getByRole('link', { name: 'Crea il primo preset' }).click();
+    await expect(page).toHaveURL(/\/volantini\/preset$/);
+  });
+
+  test('la barra dei filtri delle Offerte c’è anche quando non trova niente', async ({ page }) => {
+    await mockVolantiniApi(page, { search: { ...SEARCH, flyers: [] } });
+    await page.goto('/volantini');
+    await expect(page.getByText(/Offerte di \d+ volantin/)).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Filtra per nome' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Raggruppa per' })).toBeVisible();
+  });
+
+  test('la regola in chiaro dice anche il prezzo massimo', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await page.keyboard.type('Latte');
+    await dialog.getByRole('textbox', { name: 'Prezzo massimo' }).fill('1,5');
+    await expect(dialog.getByText('trova latte, fino a 1,50 €')).toBeVisible();
+  });
+
+  test('nella finestra del prodotto si crea una categoria e resta scelta', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { applyPuts: true });
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await page.keyboard.type('Latte intero');
+    await dialog.getByRole('button', { name: 'Nuova categoria' }).click();
+    const editor = page.getByRole('dialog', { name: 'Nuova categoria' });
+    await expect(editor.getByRole('textbox', { name: 'Nome' })).toBeFocused();
+    await page.keyboard.type('Latticini');
+    await editor.getByRole('button', { name: 'Salva' }).click();
+    await expect(editor).toBeHidden();
+    // La finestra del prodotto resta aperta, con la categoria nuova scelta.
+    const select = dialog.getByRole('combobox', { name: 'Categoria' });
+    await expect(select).toHaveText(/Latticini/);
+    await expect(select).toBeFocused();
+    await dialog.getByRole('button', { name: 'Aggiungi' }).click();
+    await expect(dialog).toBeHidden();
+    await expect
+      .poll(() => {
+        const { list, byProduct } = mock.state.categories;
+        const id = list.find((c) => c.name === 'Latticini')?.id;
+        return id !== undefined && Object.values(byProduct).includes(id);
+      })
+      .toBe(true);
+  });
+
+  test('la riga di un prodotto dice il prezzo su una riga sua e la ricerca in parole', async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page);
+    mock.state.presets = mock.state.presets.map((p) => ({
+      ...p,
+      products: [
+        {
+          name: 'Pasta',
+          expression: 'pasta or spaghetti or penne or fusilli or rigatoni -glutine',
+          maxPrice: 1,
+        },
+      ],
+    }));
+    await page.goto('/volantini/preset');
+    const row = page.getByRole('list', { name: 'Prodotti' }).getByRole('listitem');
+    // Il prezzo non finisce tagliato in fondo a una ricerca lunga.
+    await expect(row.getByText('fino a 1,00 €', { exact: true })).toBeVisible();
+    await expect(row).toContainText(
+      'trova pasta, spaghetti, penne, fusilli o rigatoni; esclude glutine',
+    );
+    await expect(row).not.toContainText(/\bor\b/);
   });
 });
