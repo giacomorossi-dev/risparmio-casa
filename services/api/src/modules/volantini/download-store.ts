@@ -5,7 +5,19 @@ import { type Database, schema } from '@rc/db';
 import { DEFAULT_LEVEL, type DownloadLevel, type QueueActivity, romeDay } from '@rc/dc/model';
 import type { FlyerMeta } from '@rc/dc/server';
 import type { ReadProduct } from '@rc/reader';
-import { and, asc, count, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 const { volantiniFlyers, volantiniFlyerProducts, volantiniDownloadSettings } = schema;
 
@@ -60,8 +72,8 @@ export interface DownloadStore {
   /** downloading → downloaded e saltato da fromPage (non è spesa). Niente se non è più downloading. */
   skip(id: string, fromPage: number): Promise<void>;
   /**
-   * "Leggi comunque": un saltato non scaduto → queued da pagina 1 con read_all.
-   * I prodotti restano: ogni pagina riletta sostituisce la sua.
+   * "Leggi comunque" (un saltato) o "Rileggi" (un letto senza prodotti): non scaduto →
+   * queued da pagina 1 con read_all. I prodotti restano: ogni pagina riletta sostituisce la sua.
    */
   readAll(id: string): Promise<void>;
   /** downloading → error col messaggio. Niente se non è più downloading. */
@@ -262,7 +274,15 @@ export function createDownloadStore(
           and(
             eq(volantiniFlyers.id, id),
             eq(volantiniFlyers.status, 'downloaded'),
-            isNotNull(volantiniFlyers.skippedFromPage),
+            or(
+              isNotNull(volantiniFlyers.skippedFromPage),
+              notExists(
+                db
+                  .select({ id: volantiniFlyerProducts.id })
+                  .from(volantiniFlyerProducts)
+                  .where(eq(volantiniFlyerProducts.flyerId, volantiniFlyers.id)),
+              ),
+            ),
             notExpired(at),
           ),
         );

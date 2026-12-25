@@ -2,7 +2,6 @@ import type { LucideIcon } from 'lucide-react';
 import { Newspaper, PackageOpen, Scale, Wrench } from 'lucide-react';
 
 export type ThemeKey = 'site' | 'quale-conviene' | 'dispensa' | 'utilita' | 'volantini';
-export type Tier = 'free' | 'premium';
 
 export type AppDef = {
   /** route segment + i18n key under `subapps.*` */
@@ -10,29 +9,16 @@ export type AppDef = {
   /** absolute route path */
   path: string;
   theme: ThemeKey;
-  tier: Tier;
   /** placeholder mascot icon; sostituire con illustrazione vera più avanti */
   mascot: LucideIcon;
 };
 
 /** Fonte unica delle sotto-app: home cards, footer e theme-resolver leggono da qui. */
 export const APPS: readonly AppDef[] = [
-  {
-    slug: 'quale-conviene',
-    path: '/quale-conviene',
-    theme: 'quale-conviene',
-    tier: 'free',
-    mascot: Scale,
-  },
-  { slug: 'dispensa', path: '/dispensa', theme: 'dispensa', tier: 'premium', mascot: PackageOpen },
-  { slug: 'utilita', path: '/utilita', theme: 'utilita', tier: 'free', mascot: Wrench },
-  {
-    slug: 'volantini',
-    path: '/volantini',
-    theme: 'volantini',
-    tier: 'premium',
-    mascot: Newspaper,
-  },
+  { slug: 'quale-conviene', path: '/quale-conviene', theme: 'quale-conviene', mascot: Scale },
+  { slug: 'dispensa', path: '/dispensa', theme: 'dispensa', mascot: PackageOpen },
+  { slug: 'utilita', path: '/utilita', theme: 'utilita', mascot: Wrench },
+  { slug: 'volantini', path: '/volantini', theme: 'volantini', mascot: Newspaper },
 ] as const;
 
 /** Tutte le ThemeKey, utile per la route /design. */

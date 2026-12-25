@@ -52,8 +52,8 @@ describe('actionFor', () => {
     expect(actionFor(flyer({ status: 'error' }))).toBe('retry');
   });
 
-  test('nothing for downloaded flyers or expired ones that are not in the queue', () => {
-    expect(actionFor(flyer({ status: 'downloaded' }))).toBeNull();
+  test('nothing for downloaded flyers with products or expired ones that are not in the queue', () => {
+    expect(actionFor(flyer({ status: 'downloaded', productCount: 12 }))).toBeNull();
     expect(actionFor(flyer({ status: 'idle', expired: true }))).toBeNull();
     expect(actionFor(flyer({ status: 'error', expired: true }))).toBeNull();
   });
@@ -62,6 +62,12 @@ describe('actionFor', () => {
     const skipped = { status: 'downloaded', skippedFromPage: 3 } as const;
     expect(actionFor(flyer(skipped))).toBe('readAll');
     expect(actionFor(flyer({ ...skipped, expired: true }))).toBeNull();
+  });
+
+  test('a flyer read with no products offers "Rileggi", unless expired', () => {
+    const empty = { status: 'downloaded', productCount: 0 } as const;
+    expect(actionFor(flyer(empty))).toBe('reread');
+    expect(actionFor(flyer({ ...empty, expired: true }))).toBeNull();
   });
 });
 

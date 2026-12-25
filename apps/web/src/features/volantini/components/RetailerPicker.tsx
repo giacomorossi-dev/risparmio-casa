@@ -45,6 +45,9 @@ export function RetailerPicker({
   const candidates = catalog.retailers.filter((r) => !chosen.has(r.slug) && r.kind !== 'brand');
   const found = searching ? findRetailers(candidates, query) : [];
   const shown = searching ? found.slice(0, FOUND) : popularRetailers(candidates);
+  // Le catene più diffuse ci sono nell'elenco ma sono già tutte scelte: lo si dice.
+  const allPopularChosen =
+    !searching && shown.length === 0 && popularRetailers(catalog.retailers).length > 0;
   return (
     <div className="grid gap-3">
       <ul aria-label="Negozi scelti" className="flex flex-wrap gap-2">
@@ -91,6 +94,11 @@ export function RetailerPicker({
             ? `Trovati: ${found.length}${found.length > FOUND ? `, ecco i primi ${FOUND}` : ''}`
             : 'Le più diffuse'}
         </p>
+        {allPopularChosen && (
+          <p className="text-muted-foreground text-sm">
+            Le hai già scelte tutte: cerca le altre per nome.
+          </p>
+        )}
         <ul className="flex flex-wrap gap-2">
           {shown.map((r) => (
             <li key={r.slug}>

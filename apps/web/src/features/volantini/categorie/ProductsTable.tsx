@@ -332,11 +332,10 @@ export function ProductsTable({
                 </TableHead>
                 <TableHead
                   aria-sort={ariaSort(sortOf('categoria'))}
-                  className="w-14 sm:w-48 lg:w-56"
+                  className="w-32 sm:w-48 lg:w-56"
                 >
                   <SortHeader
                     label="Categoria"
-                    labelClassName="max-sm:sr-only"
                     sorted={sortOf('categoria')}
                     onSort={sortBy('categoria')}
                   />
@@ -384,7 +383,6 @@ export function ProductsTable({
                             category={r.category}
                             withName
                             className="text-muted-foreground max-w-full"
-                            nameClassName="max-sm:sr-only"
                           />
                         ) : (
                           <span className="text-muted-foreground">—</span>

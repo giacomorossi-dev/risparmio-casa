@@ -97,8 +97,24 @@ describeWithTestDb('volantini: archivio della coda', () => {
     expect(await store.next()).toMatchObject({ id, pagesRead: 0, readAll: true });
   });
 
-  it('readAll: niente su un volantino non saltato, scaduto o già in coda', async () => {
+  it('readAll: un letto senza prodotti (Rileggi) torna in coda dalla pagina 1 con read_all', async () => {
+    const id = await insertFlyer('A', { status: 'downloaded', pagesRead: 6, pagesTotal: 6 });
+    await store.readAll(id);
+    expect(await flyerRow(id)).toMatchObject({
+      status: 'queued',
+      pagesRead: 0,
+      readAll: true,
+      skippedFromPage: null,
+      queuedAt: NOW,
+    });
+    expect(await store.next()).toMatchObject({ id, pagesRead: 0, readAll: true });
+  });
+
+  it('readAll: niente su un letto con prodotti, uno scaduto o uno già in coda', async () => {
     const plain = await insertFlyer('A', { status: 'downloaded', pagesRead: 5 });
+    await db()
+      .insert(volantiniFlyerProducts)
+      .values({ flyerId: plain, page: 1, position: 1, name: 'Pasta 500 g', price: 0.99 });
     const expired = await insertSkipped('B', { expiresOn: '2026-12-19' });
     const queued = await insertFlyer('C', { status: 'queued', pagesRead: 2, skippedFromPage: 3 });
     for (const id of [plain, expired, queued]) await store.readAll(id);

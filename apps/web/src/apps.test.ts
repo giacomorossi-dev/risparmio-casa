@@ -8,7 +8,7 @@ describe('apps', () => {
     expect(themeForPath('/volantini/lista')).toBe('volantini');
   });
 
-  it('Volantini è tra le app, premium', () => {
-    expect(appBySlug('volantini').tier).toBe('premium');
+  it('Volantini è tra le app', () => {
+    expect(appBySlug('volantini').path).toBe('/volantini');
   });
 });

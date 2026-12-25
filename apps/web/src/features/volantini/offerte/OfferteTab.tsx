@@ -96,7 +96,10 @@ function SearchStatus({
   const running =
     search.phase === 'running' ||
     (searchBlocker === null && !shown.answered && shown.error === null);
-  const read = all.filter((f) => f.status === 'downloaded' && f.skippedFromPage === null).length;
+  // Letti e con prodotti: un volantino letto senza prodotti non dà offerte.
+  const read = all.filter(
+    (f) => f.status === 'downloaded' && f.skippedFromPage === null && f.productCount > 0,
+  ).length;
   const toRead = all.filter((f) => !f.expired && f.status !== 'downloaded').length;
   return (
     <p
@@ -217,6 +220,7 @@ export function OfferteTab({
               preset={chosen}
               onPreset={setPresetFilter}
               shops={shops}
+              loading={!results}
               filter={filter}
               onChange={setFilter}
               grouping={grouping}

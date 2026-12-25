@@ -2,13 +2,17 @@
 
 import type { PlaceFlyers, QueueState, SavedFlyer } from '@rc/dc/model';
 
-export function actionFor(f: SavedFlyer): 'download' | 'cancel' | 'retry' | 'readAll' | null {
+export function actionFor(
+  f: SavedFlyer,
+): 'download' | 'cancel' | 'retry' | 'readAll' | 'reread' | null {
   if (f.status === 'queued' || f.status === 'downloading') return 'cancel';
   if (f.expired) return null;
   if (f.status === 'idle') return 'download';
   if (f.status === 'error') return 'retry';
   // Saltato perché non è spesa: "Leggi comunque" lo rilegge tutto.
   if (f.skippedFromPage !== null) return 'readAll';
+  // Letto senza trovare prodotti: "Rileggi" lo rilegge tutto, senza controllo "solo spesa".
+  if (f.productCount === 0) return 'reread';
   return null;
 }
 

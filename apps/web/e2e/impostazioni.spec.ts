@@ -116,6 +116,22 @@ test.describe('Impostazioni', () => {
     );
   });
 
+  test('ogni livello di risorse è una scelta che dice a parole cosa cambia', async ({ page }) => {
+    await mockGroceries(page);
+    await mockLevel(page, 'medium');
+    await page.goto('/impostazioni');
+    const levels = page.getByRole('group', { name: 'Risorse per leggere i volantini' });
+    await expect(levels.getByRole('button', { name: 'Basso', exact: true })).toContainText(
+      'Il computer resta libero',
+    );
+    await expect(levels.getByRole('button', { name: 'Medio', exact: true })).toContainText(
+      'Una via di mezzo',
+    );
+    await expect(levels.getByRole('button', { name: 'Alto', exact: true })).toContainText(
+      'Il più veloce',
+    );
+  });
+
   test('porta a importare i dati di dove-conviene', async ({ page }) => {
     await mockGroceries(page);
     await mockLevel(page, 'medium');
