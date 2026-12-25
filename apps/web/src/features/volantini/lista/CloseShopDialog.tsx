@@ -23,8 +23,10 @@ import {
   DialogTitle,
 } from '@rc/ui/components/dialog';
 import { Input } from '@rc/ui/components/input';
+import { toast } from '@rc/ui/components/sonner';
 import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { DISPLAY } from '../components/Price.tsx';
 import { comma, euro } from '../lib/price.ts';
@@ -116,6 +118,7 @@ export function CloseShopDialog({
   onCancel: () => void;
 }) {
   const { purchases } = useVolantini();
+  const navigate = useNavigate();
   const [drafts, setDrafts] = useState(() => items.map(draftOf));
   // Lo stesso per tutti i tentativi di questa chiusura: riprovare non duplica gli acquisti.
   const [closingId] = useState(randomId);
@@ -141,7 +144,17 @@ export function CloseShopDialog({
     );
     setBusy(false);
     setError(failure);
-    if (failure === null) onDone();
+    if (failure !== null) return;
+    onDone();
+    // Gli acquisti finiscono in un'altra scheda: l'avviso dice che ci sono e ci porta.
+    const taken = lines.filter((l) => l?.taken).length;
+    if (taken > 0)
+      toast(`Spesa da ${shop} registrata: ${taken === 1 ? '1 acquisto' : `${taken} acquisti`}.`, {
+        action: {
+          label: 'Vedi gli acquisti',
+          onClick: () => void navigate({ to: '/volantini', search: { scheda: 'acquisti' } }),
+        },
+      });
   };
 
   return (

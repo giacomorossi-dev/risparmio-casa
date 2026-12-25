@@ -121,6 +121,17 @@ const shopRows = (page: Page, shop: string) =>
     .getByRole('row')
     .filter({ has: page.getByRole('cell') });
 
+/** Il menu «Stato» della scheda Volantini: sceglie, o legge il numero di una voce. */
+async function chooseStatus(page: Page, name: RegExp) {
+  await page.getByRole('combobox', { name: 'Stato' }).click();
+  await page.getByRole('option', { name }).click();
+}
+async function expectStatusCount(page: Page, name: RegExp, count: string) {
+  await page.getByRole('combobox', { name: 'Stato' }).click();
+  await expect(page.getByRole('option', { name })).toContainText(count);
+  await page.keyboard.press('Escape');
+}
+
 /** Apre l'insegna e dà le righe dei suoi volantini (sul computer). */
 /** La riga di un prodotto nel riquadro del preset: quella col suo «Modifica». */
 const productRow = (scope: Page | Locator, name: string) =>
@@ -1976,10 +1987,18 @@ test.describe('volantini', () => {
     const mock = await mockVolantiniApi(page, { purchases: ACQUISTI });
     await page.goto('/volantini?scheda=acquisti');
     const conad = trips(page).first();
-    await conad.getByRole('button', { name: 'Elimina Burro 250 g' }).click();
+    const remove = conad.getByRole('button', { name: 'Elimina Burro 250 g' });
+    const confirm = page.getByRole('alertdialog', { name: 'Eliminare «Burro 250 g»?' });
+    await remove.click();
+    await confirm.getByRole('button', { name: 'No' }).click();
+    await expect(remove).toBeFocused();
     expect(mock.deletes).toHaveLength(0);
-    await conad.getByRole('button', { name: 'Sì, elimina' }).click();
+    await remove.click();
+    await confirm.getByRole('button', { name: 'Sì, elimina' }).click();
     await expect.poll(() => mock.deletes).toEqual(['/api/volantini/purchases/p2']);
+    await expect(confirm).toBeHidden();
+    // Il suo pulsante non c'è più: il fuoco va sulla scheda.
+    await expect(tab(page, 'Acquisti')).toBeFocused();
     await expect(conad).not.toContainText('Burro 250 g');
     await expect(conad).toContainText(/Totale.*2,38 €/);
   });
@@ -2004,7 +2023,7 @@ test.describe('volantini', () => {
     await page.goto('/volantini?scheda=acquisti');
     const conad = trips(page).first();
     await conad.getByRole('button', { name: 'Elimina Burro 250 g' }).click();
-    await conad.getByRole('button', { name: 'Sì, elimina' }).dblclick();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Sì, elimina' }).dblclick();
     await expect(conad).not.toContainText('Burro 250 g');
     await page.waitForTimeout(500);
     expect(mock.deletes).toEqual(['/api/volantini/purchases/p2']);
@@ -2230,12 +2249,10 @@ test.describe('volantini', () => {
   }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=volantini');
-    const filters = page.getByRole('group', { name: 'Mostra' });
-    const all = filters.getByRole('button', { name: /^Tutti/ });
-    await expect(all).toContainText('5');
+    await expectStatusCount(page, /^Tutti/, '5');
     await openShop(page, 'MD');
-    await expect(all).toContainText('5');
-    await filters.getByRole('button', { name: /^Da leggere/ }).click();
+    await expectStatusCount(page, /^Tutti/, '5');
+    await chooseStatus(page, /^Da leggere/);
     await expect(shopsNav(page).getByRole('button', { name: /^Lidl/ })).toHaveCount(0);
     await expect(shopsNav(page).getByRole('button', { name: /^Coop/ })).toBeVisible();
   });
@@ -2312,10 +2329,7 @@ test.describe('volantini', () => {
     await page.goto('/volantini?scheda=volantini');
     await openShop(page, 'MD');
     await expect(page.getByRole('region', { name: /MD$/ })).toBeVisible();
-    await page
-      .getByRole('group', { name: 'Mostra' })
-      .getByRole('button', { name: /^Letti/ })
-      .click();
+    await chooseStatus(page, /^Letti/);
     await expect(shopsNav(page)).toBeVisible();
     await expect(page.getByRole('region', { name: /MD$/ })).toHaveCount(0);
   });
@@ -2357,10 +2371,7 @@ test.describe('volantini', () => {
     await page.goto('/volantini?scheda=volantini');
     await openShop(page, 'Coop');
     await expect(page.getByRole('region', { name: /Coop$/ })).toBeVisible();
-    await page
-      .getByRole('group', { name: 'Mostra' })
-      .getByRole('button', { name: /^Letti/ })
-      .click();
+    await chooseStatus(page, /^Letti/);
     await expect(page).not.toHaveURL(/gruppo=/);
     // Coop finisce la lettura e passa il filtro: compare nell'elenco, senza aprirsi.
     await expect(shopsNav(page).getByRole('button', { name: /^Coop/ })).toBeVisible({
@@ -2369,7 +2380,7 @@ test.describe('volantini', () => {
     await expect(page.getByRole('region', { name: /Coop$/ })).toHaveCount(0);
   });
 
-  test('un filtro che resta senza volantini torna a Tutti', async ({ page }) => {
+  test('un filtro che resta senza volantini resta, e lo dice', async ({ page }) => {
     const reading = { ...COOP, pagesRead: 1, pagesTotal: 3 };
     const read = { ...COOP, status: 'downloaded' as const, pagesRead: 3, pagesTotal: 3 };
     await mockVolantiniApi(page, {
@@ -2380,17 +2391,12 @@ test.describe('volantini', () => {
       ],
     });
     await page.goto('/volantini?scheda=volantini');
-    const filters = page.getByRole('group', { name: 'Mostra' });
-    await filters.getByRole('button', { name: /^Da leggere/ }).click();
+    await chooseStatus(page, /^Da leggere/);
     await expect(shopsNav(page).getByRole('button')).toHaveCount(1);
-    // L'ultimo da leggere è letto: il filtro sparisce, e si vede tutto.
-    await expect(filters.getByRole('button', { name: /^Da leggere/ })).toHaveCount(0, {
-      timeout: 10_000,
-    });
-    await expect(filters.getByRole('button', { name: /^Tutti/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    // L'ultimo da leggere è letto: il menu resta com'è e l'elenco vuoto lo dice.
+    await expect(page.getByText('Nessun volantino da leggere.')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('combobox', { name: 'Stato' })).toContainText('Da leggere');
+    await chooseStatus(page, /^Tutti/);
     await expect(shopsNav(page).getByRole('button')).toHaveCount(2);
   });
 
@@ -4158,18 +4164,17 @@ test.describe('Volantini: la scheda per preset', () => {
   test('il filtro per preset restringe insegne, numeri e Leggi i nuovi', async ({ page }) => {
     await mockVolantiniApi(page, { state: { presets: TWO_PRESETS } });
     await page.goto('/volantini?scheda=volantini');
-    const filters = page.getByRole('group', { name: 'Mostra' });
     // Eurospin, da leggere, non sta in nessuno dei due preset: lo conta solo «Tutti».
     await expect(page.getByRole('button', { name: 'Leggi il nuovo' })).toBeVisible();
     await page.getByRole('combobox', { name: 'Preset', exact: true }).click();
     await page.getByRole('option', { name: 'Spesa' }).click();
     await expect(shopsNav(page).getByRole('button')).toHaveCount(1);
     await expect(shopsNav(page).getByRole('button', { name: /^Conad/ })).toBeVisible();
-    await expect(filters.getByRole('button', { name: /^Tutti/ })).toContainText('1');
+    await expectStatusCount(page, /^Tutti/, '1');
     await expect(page.getByRole('button', { name: 'Leggi il nuovo' })).toHaveCount(0);
     await page.getByRole('combobox', { name: 'Preset', exact: true }).click();
     await page.getByRole('option', { name: 'Tutti' }).click();
-    await expect(filters.getByRole('button', { name: /^Tutti/ })).toContainText('5');
+    await expectStatusCount(page, /^Tutti/, '5');
   });
 
   test('un preset senza volantini scelto nel filtro lo dice', async ({ page }) => {
@@ -4380,6 +4385,65 @@ test.describe('Volantini: scelta dei negozi', () => {
 });
 
 test.describe('Volantini: giro da utente', () => {
+  test('il menu Stato ha tutte le voci, anche quelle a zero', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini?scheda=volantini');
+    await page.getByRole('combobox', { name: 'Stato' }).click();
+    await expect(page.getByRole('option')).toHaveText([
+      /^Tutti/,
+      /^Letti/,
+      /^Saltati, non spesa/,
+      /^Da leggere/,
+      /^Scaduti/,
+    ]);
+  });
+
+  test('correggere un acquisto: il fuoco va sulla data, con Esc torna su Correggi', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page, { purchases: ACQUISTI });
+    await page.goto('/volantini?scheda=acquisti');
+    const conad = trips(page).first();
+    const edit = conad.getByRole('button', { name: 'Correggi Latte intero 1 l' });
+    await edit.click();
+    await expect(conad.getByLabel('Data')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(conad.getByLabel('Quantità')).toHaveCount(0);
+    await expect(edit).toBeFocused();
+    await edit.click();
+    await conad.getByLabel('Prezzo a pezzo').fill('0,99');
+    await conad.getByRole('button', { name: 'Salva' }).click();
+    await expect(conad.getByLabel('Prezzo a pezzo')).toHaveCount(0);
+    await expect(edit).toBeFocused();
+  });
+
+  test('registrata la spesa, un avviso porta agli acquisti', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [LATTE, PANE, PASTA] } });
+    await page.goto('/volantini?scheda=lista');
+    const conad = page.getByRole('region', { name: 'Lista Conad' });
+    await conad.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
+    await expect(page.getByText('Spesa da Conad registrata: 2 acquisti.')).toBeVisible();
+    await page.getByRole('button', { name: 'Vedi gli acquisti' }).click();
+    await expect(tab(page, 'Acquisti')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('dopo Aggiungi il fuoco va sulla quantità, dopo la × torna su Aggiungi', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini');
+    const row = offer(page, 'Latte intero 1 l');
+    await row.getByRole('button', { name: /^Aggiungi Latte intero 1 l/ }).click();
+    await expect(
+      row.getByRole('combobox', { name: 'Quantità di Latte intero 1 l da Conad' }),
+    ).toBeFocused();
+    await row.getByRole('button', { name: 'Togli Latte intero 1 l da Conad dalla lista' }).click();
+    await expect(row.getByRole('button', { name: /^Aggiungi Latte intero 1 l/ })).toBeFocused();
+  });
+
   test('aggiunte le categorie di esempio, il fuoco va su «Nuova categoria»', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini/categorie');

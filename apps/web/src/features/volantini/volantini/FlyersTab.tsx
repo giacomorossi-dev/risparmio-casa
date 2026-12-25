@@ -1,16 +1,24 @@
 // La scheda Volantini: i volantini delle insegne di tutti i preset, perché la
-// coda li legge tutti. In alto i filtri per stato, la ricerca e la coda; sotto,
+// coda li legge tutti. In alto i menu Stato e Preset, la ricerca e la coda; sotto,
 // in due riquadri (`GroupPanes`), le insegne col numero di volantini e i
 // volantini di quella scelta (`ShopFlyers`), con l'azione che serve a ognuno.
 
 import type { PlaceFlyers, SavedFlyer } from '@rc/dc/model';
 import { Button, buttonVariants } from '@rc/ui/components/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@rc/ui/components/select';
 import { cn } from '@rc/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
-import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
+import { LoaderCircle, Newspaper, Plus, RefreshCw } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
+import { EmptyState } from '../components/EmptyState.tsx';
 import { type GroupNavigation, GroupPanes, type PaneItem } from '../components/GroupPanes.tsx';
 import { PresetMenu } from '../components/PresetMenu.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
@@ -26,17 +34,74 @@ import { ShopFlyers } from './FlyersTable.tsx';
 
 type Filter = 'all' | 'read' | 'skipped' | 'toRead' | 'expired';
 
-const FILTERS: { key: Filter; label: string; test: (f: SavedFlyer) => boolean }[] = [
-  { key: 'all', label: 'Tutti', test: () => true },
+type StatusFilter = {
+  key: Filter;
+  label: string;
+  /** Con questa voce scelta e nessun volantino. */
+  none: string;
+  test: (f: SavedFlyer) => boolean;
+};
+const ALL: StatusFilter = {
+  key: 'all',
+  label: 'Tutti',
+  none: 'Nessun volantino.',
+  test: () => true,
+};
+// Tutte le voci ci sono sempre, anche a zero: è un menu, non compare e sparisce coi dati.
+const FILTERS: StatusFilter[] = [
+  ALL,
   {
     key: 'read',
     label: 'Letti',
+    none: 'Nessun volantino letto.',
     test: (f) => !f.expired && f.status === 'downloaded' && !isSkipped(f),
   },
-  { key: 'skipped', label: 'Saltati, non spesa', test: (f) => !f.expired && isSkipped(f) },
-  { key: 'toRead', label: 'Da leggere', test: (f) => !f.expired && f.status !== 'downloaded' },
-  { key: 'expired', label: 'Scaduti', test: (f) => f.expired },
+  {
+    key: 'skipped',
+    label: 'Saltati, non spesa',
+    none: 'Nessun volantino saltato.',
+    test: (f) => !f.expired && isSkipped(f),
+  },
+  {
+    key: 'toRead',
+    label: 'Da leggere',
+    none: 'Nessun volantino da leggere.',
+    test: (f) => !f.expired && f.status !== 'downloaded',
+  },
+  { key: 'expired', label: 'Scaduti', none: 'Nessun volantino scaduto.', test: (f) => f.expired },
 ];
+const FILTER_ITEMS = FILTERS.map((x) => ({ value: x.key, label: x.label }));
+const isFilter = (v: unknown): v is Filter => FILTERS.some((x) => x.key === v);
+
+/** Il menu Stato, con quanti volantini ha ogni voce. */
+function StatusMenu({
+  filter,
+  counts,
+  onFilter,
+}: {
+  filter: Filter;
+  counts: ReadonlyMap<Filter, number>;
+  onFilter: (f: Filter) => void;
+}) {
+  return (
+    <Select items={FILTER_ITEMS} value={filter} onValueChange={(v) => isFilter(v) && onFilter(v)}>
+      <SelectTrigger aria-label="Stato" size="sm">
+        <span aria-hidden className="text-muted-foreground">
+          Stato:
+        </span>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {FILTERS.map((x) => (
+          <SelectItem key={x.key} value={x.key}>
+            {x.label}
+            <span className="text-muted-foreground tabular-nums">{counts.get(x.key)}</span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 /** Cosa sta leggendo la coda, quanti ne aspettano, e se è ferma perché. */
 function QueueBar({ data, flyers }: { data: PlaceFlyers; flyers: FlyersState }) {
@@ -147,22 +212,6 @@ function shopItem(g: ShopGroup, logo: ReactNode, note: string | undefined): Pane
 }
 
 /**
- * Il filtro che vale: uno rimasto senza volantini (la coda ha letto l'ultimo da leggere)
- * sparisce, e si torna a Tutti, anche se poi ne ricompare uno.
- */
-function useActiveFilter(
-  filter: Filter,
-  counts: ReadonlyMap<Filter, number>,
-  setFilter: (f: Filter) => void,
-): Filter {
-  const active: Filter = filter === 'all' || (counts.get(filter) ?? 0) > 0 ? filter : 'all';
-  useEffect(() => {
-    if (active !== filter) setFilter(active);
-  }, [active, filter, setFilter]);
-  return active;
-}
-
-/**
  * Sul telefono, un'insegna aperta che un filtro (o la coda) toglie dall'elenco: si torna
  * all'elenco anche nell'indirizzo, così non si riapre da sola quando ricompare. Una volta
  * sola per insegna: tornare indietro nella cronologia non è immediato.
@@ -194,13 +243,18 @@ function usePresetScope(flyers: readonly SavedFlyer[] | undefined) {
   return { chosen, choose: setPresetFilter, all };
 }
 
-/** Perché l'elenco è vuoto: nessun volantino qui, o nessuno delle insegne del preset scelto. */
-const emptyText = (total: number, shown: number): string | null =>
+/**
+ * Perché l'elenco è vuoto: nessun volantino qui, nessuno delle insegne del preset
+ * scelto, o nessuno con lo stato scelto.
+ */
+const emptyText = (total: number, inPreset: number, shown: number, none: string): string | null =>
   total === 0
     ? 'Nessun volantino trovato qui: premi «Cerca volantini nuovi».'
-    : shown === 0
+    : inPreset === 0
       ? 'Nessun volantino per le insegne di questo preset.'
-      : null;
+      : shown === 0
+        ? none
+        : null;
 
 export function FlyersTab({
   group,
@@ -219,9 +273,9 @@ export function FlyersTab({
   const { chosen, choose, all } = usePresetScope(data?.flyers);
   // I numeri dei filtri e «Leggi i nuovi» contano tutte le insegne (del preset scelto, se c'è).
   const counts = new Map(FILTERS.map((x) => [x.key, all.filter(x.test).length]));
-  const active = useActiveFilter(filter, counts, setFilter);
-  const test = FILTERS.find((x) => x.key === active)?.test ?? (() => true);
-  const groups = shopGroups(all.filter(test));
+  const active = FILTERS.find((x) => x.key === filter) ?? ALL;
+  const shown = all.filter(active.test);
+  const groups = shopGroups(shown);
   useLeaveGoneShop(
     !wide && data != null && group !== undefined && !groups.some((g) => g.key === group),
     group,
@@ -229,22 +283,27 @@ export function FlyersTab({
   );
   if (!flyers.canScan)
     return (
-      <div className="grid max-w-prose justify-items-start gap-3">
-        <p>Scegli i negozi in un preset per vedere i loro volantini.</p>
-        <Link to="/volantini/preset" className={buttonVariants()}>
-          {presets.length === 0 ? (
-            <>
-              <Plus /> Crea il primo preset
-            </>
-          ) : (
-            'Vai ai preset'
-          )}
-        </Link>
-      </div>
+      <EmptyState
+        icon={Newspaper}
+        title="Nessun negozio scelto"
+        actions={
+          <Link to="/volantini/preset" className={buttonVariants()}>
+            {presets.length === 0 ? (
+              <>
+                <Plus /> Crea il primo preset
+              </>
+            ) : (
+              'Vai ai preset'
+            )}
+          </Link>
+        }
+      >
+        Scegli i negozi in un preset per vedere i loro volantini.
+      </EmptyState>
     );
   if (!data) return <p className="text-muted-foreground">Caricamento…</p>;
   const idle = toDownload(all);
-  const empty = emptyText(data.flyers.length, all.length);
+  const empty = emptyText(data.flyers.length, all.length, shown.length, active.none);
   const logo = (g: ShopGroup) => {
     const retailer = g.retailerSlug ? catalog.bySlug.get(g.retailerSlug) : undefined;
     return retailer && <RetailerLogo r={retailer} className="size-5" />;
@@ -255,21 +314,7 @@ export function FlyersTab({
     <div className="grid gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <fieldset className="flex flex-wrap gap-1">
-            <legend className="sr-only">Mostra</legend>
-            {FILTERS.filter((x) => x.key === 'all' || (counts.get(x.key) ?? 0) > 0).map((x) => (
-              <Button
-                key={x.key}
-                size="sm"
-                variant={active === x.key ? 'secondary' : 'ghost'}
-                aria-pressed={active === x.key}
-                onClick={() => setFilter(x.key)}
-              >
-                {x.label}
-                <span className="text-muted-foreground tabular-nums">{counts.get(x.key)}</span>
-              </Button>
-            ))}
-          </fieldset>
+          <StatusMenu filter={filter} counts={counts} onFilter={setFilter} />
           <PresetMenu presets={presets} preset={chosen?.id ?? null} onPreset={choose} />
         </div>
         <div className="flex gap-2">

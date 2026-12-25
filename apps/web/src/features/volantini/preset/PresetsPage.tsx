@@ -14,9 +14,10 @@ import {
 } from '@rc/ui/components/alert-dialog';
 import { Button } from '@rc/ui/components/button';
 import { Link } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import { Layers, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 
+import { EmptyState } from '../components/EmptyState.tsx';
 import { PresetEditor } from '../components/PresetEditor.tsx';
 import { SubPageHeader } from '../components/SubPageHeader.tsx';
 import { sortedPresets } from '../lib/presetScope.ts';
@@ -58,14 +59,22 @@ export function PresetsPage() {
         «Spesa della settimana» o «Detersivi». Le Offerte cercano in tutti i preset.
       </SubPageHeader>
       {presets.length === 0 ? (
-        <div className="flex flex-wrap items-center gap-4">
-          <Button ref={createButton} onClick={() => open(null)}>
-            <Plus /> Crea il primo preset
-          </Button>
-          <Link to="/volantini/importa" className="text-sm underline underline-offset-4">
-            Importa i dati di dove-conviene
-          </Link>
-        </div>
+        <EmptyState
+          icon={Layers}
+          title="Ancora nessun preset"
+          actions={
+            <>
+              <Button ref={createButton} onClick={() => open(null)}>
+                <Plus /> Crea il primo preset
+              </Button>
+              <Link to="/volantini/importa" className="text-sm underline underline-offset-4">
+                Importa i dati di dove-conviene
+              </Link>
+            </>
+          }
+        >
+          Gli dai un nome, poi scegli i negozi e i prodotti da cercare nei loro volantini.
+        </EmptyState>
       ) : (
         <>
           <Button ref={createButton} className="justify-self-start" onClick={() => open(null)}>
