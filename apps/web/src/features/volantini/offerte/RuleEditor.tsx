@@ -16,7 +16,7 @@ import { DialogFooter } from '@rc/ui/components/dialog';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
 import { Plus } from 'lucide-react';
-import { type ReactNode, type Ref, useEffect, useId, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
 
 import { CategoryEditor } from '../categorie/CategoryEditor.tsx';
 import { CategorySelect } from '../components/CategorySelect.tsx';
@@ -204,6 +204,8 @@ export function RuleEditor({
   const { category, choose, saveCategory } = useRuleCategory(rule?.name ?? '', name);
   const { categories } = useVolantini();
   const [creating, setCreating] = useState(false);
+  const newCategory = useRef<HTMLButtonElement>(null);
+  const createdCategory = useRef(false);
   return (
     // Su uno schermo basso i campi scorrono, Annulla e Aggiungi restano in vista.
     <form
@@ -279,7 +281,11 @@ export function RuleEditor({
               type="button"
               variant="ghost"
               disabled={categories.list.length >= MAX_CATEGORIES}
-              onClick={() => setCreating(true)}
+              ref={newCategory}
+              onClick={() => {
+                createdCategory.current = false;
+                setCreating(true);
+              }}
             >
               <Plus /> Nuova categoria
             </Button>
@@ -288,8 +294,14 @@ export function RuleEditor({
             category={null}
             open={creating}
             onOpenChange={setCreating}
-            finalFocus={() => document.getElementById(ids.category)}
-            onSaved={(saved) => choose(saved.id)}
+            // Creata, la categoria è scelta nel menu: il fuoco va lì. Annullata, torna al pulsante.
+            finalFocus={() =>
+              createdCategory.current ? document.getElementById(ids.category) : newCategory.current
+            }
+            onSaved={(saved) => {
+              createdCategory.current = true;
+              choose(saved.id);
+            }}
           />
         </div>
         <div

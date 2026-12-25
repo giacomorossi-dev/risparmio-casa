@@ -27,7 +27,7 @@ import { Label } from '@rc/ui/components/label';
 import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
 import { ReceiptText } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { EmptyState } from '../components/EmptyState.tsx';
 import { PageLink } from '../components/PageLink.tsx';
 import { DISPLAY } from '../components/Price.tsx';
@@ -169,27 +169,26 @@ function Line({
   onEdit,
   onClose,
   onDelete,
+  refocus,
 }: {
   purchase: Purchase;
   editing: boolean;
   onEdit: () => void;
   onClose: () => void;
   onDelete: (from: HTMLElement) => void;
+  /** L'acquisto il cui Correggi riprende il fuoco, chiusa la sua correzione. */
+  refocus: RefObject<string | null>;
 }) {
   const name = purchase.productName;
-  // Chiusa la correzione (Salva, Annulla, Esc) il fuoco torna su Correggi; non
-  // quando si apre quella di un'altra riga.
+  // Chiusa la correzione (Salva, Annulla, Esc) il fuoco torna su Correggi, anche se con
+  // un'altra data la riga è passata a un'altra spesa (e quindi è nuova); non quando si
+  // apre quella di un'altra riga.
   const editButton = useRef<HTMLButtonElement>(null);
-  const refocus = useRef(false);
   useEffect(() => {
-    if (!refocus.current || editing) return;
-    refocus.current = false;
+    if (editing || refocus.current !== purchase.id) return;
+    refocus.current = null;
     editButton.current?.focus();
   });
-  const close = () => {
-    refocus.current = true;
-    onClose();
-  };
   const paid = lineCents(purchase.quantity, purchase.paidPrice) / 100;
   const flyerPrice =
     purchase.flyerPrice !== null && purchase.flyerPrice !== purchase.paidPrice
@@ -223,7 +222,7 @@ function Line({
           </>
         )}
       </div>
-      {editing && <EditForm purchase={purchase} onClose={close} />}
+      {editing && <EditForm purchase={purchase} onClose={onClose} />}
     </li>
   );
 }
@@ -231,13 +230,17 @@ function Line({
 function TripReceipt({
   trip,
   editing,
-  setEditing,
+  onEdit,
+  onClose,
   onDelete,
+  refocus,
 }: {
   trip: Trip;
   editing: string | null;
-  setEditing: (id: string | null) => void;
+  onEdit: (id: string) => void;
+  onClose: (id: string) => void;
   onDelete: (purchase: Purchase, from: HTMLElement) => void;
+  refocus: RefObject<string | null>;
 }) {
   const { catalog } = useVolantini();
   const retailer = trip.retailerSlug ? catalog.bySlug.get(trip.retailerSlug) : undefined;
@@ -259,9 +262,10 @@ function TripReceipt({
               key={p.id}
               purchase={p}
               editing={editing === p.id}
-              onEdit={() => setEditing(p.id)}
-              onClose={() => setEditing(null)}
+              onEdit={() => onEdit(p.id)}
+              onClose={() => onClose(p.id)}
               onDelete={(from) => onDelete(p, from)}
+              refocus={refocus}
             />
           ))}
         </ul>
@@ -278,16 +282,27 @@ function TripReceipt({
 export function PurchasesTab() {
   const { purchases } = useVolantini();
   const [editing, setEditing] = useState<string | null>(null);
+  const refocus = useRef<string | null>(null);
+  // Si chiude solo se è ancora quella la riga aperta: un salvataggio lento non chiude
+  // (né toglie il fuoco a) la correzione aperta dopo su un'altra riga.
+  const closeEdit = (id: string) =>
+    setEditing((cur) => {
+      if (cur !== id) return cur;
+      refocus.current = id;
+      return null;
+    });
   // Una conferma sola per tutte le righe: resta montata anche quando la riga
   // (o tutta la scheda) sparisce, così il fuoco trova dove andare.
   const [deleting, setDeleting] = useState<Purchase | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const removed = useRef(false);
   const askDelete = (p: Purchase, from: HTMLElement) => {
     opener.current = from;
     removed.current = false;
+    setFailed(false);
     setDeleting(p);
     setDeleteOpen(true);
   };
@@ -297,7 +312,9 @@ export function PurchasesTab() {
     setRemoving(true);
     removed.current = await purchases.remove(deleting.id);
     setRemoving(false);
-    setDeleteOpen(false);
+    // Non riuscita, la conferma resta aperta e lo dice: l'errore della scheda è sotto.
+    if (removed.current) setDeleteOpen(false);
+    else setFailed(true);
   };
   // Eliminato, il suo pulsante non c'è più: il fuoco va sulla scheda Acquisti.
   const finalFocus = () =>
@@ -335,8 +352,10 @@ export function PurchasesTab() {
               key={t.key}
               trip={t}
               editing={editing}
-              setEditing={setEditing}
+              onEdit={setEditing}
+              onClose={closeEdit}
               onDelete={askDelete}
+              refocus={refocus}
             />
           ))}
         </div>
@@ -353,6 +372,11 @@ export function PurchasesTab() {
               Esce dagli acquisti e dal totale della spesa.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {failed && (
+            <p role="alert" className="text-destructive text-sm">
+              {purchases.error}
+            </p>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={removing}>No</AlertDialogCancel>
             <Button variant="destructive" disabled={removing} onClick={() => void remove()}>

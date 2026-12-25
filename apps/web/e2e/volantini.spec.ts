@@ -4385,6 +4385,44 @@ test.describe('Volantini: scelta dei negozi', () => {
 });
 
 test.describe('Volantini: giro da utente', () => {
+  test('cambiata la data di un acquisto, il fuoco torna su Correggi', async ({ page }) => {
+    await mockVolantiniApi(page, { purchases: ACQUISTI });
+    await page.goto('/volantini?scheda=acquisti');
+    await trips(page).first().getByRole('button', { name: 'Correggi Burro 250 g' }).click();
+    await page.getByLabel('Data').fill(day(-5));
+    await page.getByRole('button', { name: 'Salva' }).click();
+    // Passa a un'altra spesa, ma il fuoco la segue.
+    await expect(trips(page)).toHaveCount(3);
+    await expect(page.getByRole('button', { name: 'Correggi Burro 250 g' })).toBeFocused();
+  });
+
+  test("un'eliminazione non riuscita lascia aperta la conferma, con l'errore", async ({ page }) => {
+    const mock = await mockVolantiniApi(page, { purchases: ACQUISTI, failDeletes: 1 });
+    await page.goto('/volantini?scheda=acquisti');
+    await trips(page).first().getByRole('button', { name: 'Elimina Burro 250 g' }).click();
+    const confirm = page.getByRole('alertdialog', { name: 'Eliminare «Burro 250 g»?' });
+    await confirm.getByRole('button', { name: 'Sì, elimina' }).click();
+    await expect(confirm.getByRole('alert')).toContainText('Acquisto non eliminato');
+    await confirm.getByRole('button', { name: 'Sì, elimina' }).click();
+    await expect(confirm).toBeHidden();
+    await expect.poll(() => mock.deletes).toHaveLength(2);
+    await expect(trips(page).first()).not.toContainText('Burro 250 g');
+  });
+
+  test('annullata «Nuova categoria», il fuoco torna sul pulsante', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    const create = dialog.getByRole('button', { name: 'Nuova categoria' });
+    await create.click();
+    await page
+      .getByRole('dialog', { name: 'Nuova categoria' })
+      .getByRole('button', { name: 'Annulla' })
+      .click();
+    await expect(create).toBeFocused();
+  });
+
   test('il menu Stato ha tutte le voci, anche quelle a zero', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini?scheda=volantini');

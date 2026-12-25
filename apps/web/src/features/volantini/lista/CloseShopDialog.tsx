@@ -147,12 +147,14 @@ export function CloseShopDialog({
     if (failure !== null) return;
     onDone();
     // Gli acquisti finiscono in un'altra scheda: l'avviso dice che ci sono e ci porta.
+    // Non dopo una chiusura d'obbligo: la prossima finestra lo coprirebbe.
     const taken = lines.filter((l) => l?.taken).length;
-    if (taken > 0)
+    if (taken > 0 && !forced)
       toast(`Spesa da ${shop} registrata: ${taken === 1 ? '1 acquisto' : `${taken} acquisti`}.`, {
         action: {
           label: 'Vedi gli acquisti',
-          onClick: () => void navigate({ to: '/volantini', search: { scheda: 'acquisti' } }),
+          onClick: () =>
+            void navigate({ to: '/volantini', search: { scheda: 'acquisti' }, replace: true }),
         },
       });
   };
