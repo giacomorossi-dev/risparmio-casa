@@ -12,9 +12,10 @@ import {
 import { Button } from '@rc/ui/components/button';
 import { Checkbox } from '@rc/ui/components/checkbox';
 import { cn } from '@rc/ui/lib/utils';
-import { X } from 'lucide-react';
+import { ShoppingCart, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import { CategoryBadge, NO_CATEGORY } from '../components/CategoryBadge.tsx';
+import { EmptyState } from '../components/EmptyState.tsx';
 import { PageLink } from '../components/PageLink.tsx';
 import { DISPLAY, Price } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
@@ -173,12 +174,17 @@ export function ShoppingTab({ onGoToOffers }: { onGoToOffers: () => void }) {
   const { items } = shopping;
   if (items.length === 0)
     return (
-      <div className="grid max-w-prose justify-items-start gap-3">
-        <p>La lista è vuota. Nelle offerte, premi Aggiungi accanto al prezzo che ti interessa.</p>
-        <Button variant="outline" onClick={onGoToOffers}>
-          Vai alle offerte
-        </Button>
-      </div>
+      <EmptyState
+        icon={ShoppingCart}
+        title="La lista è vuota"
+        actions={
+          <Button variant="outline" onClick={onGoToOffers}>
+            Vai alle offerte
+          </Button>
+        }
+      >
+        Nelle offerte, premi Aggiungi accanto al prezzo che ti interessa.
+      </EmptyState>
     );
   const purchased = items.some((i) => i.purchased);
   return (

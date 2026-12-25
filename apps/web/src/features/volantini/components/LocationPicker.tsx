@@ -185,11 +185,11 @@ export const LocationPicker = ({ place, onChange, open, onOpenChange, triggerRef
         <div
           id={panelId}
           role="dialog"
-          aria-label="Modifica la tua posizione"
+          aria-label="Dove fai la spesa?"
           className="bg-background absolute inset-x-0 top-full z-50 rounded-b-lg border shadow-md"
         >
           <div className="flex flex-col items-center gap-3 py-6">
-            <h2 className="font-semibold">Modifica la tua posizione!</h2>
+            <h2 className="font-semibold">Dove fai la spesa?</h2>
             <div className="relative w-full max-w-md">
               <Input
                 autoFocus

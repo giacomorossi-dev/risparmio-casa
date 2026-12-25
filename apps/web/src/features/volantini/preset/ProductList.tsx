@@ -1,9 +1,16 @@
-// I prodotti di un preset nel suo riquadro: un `Item` per prodotto (categoria, nome, cosa
-// cerca e fino a che prezzo) con Modifica e la × (al suo posto, «Rimettilo»), in due
+// I prodotti di un preset nel suo riquadro: un `Item` per prodotto (categoria, nome, fino
+// a che prezzo e cosa cerca, in parole) con Modifica e la × (al suo posto, «Rimettilo»), in due
 // colonne dal tablet, i primi 10 e gli altri a richiesta, e «Aggiungi un prodotto».
 // Aggiungere e modificare si fanno nella finestra del prodotto.
 
-import { categoryOf, type Preset, type ProductQuery, sameRuleName } from '@rc/dc/model';
+import {
+  categoryOf,
+  describeRule,
+  type Preset,
+  type ProductQuery,
+  parseRule,
+  sameRuleName,
+} from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
 import {
   Item,
@@ -38,7 +45,9 @@ function ProductRow({
   removeRef: (el: HTMLButtonElement | null) => void;
 }) {
   const category = categoryOf(useVolantini().categories, rule.name);
-  const refined = rule.expression !== undefined && rule.expression.trim() !== '';
+  const search = rule.expression?.trim() ?? '';
+  // La ricerca in parole («trova pasta o spaghetti; esclude glutine»), se non è il nome.
+  const refined = search !== '' && search !== rule.name.trim();
   return (
     <Item role="listitem" variant="outline" size="sm" className="bg-background">
       <ItemMedia>
@@ -46,10 +55,15 @@ function ProductRow({
       </ItemMedia>
       <ItemContent className="min-w-0">
         <ItemTitle className="line-clamp-2">{rule.name}</ItemTitle>
+        {/* Il prezzo su una riga sua: in fondo a una ricerca lunga finirebbe tagliato. */}
         <ItemDescription>
-          {refined && `cerca «${rule.expression}» · `}
           {rule.maxPrice === undefined ? 'qualsiasi prezzo' : `fino a ${euro(rule.maxPrice)}`}
         </ItemDescription>
+        {refined && (
+          <ItemDescription title={describeRule(parseRule(search))}>
+            {describeRule(parseRule(search))}
+          </ItemDescription>
+        )}
       </ItemContent>
       <ItemActions className="gap-0">
         <Button

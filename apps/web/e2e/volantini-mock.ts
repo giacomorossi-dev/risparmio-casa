@@ -243,6 +243,8 @@ export async function mockVolantiniApi(
     purchases?: Purchase[];
     /** Quante chiusure di una spesa, le prime, rispondono 500. */
     failCloses?: number;
+    /** Quante cancellazioni di un acquisto, le prime, rispondono 500. */
+    failDeletes?: number;
     /** Il PUT dei preset risponde dopo tanti ms (e lo scrive in `log`). */
     slowPresetsMs?: number;
     /** I PUT di preset, impostazioni e lista cambiano lo stato che GET /state restituisce. */
@@ -255,6 +257,7 @@ export async function mockVolantiniApi(
 ): Promise<Mock> {
   let purchases: Purchase[] = opts.purchases ?? [];
   let closesToFail = opts.failCloses ?? 0;
+  let deletesToFail = opts.failDeletes ?? 0;
   const state: VolantiniState = { ...STATE, ...opts.state };
   const mock: Mock = { log: [], puts: [], posts: [], patches: [], deletes: [], state };
   const searches = Array.isArray(opts.search) ? opts.search : [opts.search ?? SEARCH];
@@ -382,6 +385,10 @@ export async function mockVolantiniApi(
     const found = purchases.find((p) => p.id === id);
     if (method === 'DELETE') {
       mock.deletes.push(path);
+      if (deletesToFail > 0) {
+        deletesToFail--;
+        return empty(500);
+      }
       purchases = purchases.filter((p) => p.id !== id);
       return empty(found ? 204 : 404);
     }

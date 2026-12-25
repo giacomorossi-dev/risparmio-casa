@@ -1,6 +1,6 @@
 // Il pannello delle categorie: "Tutti", "Senza categoria" e le categorie, ognuna
 // col numero dei suoi prodotti; toccarne una filtra la tabella. Ogni categoria
-// ha il menu ⋯ (Modifica, Cancella). Lo stesso pannello sta a sinistra sul
+// ha il menu ⋯ (Modifica, Elimina). Lo stesso pannello sta a sinistra sul
 // computer e in un drawer sul telefono.
 
 import {
@@ -101,7 +101,7 @@ function CategoryRow({
             <Pencil /> Modifica
           </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={() => onDelete(trigger.current)}>
-            <Trash2 /> Cancella
+            <Trash2 /> Elimina
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -133,18 +133,26 @@ export function CategoryPanel({
   const assigned = [...counts.values()].reduce((a, b) => a + b, 0);
   const shown = shownFilter(filter, categories);
 
-  const addExamples = () =>
+  // Il pulsante premuto sparisce: il fuoco va su «Nuova categoria», che resta.
+  const newRef = useRef<HTMLButtonElement | null>(null);
+  const addExamples = () => {
+    newRef.current?.focus();
     changeCategories((c) => ({
       ...c,
       list: [...c.list, ...EXAMPLE_CATEGORIES.map((e) => ({ ...e, id: randomId() }))],
     }));
+  };
 
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
       <div className="border-b p-2">
         {categories.list.length < MAX_CATEGORIES ? (
           <Button
-            ref={newButtonRef}
+            ref={(el) => {
+              newRef.current = el;
+              if (typeof newButtonRef === 'function') newButtonRef(el);
+              else if (newButtonRef) newButtonRef.current = el;
+            }}
             variant="outline"
             size="sm"
             className="w-full"

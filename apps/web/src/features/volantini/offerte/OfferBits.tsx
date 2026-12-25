@@ -109,22 +109,33 @@ export function AddToList({ row, size = 'sm' }: { row: RowData; size?: 'sm' | 'x
   const { shopping } = useVolantini();
   const quantity = shopping.quantity(row);
   const [typing, setTyping] = useState(false);
-  // Dal campo al menu con Invio o Esc: il fuoco passa al menu, non si perde.
+  // Dal campo al menu con Invio o Esc, e da Aggiungi (che sparisce) al menu: il fuoco
+  // passa al menu, non si perde. Dalla × (che sparisce) torna su Aggiungi.
   const menu = useRef<HTMLButtonElement>(null);
   const focusMenu = useRef(false);
+  const add = useRef<HTMLButtonElement>(null);
+  const focusAdd = useRef(false);
   useEffect(() => {
     if (focusMenu.current && menu.current) {
       focusMenu.current = false;
       menu.current.focus();
+    }
+    if (focusAdd.current && add.current) {
+      focusAdd.current = false;
+      add.current.focus();
     }
   });
   const what = `${row.productName} da ${row.flyerName}`;
   if (quantity === null)
     return (
       <Button
+        ref={add}
         size={size}
         variant="outline"
-        onClick={() => shopping.toggle(row)}
+        onClick={() => {
+          focusMenu.current = true;
+          shopping.toggle(row);
+        }}
         className={cn(size === 'sm' ? 'min-w-26' : 'min-w-22', 'justify-start')}
       >
         <Plus />
@@ -178,7 +189,10 @@ export function AddToList({ row, size = 'sm' }: { row: RowData; size?: 'sm' | 'x
         variant="ghost"
         size={size === 'sm' ? 'icon-sm' : 'icon-xs'}
         aria-label={`Togli ${what} dalla lista`}
-        onClick={() => shopping.toggle(row)}
+        onClick={() => {
+          focusAdd.current = true;
+          shopping.toggle(row);
+        }}
       >
         <X />
       </Button>

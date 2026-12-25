@@ -7,8 +7,9 @@ import { type Flyer, type Preset, placeKey, type RowData } from '@rc/dc/model';
 import { Button, buttonVariants } from '@rc/ui/components/button';
 import { Spinner } from '@rc/ui/components/spinner';
 import { Link } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import { Layers, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { EmptyState } from '../components/EmptyState.tsx';
 import type { GroupNavigation } from '../components/GroupPanes.tsx';
 import { filterOffers, NO_OFFER_FILTER, type OfferFilter, shopsOf } from '../lib/offerFilters.ts';
 import { offerSections } from '../lib/offerTable.ts';
@@ -172,20 +173,30 @@ export function OfferteTab({
 
   if (presets.length === 0)
     return (
-      <div className="grid max-w-prose justify-items-start gap-3">
+      <EmptyState
+        icon={Layers}
+        title="Ancora nessun preset"
+        actions={
+          <>
+            <Link to="/volantini/preset" className={buttonVariants()}>
+              <Plus /> Crea il primo preset
+            </Link>
+            <Link to="/volantini/importa" className="text-sm underline underline-offset-4">
+              Importa i dati di dove-conviene
+            </Link>
+          </>
+        }
+      >
         <p>
           Un preset è un elenco di negozi e di prodotti da cercare nei loro volantini: per esempio
           «Spesa della settimana» o «Detersivi».
         </p>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link to="/volantini/preset" className={buttonVariants()}>
-            <Plus /> Crea il primo preset
-          </Link>
-          <Link to="/volantini/importa" className="text-sm underline underline-offset-4">
-            Importa i dati di dove-conviene
-          </Link>
-        </div>
-      </div>
+        {/* Senza località scelta vale Rimini: chi abita altrove lo deve sapere subito. */}
+        <p className="mt-2">
+          I volantini sono quelli dei negozi vicini a {place.name}: se non è la tua zona, cambiala
+          da «Sei qui» qui sopra.
+        </p>
+      </EmptyState>
     );
 
   const results = searchBlocker === null && shown.answered;
@@ -199,8 +210,8 @@ export function OfferteTab({
       ) : (
         <div className="grid gap-3">
           <SearchStatus shown={shown} scoped={scoped} onGoToFlyers={onGoToFlyers} />
-          {/* Anche con il filtro per preset che lascia zero righe: si deve poter tornare a Tutti. */}
-          {searchBlocker === null && (rows.length > 0 || chosen !== null) && (
+          {/* Anche senza offerte: la barra non compare e sparisce secondo i risultati. */}
+          {searchBlocker === null && (
             <OfferFilters
               presets={presets}
               preset={chosen}

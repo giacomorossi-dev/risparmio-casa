@@ -1,4 +1,4 @@
-// La scelta dei negozi di un preset: quelli scelti in alto, sotto gli iper e supermercati
+// La scelta dei negozi di un preset: quelli scelti in alto, sotto le catene più diffuse
 // o quelli che cerchi, e in fondo l'elenco delle insegne con Aggiorna.
 
 import { Button } from '@rc/ui/components/button';
@@ -7,18 +7,16 @@ import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
 import { Plus, RefreshCw, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { findRetailers, popularRetailers } from '../lib/retailers.ts';
 import type { CatalogState } from '../lib/useCatalog.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 import { RetailerLogo as Logo } from './RetailerLogo.tsx';
 
 const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+/** Quanti negozi trovati si mostrano: per gli altri si scrive di più. */
+const FOUND = 12;
 
-/** I negozi scelti in alto; sotto, gli iper e supermercati o quelli che cerchi. */
+/** I negozi scelti in alto; sotto, le catene più diffuse o quelli che cerchi. */
 export function RetailerPicker({
   value,
   onChange,
@@ -31,21 +29,22 @@ export function RetailerPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   /**
    * Il pulsante cliccato sparisce (il negozio cambia elenco): senza, il fuoco
-   * finirebbe sulla finestra e chi usa la tastiera perderebbe il punto.
+   * finirebbe sulla finestra e chi usa la tastiera perderebbe il punto. La
+   * ricerca resta (si aggiunge anche Conad City dopo Conad) ma selezionata:
+   * scrivendo se ne comincia un'altra.
    */
   const pick = (next: string[]) => {
     searchRef.current?.focus();
+    searchRef.current?.select();
     onChange(next);
   };
   const chosen = new Set(value);
   const selected = value.flatMap((s) => catalog.bySlug.get(s) ?? []);
-  const q = fold(query.trim());
+  const searching = query.trim().length >= 2;
   // Solo negozi: i marchi (Barilla, Mulino Bianco…) non hanno una lista della spesa.
   const candidates = catalog.retailers.filter((r) => !chosen.has(r.slug) && r.kind !== 'brand');
-  const shown =
-    q.length >= 2
-      ? candidates.filter((r) => fold(r.name).includes(q)).slice(0, 12)
-      : candidates.filter((r) => r.category.url.endsWith('/iper-e-super')).slice(0, 16);
+  const found = searching ? findRetailers(candidates, query) : [];
+  const shown = searching ? found.slice(0, FOUND) : popularRetailers(candidates);
   return (
     <div className="grid gap-3">
       <ul aria-label="Negozi scelti" className="flex flex-wrap gap-2">
@@ -80,7 +79,7 @@ export function RetailerPicker({
           // Invio aggiunge il primo trovato, invece di salvare il preset.
           if (e.key !== 'Enter') return;
           e.preventDefault();
-          const first = q.length >= 2 ? shown[0] : undefined;
+          const first = searching ? shown[0] : undefined;
           if (!first) return;
           onChange([...value, first.slug]);
           setQuery('');
@@ -88,7 +87,9 @@ export function RetailerPicker({
       />
       <div className="grid gap-2">
         <p className="text-muted-foreground text-xs">
-          {q.length >= 2 ? `Trovati: ${shown.length}` : 'Iper e supermercati'}
+          {searching
+            ? `Trovati: ${found.length}${found.length > FOUND ? `, ecco i primi ${FOUND}` : ''}`
+            : 'Le più diffuse'}
         </p>
         <ul className="flex flex-wrap gap-2">
           {shown.map((r) => (

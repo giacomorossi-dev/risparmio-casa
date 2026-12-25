@@ -32,10 +32,12 @@ function EditorBody({
   category,
   nameRef,
   onDone,
+  onSaved,
 }: {
   category: ProductCategory | null;
   nameRef: RefObject<HTMLInputElement | null>;
   onDone: () => void;
+  onSaved?: ((saved: ProductCategory) => void) | undefined;
 }) {
   const { categories, changeCategories } = useVolantini();
   const ids = { name: useId(), error: useId(), icons: useId(), colors: useId() };
@@ -63,7 +65,9 @@ function EditorBody({
         e.stopPropagation();
         setTried(true);
         if (error) return;
-        changeCategories((c) => upsertCategory(c, { ...initial, name: name.trim(), icon, color }));
+        const saved = { ...initial, name: name.trim(), icon, color };
+        changeCategories((c) => upsertCategory(c, saved));
+        onSaved?.(saved);
         onDone();
       }}
     >
@@ -186,11 +190,14 @@ export function CategoryEditor({
   open,
   onOpenChange,
   finalFocus,
+  onSaved,
 }: {
   category: ProductCategory | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   finalFocus: () => HTMLElement | null;
+  /** Dopo Salva, con la categoria salvata (la finestra del prodotto la sceglie). */
+  onSaved?: (saved: ProductCategory) => void;
 }) {
   // Si apre sul nome: per una categoria nuova è la prima cosa da scrivere.
   const nameRef = useRef<HTMLInputElement>(null);
@@ -208,6 +215,7 @@ export function CategoryEditor({
           category={category}
           nameRef={nameRef}
           onDone={() => onOpenChange(false)}
+          onSaved={onSaved}
         />
       </DialogContent>
     </Dialog>

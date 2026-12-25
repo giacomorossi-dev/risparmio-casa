@@ -74,6 +74,9 @@ function ShopsMenu({
             Nessuno
           </Button>
         </div>
+        {shops.length === 0 && (
+          <p className="text-muted-foreground px-2 py-2 text-sm">Nessun negozio con offerte.</p>
+        )}
         {shops.map((shop) => (
           // biome-ignore lint/a11y/noLabelWithoutControl: il controllo è il Checkbox di Base UI, dentro l'etichetta.
           <label

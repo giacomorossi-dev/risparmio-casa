@@ -1,6 +1,6 @@
 // Gli acquisti registrati con «Ho fatto la spesa»: uno scontrino per spesa
 // (stesso giorno, stessa insegna), con il totale. Ogni riga si può correggere
-// (data, quantità, prezzo pagato) o cancellare.
+// (data, quantità, prezzo pagato) o eliminare, con conferma.
 
 import {
   lineCents,
@@ -12,15 +12,27 @@ import {
   shoppingTrips,
   type Trip,
 } from '@rc/dc/model';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@rc/ui/components/alert-dialog';
 import { Button } from '@rc/ui/components/button';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
 import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
-import { useId, useState } from 'react';
+import { ReceiptText } from 'lucide-react';
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { EmptyState } from '../components/EmptyState.tsx';
 import { PageLink } from '../components/PageLink.tsx';
 import { DISPLAY } from '../components/Price.tsx';
 import { RetailerLogo } from '../components/RetailerLogo.tsx';
+import { tabId } from '../components/VolantiniTabs.tsx';
 import { comma, euro } from '../lib/price.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
 
@@ -54,6 +66,9 @@ function EditForm({ purchase, onClose }: { purchase: Purchase; onClose: () => vo
   const [quantity, setQuantity] = useState(comma(purchase.quantity));
   const [price, setPrice] = useState(priceText(purchase.paidPrice));
   const [busy, setBusy] = useState(false);
+  // Aperta, si comincia dalla data: il pulsante Correggi non c'è più.
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => first.current?.focus(), []);
 
   const q = parseQuantity(quantity);
   const p = parsePaidPrice(price);
@@ -83,11 +98,17 @@ function EditForm({ purchase, onClose }: { purchase: Purchase; onClose: () => vo
         e.preventDefault();
         void save();
       }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || busy) return;
+        e.preventDefault();
+        onClose();
+      }}
     >
       <div className="flex flex-wrap gap-3">
         <div className="grid gap-1">
           <Label htmlFor={`${id}-day`}>Data</Label>
           <Input
+            ref={first}
             id={`${id}-day`}
             type="date"
             className="w-40"
@@ -147,24 +168,27 @@ function Line({
   editing,
   onEdit,
   onClose,
+  onDelete,
+  refocus,
 }: {
   purchase: Purchase;
   editing: boolean;
   onEdit: () => void;
   onClose: () => void;
+  onDelete: (from: HTMLElement) => void;
+  /** L'acquisto il cui Correggi riprende il fuoco, chiusa la sua correzione. */
+  refocus: RefObject<string | null>;
 }) {
-  const { purchases } = useVolantini();
-  const [confirming, setConfirming] = useState(false);
-  const [removing, setRemoving] = useState(false);
   const name = purchase.productName;
-  const remove = async () => {
-    // Un doppio clic manderebbe la seconda cancellazione di un acquisto che non c'è più.
-    if (removing) return;
-    setRemoving(true);
-    const done = await purchases.remove(purchase.id);
-    setRemoving(false);
-    if (done) setConfirming(false);
-  };
+  // Chiusa la correzione (Salva, Annulla, Esc) il fuoco torna su Correggi, anche se con
+  // un'altra data la riga è passata a un'altra spesa (e quindi è nuova); non quando si
+  // apre quella di un'altra riga.
+  const editButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (editing || refocus.current !== purchase.id) return;
+    refocus.current = null;
+    editButton.current?.focus();
+  });
   const paid = lineCents(purchase.quantity, purchase.paidPrice) / 100;
   const flyerPrice =
     purchase.flyerPrice !== null && purchase.flyerPrice !== purchase.paidPrice
@@ -187,31 +211,15 @@ function Line({
           page={purchase.page ?? undefined}
           shop={purchase.retailerName}
         />
-        {!editing && !confirming && (
+        {!editing && (
           <>
-            <button type="button" className={ACTION} onClick={onEdit}>
+            <button ref={editButton} type="button" className={ACTION} onClick={onEdit}>
               Correggi<span className="sr-only"> {name}</span>
             </button>
-            <button type="button" className={ACTION} onClick={() => setConfirming(true)}>
-              Cancella<span className="sr-only"> {name}</span>
+            <button type="button" className={ACTION} onClick={(e) => onDelete(e.currentTarget)}>
+              Elimina<span className="sr-only"> {name}</span>
             </button>
           </>
-        )}
-        {confirming && (
-          <span className="text-foreground flex items-center gap-2">
-            Cancellarlo?
-            <Button
-              variant="destructive"
-              size="xs"
-              disabled={removing}
-              onClick={() => void remove()}
-            >
-              Sì, cancella
-            </Button>
-            <Button variant="outline" size="xs" onClick={() => setConfirming(false)}>
-              No
-            </Button>
-          </span>
         )}
       </div>
       {editing && <EditForm purchase={purchase} onClose={onClose} />}
@@ -222,11 +230,17 @@ function Line({
 function TripReceipt({
   trip,
   editing,
-  setEditing,
+  onEdit,
+  onClose,
+  onDelete,
+  refocus,
 }: {
   trip: Trip;
   editing: string | null;
-  setEditing: (id: string | null) => void;
+  onEdit: (id: string) => void;
+  onClose: (id: string) => void;
+  onDelete: (purchase: Purchase, from: HTMLElement) => void;
+  refocus: RefObject<string | null>;
 }) {
   const { catalog } = useVolantini();
   const retailer = trip.retailerSlug ? catalog.bySlug.get(trip.retailerSlug) : undefined;
@@ -248,8 +262,10 @@ function TripReceipt({
               key={p.id}
               purchase={p}
               editing={editing === p.id}
-              onEdit={() => setEditing(p.id)}
-              onClose={() => setEditing(null)}
+              onEdit={() => onEdit(p.id)}
+              onClose={() => onClose(p.id)}
+              onDelete={(from) => onDelete(p, from)}
+              refocus={refocus}
             />
           ))}
         </ul>
@@ -266,33 +282,110 @@ function TripReceipt({
 export function PurchasesTab() {
   const { purchases } = useVolantini();
   const [editing, setEditing] = useState<string | null>(null);
+  const refocus = useRef<string | null>(null);
+  // Si chiude solo se è ancora quella la riga aperta: un salvataggio lento non chiude
+  // (né toglie il fuoco a) la correzione aperta dopo su un'altra riga.
+  const closeEdit = (id: string) =>
+    setEditing((cur) => {
+      if (cur !== id) return cur;
+      refocus.current = id;
+      return null;
+    });
+  // Una conferma sola per tutte le righe: resta montata anche quando la riga
+  // (o tutta la scheda) sparisce, così il fuoco trova dove andare.
+  const [deleting, setDeleting] = useState<Purchase | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const removed = useRef(false);
+  const askDelete = (p: Purchase, from: HTMLElement) => {
+    opener.current = from;
+    removed.current = false;
+    setFailed(false);
+    setDeleting(p);
+    setDeleteOpen(true);
+  };
+  const remove = async () => {
+    // Un doppio clic manderebbe la seconda cancellazione di un acquisto che non c'è più.
+    if (!deleting || removing) return;
+    setRemoving(true);
+    removed.current = await purchases.remove(deleting.id);
+    setRemoving(false);
+    // Non riuscita, la conferma resta aperta e lo dice: l'errore della scheda è sotto.
+    if (removed.current) setDeleteOpen(false);
+    else setFailed(true);
+  };
+  // Eliminato, il suo pulsante non c'è più: il fuoco va sulla scheda Acquisti.
+  const finalFocus = () =>
+    (removed.current ? document.getElementById(tabId('acquisti')) : opener.current) ?? true;
+
+  let body: ReactNode;
   if (purchases.list === null)
-    return purchases.error ? (
+    body = purchases.error ? (
       <p role="alert" className="text-destructive">
         {purchases.error}
       </p>
     ) : (
       <p className="text-muted-foreground">Caricamento…</p>
     );
-  if (purchases.list.length === 0)
-    return (
-      <p className="max-w-prose">
-        Nessun acquisto ancora. Chiudendo una lista con «Ho fatto la spesa», quello che hai preso
-        finisce qui.
-      </p>
+  else if (purchases.list.length === 0)
+    body = (
+      <EmptyState icon={ReceiptText} title="Nessun acquisto ancora">
+        Chiudendo una lista con «Ho fatto la spesa», quello che hai preso finisce qui.
+      </EmptyState>
+    );
+  else
+    body = (
+      <div className="grid gap-8">
+        {purchases.error && (
+          <p
+            role="alert"
+            className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm"
+          >
+            {purchases.error}
+          </p>
+        )}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-8">
+          {shoppingTrips(purchases.list).map((t) => (
+            <TripReceipt
+              key={t.key}
+              trip={t}
+              editing={editing}
+              onEdit={setEditing}
+              onClose={closeEdit}
+              onDelete={askDelete}
+              refocus={refocus}
+            />
+          ))}
+        </div>
+      </div>
     );
   return (
-    <div className="grid gap-8">
-      {purchases.error && (
-        <p role="alert" className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm">
-          {purchases.error}
-        </p>
-      )}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-8">
-        {shoppingTrips(purchases.list).map((t) => (
-          <TripReceipt key={t.key} trip={t} editing={editing} setEditing={setEditing} />
-        ))}
-      </div>
-    </div>
+    <>
+      {body}
+      <AlertDialog open={deleteOpen} onOpenChange={(open) => removing || setDeleteOpen(open)}>
+        <AlertDialogContent finalFocus={finalFocus}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Eliminare «{deleting?.productName}»?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esce dagli acquisti e dal totale della spesa.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {failed && (
+            <p role="alert" className="text-destructive text-sm">
+              {purchases.error}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removing}>No</AlertDialogCancel>
+            <Button variant="destructive" disabled={removing} onClick={() => void remove()}>
+              {removing && <Spinner />}
+              Sì, elimina
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
