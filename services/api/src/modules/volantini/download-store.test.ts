@@ -152,6 +152,28 @@ describeWithTestDb('volantini: archivio della coda', () => {
     expect(await flyerRow(normal)).toMatchObject({ status: 'idle', readAll: false });
   });
 
+  it('cancel durante un Rileggi già partito: da leggere (annullato), con le pagine lette', async () => {
+    const id = await insertFlyer('A', { status: 'downloaded', pagesRead: 10, pagesTotal: 10 });
+    await store.readAll(id);
+    await store.next();
+    await store.savePage(id, 2, 4, [{ name: 'Pasta 500 g', price: 0.99 }]);
+    await store.cancel(id);
+    // Né "letto" (mancano le pagine 5-10) né senza modo di finirlo: Leggi riprende da pag. 5.
+    expect(await flyerRow(id)).toMatchObject({
+      status: 'idle',
+      pagesRead: 4,
+      readAll: false,
+      cancelledAt: NOW,
+    });
+  });
+
+  it('cancel di un Rileggi ancora in coda: torna letto senza prodotti', async () => {
+    const id = await insertFlyer('A', { status: 'downloaded', pagesRead: 10, pagesTotal: 10 });
+    await store.readAll(id);
+    await store.cancel(id);
+    expect(await flyerRow(id)).toMatchObject({ status: 'downloaded', readAll: false });
+  });
+
   it('annullare segna il volantino come annullato a mano', async () => {
     const id = await insertFlyer('a', { status: 'queued' });
     await store.cancel(id);

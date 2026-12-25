@@ -40,7 +40,8 @@ export interface DownloadStore {
   enqueue(ids: string[]): Promise<void>;
   /**
    * queued o downloading → idle; le pagine lette restano. Durante "Leggi comunque"
-   * (read_all) torna invece saltato: downloaded, con la pagina del salto di prima.
+   * (read_all) torna invece saltato: downloaded, con la pagina del salto di prima; un
+   * "Rileggi" ancora in coda torna letto senza prodotti, uno già partito va a idle.
    * Lo segna annullato a mano (cancelled_at): la ricerca automatica non lo riprende.
    */
   cancel(id: string): Promise<void>;
@@ -124,7 +125,10 @@ export function createDownloadStore(
       await db
         .update(volantiniFlyers)
         .set({
-          status: sql`case when ${volantiniFlyers.readAll} then 'downloaded' else 'idle' end`,
+          // Una rilettura annullata torna com'era: saltato, o (Rileggi ancora in coda) letto
+          // senza prodotti. Un Rileggi già partito ha letto solo alcune pagine: torna da
+          // leggere, e Leggi riprende dalla pagina dopo.
+          status: sql`case when ${volantiniFlyers.readAll} and (${volantiniFlyers.skippedFromPage} is not null or ${volantiniFlyers.status} = 'queued') then 'downloaded' else 'idle' end`,
           readAll: false,
           cancelledAt: now(),
         })

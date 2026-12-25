@@ -4697,5 +4697,18 @@ test.describe('Volantini: giro da utente', () => {
     await expect(sheet.getByRole('checkbox', { name: 'Conad' })).not.toBeChecked();
     await sheet.getByRole('button', { name: 'Togli i filtri' }).click();
     await expect(sheet.getByRole('checkbox', { name: 'Conad' })).toBeChecked();
+    // Il fuoco della tastiera resta dov'era, non cade sulla pagina.
+    await expect(sheet.getByRole('button', { name: 'Togli i filtri' })).toBeFocused();
+  });
+
+  test('se la prima ricerca non riesce, il menu Negozi non dice che sta cercando', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page, { failSearch: () => true });
+    await page.goto('/volantini');
+    await expect(page.getByText(/La ricerca non è riuscita/)).toBeVisible();
+    await page.getByRole('button', { name: /^Negozi / }).click();
+    await expect(page.getByRole('dialog').getByText('Nessun negozio con offerte.')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Cerco le offerte…')).toHaveCount(0);
   });
 });

@@ -321,7 +321,9 @@ const readAllRoute = createRoute({
   path: '/flyers/read-all',
   request: { body: body(VolantiniReadAllBodySchema) },
   responses: {
-    204: { description: 'Volantino saltato o letto senza prodotti rimesso in coda, da leggere tutto' },
+    204: {
+      description: 'Volantino saltato o letto senza prodotti rimesso in coda, da leggere tutto',
+    },
     400: errorResponse('Corpo non valido'),
   },
 });

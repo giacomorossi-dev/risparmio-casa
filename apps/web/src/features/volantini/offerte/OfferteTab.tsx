@@ -220,7 +220,7 @@ export function OfferteTab({
               preset={chosen}
               onPreset={setPresetFilter}
               shops={shops}
-              loading={!results}
+              loading={!results && shown.error === null}
               filter={filter}
               onChange={setFilter}
               grouping={grouping}

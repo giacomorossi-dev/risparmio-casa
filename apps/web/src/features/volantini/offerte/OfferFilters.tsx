@@ -27,7 +27,7 @@ import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { PresetMenu } from '../components/PresetMenu.tsx';
-import type { OfferFilter } from '../lib/offerFilters.ts';
+import { activeFilterCount, hiddenAmong, type OfferFilter } from '../lib/offerFilters.ts';
 import type { Grouping, SortKey } from '../lib/offerTable.ts';
 import { useWide } from '../lib/useWide.ts';
 
@@ -95,18 +95,18 @@ function ShopChecks({ shops, loading, hidden, onChange }: ShopsProps) {
 /** Le insegne da mostrare, con le spunte; il pulsante dice quante sono. */
 function ShopsMenu(props: ShopsProps) {
   const { shops, hidden } = props;
-  const shown = shops.length - shops.filter((s) => hidden.has(s)).length;
+  const hiddenHere = hiddenAmong(shops, hidden);
   return (
     <Popover>
       <PopoverTrigger
         className={cn(
           buttonVariants({ variant: 'outline', size: 'sm' }),
-          hidden.size > 0 && 'border-primary',
+          hiddenHere > 0 && 'border-primary',
         )}
       >
         Negozi
         <span className="text-muted-foreground tabular-nums">
-          {hidden.size === 0 ? 'tutti' : `${shown} su ${shops.length}`}
+          {hiddenHere === 0 ? 'tutti' : `${shops.length - hiddenHere} su ${shops.length}`}
         </span>
         <ChevronDown aria-hidden />
       </PopoverTrigger>
@@ -201,12 +201,6 @@ interface Props {
 const BAR =
   'bg-background/95 supports-backdrop-filter:bg-background/80 z-20 border-b py-3 backdrop-blur';
 
-/** Quanti filtri del pannello sono attivi (il nome si vede sempre): preset, negozi, data. */
-const activeFilters = (preset: string | null, filter: OfferFilter): number =>
-  Number(preset !== null) +
-  Number(filter.hiddenShops.size > 0) +
-  Number(filter.validUntil !== null);
-
 /**
  * Sul telefono la barra tiene solo il nome, «Filtri» e come raggruppare; preset, negozi e
  * data stanno in un pannello dal basso, che vale subito (il pulsante in fondo lo chiude).
@@ -214,7 +208,7 @@ const activeFilters = (preset: string | null, filter: OfferFilter): number =>
 function PhoneFilters(props: Props) {
   const { presets, preset, onPreset, filter, onChange } = props;
   const [open, setOpen] = useState(false);
-  const active = activeFilters(preset, filter);
+  const active = activeFilterCount(preset, filter, props.shops);
   return (
     <section aria-label="Filtri" className={cn(BAR, 'grid gap-2')}>
       <div className="flex gap-2">
@@ -254,6 +248,7 @@ function PhoneFilters(props: Props) {
             <ValidUntil filter={filter} onChange={onChange} />
           </div>
           <DrawerFooter className="flex-row">
+            {/* Disattivato non perde il fuoco: Base UI lo tiene sul pulsante. */}
             <Button
               variant="ghost"
               disabled={active === 0}

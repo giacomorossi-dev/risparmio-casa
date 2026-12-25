@@ -28,3 +28,20 @@ export function filterOffers(rows: readonly RowData[], f: OfferFilter): RowData[
 /** Le insegne dei risultati, una volta sola, in ordine alfabetico. */
 export const shopsOf = (rows: readonly RowData[]): string[] =>
   [...new Set(rows.map((r) => r.flyerName))].sort((a, b) => a.localeCompare(b, 'it'));
+
+/** Quanti dei negozi dei risultati sono nascosti: uno nascosto che non c'è più non conta. */
+export const hiddenAmong = (shops: readonly string[], hidden: ReadonlySet<string>): number =>
+  shops.filter((s) => hidden.has(s)).length;
+
+/**
+ * Quanti filtri del pannello «Filtri» del telefono sono attivi: preset, negozi, data
+ * (il nome si vede sempre nella barra).
+ */
+export const activeFilterCount = (
+  preset: string | null,
+  filter: OfferFilter,
+  shops: readonly string[],
+): number =>
+  Number(preset !== null) +
+  Number(hiddenAmong(shops, filter.hiddenShops) > 0) +
+  Number(filter.validUntil !== null);
