@@ -17,9 +17,9 @@
       "onlyGroceriesHint": "Cibo, bevande, casa e igiene, animali. Le altre pagine si saltano, e se le prime pagine non sono spesa si salta il resto del volantino.",
       "level": "Risorse per leggere i volantini",
       "levels": {
-        "low": "dopo ogni pagina una pausa lunga quanto la pagina; servono 12 GB di memoria libera, e a coda vuota il modello si toglie dalla memoria.",
-        "medium": "dopo ogni pagina una pausa di metà della pagina; servono 8 GB di memoria libera.",
-        "high": "nessuna pausa; servono 8 GB di memoria libera."
+        "low": "Il computer resta libero per altro, ma si legge piano: una pausa lunga dopo ogni pagina. Servono 12 GB di memoria libera, resa a fine coda.",
+        "medium": "Una via di mezzo: una pausa breve dopo ogni pagina. Servono 8 GB di memoria libera.",
+        "high": "Il più veloce, senza pause, ma il computer lavora di più (e la ventola si sente). Servono 8 GB di memoria libera."
       },
       "import": "Importa i dati di dove-conviene",
       "importHint": "Preset, lista della spesa e località, una volta sola, in un Volantini vuoto."
@@ -52,8 +52,6 @@
   "common": {
     "comingSoon": "In arrivo",
     "open": "Apri",
-    "free": "Gratis",
-    "premium": "Premium",
     "notifyMe": "Avvisami quando esce",
     "emailPlaceholder": "tua@email.it",
     "back": "Indietro"

@@ -17,7 +17,7 @@ export interface FlyersState {
   scan(): void;
   download(ids: string[]): void;
   cancel(id: string): void;
-  /** "Leggi comunque": a skipped flyer goes back in the queue, to be read in full. */
+  /** "Leggi comunque" / "Rileggi": a skipped flyer, or one read with no products, goes back in the queue, to be read in full. */
   readAll(id: string): void;
   resume(): void;
 }

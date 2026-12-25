@@ -5,7 +5,19 @@ import { type Database, schema } from '@rc/db';
 import { DEFAULT_LEVEL, type DownloadLevel, type QueueActivity, romeDay } from '@rc/dc/model';
 import type { FlyerMeta } from '@rc/dc/server';
 import type { ReadProduct } from '@rc/reader';
-import { and, asc, count, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 const { volantiniFlyers, volantiniFlyerProducts, volantiniDownloadSettings } = schema;
 
@@ -28,7 +40,8 @@ export interface DownloadStore {
   enqueue(ids: string[]): Promise<void>;
   /**
    * queued o downloading → idle; le pagine lette restano. Durante "Leggi comunque"
-   * (read_all) torna invece saltato: downloaded, con la pagina del salto di prima.
+   * (read_all) torna invece saltato: downloaded, con la pagina del salto di prima; un
+   * "Rileggi" ancora in coda torna letto senza prodotti, uno già partito va a idle.
    * Lo segna annullato a mano (cancelled_at): la ricerca automatica non lo riprende.
    */
   cancel(id: string): Promise<void>;
@@ -60,8 +73,8 @@ export interface DownloadStore {
   /** downloading → downloaded e saltato da fromPage (non è spesa). Niente se non è più downloading. */
   skip(id: string, fromPage: number): Promise<void>;
   /**
-   * "Leggi comunque": un saltato non scaduto → queued da pagina 1 con read_all.
-   * I prodotti restano: ogni pagina riletta sostituisce la sua.
+   * "Leggi comunque" (un saltato) o "Rileggi" (un letto senza prodotti): non scaduto →
+   * queued da pagina 1 con read_all. I prodotti restano: ogni pagina riletta sostituisce la sua.
    */
   readAll(id: string): Promise<void>;
   /** downloading → error col messaggio. Niente se non è più downloading. */
@@ -112,7 +125,10 @@ export function createDownloadStore(
       await db
         .update(volantiniFlyers)
         .set({
-          status: sql`case when ${volantiniFlyers.readAll} then 'downloaded' else 'idle' end`,
+          // Una rilettura annullata torna com'era: saltato, o (Rileggi ancora in coda) letto
+          // senza prodotti. Un Rileggi già partito ha letto solo alcune pagine: torna da
+          // leggere, e Leggi riprende dalla pagina dopo.
+          status: sql`case when ${volantiniFlyers.readAll} and (${volantiniFlyers.skippedFromPage} is not null or ${volantiniFlyers.status} = 'queued') then 'downloaded' else 'idle' end`,
           readAll: false,
           cancelledAt: now(),
         })
@@ -262,7 +278,15 @@ export function createDownloadStore(
           and(
             eq(volantiniFlyers.id, id),
             eq(volantiniFlyers.status, 'downloaded'),
-            isNotNull(volantiniFlyers.skippedFromPage),
+            or(
+              isNotNull(volantiniFlyers.skippedFromPage),
+              notExists(
+                db
+                  .select({ id: volantiniFlyerProducts.id })
+                  .from(volantiniFlyerProducts)
+                  .where(eq(volantiniFlyerProducts.flyerId, volantiniFlyers.id)),
+              ),
+            ),
             notExpired(at),
           ),
         );

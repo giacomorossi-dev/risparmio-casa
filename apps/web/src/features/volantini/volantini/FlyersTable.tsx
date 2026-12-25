@@ -45,6 +45,7 @@ const ACTION_LABEL = {
   cancel: 'Annulla',
   retry: 'Riprova',
   readAll: 'Leggi comunque',
+  reread: 'Rileggi',
 } as const;
 
 interface Props {
@@ -156,13 +157,13 @@ function Title({
 
 const nameOf = (f: SavedFlyer) => flyerLabel(f.retailerName, f.title ?? undefined);
 
-/** Leggi, Annulla, Riprova o Leggi comunque: quella che serve, se serve. */
+/** Leggi, Annulla, Riprova, Leggi comunque o Rileggi: quella che serve, se serve. */
 function ActionButton({ f, actions }: { f: SavedFlyer; actions: FlyersState }) {
   const action = actionFor(f);
   if (!action) return null;
   const run = () => {
     if (action === 'cancel') actions.cancel(f.id);
-    else if (action === 'readAll') actions.readAll(f.id);
+    else if (action === 'readAll' || action === 'reread') actions.readAll(f.id);
     else actions.download([f.id]);
   };
   return (

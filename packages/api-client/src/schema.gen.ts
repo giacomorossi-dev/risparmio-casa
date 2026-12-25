@@ -1867,7 +1867,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Volantino saltato rimesso in coda, da leggere tutto */
+                /** @description Volantino saltato o letto senza prodotti rimesso in coda, da leggere tutto */
                 204: {
                     headers: {
                         [name: string]: unknown;

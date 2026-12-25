@@ -1,7 +1,7 @@
 import { DOWNLOAD_LEVELS, type DownloadLevel } from '@rc/dc/model';
-import { Button } from '@rc/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@rc/ui/components/card';
 import { Checkbox } from '@rc/ui/components/checkbox';
+import { cn } from '@rc/ui/lib/utils';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -69,6 +69,51 @@ function useApiSetting<T>(
   return [value, change] as const;
 }
 
+/** Un livello di risorse come una scelta: nome, pallino e, sotto, cosa cambia a parole. */
+function LevelChoice({
+  value,
+  chosen,
+  disabled,
+  onChoose,
+}: {
+  value: DownloadLevel;
+  chosen: boolean;
+  disabled: boolean;
+  onChoose: () => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <button
+      type="button"
+      aria-pressed={chosen}
+      aria-labelledby={`${id}-name`}
+      aria-describedby={`${id}-hint`}
+      disabled={disabled}
+      onClick={onChoose}
+      className={cn(
+        'hover:bg-muted/60 focus-visible:ring-ring/50 grid content-start gap-2 rounded-lg border p-3 text-left text-sm outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50',
+        chosen && 'border-primary bg-primary/5 hover:bg-primary/5',
+      )}
+    >
+      <span className="flex items-center gap-2 font-medium">
+        {/* Il pallino c'è sempre, pieno su quello scelto: come una scelta tra opzioni. */}
+        <span
+          aria-hidden
+          className={cn(
+            'size-4 shrink-0 rounded-full border',
+            chosen && 'border-primary bg-primary ring-background ring-3 ring-inset',
+          )}
+        />
+        <span id={`${id}-name`}>{DOWNLOAD_LEVELS[value].label}</span>
+      </span>
+      <span id={`${id}-hint`} className="text-muted-foreground">
+        {t(`settings.volantini.levels.${value}`)}
+      </span>
+    </button>
+  );
+}
+
 function LevelSetting({
   level,
   onChange,
@@ -77,33 +122,20 @@ function LevelSetting({
   onChange: (level: DownloadLevel) => void;
 }) {
   const { t } = useTranslation();
-  const hintId = useId();
   return (
     <fieldset className="grid gap-2">
       <legend className="mb-2 text-sm font-medium">{t('settings.volantini.level')}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid gap-2 sm:grid-cols-3">
         {LEVELS.map((l) => (
-          <Button
+          <LevelChoice
             key={l}
-            size="sm"
-            variant={level === l ? 'default' : 'outline'}
-            aria-pressed={level === l}
-            aria-describedby={`${hintId}-${l}`}
+            value={l}
+            chosen={level === l}
             disabled={level === null}
-            onClick={() => onChange(l)}
-          >
-            {DOWNLOAD_LEVELS[l].label}
-          </Button>
+            onChoose={() => onChange(l)}
+          />
         ))}
       </div>
-      <ul className="text-muted-foreground grid gap-1 text-sm">
-        {LEVELS.map((l) => (
-          <li key={l} id={`${hintId}-${l}`}>
-            <span className="text-foreground">{DOWNLOAD_LEVELS[l].label}</span>:{' '}
-            {t(`settings.volantini.levels.${l}`)}
-          </li>
-        ))}
-      </ul>
     </fieldset>
   );
 }

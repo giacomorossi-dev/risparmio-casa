@@ -3189,7 +3189,7 @@
         },
         "responses": {
           "204": {
-            "description": "Volantino saltato rimesso in coda, da leggere tutto"
+            "description": "Volantino saltato o letto senza prodotti rimesso in coda, da leggere tutto"
           },
           "400": {
             "description": "Corpo non valido",

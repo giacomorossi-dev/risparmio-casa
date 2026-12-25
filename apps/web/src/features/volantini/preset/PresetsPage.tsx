@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@rc/ui/components/alert-dialog';
 import { Button } from '@rc/ui/components/button';
+import { toast } from '@rc/ui/components/sonner';
 import { Link } from '@tanstack/react-router';
 import { Layers, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -117,7 +118,11 @@ export function PresetsPage() {
             <Button
               variant="destructive"
               onClick={() => {
-                if (deleting) removePreset(deleting.id);
+                // Un doppio clic: il secondo arriva a finestra già chiusa e non rifà niente.
+                if (deleting && deleteOpen) {
+                  removePreset(deleting.id);
+                  toast(`Eliminato «${deleting.name}».`);
+                }
                 setDeleteOpen(false);
               }}
             >

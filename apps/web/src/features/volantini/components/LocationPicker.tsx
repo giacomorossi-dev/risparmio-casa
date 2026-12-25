@@ -181,14 +181,15 @@ export const LocationPicker = ({ place, onChange, open, onOpenChange, triggerRef
       </button>
 
       {open && (
-        // Positioned against the fixed header, right under it.
+        // Sotto l'intestazione: sul telefono largo quanto la pagina, sul computer una
+        // finestrella sotto «Sei qui» (una striscia larga tutta la pagina per un campo solo).
         <div
           id={panelId}
           role="dialog"
           aria-label="Dove fai la spesa?"
-          className="bg-background absolute inset-x-0 top-full z-50 rounded-b-lg border shadow-md"
+          className="bg-background absolute inset-x-0 top-full z-50 rounded-b-lg border shadow-md md:right-auto md:mt-2 md:w-md md:rounded-lg"
         >
-          <div className="flex flex-col items-center gap-3 py-6">
+          <div className="flex flex-col items-center gap-3 px-4 py-6 md:items-start md:py-4">
             <h2 className="font-semibold">Dove fai la spesa?</h2>
             <div className="relative w-full max-w-md">
               <Input

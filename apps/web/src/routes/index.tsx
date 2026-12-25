@@ -1,13 +1,7 @@
-import { Button } from '@rc/ui/components/button';
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@rc/ui/components/card';
+import { buttonVariants } from '@rc/ui/components/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@rc/ui/components/card';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { APPS } from '../apps.ts';
 import { MascotSlot } from '../components/MascotSlot.tsx';
@@ -25,11 +19,10 @@ function HomePage() {
         <h1 className="text-4xl font-bold tracking-tight md:text-5xl">{t('home.heroTitle')}</h1>
         <p className="text-muted-foreground max-w-2xl text-lg">{t('home.heroSubtitle')}</p>
         <div className="flex gap-3 pt-2">
-          <Button
-            size="lg"
-            nativeButton={false}
-            render={<a href="#subapps">{t('home.ctaSecondary')}</a>}
-          />
+          {/* Un link, non un pulsante: porta alle card qui sotto. */}
+          <a href="#subapps" className={buttonVariants({ size: 'lg' })}>
+            {t('home.ctaSecondary')}
+          </a>
         </div>
       </section>
 
@@ -43,19 +36,18 @@ function HomePage() {
                 className="mb-2"
               />
               <CardTitle>{t(`subapps.${app.slug}.title`)}</CardTitle>
-              <CardAction>
-                <span className="text-muted-foreground text-xs tracking-wide uppercase">
-                  {app.tier === 'free' ? t('common.free') : t('common.premium')}
-                </span>
-              </CardAction>
               <CardDescription>{t(`subapps.${app.slug}.description`)}</CardDescription>
             </CardHeader>
             <CardContent>
-              <Button
-                variant="outline"
-                nativeButton={false}
-                render={<Link to={`/${app.slug}`}>{t('common.open')} →</Link>}
-              />
+              {/* Un link vero (Base UI con nativeButton={false} gli darebbe il ruolo di pulsante),
+                  col nome dell'app per chi usa un lettore di schermo: quattro «Apri» uguali non dicono dove. */}
+              <Link
+                to={app.path}
+                aria-label={`${t('common.open')} ${t(`subapps.${app.slug}.title`)}`}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                {t('common.open')} <ArrowRight aria-hidden />
+              </Link>
             </CardContent>
           </Card>
         ))}

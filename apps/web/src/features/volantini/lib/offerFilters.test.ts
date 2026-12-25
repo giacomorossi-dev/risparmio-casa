@@ -1,6 +1,6 @@
 import type { RowData } from '@rc/dc/model';
-import { expect, test } from 'vitest';
-import { filterOffers, NO_OFFER_FILTER, shopsOf } from './offerFilters.ts';
+import { describe, expect, test } from 'vitest';
+import { activeFilterCount, filterOffers, NO_OFFER_FILTER, shopsOf } from './offerFilters.ts';
 
 const row = (productName: string, flyerName: string, validUntil: string | null): RowData => ({
   productName,
@@ -43,4 +43,22 @@ test('valid at least until a day: offers without an end date always pass', () =>
 
 test('shopsOf: each shop once, in alphabetical order', () => {
   expect(shopsOf([...ROWS, row('Latte', 'Conad', null)])).toEqual(['Conad', 'Coop', 'Lidl']);
+});
+
+describe('activeFilterCount', () => {
+  const none = NO_OFFER_FILTER;
+  test('preset, negozi nascosti e data contano uno ciascuno; il nome no', () => {
+    expect(activeFilterCount(null, { ...none, text: 'latte' }, ['Conad'])).toBe(0);
+    expect(
+      activeFilterCount(
+        'spesa',
+        { ...none, hiddenShops: new Set(['Conad']), validUntil: '2026-12-31' },
+        ['Conad', 'Lidl'],
+      ),
+    ).toBe(3);
+  });
+
+  test('un negozio nascosto che non è più tra i risultati non conta', () => {
+    expect(activeFilterCount(null, { ...none, hiddenShops: new Set(['Conad']) }, ['Lidl'])).toBe(0);
+  });
 });

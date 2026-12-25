@@ -11,17 +11,15 @@ export function SortHeader({
   label,
   sorted,
   onSort,
-  labelClassName,
 }: {
   label: string;
   sorted: SortDirection;
   onSort: () => void;
-  labelClassName?: string;
 }) {
   const Icon = sorted === 'asc' ? ArrowUp : sorted === 'desc' ? ArrowDown : ArrowUpDown;
   return (
     <Button variant="ghost" size="sm" className="-ml-2 h-8 px-2" onClick={onSort}>
-      <span className={labelClassName}>{label}</span>
+      {label}
       <Icon aria-hidden className={cn(!sorted && 'text-muted-foreground/60')} />
     </Button>
   );
