@@ -1,14 +1,16 @@
-// Il modulo di un prodotto (una regola), nella sua finestra: nome, cosa cercare, prezzo
-// massimo, categoria; sotto, la regola in chiaro e quante offerte trova mentre si scrive.
+// Il modulo di un prodotto (una regola), nella sua finestra: nome, cosa cercare (a
+// mattoncini, `RuleBlocks`), prezzo massimo, categoria; sotto, la regola in chiaro e quante offerte trova mentre si scrive.
 
 import {
   assignCategory,
   categoryOf,
   describeRule,
   MAX_CATEGORIES,
+  type ParsedRule,
   type ProductQuery,
   parseRule,
-  ruleExpression,
+  queryRule,
+  ruleToExpression,
   sameRuleName,
 } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
@@ -22,6 +24,7 @@ import { CategoryEditor } from '../categorie/CategoryEditor.tsx';
 import { CategorySelect } from '../components/CategorySelect.tsx';
 import { euro } from '../lib/price.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
+import { RuleBlocks } from './RuleBlocks.tsx';
 
 export const NAME_TAKEN = "C'è già un prodotto con questo nome";
 
@@ -36,7 +39,11 @@ export function parseMaxPrice(raw: string): number | undefined | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** La regola come si salva: l'espressione solo se dice altro dal nome. */
+/** Le parole di una regola, per sapere se due regole cercano la stessa cosa. */
+const ruleWords = (rule: ParsedRule) =>
+  JSON.stringify([rule.all.map((g) => g.map((t) => t.words)), rule.none.map((t) => t.words)]);
+
+/** La regola come si salva: l'espressione solo se cerca altro dal nome. */
 export function ruleOf(
   name: string,
   expression: string,
@@ -44,9 +51,10 @@ export function ruleOf(
 ): ProductQuery {
   const n = name.trim();
   const e = expression.trim();
+  const same = ruleWords(parseRule(e)) === ruleWords(queryRule({ name: n }));
   return {
     name: n,
-    ...(e && e !== n && { expression: e }),
+    ...(e && !same && { expression: e }),
     ...(maxPrice !== undefined && { maxPrice }),
   };
 }
@@ -109,26 +117,24 @@ function useRuleForm(
   previewIn: readonly string[] | null,
 ) {
   const [name, setName] = useState(rule?.name ?? '');
-  // Modificando parte dal nome: rinominando, cosa cerca resta quello (si salva solo se è
-  // diverso dal nome). Aggiungendo segue il nome finché non lo si cambia (null).
-  const [typedExpression, setExpression] = useState<string | null>(
-    rule ? (rule.expression ?? rule.name) : null,
-  );
-  const expression = typedExpression ?? name;
+  // I mattoncini. Modificando partono da cosa cerca il prodotto: rinominando restano quelli
+  // (l'espressione si salva solo se cerca altro dal nome). Aggiungendo seguono il nome
+  // finché non se ne tocca uno (null).
+  const [typedRule, setRule] = useState<ParsedRule | null>(rule ? queryRule(rule) : null);
+  const parsed = typedRule ?? queryRule({ name });
+  const expression = ruleToExpression(parsed);
   const [price, setPrice] = useState(
     rule?.maxPrice === undefined ? '' : String(rule.maxPrice).replace('.', ','),
   );
   const maxPrice = parseMaxPrice(price);
-  const effective = ruleExpression({ name, expression });
-  const parsed = parseRule(effective);
-  const empty = parsed.any.length === 0;
+  const empty = parsed.all.length === 0;
   const taken = others.some((o) => sameRuleName(o.name, name));
   const valid = name.trim() !== '' && !taken && !empty && maxPrice !== null;
   const preview = usePreview(
     // Il server toglie le regole senza nome: senza, l'anteprima direbbe sempre 0.
     {
-      name: name.trim() || effective,
-      expression: effective,
+      name: name.trim() || expression,
+      expression,
       ...(maxPrice != null && { maxPrice }),
     },
     previewIn,
@@ -138,9 +144,8 @@ function useRuleForm(
     name,
     setName,
     // Un prodotto nuovo prima che si scriva qualcosa: niente regola da descrivere.
-    untouched: rule === null && name === '' && typedExpression === null,
-    expression,
-    setExpression,
+    untouched: rule === null && name === '' && typedRule === null,
+    setRule,
     price,
     setPrice,
     maxPrice,
@@ -179,9 +184,7 @@ export function RuleEditor({
 }) {
   const ids = {
     name: useId(),
-    expression: useId(),
     price: useId(),
-    hint: useId(),
     category: useId(),
   };
   const [frozenOthers, setFrozenOthers] = useState<readonly ProductQuery[] | null>(null);
@@ -189,8 +192,7 @@ export function RuleEditor({
     name,
     setName,
     untouched,
-    expression,
-    setExpression,
+    setRule,
     price,
     setPrice,
     maxPrice,
@@ -237,21 +239,7 @@ export function RuleEditor({
             </p>
           )}
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor={ids.expression}>Cosa cercare</Label>
-          <Input
-            id={ids.expression}
-            value={expression}
-            placeholder={name.trim() || 'pizza or italpizza -buitoni'}
-            aria-describedby={ids.hint}
-            onChange={(e) => setExpression(e.target.value)}
-          />
-          <p id={ids.hint} className="text-muted-foreground text-xs">
-            Di solito basta il nome. Per affinare: <code>or</code> per le alternative (
-            <code>latte or yogurt</code>), <code>-parola</code> per escludere (<code>-soia</code>),
-            le virgolette per le parole di fila (<code>"latte intero"</code>).
-          </p>
-        </div>
+        <RuleBlocks rule={parsed} onChange={setRule} />
         <div className="grid gap-2">
           <Label htmlFor={ids.price}>Prezzo massimo</Label>
           <Input

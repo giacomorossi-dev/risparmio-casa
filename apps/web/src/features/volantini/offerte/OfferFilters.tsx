@@ -248,10 +248,11 @@ function PhoneFilters(props: Props) {
             <ValidUntil filter={filter} onChange={onChange} />
           </div>
           <DrawerFooter className="flex-row">
-            {/* Disattivato non perde il fuoco: Base UI lo tiene sul pulsante. */}
+            {/* Spegnendosi tiene il fuoco: senza, Chrome lo toglie a un pulsante disattivato. */}
             <Button
               variant="ghost"
               disabled={active === 0}
+              focusableWhenDisabled
               onClick={() => {
                 onPreset(null);
                 onChange({ ...filter, hiddenShops: new Set(), validUntil: null });
