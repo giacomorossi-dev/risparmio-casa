@@ -22,11 +22,12 @@ export const Header = () => {
   return (
     <header className="border-b">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <Link to="/" className="text-lg font-semibold">
+        {/* Sul telefono il nome va su due righe strette, alte quanto i pulsanti accanto. */}
+        <Link to="/" className="text-base leading-4 font-semibold sm:text-lg sm:leading-7">
           {t('app.name')}
         </Link>
 
-        <nav className="flex items-center gap-2">
+        <nav className="flex items-center gap-1 sm:gap-2">
           <NavigationMenu>
             <NavigationMenuList>
               <NavigationMenuItem>
@@ -65,7 +66,7 @@ export const Header = () => {
 
           <ToolsButton />
 
-          <div className="mx-1 h-6">
+          <div className="mx-1 hidden h-6 sm:block">
             <Separator orientation="vertical" className="h-full" />
           </div>
 
