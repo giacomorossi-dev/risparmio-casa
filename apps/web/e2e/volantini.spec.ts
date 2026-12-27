@@ -1268,10 +1268,13 @@ test.describe('volantini', () => {
     await row.getByRole('combobox', { name: label }).click();
     await page.getByRole('option', { name: '3', exact: true }).click();
     await expect.poll(() => lastItems(mock)[0]?.quantity).toBe(3);
+    const menuHeight = (await row.getByRole('combobox', { name: label }).boundingBox())?.height;
     await row.getByRole('combobox', { name: label }).click();
     await page.getByRole('option', { name: 'Altro…' }).click();
     const field = row.getByRole('textbox', { name: label });
     await expect(field).toBeFocused();
+    // Il campo prende il posto del menu senza cambiare altezza.
+    expect((await field.boundingBox())?.height).toBe(menuHeight);
     await field.fill('1,5');
     await field.press('Enter');
     await expect.poll(() => lastItems(mock)[0]?.quantity).toBe(1.5);
