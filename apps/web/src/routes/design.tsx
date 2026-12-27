@@ -22,6 +22,7 @@ const SWATCHES = [
   { name: 'background', cls: 'bg-background' },
   { name: 'card', cls: 'bg-card' },
   { name: 'primary', cls: 'bg-primary' },
+  { name: 'app', cls: 'bg-app' },
   { name: 'accent', cls: 'bg-accent' },
   { name: 'muted', cls: 'bg-muted' },
   { name: 'ring', cls: 'bg-ring' },

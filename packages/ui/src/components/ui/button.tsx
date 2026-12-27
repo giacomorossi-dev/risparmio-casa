@@ -28,8 +28,7 @@ const buttonVariants = cva(
         icon: 'size-9',
         'icon-xs':
           "size-7 rounded-full in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
-        'icon-sm':
-          'size-8 rounded-full in-data-[slot=button-group]:rounded-lg',
+        'icon-sm': 'size-8 rounded-full in-data-[slot=button-group]:rounded-lg',
         'icon-lg': 'size-10',
       },
     },

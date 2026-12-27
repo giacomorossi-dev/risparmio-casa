@@ -36,7 +36,7 @@ export function ToolCard({
       <Link
         to="/utilita/$slug"
         params={{ slug: tool.slug }}
-        className="bg-card hover:border-primary/40 flex h-full flex-col gap-2 rounded-xl border p-4 pr-10 transition-all hover:-translate-y-px hover:shadow-sm"
+        className="bg-card shadow-soft hover:border-primary/40 flex h-full flex-col gap-2 rounded-xl border p-4 pr-10 transition-all hover:-translate-y-px"
       >
         <div className="flex items-center gap-2">
           <span className="bg-accent text-accent-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-lg">
