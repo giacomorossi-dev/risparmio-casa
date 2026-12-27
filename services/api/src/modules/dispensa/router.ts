@@ -8,7 +8,7 @@ import {
   dispensaStores,
   dispensaTags,
 } from '@rc/db';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 
 import { getDb } from '../../lib/request.ts';
@@ -33,6 +33,7 @@ import {
   toStore,
   toTag,
 } from './schemas.ts';
+import { stockInRoutes } from './stock-in.ts';
 
 const json = <T extends z.ZodTypeAny>(schema: T, description: string) => ({
   content: { 'application/json': { schema } },
@@ -96,13 +97,33 @@ const assertOptionOfProduct = async (
   if (!row) throw new HTTPException(404, { message: 'Opzione non trovata' });
 };
 
+/** La somma dei movimenti: carichi meno scarichi. */
+const stockSum = sql<number>`coalesce(sum(case when ${dispensaStockMovements.type} = 'add' then ${dispensaStockMovements.quantity} else -${dispensaStockMovements.quantity} end), 0)`;
+
+type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/** La scorta di una voce adesso. */
+const stockOf = async (tx: Tx, productId: string): Promise<number> => {
+  const [row] = await tx
+    .select({ stock: stockSum.mapWith(Number) })
+    .from(dispensaStockMovements)
+    .where(eq(dispensaStockMovements.productId, productId));
+  return row?.stock ?? 0;
+};
+
 /** Assembla i prodotti (con tag, opzioni, scorta corrente) per un utente. */
 const loadProducts = async (db: Database, userId: string, onlyProductId?: string) => {
   const where = onlyProductId
     ? and(eq(dispensaProducts.userId, userId), eq(dispensaProducts.id, onlyProductId))
     : eq(dispensaProducts.userId, userId);
 
-  const products = await db.select().from(dispensaProducts).where(where);
+  // In ordine di nome: senza, una voce appena cambiata finirebbe in fondo (e la sua
+  // scheda, spostata, perderebbe il fuoco).
+  const products = await db
+    .select()
+    .from(dispensaProducts)
+    .where(where)
+    .orderBy(asc(dispensaProducts.name), asc(dispensaProducts.id));
   const ids = products.map((p) => p.id);
   if (ids.length === 0) return [];
 
@@ -112,10 +133,7 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
     db
       .select({
         productId: dispensaStockMovements.productId,
-        stock:
-          sql<number>`coalesce(sum(case when ${dispensaStockMovements.type} = 'add' then ${dispensaStockMovements.quantity} else -${dispensaStockMovements.quantity} end), 0)`.mapWith(
-            Number,
-          ),
+        stock: stockSum.mapWith(Number),
       })
       .from(dispensaStockMovements)
       .where(inArray(dispensaStockMovements.productId, ids))
@@ -329,6 +347,9 @@ export const dispensaRouter = () => {
           description: input.description ?? null,
           unit: input.unit,
           imageUrl: input.imageUrl ?? null,
+          tracking: input.tracking ?? 'pieces',
+          level: input.level ?? null,
+          levelCheckedAt: input.level === undefined ? null : new Date(),
         })
         .returning();
       if (!row) throw new HTTPException(500, { message: 'Creazione prodotto non riuscita' });
@@ -358,9 +379,15 @@ export const dispensaRouter = () => {
       const { tagIds, ...fields } = c.req.valid('json');
       if (tagIds) await assertTagsOwned(db, userId, tagIds);
       if (Object.keys(fields).length > 0) {
+        const now = new Date();
         await db
           .update(dispensaProducts)
-          .set({ ...fields, updatedAt: new Date() })
+          // Un livello, anche lo stesso di prima, è un controllo: ne segna la data.
+          .set({
+            ...fields,
+            ...(fields.level !== undefined && { levelCheckedAt: now }),
+            updatedAt: now,
+          })
           .where(and(eq(dispensaProducts.id, id), eq(dispensaProducts.userId, userId)));
       }
       if (tagIds) {
@@ -518,7 +545,11 @@ export const dispensaRouter = () => {
       path: '/products/{productId}/movements',
       summary: 'Registra carico/scarico',
       request: { params: ProductIdParam, ...body(MovementInput) },
-      responses: { 201: json(Movement, 'Movimento registrato'), ...ErrorResponses },
+      responses: {
+        201: json(Movement, 'Movimento registrato'),
+        ...ErrorResponses,
+        409: { description: 'Scarico più grande della scorta' },
+      },
     }),
     async (c) => {
       const db = getDb();
@@ -528,22 +559,35 @@ export const dispensaRouter = () => {
       const input = c.req.valid('json');
       await assertStoreOwned(db, userId, input.storeId);
       await assertOptionOfProduct(db, productId, input.optionId);
-      const [row] = await db
-        .insert(dispensaStockMovements)
-        .values({
-          userId,
-          productId,
-          type: input.type,
-          quantity: input.quantity,
-          occurredAt: input.occurredAt ? new Date(input.occurredAt) : new Date(),
-          storeId: input.storeId ?? null,
-          optionId: input.optionId ?? null,
-        })
-        .returning();
+      const row = await db.transaction(async (tx) => {
+        // La voce bloccata: due scarichi insieme non passano tutti e due il controllo.
+        await tx
+          .select({ id: dispensaProducts.id })
+          .from(dispensaProducts)
+          .where(eq(dispensaProducts.id, productId))
+          .for('update');
+        if (input.type === 'remove' && (await stockOf(tx, productId)) < input.quantity)
+          throw new HTTPException(409, { message: 'La scorta non basta per questo scarico' });
+        const [inserted] = await tx
+          .insert(dispensaStockMovements)
+          .values({
+            userId,
+            productId,
+            type: input.type,
+            quantity: input.quantity,
+            occurredAt: input.occurredAt ? new Date(input.occurredAt) : new Date(),
+            storeId: input.storeId ?? null,
+            optionId: input.optionId ?? null,
+          })
+          .returning();
+        return inserted;
+      });
       if (!row) throw new HTTPException(500, { message: 'Registrazione movimento non riuscita' });
       return c.json(toMovement(row), 201);
     },
   );
+
+  stockInRoutes(router);
 
   return router;
 };

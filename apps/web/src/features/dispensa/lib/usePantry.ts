@@ -1,0 +1,41 @@
+// La dispensa vista da Volantini: le voci e i collegamenti dai prodotti dei preset.
+// Fuori dal DispensaProvider; si rilegge quando la scheda del browser torna in vista
+// (la Dispensa può essere cambiata in un'altra scheda).
+import type { Schemas } from '@rc/api-client';
+import { useEffect, useMemo, useState } from 'react';
+
+import { makeApiClient } from '../../../lib/api.ts';
+import type { Pantry } from './pantry.ts';
+
+export type PantryProduct = Schemas['DispensaProduct'];
+
+export function usePantry() {
+  const client = useMemo(() => makeApiClient(), []);
+  const [pantry, setPantry] = useState<Pantry<PantryProduct> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    // Vale solo l'ultima lettura chiesta.
+    let latest = 0;
+    const read = () => {
+      const mine = ++latest;
+      Promise.all([client.GET('/api/dispensa/products'), client.GET('/api/dispensa/links')])
+        .then(([products, links]) => {
+          if (!live || mine !== latest) return;
+          if (products.data && links.data) {
+            setPantry({ products: products.data, links: links.data });
+            setError(null);
+          } else setError('La dispensa non risponde.');
+        })
+        .catch(() => live && mine === latest && setError('La dispensa non risponde.'));
+    };
+    read();
+    const onVisible = () => document.visibilityState === 'visible' && read();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [client]);
+  return { pantry, error, client };
+}

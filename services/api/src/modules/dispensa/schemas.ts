@@ -113,6 +113,10 @@ export const ProductInput = z
     unit: z.string().min(1).max(40),
     imageUrl: z.string().url().max(2000).optional(),
     tagIds: z.array(z.string().uuid()).optional(),
+    /** a pezzi (i movimenti) o a occhio (un livello) */
+    tracking: z.enum(['pieces', 'level']).optional(),
+    /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto. Segna la data del controllo, anche se è lo stesso. */
+    level: z.number().int().min(0).max(3).optional(),
   })
   .openapi('DispensaProductInput');
 
@@ -127,6 +131,10 @@ export const Product = z
     options: z.array(Option),
     /** scorta corrente (pezzi) = Σ carichi − Σ scarichi */
     currentStock: z.number(),
+    tracking: z.enum(['pieces', 'level']),
+    level: z.number().int().nullable(),
+    /** l'ultima volta che si è scelto o confermato il livello */
+    levelCheckedAt: z.string().nullable(),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
@@ -144,6 +152,9 @@ export const toProduct = (
   tagIds: opts.tagIds,
   options: opts.options,
   currentStock: opts.currentStock,
+  tracking: row.tracking,
+  level: row.level,
+  levelCheckedAt: row.levelCheckedAt?.toISOString() ?? null,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
 });
@@ -191,3 +202,48 @@ export const ProductOptionParam = z.object({
   productId: z.string().uuid(),
   optionId: z.string().uuid(),
 });
+
+// ─── Dalla spesa alla dispensa ───────────────────────────────────────────────
+
+export const Link = z
+  .object({
+    /** il prodotto del preset di Volantini, per nome (`productKey`) */
+    productKey: z.string(),
+    productId: z.string().uuid(),
+  })
+  .openapi('DispensaLink');
+
+/** Il nome di un prodotto del preset: deve avere almeno una lettera o una cifra. */
+const ProductKeyText = z
+  .string()
+  .max(200)
+  .refine((s) => /[\p{L}\p{N}]/u.test(s), 'Nome del prodotto senza lettere né cifre');
+
+export const StockInInput = z
+  .object({
+    /** scelto dal browser, lo stesso a ogni tentativo: riprovare non raddoppia */
+    id: z.string().uuid(),
+    items: z
+      .array(
+        z.object({
+          /** il prodotto del preset da cui viene l'acquisto: il collegamento resta per le volte dopo */
+          productKey: ProductKeyText,
+          /** la voce della dispensa, o una nuova (a pezzi) con questo nome */
+          target: z.union([
+            z.object({ productId: z.string().uuid() }),
+            z.object({ newName: z.string().trim().min(1).max(120) }),
+          ]),
+          quantity: z.number().int().positive().max(999),
+        }),
+      )
+      .min(1)
+      .max(200),
+  })
+  .openapi('DispensaStockInInput');
+
+export const StockInResult = z
+  .object({
+    /** quante voci sono cambiate (0 se il carico era già stato fatto) */
+    updated: z.number().int(),
+  })
+  .openapi('DispensaStockInResult');

@@ -4,10 +4,14 @@
 // con il ritorno all'elenco. Il gruppo scelto sta nell'indirizzo (`?gruppo=`).
 
 import type { Preset, RowData } from '@rc/dc/model';
+import { Badge } from '@rc/ui/components/badge';
 import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Package } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
+import { linkedProduct, type Pantry, pantryText } from '../../dispensa/lib/pantry.ts';
+import { needsBuying } from '../../dispensa/lib/stock.ts';
+import { usePantry } from '../../dispensa/lib/usePantry.ts';
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import {
   type DetailPane,
@@ -91,7 +95,21 @@ function noteOf(s: Section, grouping: Grouping, presets: readonly Preset[]): str
   return presetsText(of) || undefined;
 }
 
-const paneItem = (s: Section, note: string | undefined): PaneItem => {
+/** La dispensa letta da Volantini: `pantry` null finché non risponde. */
+interface PantryState {
+  pantry: Pantry | null;
+  error: string | null;
+}
+
+/** Il prodotto del gruppo è finito o quasi in dispensa. Solo raggruppando per prodotto. */
+const needed = (s: Section, grouping: Grouping, { pantry }: PantryState) => {
+  const linked = grouping === 'ricerca' && pantry ? linkedProduct(pantry, s.title) : undefined;
+  return linked !== undefined && needsBuying(linked);
+};
+
+const NEEDED = <Badge variant="destructive">ti serve</Badge>;
+
+const paneItem = (s: Section, note: string | undefined, need: boolean): PaneItem => {
   const n = offerCount(s);
   return {
     key: s.key,
@@ -100,8 +118,31 @@ const paneItem = (s: Section, note: string | undefined): PaneItem => {
     mark: <GroupMark section={s} size="size-5" />,
     count: n,
     unit: n === 1 ? ' offerta' : ' offerte',
+    after: need && NEEDED,
   };
 };
+
+/** Sotto il titolo del gruppo di un prodotto: quanto ce n'è in dispensa, e se ti serve. */
+function PantryLine({ name, state }: { name: string; state: PantryState }) {
+  const linked = state.pantry ? linkedProduct(state.pantry, name) : undefined;
+  const text = linked
+    ? pantryText(linked)
+    : state.pantry
+      ? 'Non ancora in dispensa: si collega con «Metti in dispensa», dopo la spesa.'
+      : (state.error ?? 'Leggo la dispensa…');
+  return (
+    <p
+      className={cn(
+        'flex flex-wrap items-center gap-2 text-sm',
+        !linked && 'text-muted-foreground',
+      )}
+    >
+      <Package aria-hidden className="text-muted-foreground size-4 shrink-0" />
+      {text}
+      {linked && needsBuying(linked) && NEEDED}
+    </p>
+  );
+}
 
 // ---- Pezzi delle righe -----------------------------------------------------
 
@@ -352,6 +393,7 @@ function Group({
   onSort,
   filtering,
   pane,
+  pantry,
 }: {
   section: Section;
   grouping: Grouping;
@@ -359,6 +401,7 @@ function Group({
   onSort: (s: SortKey) => void;
   filtering: boolean;
   pane: DetailPane;
+  pantry: PantryState;
 }) {
   const table = useWide();
   const titleId = useId();
@@ -396,6 +439,7 @@ function Group({
         focusTitle={pane.focusTitle}
         tools={!table && <SortMenu sort={sort} onSort={onSort} />}
       />
+      {grouping === 'ricerca' && <PantryLine name={section.title} state={pantry} />}
       {section.products.length === 0 ? (
         <p className="text-muted-foreground py-3 text-sm">{emptyText(filtering)}</p>
       ) : table ? (
@@ -422,16 +466,24 @@ function Group({
 
 export function OffersTable({ sections, grouping, group, onGroup, onBack, ...rest }: Props) {
   const { presets } = useVolantini();
+  const { pantry, error } = usePantry();
+  const state = { pantry, error };
   return (
     <GroupPanes
-      items={sections.map((s) => paneItem(s, noteOf(s, grouping, presets)))}
+      items={sections.map((s) =>
+        paneItem(s, noteOf(s, grouping, presets), needed(s, grouping, state)),
+      )}
       label={LIST_LABEL[grouping]}
       group={group}
       onGroup={onGroup}
       onBack={onBack}
       detail={(key, pane) => {
         const section = sections.find((s) => s.key === key);
-        return section && <Group section={section} grouping={grouping} {...rest} pane={pane} />;
+        return (
+          section && (
+            <Group section={section} grouping={grouping} {...rest} pane={pane} pantry={state} />
+          )
+        );
       }}
     />
   );

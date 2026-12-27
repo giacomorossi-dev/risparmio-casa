@@ -112,14 +112,29 @@ export function resolveLegacyRetailers(
 export const keepKnown = (slugs: string[], known: ReadonlySet<string>): string[] =>
   known.size === 0 ? slugs : slugs.filter((s) => known.has(s));
 
+/** 16 byte a caso: da crypto se c'è (anche nelle pagine non sicure), se no da Math.random. */
+const randomBytes = (): Uint8Array => {
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function')
+    return crypto.getRandomValues(bytes);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return bytes;
+};
+
 /**
- * Un id a caso. crypto.randomUUID c'è solo nelle pagine sicure: aprendo il sito
- * in http da un altro PC della rete non c'è.
+ * Un id a caso, sempre un UUID v4 (l'API lo chiede per il carico in dispensa).
+ * crypto.randomUUID c'è solo nelle pagine sicure: aprendo il sito in http da un altro
+ * PC della rete non c'è, e lo si compone dai byte.
  */
-export const randomId = (): string =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+export const randomId = (): string => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+    return crypto.randomUUID();
+  const b = randomBytes();
+  b[6] = ((b[6] ?? 0) & 0x0f) | 0x40;
+  b[8] = ((b[8] ?? 0) & 0x3f) | 0x80;
+  const hex = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+};
 
 export function createPreset(draft: PresetDraft, now = Date.now()): Preset {
   return {

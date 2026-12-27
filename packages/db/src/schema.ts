@@ -36,6 +36,9 @@ export type NewUser = typeof users.$inferInsert;
 
 export const dispensaMovementType = pgEnum('dispensa_movement_type', ['add', 'remove']);
 
+/** Come si tiene la scorta di una voce: a pezzi (i movimenti) o a occhio (un livello). */
+export const dispensaTracking = pgEnum('dispensa_tracking', ['pieces', 'level']);
+
 export const dispensaTags = pgTable('dispensa_tags', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid('user_id')
@@ -67,6 +70,11 @@ export const dispensaProducts = pgTable('dispensa_products', {
   /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
   unit: text('unit').notNull(),
   imageUrl: text('image_url'),
+  tracking: dispensaTracking('tracking').notNull().default('pieces'),
+  /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto; null finché non lo si sceglie */
+  level: smallint('level'),
+  /** l'ultima volta che si è scelto o confermato il livello */
+  levelCheckedAt: timestamp('level_checked_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -118,6 +126,33 @@ export const dispensaStockMovements = pgTable('dispensa_stock_movements', {
   storeId: uuid('store_id').references(() => dispensaStores.id, { onDelete: 'set null' }),
   /** opzione acquistata (per i carichi) */
   optionId: uuid('option_id').references(() => dispensaProductOptions.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Dalla spesa alla dispensa: un prodotto dei preset di Volantini (per nome, la chiave
+ * `productKey`) → la voce della dispensa in cui vanno i suoi acquisti.
+ */
+export const dispensaLinks = pgTable(
+  'dispensa_links',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    productKey: text('product_key').notNull(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => dispensaProducts.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.productKey] })],
+);
+
+/** I carichi della spesa già fatti (l'id lo sceglie il browser): riprovare non raddoppia. */
+export const dispensaStockIns = pgTable('dispensa_stock_ins', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

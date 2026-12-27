@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -23,26 +24,32 @@ type DispensaState = {
   stores: DispensaStore[];
   tags: DispensaTag[];
   loading: boolean;
+  /** Almeno una lettura riuscita: senza, un elenco vuoto non vuol dire dispensa vuota. */
+  loaded: boolean;
   error: string | null;
   reload: () => Promise<void>;
   // prodotti
-  createProduct: (input: ProductInput) => Promise<void>;
-  updateProduct: (id: string, input: Partial<ProductInput>) => Promise<void>;
-  deleteProduct: (id: string) => Promise<void>;
+  createProduct: (input: ProductInput) => Promise<boolean>;
+  updateProduct: (id: string, input: Partial<ProductInput>) => Promise<boolean>;
+  deleteProduct: (id: string) => Promise<boolean>;
   // opzioni
-  addOption: (productId: string, input: OptionInput) => Promise<void>;
-  updateOption: (productId: string, optionId: string, input: Partial<OptionInput>) => Promise<void>;
-  deleteOption: (productId: string, optionId: string) => Promise<void>;
+  addOption: (productId: string, input: OptionInput) => Promise<boolean>;
+  updateOption: (
+    productId: string,
+    optionId: string,
+    input: Partial<OptionInput>,
+  ) => Promise<boolean>;
+  deleteOption: (productId: string, optionId: string) => Promise<boolean>;
   // movimenti
-  addMovement: (productId: string, input: MovementInput) => Promise<void>;
+  addMovement: (productId: string, input: MovementInput) => Promise<boolean>;
   // negozi
-  createStore: (input: StoreInput) => Promise<void>;
-  updateStore: (id: string, input: Partial<StoreInput>) => Promise<void>;
-  deleteStore: (id: string) => Promise<void>;
+  createStore: (input: StoreInput) => Promise<boolean>;
+  updateStore: (id: string, input: Partial<StoreInput>) => Promise<boolean>;
+  deleteStore: (id: string) => Promise<boolean>;
   // tag
-  createTag: (input: TagInput) => Promise<void>;
-  updateTag: (id: string, input: Partial<TagInput>) => Promise<void>;
-  deleteTag: (id: string) => Promise<void>;
+  createTag: (input: TagInput) => Promise<boolean>;
+  updateTag: (id: string, input: Partial<TagInput>) => Promise<boolean>;
+  deleteTag: (id: string) => Promise<boolean>;
 };
 
 const DispensaContext = createContext<DispensaState | null>(null);
@@ -59,44 +66,59 @@ function useDispensaState(client: ApiClient): DispensaState {
   const [stores, setStores] = useState<DispensaStore[]>([]);
   const [tags, setTags] = useState<DispensaTag[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Le riletture possono tornare in disordine: vale solo l'ultima chiesta.
+  const latest = useRef(0);
+
+  // `loading` vale solo per il primo caricamento: le riletture dopo una modifica lasciano
+  // le schede al loro posto, col fuoco dov'era.
+  const read = useCallback(async () => {
+    const [p, s, t] = await Promise.all([
+      client.GET('/api/dispensa/products'),
+      client.GET('/api/dispensa/stores'),
+      client.GET('/api/dispensa/tags'),
+    ]);
+    if (p.error || s.error || t.error) return { error: unwrap(p.error ?? s.error ?? t.error) };
+    return { products: p.data ?? [], stores: s.data ?? [], tags: t.data ?? [] };
+  }, [client]);
 
   const reload = useCallback(async () => {
-    setLoading(true);
+    const mine = ++latest.current;
     setError(null);
-    try {
-      const [p, s, t] = await Promise.all([
-        client.GET('/api/dispensa/products'),
-        client.GET('/api/dispensa/stores'),
-        client.GET('/api/dispensa/tags'),
-      ]);
-      if (p.error || s.error || t.error) {
-        setError(unwrap(p.error ?? s.error ?? t.error));
-        return;
-      }
-      setProducts(p.data ?? []);
-      setStores(s.data ?? []);
-      setTags(t.data ?? []);
-    } catch (e) {
-      setError(unwrap(e));
-    } finally {
-      setLoading(false);
+    const result = await read().catch((e: unknown) => ({ error: unwrap(e) }));
+    if (mine !== latest.current) return;
+    setLoading(false);
+    if ('error' in result) {
+      setError(result.error);
+      return;
     }
-  }, [client]);
+    setProducts(result.products);
+    setStores(result.stores);
+    setTags(result.tags);
+    setLoaded(true);
+  }, [read]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
 
   // Ogni mutazione ricarica lo stato: la dispensa è piccola, la semplicità vince.
+  // Ritorna se la modifica è andata.
   const run = useCallback(
     async (op: () => Promise<{ error?: unknown }>) => {
-      const res = await op();
-      if (res.error) {
-        setError(unwrap(res.error));
-        return;
+      try {
+        const res = await op();
+        if (res.error) {
+          setError(unwrap(res.error));
+          return false;
+        }
+      } catch (e) {
+        setError(unwrap(e));
+        return false;
       }
       await reload();
+      return true;
     },
     [reload],
   );
@@ -107,6 +129,7 @@ function useDispensaState(client: ApiClient): DispensaState {
       stores,
       tags,
       loading,
+      loaded,
       error,
       reload,
       createProduct: (body) => run(() => client.POST('/api/dispensa/products', { body })),
@@ -152,7 +175,7 @@ function useDispensaState(client: ApiClient): DispensaState {
       deleteTag: (id) =>
         run(() => client.DELETE('/api/dispensa/tags/{id}', { params: { path: { id } } })),
     }),
-    [products, stores, tags, loading, error, reload, run, client],
+    [products, stores, tags, loading, loaded, error, reload, run, client],
   );
 }
 

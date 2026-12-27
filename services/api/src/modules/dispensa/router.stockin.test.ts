@@ -1,0 +1,163 @@
+// Dalla spesa alla dispensa: il carico degli acquisti e i collegamenti (DB di test).
+import { randomUUID } from 'node:crypto';
+import { OpenAPIHono } from '@hono/zod-openapi';
+import { users } from '@rc/db';
+import { inArray } from 'drizzle-orm';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+
+import type { UserContext } from '../../lib/user.ts';
+import { describeWithTestDb, testDb } from '../../test/db.ts';
+import { dispensaRouter } from './router.ts';
+
+interface Product {
+  id: string;
+  name: string;
+  tracking: string;
+  level: number | null;
+  levelCheckedAt: string | null;
+  currentStock: number;
+}
+
+describeWithTestDb('dispensa: dalla spesa alla dispensa', () => {
+  let alice = '';
+  let bob = '';
+  const app = new OpenAPIHono<UserContext>();
+  app.use('*', async (c, next) => {
+    c.set('userId', c.req.header('x-test-user') ?? '');
+    await next();
+  });
+  app.route('/', dispensaRouter());
+
+  const call = (user: string, method: string, path: string, body?: unknown) =>
+    app.request(path, {
+      method,
+      headers: { 'x-test-user': user, 'content-type': 'application/json' },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  const created = async (user: string, body: Record<string, unknown>) => {
+    const r = await call(user, 'POST', '/products', { unit: 'Pezzo', ...body });
+    expect(r.status).toBe(201);
+    return (await r.json()) as Product;
+  };
+  const products = async (user: string) =>
+    (await (await call(user, 'GET', '/products')).json()) as Product[];
+  const find = async (user: string, id: string) => (await products(user)).find((p) => p.id === id);
+
+  beforeAll(async () => {
+    const rows = await testDb()
+      .insert(users)
+      .values([
+        { email: `spesa-a-${randomUUID()}@test.local` },
+        { email: `spesa-b-${randomUUID()}@test.local` },
+      ])
+      .returning();
+    alice = rows[0]?.id ?? '';
+    bob = rows[1]?.id ?? '';
+  });
+  afterAll(async () => {
+    await testDb()
+      .delete(users)
+      .where(inArray(users.id, [alice, bob]));
+  });
+
+  it('a pezzi somma, a occhio va a Tanto, una voce nuova nasce a pezzi; i collegamenti restano', async () => {
+    const milk = await created(alice, { name: 'Latte' });
+    const soap = await created(alice, { name: 'Sapone', tracking: 'level', level: 0 });
+    const res = await call(alice, 'POST', '/stock-in', {
+      id: randomUUID(),
+      items: [
+        { productKey: 'latte', target: { productId: milk.id }, quantity: 2 },
+        { productKey: 'Latte Parmalat', target: { productId: milk.id }, quantity: 2 },
+        { productKey: 'sapone', target: { productId: soap.id }, quantity: 1 },
+        { productKey: 'Pasta', target: { newName: 'Pasta' }, quantity: 3 },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ updated: 3 });
+
+    expect((await find(alice, milk.id))?.currentStock).toBe(4);
+    const soapNow = await find(alice, soap.id);
+    expect(soapNow).toMatchObject({ level: 3 });
+    expect(Date.parse(soapNow?.levelCheckedAt ?? '')).toBeGreaterThan(
+      Date.parse(soap.levelCheckedAt ?? ''),
+    );
+    const pasta = (await products(alice)).find((p) => p.name === 'Pasta');
+    expect(pasta).toMatchObject({ tracking: 'pieces', currentStock: 3 });
+
+    // Le chiavi si normalizzano come i nomi dei prodotti dei preset.
+    const links = (await (await call(alice, 'GET', '/links')).json()) as unknown[];
+    expect(links).toEqual(
+      expect.arrayContaining([
+        { productKey: 'latte', productId: milk.id },
+        { productKey: 'latte parmalat', productId: milk.id },
+        { productKey: 'sapone', productId: soap.id },
+        { productKey: 'pasta', productId: pasta?.id },
+      ]),
+    );
+  });
+
+  it('un collegamento si cambia scegliendo un’altra voce', async () => {
+    const a = await created(alice, { name: 'Caffè macinato' });
+    const b = await created(alice, { name: 'Caffè in grani' });
+    const load = (productId: string) =>
+      call(alice, 'POST', '/stock-in', {
+        id: randomUUID(),
+        items: [{ productKey: 'caffè', target: { productId }, quantity: 1 }],
+      });
+    expect((await load(a.id)).status).toBe(200);
+    expect((await load(b.id)).status).toBe(200);
+    const links = (await (await call(alice, 'GET', '/links')).json()) as {
+      productKey: string;
+      productId: string;
+    }[];
+    expect(links.filter((l) => l.productKey === 'caffe')).toEqual([
+      { productKey: 'caffe', productId: b.id },
+    ]);
+  });
+
+  it('riprovare lo stesso carico non lo raddoppia', async () => {
+    const oil = await created(alice, { name: 'Olio' });
+    const body = {
+      id: randomUUID(),
+      items: [{ productKey: 'olio', target: { productId: oil.id }, quantity: 2 }],
+    };
+    expect((await call(alice, 'POST', '/stock-in', body)).status).toBe(200);
+    const again = await call(alice, 'POST', '/stock-in', body);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ updated: 0 });
+    expect((await find(alice, oil.id))?.currentStock).toBe(2);
+  });
+
+  it('la voce di un altro utente: niente carico, niente di niente', async () => {
+    const mine = await created(alice, { name: 'Riso' });
+    const theirs = await created(bob, { name: 'Riso di Bob' });
+    const res = await call(alice, 'POST', '/stock-in', {
+      id: randomUUID(),
+      items: [
+        { productKey: 'riso', target: { productId: mine.id }, quantity: 1 },
+        { productKey: 'riso bob', target: { productId: theirs.id }, quantity: 1 },
+      ],
+    });
+    expect(res.status).toBe(404);
+    expect((await find(alice, mine.id))?.currentStock).toBe(0);
+    expect((await find(bob, theirs.id))?.currentStock).toBe(0);
+  });
+
+  it('quantità e nomi da rifiutare', async () => {
+    const p = await created(alice, { name: 'Sale' });
+    const send = (item: Record<string, unknown>) =>
+      call(alice, 'POST', '/stock-in', { id: randomUUID(), items: [item] });
+    expect(
+      (await send({ productKey: 'sale', target: { productId: p.id }, quantity: 0 })).status,
+    ).toBe(400);
+    expect((await send({ productKey: 'sale', target: { newName: ' ' }, quantity: 1 })).status).toBe(
+      400,
+    );
+    expect(
+      (await send({ productKey: '!!', target: { productId: p.id }, quantity: 1 })).status,
+    ).toBe(400);
+    expect((await call(alice, 'POST', '/stock-in', { id: randomUUID(), items: [] })).status).toBe(
+      400,
+    );
+  });
+});

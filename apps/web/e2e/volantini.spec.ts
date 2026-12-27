@@ -8,7 +8,7 @@ import type {
   SearchResult,
   ShoppingItem,
 } from '@rc/dc/model';
-
+import { mockDispensaApi } from './dispensa-mock.ts';
 import {
   BOLOGNA,
   CONAD,
@@ -25,6 +25,10 @@ import {
 
 // L'API di Volantini è tutta simulata nel browser (volantini-mock.ts): niente
 // API, DB né dc, quindi questi e2e non sono opt-in.
+
+/** L'id della prima voce della Dispensa finta (dispensa-mock.ts). */
+const DISPENSA_FIRST = '00000000-0000-4000-8000-000000000001';
+
 /** Un giorno di calendario locale, come lo leggono gli helper di scadenza: YYYY-MM-DD. */
 const day = (offset: number) => {
   const d = new Date();
@@ -677,6 +681,43 @@ test.describe('volantini', () => {
     const name = page.getByRole('list', { name: 'Negozi' }).getByText('Conad', { exact: true });
     // Non basta toBeVisible: un testo solo per i lettori di schermo è largo 1 pixel.
     await expect.poll(async () => (await name.boundingBox())?.width ?? 0).toBeGreaterThan(20);
+  });
+
+  test('il gruppo di un prodotto dice cosa c’è in dispensa, e se ti serve', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await mockDispensaApi(
+      page,
+      [
+        { name: 'Latte', currentStock: 1 },
+        { name: 'Pasta', tracking: 'level', level: 3 },
+      ],
+      [{ productKey: 'latte', productId: DISPENSA_FIRST }],
+    );
+    await page.goto('/volantini');
+    // Ne resta un pezzo: ti serve, a parole anche nell'elenco.
+    await expect(groupButton(page, /^latte/)).toContainText('ti serve');
+    await expect(groupButton(page, /^pasta/)).not.toContainText('ti serve');
+    const latte = page.getByRole('region', { name: 'latte', exact: true });
+    await expect(latte).toContainText('In dispensa: 1 pezzo');
+    await expect(latte).toContainText('ti serve');
+    // La pasta non è collegata: lo dice, e dice come si collega.
+    await groupButton(page, /^pasta/).click();
+    const pasta = page.getByRole('region', { name: 'pasta', exact: true });
+    await expect(pasta).toContainText('Non ancora in dispensa');
+    await expect(pasta).not.toContainText('ti serve');
+  });
+
+  test('un prodotto a occhio dice il livello', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await mockDispensaApi(
+      page,
+      [{ name: 'Latte', tracking: 'level', level: 3 }],
+      [{ productKey: 'latte', productId: DISPENSA_FIRST }],
+    );
+    await page.goto('/volantini');
+    const latte = page.getByRole('region', { name: 'latte', exact: true });
+    await expect(latte).toContainText('In dispensa: tanto');
+    await expect(groupButton(page, /^latte/)).not.toContainText('ti serve');
   });
 
   test('a sinistra un gruppo per regola col numero di offerte', async ({ page }) => {
@@ -1708,6 +1749,11 @@ test.describe('volantini', () => {
     await expect(dialog).toContainText('2,20 €');
     await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
     await expect(dialog).toBeHidden();
+    // Poi chiede se metterli in dispensa: qui no.
+    await page
+      .getByRole('dialog', { name: 'Metti in dispensa' })
+      .getByRole('button', { name: 'Salta' })
+      .click();
     const close = mock.posts.find((p) => p.path === '/api/volantini/purchases/close')?.body as {
       purchases: Record<string, unknown>[];
       shoppingList: unknown[];
@@ -1726,6 +1772,116 @@ test.describe('volantini', () => {
     await expect(conad).toContainText('Pane');
     // La lista nuova l'ha già salvata la chiusura: nessun PUT in più.
     expect(mock.puts).toHaveLength(0);
+  });
+
+  test('dopo la spesa, «Metti in dispensa»: la voce collegata, una nuova, i pezzi', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page, {
+      state: {
+        shoppingList: [
+          { ...LATTE, query: 'latte' },
+          { ...PANE, query: 'pane' },
+        ],
+      },
+    });
+    const dispensa = await mockDispensaApi(
+      page,
+      [
+        { name: 'Latte', currentStock: 1 },
+        { name: 'Detersivo', tracking: 'level', level: 1 },
+      ],
+      [{ productKey: 'latte', productId: DISPENSA_FIRST }],
+    );
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const close = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await close.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await close.getByLabel('Quantità di Latte intero 1 l').fill('2');
+    await close.getByLabel('Prezzo a pezzo di Latte intero 1 l').fill('1,10');
+    await close.getByRole('button', { name: 'Registra la spesa' }).click();
+
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    // Il latte è collegato alla voce Latte: parte da lì.
+    await expect(stock.getByRole('combobox', { name: 'Dove va «Latte intero 1 l»' })).toContainText(
+      'Latte',
+    );
+    await expect(stock.getByText('+2 pezzi')).toBeVisible();
+    // Il pane no: si sceglie una voce nuova col nome del prodotto del preset.
+    const bread = stock.getByRole('combobox', { name: 'Dove va «Pane»' });
+    await expect(bread).toContainText('Non metterlo');
+    await bread.click();
+    await page.getByRole('option', { name: 'Nuova voce «pane»' }).click();
+    await expect(stock.getByText('voce nuova, +1 pezzo')).toBeVisible();
+    await stock.getByRole('button', { name: 'Metti in dispensa' }).click();
+
+    await expect(stock).toBeHidden();
+    expect(dispensa.stockIns).toHaveLength(1);
+    expect(dispensa.stockIns[0]?.items).toEqual([
+      { productKey: 'latte', target: { productId: DISPENSA_FIRST }, quantity: 2 },
+      { productKey: 'pane', target: { newName: 'pane' }, quantity: 1 },
+    ]);
+    await expect(page.getByText('In dispensa: 2 voci aggiornate.')).toBeVisible();
+  });
+
+  test('«Metti in dispensa» non si chiude per sbaglio', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [{ ...PANE, query: 'pane' }] } });
+    await mockDispensaApi(page, [{ name: 'Pane' }]);
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    await page.getByRole('button', { name: 'Registra la spesa' }).click();
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    await expect(stock.getByRole('combobox', { name: 'Dove va «Pane»' })).toBeVisible();
+    // Il fuoco non parte da «Salta»: un Invio non butta via il passo.
+    await expect(stock.getByRole('button', { name: 'Salta' })).not.toBeFocused();
+    await expect(stock).toBeFocused();
+    // Niente di scelto: la conferma è spenta ma raggiungibile.
+    const confirm = stock.getByRole('button', { name: 'Metti in dispensa' });
+    await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await expect(confirm).toHaveCSS('opacity', '0.5');
+    // Un clic fuori non la chiude.
+    await page.mouse.click(5, 5);
+    await expect(stock).toBeVisible();
+  });
+
+  test('«Metti in dispensa» tiene le scelte se intanto la lista cambia', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: { shoppingList: [{ ...PANE, query: 'pane' }] },
+    });
+    await mockDispensaApi(page);
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    await page.getByRole('button', { name: 'Registra la spesa' }).click();
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    const bread = stock.getByRole('combobox', { name: 'Dove va «Pane»' });
+    await bread.click();
+    await page.getByRole('option', { name: 'Nuova voce «pane»' }).click();
+    // La lista era vuota; un'altra scheda ci aggiunge la pasta.
+    mock.state.shoppingList = [PASTA];
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(
+      page.getByRole('region', { name: 'Lista Lidl', includeHidden: true }),
+    ).toBeAttached();
+    await expect(bread).toContainText('Nuova voce «pane»');
+  });
+
+  test('«Salta» chiude senza mettere niente in dispensa', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [{ ...PANE, query: 'pane' }] } });
+    const dispensa = await mockDispensaApi(
+      page,
+      [{ name: 'Pane' }],
+      [{ productKey: 'pane', productId: DISPENSA_FIRST }],
+    );
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    await page.getByRole('button', { name: 'Registra la spesa' }).click();
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    await expect(stock.getByText('+1 pezzo')).toBeVisible();
+    await stock.getByRole('button', { name: 'Salta' }).click();
+    await expect(stock).toBeHidden();
+    // La lista ora è vuota, e la finestra si è aperta e chiusa lo stesso.
+    await expect(page.getByText('La lista è vuota')).toBeVisible();
+    expect(dispensa.stockIns).toHaveLength(0);
   });
 
   test('quantità e prezzo sbagliati bloccano la conferma', async ({ page }) => {
@@ -2165,6 +2321,11 @@ test.describe('volantini', () => {
     await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
     await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
     await expect(dialog).toBeHidden();
+    // Poi chiede se metterli in dispensa: qui no.
+    await page
+      .getByRole('dialog', { name: 'Metti in dispensa' })
+      .getByRole('button', { name: 'Salta' })
+      .click();
     await tab(page, 'Acquisti').click();
     await expect(trips(page).first()).toContainText('Latte intero 1 l');
   });
@@ -4725,6 +4886,7 @@ test.describe('Volantini: giro da utente', () => {
     await expect(sheet.getByRole('checkbox', { name: 'Conad' })).not.toBeChecked();
     await sheet.getByRole('button', { name: 'Togli i filtri' }).click();
     await expect(sheet.getByRole('checkbox', { name: 'Conad' })).toBeChecked();
+    await expect(sheet.getByRole('button', { name: 'Togli i filtri' })).toHaveCSS('opacity', '0.5');
     // Il fuoco della tastiera resta dov'era, non cade sulla pagina.
     await expect(sheet.getByRole('button', { name: 'Togli i filtri' })).toBeFocused();
   });

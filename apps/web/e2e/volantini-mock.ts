@@ -434,6 +434,11 @@ export async function mockVolantiniApi(
         return route.fulfill(empty(404));
     }
   });
+  // La Dispensa vuota: dopo «Ho fatto la spesa» la finestra «Metti in dispensa» la legge.
+  // Un test che la vuole piena chiama `mockDispensaApi` dopo, e quella vince.
+  await page.route('**/api/dispensa/**', (route) =>
+    route.fulfill(route.request().method() === 'GET' ? json([]) : empty(404)),
+  );
 
   return mock;
 }

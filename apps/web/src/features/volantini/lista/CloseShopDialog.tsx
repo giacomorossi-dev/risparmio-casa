@@ -28,6 +28,7 @@ import { Spinner } from '@rc/ui/components/spinner';
 import { cn } from '@rc/ui/lib/utils';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import type { Bought } from '../../dispensa/lib/stockIn.ts';
 import { DISPLAY } from '../components/Price.tsx';
 import { comma, euro } from '../lib/price.ts';
 import { useVolantini } from '../lib/useVolantini.tsx';
@@ -114,7 +115,8 @@ export function CloseShopDialog({
   shop: string;
   items: ShoppingItem[];
   forced: boolean;
-  onDone: () => void;
+  /** Chiusa: gli acquisti appena registrati (nessuno nella chiusura d'obbligo), per la dispensa. */
+  onDone: (bought: Bought[]) => void;
   onCancel: () => void;
 }) {
   const { purchases } = useVolantini();
@@ -145,7 +147,17 @@ export function CloseShopDialog({
     setBusy(false);
     setError(failure);
     if (failure !== null) return;
-    onDone();
+    // Gli acquisti di una spesa vera vanno poi in dispensa; quelli d'obbligo sono vecchi.
+    onDone(
+      forced
+        ? []
+        : drafts.flatMap((d, i) => {
+            const line = lines[i];
+            return line?.taken
+              ? [{ name: d.item.productName, query: d.item.query ?? '', quantity: line.quantity }]
+              : [];
+          }),
+    );
     // Gli acquisti finiscono in un'altra scheda: l'avviso dice che ci sono e ci porta.
     // Non dopo una chiusura d'obbligo: la prossima finestra lo coprirebbe.
     const taken = lines.filter((l) => l?.taken).length;
