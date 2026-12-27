@@ -556,6 +556,9 @@ export interface paths {
                         /** Format: uri */
                         imageUrl?: string;
                         tagIds?: string[];
+                        /** @enum {string} */
+                        tracking?: "pieces" | "level";
+                        level?: number;
                     };
                 };
             };
@@ -2161,6 +2164,10 @@ export interface components {
             tagIds: string[];
             options: components["schemas"]["DispensaOption"][];
             currentStock: number;
+            /** @enum {string} */
+            tracking: "pieces" | "level";
+            level: number | null;
+            levelCheckedAt: string | null;
             createdAt: string;
             updatedAt: string;
         };
@@ -2185,6 +2192,9 @@ export interface components {
             /** Format: uri */
             imageUrl?: string;
             tagIds?: string[];
+            /** @enum {string} */
+            tracking?: "pieces" | "level";
+            level?: number;
         };
         DispensaOptionInput: {
             brand?: string;

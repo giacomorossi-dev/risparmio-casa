@@ -113,6 +113,10 @@ export const ProductInput = z
     unit: z.string().min(1).max(40),
     imageUrl: z.string().url().max(2000).optional(),
     tagIds: z.array(z.string().uuid()).optional(),
+    /** a pezzi (i movimenti) o a occhio (un livello) */
+    tracking: z.enum(['pieces', 'level']).optional(),
+    /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto. Segna la data del controllo, anche se è lo stesso. */
+    level: z.number().int().min(0).max(3).optional(),
   })
   .openapi('DispensaProductInput');
 
@@ -127,6 +131,10 @@ export const Product = z
     options: z.array(Option),
     /** scorta corrente (pezzi) = Σ carichi − Σ scarichi */
     currentStock: z.number(),
+    tracking: z.enum(['pieces', 'level']),
+    level: z.number().int().nullable(),
+    /** l'ultima volta che si è scelto o confermato il livello */
+    levelCheckedAt: z.string().nullable(),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
@@ -144,6 +152,9 @@ export const toProduct = (
   tagIds: opts.tagIds,
   options: opts.options,
   currentStock: opts.currentStock,
+  tracking: row.tracking,
+  level: row.level,
+  levelCheckedAt: row.levelCheckedAt?.toISOString() ?? null,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
 });

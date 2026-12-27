@@ -43,3 +43,48 @@ export const stockFromMovements = (movements: readonly DispensaMovement[]): numb
 /** Vero se la scorta è sotto (o pari a) la soglia minima (default 1). */
 export const isLowStock = (currentStock: number, threshold = 1): boolean =>
   currentStock <= threshold;
+
+// ─── A pezzi o a occhio ──────────────────────────────────────────────────────
+
+/** I livelli di una voce a occhio, da 0 a 3. */
+export const LEVELS = ['Finito', 'Poco', 'Medio', 'Tanto'] as const;
+export type Level = 0 | 1 | 2 | 3;
+
+type Tracked = Pick<DispensaProduct, 'tracking' | 'level' | 'levelCheckedAt' | 'currentStock'>;
+
+/**
+ * Quanto ne resta, sulla scala delle voci a occhio: a pezzi 0 è finito, 1 è poco,
+ * di più basta (null). A occhio il livello scelto, null finché non lo si sceglie.
+ */
+export function stockLevel(p: Tracked): Level | null {
+  if (p.tracking === 'level')
+    return p.level === null ? null : (Math.min(3, Math.max(0, p.level)) as Level);
+  if (p.currentStock <= 0) return 0;
+  return p.currentStock === 1 ? 1 : null;
+}
+
+/** Ti serve: è finito o ne resta poco. */
+export const needsBuying = (p: Tracked): boolean => {
+  const level = stockLevel(p);
+  return level !== null && level <= 1;
+};
+
+/** Dopo quanti giorni una voce a occhio va ricontrollata. */
+export const CHECK_AFTER_DAYS = 21;
+
+/** Da controllare: una voce a occhio mai controllata o non controllata da più di 3 settimane. */
+export function needsCheck(p: Tracked, now: Date): boolean {
+  if (p.tracking !== 'level') return false;
+  if (p.levelCheckedAt === null) return true;
+  return now.getTime() - Date.parse(p.levelCheckedAt) > CHECK_AFTER_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/** La scorta in parole: «3 pezzi», «tanto». */
+export function stockText(p: Tracked): string {
+  if (p.tracking === 'level') {
+    const level = stockLevel(p);
+    return level === null ? 'livello da scegliere' : LEVELS[level].toLowerCase();
+  }
+  const n = Math.max(0, p.currentStock);
+  return n === 1 ? '1 pezzo' : `${n} pezzi`;
+}

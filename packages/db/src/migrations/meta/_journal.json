@@ -85,6 +85,13 @@
       "when": 1797968505361,
       "tag": "0011_volantini_quantita",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798367503529,
+      "tag": "0012_dispensa_scorte",
+      "breakpoints": true
     }
   ]
 }

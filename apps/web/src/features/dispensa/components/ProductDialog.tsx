@@ -1,4 +1,5 @@
 import { Button } from '@rc/ui/components/button';
+import { ButtonGroup } from '@rc/ui/components/button-group';
 import { Checkbox } from '@rc/ui/components/checkbox';
 import {
   Dialog,
@@ -17,6 +18,11 @@ import type { DispensaProduct } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 
 const UNIT_SUGGESTIONS = ['Litro', 'Kilo', 'Grammo', 'Lavaggio', 'Unità', 'Pezzo', 'Rotolo'];
+
+const TRACKING = [
+  ['pieces', 'A pezzi'],
+  ['level', 'A occhio'],
+] as const;
 
 export function ProductDialog({
   product,
@@ -37,6 +43,8 @@ export function ProductDialog({
   const [unit, setUnit] = useState(product?.unit ?? '');
   const [description, setDescription] = useState(product?.description ?? '');
   const [tagIds, setTagIds] = useState<string[]>(product?.tagIds ?? []);
+  const [tracking, setTracking] = useState<'pieces' | 'level'>(product?.tracking ?? 'pieces');
+  const trackingId = useId();
   const [busy, setBusy] = useState(false);
 
   const toggleTag = (id: string) =>
@@ -49,6 +57,7 @@ export function ProductDialog({
       name: name.trim(),
       unit: unit.trim(),
       tagIds,
+      tracking,
       ...(description.trim() && { description: description.trim() }),
     };
     if (product) await updateProduct(product.id, body);
@@ -63,8 +72,8 @@ export function ProductDialog({
         <DialogHeader>
           <DialogTitle>{product ? 'Modifica prodotto' : 'Nuovo prodotto'}</DialogTitle>
           <DialogDescription>
-            Nome, unità di misura e tag. Le opzioni d’acquisto (marca, prezzo) si aggiungono dalla
-            card.
+            Nome, come la conti e tag. Le opzioni d’acquisto (marca, prezzo) si aggiungono dalla
+            scheda.
           </DialogDescription>
         </DialogHeader>
 
@@ -88,6 +97,30 @@ export function ProductDialog({
                 <option key={u} value={u} />
               ))}
             </datalist>
+          </div>
+
+          <div className="grid gap-2">
+            <p id={trackingId} className="text-sm leading-none font-medium">
+              Come la conti
+            </p>
+            <ButtonGroup aria-labelledby={trackingId}>
+              {TRACKING.map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  variant={tracking === value ? 'default' : 'outline'}
+                  aria-pressed={tracking === value}
+                  onClick={() => setTracking(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </ButtonGroup>
+            <p className="text-muted-foreground text-xs">
+              {tracking === 'pieces'
+                ? 'Conti le confezioni: −1 e +1 sulla scheda.'
+                : 'Basta dire se è finito, poco, medio o tanto.'}
+            </p>
           </div>
 
           <div className="grid gap-2">

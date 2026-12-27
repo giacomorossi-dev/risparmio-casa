@@ -1,11 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 
 import {
   cheapestOption,
   type DispensaMovement,
   type DispensaOption,
   isLowStock,
+  needsBuying,
+  needsCheck,
   stockFromMovements,
+  stockLevel,
+  stockText,
   unitPrice,
 } from './stock.ts';
 
@@ -72,5 +76,54 @@ describe('isLowStock', () => {
     expect(isLowStock(1)).toBe(true);
     expect(isLowStock(2)).toBe(false);
     expect(isLowStock(3, 5)).toBe(true);
+  });
+});
+
+describe('a pezzi o a occhio', () => {
+  const pieces = (currentStock: number) => ({
+    tracking: 'pieces' as const,
+    level: null,
+    levelCheckedAt: null,
+    currentStock,
+  });
+  const byEye = (level: number | null, levelCheckedAt: string | null = null) => ({
+    tracking: 'level' as const,
+    level,
+    levelCheckedAt,
+    currentStock: 0,
+  });
+
+  test('stockLevel: a pezzi 0 è finito, 1 è poco, di più basta', () => {
+    expect(stockLevel(pieces(0))).toBe(0);
+    expect(stockLevel(pieces(-2))).toBe(0);
+    expect(stockLevel(pieces(1))).toBe(1);
+    expect(stockLevel(pieces(2))).toBeNull();
+    expect(stockLevel(byEye(3))).toBe(3);
+    expect(stockLevel(byEye(null))).toBeNull();
+  });
+
+  test('needsBuying: finito o poco', () => {
+    expect(needsBuying(pieces(1))).toBe(true);
+    expect(needsBuying(pieces(3))).toBe(false);
+    expect(needsBuying(byEye(0))).toBe(true);
+    expect(needsBuying(byEye(2))).toBe(false);
+    expect(needsBuying(byEye(null))).toBe(false);
+  });
+
+  test('needsCheck: a occhio, mai controllato o da più di 3 settimane', () => {
+    const now = new Date('2026-12-27T12:00:00Z');
+    expect(needsCheck(byEye(2, '2026-12-10T12:00:00Z'), now)).toBe(false);
+    expect(needsCheck(byEye(2, '2026-12-06T11:59:00Z'), now)).toBe(true);
+    expect(needsCheck(byEye(null), now)).toBe(true);
+    expect(needsCheck(pieces(0), now)).toBe(false);
+  });
+
+  test('stockText: pezzi o livello in parole', () => {
+    expect(stockText(pieces(1))).toBe('1 pezzo');
+    expect(stockText(pieces(3))).toBe('3 pezzi');
+    expect(stockText(pieces(-1))).toBe('0 pezzi');
+    expect(stockText(byEye(3))).toBe('tanto');
+    expect(stockText(byEye(0))).toBe('finito');
+    expect(stockText(byEye(null))).toBe('livello da scegliere');
   });
 });

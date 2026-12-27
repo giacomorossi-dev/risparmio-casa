@@ -29,15 +29,13 @@ test.describe('dispensa', () => {
     await expect(card.getByText('12.00 €/Kilo')).toBeVisible();
 
     // Carico +3
-    await card.getByRole('button', { name: 'Aggiungi scorta' }).click();
+    await card.getByRole('button', { name: 'Carico…' }).click();
     await page.getByLabel('Quantità (pezzi)').fill('3');
-    await page.getByRole('button', { name: 'Aggiungi' }).click();
+    await page.getByRole('button', { name: 'Aggiungi', exact: true }).click();
     await expect(card.getByTestId('current-stock')).toHaveText('3');
 
     // Scarico -1 → 2
-    await card.getByRole('button', { name: 'Rimuovi scorta' }).click();
-    await page.getByLabel('Quantità (pezzi)').fill('1');
-    await page.getByRole('button', { name: 'Rimuovi' }).click();
+    await card.getByRole('button', { name: `Togli un pezzo di ${name}` }).click();
     await expect(card.getByTestId('current-stock')).toHaveText('2');
 
     // Pulizia: elimina il prodotto creato

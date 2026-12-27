@@ -36,6 +36,9 @@ export type NewUser = typeof users.$inferInsert;
 
 export const dispensaMovementType = pgEnum('dispensa_movement_type', ['add', 'remove']);
 
+/** Come si tiene la scorta di una voce: a pezzi (i movimenti) o a occhio (un livello). */
+export const dispensaTracking = pgEnum('dispensa_tracking', ['pieces', 'level']);
+
 export const dispensaTags = pgTable('dispensa_tags', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid('user_id')
@@ -67,6 +70,11 @@ export const dispensaProducts = pgTable('dispensa_products', {
   /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
   unit: text('unit').notNull(),
   imageUrl: text('image_url'),
+  tracking: dispensaTracking('tracking').notNull().default('pieces'),
+  /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto; null finché non lo si sceglie */
+  level: smallint('level'),
+  /** l'ultima volta che si è scelto o confermato il livello */
+  levelCheckedAt: timestamp('level_checked_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

@@ -4725,6 +4725,7 @@ test.describe('Volantini: giro da utente', () => {
     await expect(sheet.getByRole('checkbox', { name: 'Conad' })).not.toBeChecked();
     await sheet.getByRole('button', { name: 'Togli i filtri' }).click();
     await expect(sheet.getByRole('checkbox', { name: 'Conad' })).toBeChecked();
+    await expect(sheet.getByRole('button', { name: 'Togli i filtri' })).toHaveCSS('opacity', '0.5');
     // Il fuoco della tastiera resta dov'era, non cade sulla pagina.
     await expect(sheet.getByRole('button', { name: 'Togli i filtri' })).toBeFocused();
   });

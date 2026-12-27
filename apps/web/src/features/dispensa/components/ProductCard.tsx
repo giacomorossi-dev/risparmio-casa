@@ -1,3 +1,4 @@
+import { Badge } from '@rc/ui/components/badge';
 import { Button } from '@rc/ui/components/button';
 import { Card, CardContent, CardHeader } from '@rc/ui/components/card';
 import { Minus, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -7,16 +8,23 @@ import {
   cheapestOption,
   type DispensaProduct,
   type DispensaStore,
-  isLowStock,
+  needsBuying,
   unitPrice,
 } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
+import { LevelButtons } from './LevelButtons.tsx';
 import { OptionDialog } from './OptionDialog.tsx';
 import { ProductDialog } from './ProductDialog.tsx';
 import { StockMovementDialog } from './StockMovementDialog.tsx';
 
 const storeName = (stores: DispensaStore[], id: string | null) =>
   id ? stores.find((s) => s.id === id)?.name : undefined;
+
+/** Quando si è guardato il livello l'ultima volta: «controllato il 12/12». */
+const checkedText = (at: string | null) =>
+  at === null
+    ? 'Livello mai controllato'
+    : `Controllato il ${new Date(at).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}`;
 
 export function ProductCard({
   product,
@@ -27,22 +35,27 @@ export function ProductCard({
   lastStoreId?: string | undefined;
   onStoreUsed?: ((storeId: string) => void) | undefined;
 }) {
-  const { stores, tags, deleteProduct, deleteOption } = useDispensa();
+  const { stores, tags, deleteProduct, deleteOption, updateProduct, addMovement } = useDispensa();
   const [movement, setMovement] = useState<'add' | 'remove' | null>(null);
   const [editingProduct, setEditingProduct] = useState(false);
   const [optionDialog, setOptionDialog] = useState<{ id: string | null } | null>(null);
 
   const best = cheapestOption(product.options);
-  const low = isLowStock(product.currentStock);
+  const pieces = Math.max(0, product.currentStock);
   const productTags = tags.filter((t) => product.tagIds.includes(t.id));
 
   return (
     <Card className="flex flex-col" data-testid="product-card" data-product-name={product.name}>
       <CardHeader className="gap-2">
         <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 className="text-lg leading-tight font-semibold">{product.name}</h3>
-            <p className="text-muted-foreground text-xs">{product.unit}</p>
+          <div className="grid gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-lg leading-tight font-semibold">{product.name}</h3>
+              {needsBuying(product) && <Badge variant="destructive">ti serve</Badge>}
+            </div>
+            <p className="text-muted-foreground text-xs">
+              {product.tracking === 'level' ? 'A occhio' : 'A pezzi'} · {product.unit}
+            </p>
           </div>
           <div className="flex items-center gap-1">
             <Button
@@ -85,37 +98,53 @@ export function ProductCard({
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col gap-4">
-        {/* Scorta corrente + azioni rapide */}
-        <div className="flex items-center justify-between">
-          <div>
-            <span
-              className={`text-2xl font-bold tabular-nums ${low ? 'text-destructive' : ''}`}
-              data-testid="current-stock"
-            >
-              {product.currentStock}
-            </span>
-            <span className="text-muted-foreground ml-1 text-sm">in scorta</span>
-            {low && (
-              <span className="bg-destructive/10 text-destructive ml-2 rounded-full px-2 py-1 text-xs leading-none">
-                in esaurimento
+        {/* La scorta: a pezzi il numero con −1 e +1, a occhio il livello. */}
+        {product.tracking === 'level' ? (
+          <div className="grid gap-2">
+            <LevelButtons
+              name={product.name}
+              level={product.level}
+              onChoose={(level) => void updateProduct(product.id, { level })}
+            />
+            <p className="text-muted-foreground text-xs">{checkedText(product.levelCheckedAt)}</p>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>
+              <span className="text-2xl font-bold tabular-nums" data-testid="current-stock">
+                {pieces}
               </span>
-            )}
+              <span className="text-muted-foreground ml-1 text-sm">
+                {pieces === 1 ? 'pezzo' : 'pezzi'}
+              </span>
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={`Togli un pezzo di ${product.name}`}
+                disabled={pieces <= 0}
+                focusableWhenDisabled
+                className="aria-disabled:opacity-50"
+                onClick={() => void addMovement(product.id, { type: 'remove', quantity: 1 })}
+              >
+                <Minus className="size-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={`Aggiungi un pezzo di ${product.name}`}
+                onClick={() => void addMovement(product.id, { type: 'add', quantity: 1 })}
+              >
+                <Plus className="size-4" />
+              </Button>
+              {/* Il carico con quantità, negozio e opzione d'acquisto. */}
+              <Button variant="ghost" size="sm" onClick={() => setMovement('add')}>
+                Carico…
+              </Button>
+            </div>
           </div>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Rimuovi scorta"
-              disabled={product.currentStock <= 0}
-              onClick={() => setMovement('remove')}
-            >
-              <Minus className="size-4" />
-            </Button>
-            <Button size="icon" aria-label="Aggiungi scorta" onClick={() => setMovement('add')}>
-              <Plus className="size-4" />
-            </Button>
-          </div>
-        </div>
+        )}
 
         {/* Opzioni d'acquisto */}
         <div className="flex flex-col gap-2">

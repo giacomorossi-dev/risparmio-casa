@@ -329,6 +329,9 @@ export const dispensaRouter = () => {
           description: input.description ?? null,
           unit: input.unit,
           imageUrl: input.imageUrl ?? null,
+          tracking: input.tracking ?? 'pieces',
+          level: input.level ?? null,
+          levelCheckedAt: input.level === undefined ? null : new Date(),
         })
         .returning();
       if (!row) throw new HTTPException(500, { message: 'Creazione prodotto non riuscita' });
@@ -358,9 +361,15 @@ export const dispensaRouter = () => {
       const { tagIds, ...fields } = c.req.valid('json');
       if (tagIds) await assertTagsOwned(db, userId, tagIds);
       if (Object.keys(fields).length > 0) {
+        const now = new Date();
         await db
           .update(dispensaProducts)
-          .set({ ...fields, updatedAt: new Date() })
+          // Un livello, anche lo stesso di prima, è un controllo: ne segna la data.
+          .set({
+            ...fields,
+            ...(fields.level !== undefined && { levelCheckedAt: now }),
+            updatedAt: now,
+          })
           .where(and(eq(dispensaProducts.id, id), eq(dispensaProducts.userId, userId)));
       }
       if (tagIds) {

@@ -61,8 +61,9 @@ function useDispensaState(client: ApiClient): DispensaState {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // `loading` vale solo per il primo caricamento: le riletture dopo una modifica lasciano
+  // le schede al loro posto, col fuoco dov'era.
   const reload = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const [p, s, t] = await Promise.all([

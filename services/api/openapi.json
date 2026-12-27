@@ -150,6 +150,25 @@
           "currentStock": {
             "type": "number"
           },
+          "tracking": {
+            "type": "string",
+            "enum": [
+              "pieces",
+              "level"
+            ]
+          },
+          "level": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "levelCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "type": "string"
           },
@@ -166,6 +185,9 @@
           "tagIds",
           "options",
           "currentStock",
+          "tracking",
+          "level",
+          "levelCheckedAt",
           "createdAt",
           "updatedAt"
         ]
@@ -262,6 +284,18 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "tracking": {
+            "type": "string",
+            "enum": [
+              "pieces",
+              "level"
+            ]
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
           }
         },
         "required": [
@@ -2042,6 +2076,18 @@
                       "type": "string",
                       "format": "uuid"
                     }
+                  },
+                  "tracking": {
+                    "type": "string",
+                    "enum": [
+                      "pieces",
+                      "level"
+                    ]
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
                   }
                 }
               }
