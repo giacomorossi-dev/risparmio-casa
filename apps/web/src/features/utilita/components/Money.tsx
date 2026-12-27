@@ -154,7 +154,7 @@ export function FattoInCasa() {
       <NumberField label="Costo ingredienti (€)" value={ing} onChange={setIng} />
       <div className="grid grid-cols-2 gap-2">
         <NumberField label="Porzioni" value={servings} onChange={setServings} />
-        <NumberField label="Prezzo pronto (€)" value={bought} onChange={setBought} />
+        <NumberField label="Pronto, a porzione (€)" value={bought} onChange={setBought} />
       </div>
       <Result
         label="In casa / porzione"

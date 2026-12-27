@@ -1,5 +1,7 @@
 import { Button } from '@rc/ui/components/button';
-import { Info, Pin, RotateCcw } from 'lucide-react';
+import { ChevronRight, Info, Pin, RotateCcw } from 'lucide-react';
+
+import { ABOUT } from '../about.ts';
 
 // Pezzi comuni alla pagina di un'utilità e alla finestra Utilità.
 
@@ -27,6 +29,33 @@ export function PinButton({ pinned, onToggle }: { pinned: boolean; onToggle: () 
     >
       <Pin className={pinned ? 'fill-primary text-primary' : ''} />
     </Button>
+  );
+}
+
+/** Qualche riga sull'utilità: cosa calcola, un esempio, come leggere il risultato. */
+export function ToolAbout({ slug, className }: { slug: string; className?: string }) {
+  return (
+    <div className={`flex flex-col gap-2 ${className ?? ''}`}>
+      {(ABOUT[slug] ?? []).map((paragraph) => (
+        <p key={paragraph}>{paragraph}</p>
+      ))}
+    </div>
+  );
+}
+
+/** Nella finestra, dove lo spazio è poco: la spiegazione si apre a richiesta. */
+export function ToolAboutToggle({ slug }: { slug: string }) {
+  return (
+    <details className="group text-sm">
+      <summary className="text-primary focus-visible:ring-ring/50 inline-flex cursor-pointer list-none items-center gap-1 rounded-md font-medium outline-none focus-visible:ring-3 [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          className="size-4 transition-transform group-open:rotate-90"
+          aria-hidden="true"
+        />
+        Come funziona
+      </summary>
+      <ToolAbout slug={slug} className="text-muted-foreground mt-2" />
+    </details>
   );
 }
 

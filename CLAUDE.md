@@ -113,6 +113,7 @@ Logica delle utility in `apps/web/src/lib/calc/` — **funzioni pure** raggruppa
 
 **App Utilità** (`features/utilita/` + `routes/utilita/`): ogni tool è una **pagina** `/utilita/$slug`. Separazione netta per non appesantire il bundle:
 - `catalog.tsx` = metadati **leggeri** (slug/nome/descrizione/keyword/icona/sezione/`estimate`), eager: alimenta landing, ricerca, loader/head.
+- `about.ts` = qualche riga per ogni utilità (cosa calcola, un esempio coi numeri veri di `lib/calc`, come leggere il risultato), fuori dal catalogo per tenerlo leggero: per intero sotto il titolo della pagina, nella finestra sotto la riga breve in «Come funziona» (`<details>`, chiuso). Un test vuole una spiegazione con «Esempio» per ogni utilità: un'utilità nuova ne ha bisogno.
 - `lazy.tsx` = mappa slug → componente interattivo in `React.lazy` → il codice dei tool sta in chunk per-dominio, **non** nel chunk principale/landing.
 - `components/*` = widget "headless" (`ToolBody` + campi da `kit.tsx`), senza titolo/icona (vengono dal catalog).
 - `usePinned.ts` = preferite in localStorage (unico punto da spostare sul DB), uno stato solo per pagina e finestra (`useSyncExternalStore`, anche tra schede).
