@@ -50,7 +50,10 @@ export const isLowStock = (currentStock: number, threshold = 1): boolean =>
 export const LEVELS = ['Finito', 'Poco', 'Medio', 'Tanto'] as const;
 export type Level = 0 | 1 | 2 | 3;
 
-type Tracked = Pick<DispensaProduct, 'tracking' | 'level' | 'levelCheckedAt' | 'currentStock'>;
+export type Tracked = Pick<
+  DispensaProduct,
+  'tracking' | 'level' | 'levelCheckedAt' | 'currentStock'
+>;
 
 /**
  * Quanto ne resta, sulla scala delle voci a occhio: a pezzi 0 è finito, 1 è poco,

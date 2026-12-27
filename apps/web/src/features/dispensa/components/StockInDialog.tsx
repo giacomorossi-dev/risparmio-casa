@@ -100,7 +100,8 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
           </DialogDescription>
         </DialogHeader>
         <div className="-m-1 min-h-0 flex-1 overflow-y-auto p-1">
-          {loadError !== null ? (
+          {/* Una rilettura fallita dopo, con le scelte già fatte, non le toglie. */}
+          {choices === null && loadError !== null ? (
             <p role="alert" className="text-destructive text-sm">
               {loadError}
             </p>

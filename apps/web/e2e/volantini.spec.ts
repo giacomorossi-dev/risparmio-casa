@@ -683,6 +683,43 @@ test.describe('volantini', () => {
     await expect.poll(async () => (await name.boundingBox())?.width ?? 0).toBeGreaterThan(20);
   });
 
+  test('il gruppo di un prodotto dice cosa c’è in dispensa, e se ti serve', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await mockDispensaApi(
+      page,
+      [
+        { name: 'Latte', currentStock: 1 },
+        { name: 'Pasta', tracking: 'level', level: 3 },
+      ],
+      [{ productKey: 'latte', productId: DISPENSA_FIRST }],
+    );
+    await page.goto('/volantini');
+    // Ne resta un pezzo: ti serve, a parole anche nell'elenco.
+    await expect(groupButton(page, /^latte/)).toContainText('ti serve');
+    await expect(groupButton(page, /^pasta/)).not.toContainText('ti serve');
+    const latte = page.getByRole('region', { name: 'latte', exact: true });
+    await expect(latte).toContainText('In dispensa: 1 pezzo');
+    await expect(latte).toContainText('ti serve');
+    // La pasta non è collegata: lo dice, e dice come si collega.
+    await groupButton(page, /^pasta/).click();
+    const pasta = page.getByRole('region', { name: 'pasta', exact: true });
+    await expect(pasta).toContainText('Non ancora in dispensa');
+    await expect(pasta).not.toContainText('ti serve');
+  });
+
+  test('un prodotto a occhio dice il livello', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await mockDispensaApi(
+      page,
+      [{ name: 'Latte', tracking: 'level', level: 3 }],
+      [{ productKey: 'latte', productId: DISPENSA_FIRST }],
+    );
+    await page.goto('/volantini');
+    const latte = page.getByRole('region', { name: 'latte', exact: true });
+    await expect(latte).toContainText('In dispensa: tanto');
+    await expect(groupButton(page, /^latte/)).not.toContainText('ti serve');
+  });
+
   test('a sinistra un gruppo per regola col numero di offerte', async ({ page }) => {
     await mockVolantiniApi(page);
     await page.goto('/volantini');

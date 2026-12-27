@@ -55,7 +55,7 @@ i passi 2–4 (il primo erano i mattoncini di Volantini).
 - `dispensa_links`: per utente, la chiave del prodotto del preset (`productKey`) → la voce della dispensa
   (cascade se la voce si cancella).
 - API: `PATCH /api/dispensa/products/{id}` accetta `tracking` e `level` (la data la mette il server, anche
-  quando il livello è lo stesso: è la conferma); `GET`/`PUT /api/dispensa/links`; `POST /api/dispensa/stock-in`
+  quando il livello è lo stesso: è la conferma); `GET /api/dispensa/links` (li scrive solo lo stock-in, per ora); `POST /api/dispensa/stock-in`
   fa i carichi della spesa e salva i collegamenti in una transazione.
 
 ## Fuori, per ora
