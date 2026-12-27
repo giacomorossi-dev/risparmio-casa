@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import { Pin } from 'lucide-react';
 
-import type { Tool } from '../catalog.tsx';
+import { SECTIONS, type Tool } from '../catalog.tsx';
 
-// Card della landing: nome + descrizione, link alla pagina del tool. Il pulsante
-// "pin" è un fratello del Link (non annidato) così non fa navigare.
+// Card della landing: nome, descrizione e gruppo, link alla pagina del tool. Il
+// pulsante "pin" è un fratello del Link (non annidato) così non fa navigare.
 export function ToolCard({
   tool,
   pinned,
@@ -15,13 +15,17 @@ export function ToolCard({
   onTogglePin: () => void;
 }) {
   const Icon = tool.icon;
+  const pin = pinned
+    ? `Togli «${tool.name}» dai preferiti`
+    : `Aggiungi «${tool.name}» ai preferiti`;
   return (
     <div className="group/card relative h-full">
       <button
         type="button"
         onClick={onTogglePin}
-        aria-label={pinned ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'}
-        aria-pressed={pinned}
+        data-pin={tool.slug}
+        aria-label={pin}
+        title={pin}
         className={`absolute top-3 right-3 z-10 inline-flex size-7 cursor-pointer items-center justify-center rounded-md transition-colors ${
           pinned ? 'text-primary' : 'text-muted-foreground/50 hover:text-muted-foreground'
         }`}
@@ -41,6 +45,9 @@ export function ToolCard({
           <h3 className="group-hover/card:text-primary font-semibold">{tool.name}</h3>
         </div>
         <p className="text-muted-foreground text-sm leading-snug">{tool.description}</p>
+        <p className="text-muted-foreground/80 mt-auto pt-1 text-xs">
+          {SECTIONS.find((s) => s.id === tool.section)?.label}
+        </p>
       </Link>
     </div>
   );
