@@ -17,8 +17,9 @@
       "name": "@rc/web",
       "version": "0.0.0",
       "dependencies": {
-        "@fontsource-variable/inter": "^5.3.2",
+        "@fontsource-variable/rubik": "^6.0.0",
         "@fontsource/barlow-condensed": "^5.3.1",
+        "@fontsource/caveat": "^6.0.1",
         "@rc/api-client": "workspace:*",
         "@rc/dc": "workspace:*",
         "@rc/i18n": "workspace:*",
@@ -350,9 +351,11 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.12", "", {}, "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="],
 
-    "@fontsource-variable/inter": ["@fontsource-variable/inter@5.3.2", "", {}, "sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A=="],
+    "@fontsource-variable/rubik": ["@fontsource-variable/rubik@6.0.0", "", {}, "sha512-qw1Pky8ivv3Gj7Uf3XXAyboB9T10JE6oG7SmRKGv9ry1TJsEjzOqAf/ZX0t+rCp85Gqav1WvhhPtHtLXGSxwNA=="],
 
     "@fontsource/barlow-condensed": ["@fontsource/barlow-condensed@5.3.1", "", {}, "sha512-SEowCWoitdlMlYn4zSME7DcmpLwU5KFOnoyetqwJ7FowreqvUlBVIF1vD4csKU8zEcRMOlcE8yBmf0nuJKXBrg=="],
+
+    "@fontsource/caveat": ["@fontsource/caveat@6.0.1", "", {}, "sha512-0PrZRH4CLrUEo4xCzqQK8xIRxY+zl7ZrJiN4y117TvqEDR2ft2VmHoFgqaw0BoFvw/P8K0MeXi3gCcx9i2ubeA=="],
 
     "@hono/node-server": ["@hono/node-server@2.1.11", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog=="],
 

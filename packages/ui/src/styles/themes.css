@@ -1,83 +1,68 @@
 /*
- * Temi per-sotto-app. Ogni classe .theme-* ridichiara solo i token di ACCENTO
- * (primary/accent/ring + radius). Background/card/popover — come foreground, muted,
- * border, input, destructive — restano da :root/.dark: lo SFONDO è quindi UNIFORME
- * tra tutte le app e a cambiare è solo l'accento che segnala in quale app ti trovi
- * (pulsanti, hero, icone di sezione).
- * Si applicano su un <div> ancestor dello shell: le custom property si risolvono
- * per prossimità DOM, quindi vincono sui token di :root. In dark mode valgono le
- * regole .dark .theme-* (specificità maggiore, stesso elemento).
+ * Temi per sotto-app, stile «Morbido» (docs/superpowers/specs/2026-12-27-stile-morbido-design.md).
+ * Ogni classe .theme-* ridichiara solo il COLORE DELL'APP: vivo (--app, sotto le icone che si
+ * accendono con shadow-glow), in tinta (--app-soft, banner, schede dell'app, voce scelta) e
+ * l'inchiostro sulla tinta (--app-soft-foreground); accent è la tinta. Tutto il resto resta da
+ * :root/.dark ed è uguale in tutte le app: sfondo, schede, testo, e anche primary (i pulsanti blu
+ * notte, lavanda in scuro) e ring (il contorno del fuoco).
+ * --accent sta qui e non solo in :root: una var() si risolve dove è dichiarata, quindi va
+ * ridichiarata sull'elemento del tema perché prenda la sua tinta.
+ * Si applicano su un <div> antenato: le custom property si risolvono per prossimità DOM, quindi
+ * vincono su :root. In scuro valgono le regole .dark .theme-* (stesso elemento, più specifiche).
+ * I colori in esadecimale li legge apps/web/src/theme-contrast.test.ts.
  * Vedi apps/web/src/apps.ts e routes/__root.tsx.
  */
 
-/* site = brand neutro: nessuna regola → la classe .theme-site eredita :root / .dark. */
+/* site = il lilla di :root / .dark: nessuna regola. */
 
-/* ---- quale-conviene: teal / menta ----
- * Primary scuro+saturo con foreground bianco: contrasto AA sia per i pulsanti
- * sia per testo/icone bianchi su bg-primary (hero, SectionIcon). */
+/* ---- quale-conviene: verde acqua ---- */
 .theme-quale-conviene {
-  --radius: 0.9rem;
-  --primary: oklch(0.52 0.1 192);
-  --primary-foreground: oklch(0.985 0.01 192);
-  --accent: oklch(0.94 0.045 192);
-  --accent-foreground: oklch(0.34 0.07 192);
-  --ring: oklch(0.52 0.1 192);
+  --app: #2dd4bf;
+  --app-soft: #d9f4ee;
+  --app-soft-foreground: #1b1e3d;
+  --accent: var(--app-soft);
+  --accent-foreground: var(--app-soft-foreground);
 }
 .dark .theme-quale-conviene {
-  --primary: oklch(0.7 0.12 192);
-  --primary-foreground: oklch(0.16 0.02 192);
-  --accent: oklch(0.3 0.05 192);
-  --accent-foreground: oklch(0.92 0.03 192);
-  --ring: oklch(0.62 0.11 192);
+  --app-soft: #0f3b3a;
+  --app-soft-foreground: #d5fbf4;
 }
 
-/* ---- dispensa: ambra / pesca ---- */
+/* ---- dispensa: ambra ---- */
 .theme-dispensa {
-  --radius: 0.9rem;
-  --primary: oklch(0.78 0.12 70);
-  --primary-foreground: oklch(0.28 0.05 60);
-  --accent: oklch(0.95 0.05 75);
-  --accent-foreground: oklch(0.35 0.06 60);
-  --ring: oklch(0.78 0.12 70);
+  --app: #fbbf24;
+  --app-soft: #ffe9cc;
+  --app-soft-foreground: #1b1e3d;
+  --accent: var(--app-soft);
+  --accent-foreground: var(--app-soft-foreground);
 }
 .dark .theme-dispensa {
-  --primary: oklch(0.82 0.12 75);
-  --primary-foreground: oklch(0.2 0.03 60);
-  --accent: oklch(0.32 0.04 65);
-  --accent-foreground: oklch(0.93 0.03 75);
-  --ring: oklch(0.68 0.1 70);
+  --app-soft: #3f2c0e;
+  --app-soft-foreground: #ffe9c2;
 }
 
-/* ---- utilita: violetto / pervinca ---- */
+/* ---- utilita: viola ---- */
 .theme-utilita {
-  --radius: 0.9rem;
-  --primary: oklch(0.62 0.13 290);
-  --primary-foreground: oklch(0.985 0.01 290);
-  --accent: oklch(0.95 0.04 290);
-  --accent-foreground: oklch(0.32 0.07 290);
-  --ring: oklch(0.62 0.13 290);
+  --app: #a78bfa;
+  --app-soft: #e8e4ff;
+  --app-soft-foreground: #1b1e3d;
+  --accent: var(--app-soft);
+  --accent-foreground: var(--app-soft-foreground);
 }
 .dark .theme-utilita {
-  --primary: oklch(0.72 0.13 290);
-  --primary-foreground: oklch(0.18 0.02 290);
-  --accent: oklch(0.32 0.05 290);
-  --accent-foreground: oklch(0.92 0.03 290);
-  --ring: oklch(0.62 0.11 290);
+  --app-soft: #2a2257;
+  --app-soft-foreground: #e6e0ff;
 }
 
-/* ---- volantini: rosso volantino ---- */
+/* ---- volantini: corallo ---- */
 .theme-volantini {
-  --radius: 0.9rem;
-  --primary: oklch(0.575 0.205 28);
-  --primary-foreground: oklch(0.99 0.005 28);
-  --accent: oklch(0.955 0.025 28);
-  --accent-foreground: oklch(0.38 0.13 28);
-  --ring: oklch(0.575 0.205 28);
+  --app: #fb7185;
+  --app-soft: #ffe1e5;
+  --app-soft-foreground: #1b1e3d;
+  --accent: var(--app-soft);
+  --accent-foreground: var(--app-soft-foreground);
 }
 .dark .theme-volantini {
-  --primary: oklch(0.68 0.18 28);
-  --primary-foreground: oklch(0.16 0.02 28);
-  --accent: oklch(0.32 0.07 28);
-  --accent-foreground: oklch(0.93 0.04 28);
-  --ring: oklch(0.68 0.18 28);
+  --app-soft: #40182a;
+  --app-soft-foreground: #ffe0e6;
 }

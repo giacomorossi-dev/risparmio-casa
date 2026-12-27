@@ -1,4 +1,5 @@
-import '@fontsource-variable/inter';
+import '@fontsource-variable/rubik';
+import '@fontsource/caveat/700.css';
 
 import { createI18n, I18nextProvider } from '@rc/i18n';
 import { Toaster } from '@rc/ui/components/sonner';
@@ -22,7 +23,7 @@ export const Route = createRootRoute({
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { title: 'Risparmio Casa — Strumenti pratici per risparmiare' },
-      { name: 'theme-color', content: '#5b9e84' },
+      { name: 'theme-color', content: '#faf9fd' },
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
