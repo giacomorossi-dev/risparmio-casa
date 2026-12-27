@@ -38,6 +38,20 @@ const photoFile = async (page: Page) => ({
   buffer: await png(page, 1600, 1200),
 });
 
+/** La prima lettura di una foto arriva dopo 1,5 s: come una foto grande su un telefono lento. */
+const slowFirstRead = (page: Page) =>
+  page.addInitScript(() => {
+    const original = window.createImageBitmap.bind(window);
+    let calls = 0;
+    window.createImageBitmap = ((...args: Parameters<typeof createImageBitmap>) => {
+      calls += 1;
+      const result = original(...args);
+      return calls === 1
+        ? new Promise((resolve) => setTimeout(() => resolve(result), 1500))
+        : result;
+    }) as typeof createImageBitmap;
+  });
+
 const openNew = async (page: Page) => {
   await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
@@ -225,5 +239,120 @@ test.describe('Dispensa: la foto del prodotto', () => {
     await expect(card(page, 'Sale').getByTestId('product-photo').locator('img')).toHaveCount(0);
     await expect(card(page, 'Zucchero').getByTestId('product-photo')).toBeVisible();
     await expect(card(page, 'Zucchero').getByTestId('product-photo').locator('img')).toHaveCount(0);
+  });
+  test('scegliere e poi togliere la foto: Salva non la manda', async ({ page }) => {
+    const mock = await mockDispensaApi(page, [{ name: 'Latte', imageUrl: SAVED_PHOTO }]);
+    await page.goto('/dispensa');
+    const created = await openNew(page);
+    await fileInput(created).setInputFiles(await photoFile(page));
+    await expect(preview(created)).toBeVisible();
+    await created.getByRole('button', { name: 'Togli foto' }).click();
+    await created.getByRole('button', { name: 'Salva' }).click();
+    await expect(card(page, 'Caffè')).toBeVisible();
+    expect(mock.photos).toEqual([]);
+
+    const edited = await openEdit(page, 'Latte');
+    await fileInput(edited).setInputFiles(await photoFile(page));
+    await expect(preview(edited)).toHaveAttribute('src', /^blob:/);
+    await edited.getByRole('button', { name: 'Togli foto' }).click();
+    await edited.getByRole('button', { name: 'Salva' }).click();
+    await expect.poll(() => mock.photos).toEqual([{ id: FIRST_ID, method: 'DELETE' }]);
+  });
+
+  test('una lettura lenta non sostituisce la scelta fatta dopo', async ({ page }) => {
+    await slowFirstRead(page);
+    const mock = await mockDispensaApi(page);
+    await page.goto('/dispensa');
+    const dialog = await openNew(page);
+    const input = fileInput(dialog);
+    await input.setInputFiles({
+      name: 'a.png',
+      mimeType: 'image/png',
+      buffer: await png(page, 300, 200),
+    });
+    await input.setInputFiles({
+      name: 'b.png',
+      mimeType: 'image/png',
+      buffer: await png(page, 200, 300),
+    });
+    await page.waitForTimeout(2000);
+    // L'anteprima è la seconda foto (più alta che larga), e Salva manda quella.
+    const size = await preview(dialog).evaluate((img: HTMLImageElement) => [
+      img.naturalWidth,
+      img.naturalHeight,
+    ]);
+    expect(size).toEqual([200, 300]);
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect.poll(() => mock.photos.map((p) => p.method)).toEqual(['PUT']);
+  });
+
+  test('una lettura lenta e poi «Togli foto»: la foto non torna', async ({ page }) => {
+    await slowFirstRead(page);
+    const mock = await mockDispensaApi(page, [{ name: 'Latte', imageUrl: SAVED_PHOTO }]);
+    await page.goto('/dispensa');
+    const dialog = await openEdit(page, 'Latte');
+    await fileInput(dialog).setInputFiles(await photoFile(page));
+    await dialog.getByRole('button', { name: 'Togli foto' }).click();
+    await page.waitForTimeout(2000);
+    await expect(dialog.getByText('Trascina qui una foto')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect.poll(() => mock.photos).toEqual([{ id: FIRST_ID, method: 'DELETE' }]);
+  });
+
+  test('dove il browser non sa scrivere WebP (Safari), la foto va in JPEG', async ({ page }) => {
+    // Come Safari: chiesto WebP, il canvas restituisce PNG, che per una foto pesa troppo.
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+        original.call(this, callback, type === 'image/webp' ? 'image/png' : type, quality);
+      };
+    });
+    const mock = await mockDispensaApi(page);
+    await page.goto('/dispensa');
+    const dialog = await openNew(page);
+    await fileInput(dialog).setInputFiles(await photoFile(page));
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect
+      .poll(() => mock.photos)
+      .toEqual([expect.objectContaining({ method: 'PUT', type: 'image/jpeg' })]);
+  });
+
+  test('il fuoco segue la foto: su «Cambia foto» dopo averla scelta, su «Scegli una foto» dopo averla tolta', async ({
+    page,
+  }) => {
+    await mockDispensaApi(page);
+    await page.goto('/dispensa');
+    const dialog = await openNew(page);
+    const chooser = page.waitForEvent('filechooser');
+    await dialog.getByRole('button', { name: 'Scegli una foto' }).click();
+    await (await chooser).setFiles(await photoFile(page));
+    await expect(dialog.getByRole('button', { name: 'Cambia foto' })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Togli foto' }).click();
+    await expect(dialog.getByRole('button', { name: 'Scegli una foto' })).toBeFocused();
+  });
+
+  test('una foto che non si riesce a disegnare non blocca la finestra', async ({ page }) => {
+    // Come una foto enorme su un telefono senza memoria: il canvas non si crea.
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => {
+        throw new Error('memoria finita');
+      };
+    });
+    const mock = await mockDispensaApi(page);
+    await page.goto('/dispensa');
+    const dialog = await openNew(page);
+    await fileInput(dialog).setInputFiles({
+      name: 'enorme.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await expect(dialog.getByRole('alert')).toHaveText('Non riesco a leggere questa immagine.');
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect(dialog).toBeHidden();
+    expect(mock.created).toHaveLength(1);
+    expect(mock.photos).toEqual([]);
   });
 });

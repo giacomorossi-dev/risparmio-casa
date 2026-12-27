@@ -1,15 +1,27 @@
 import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
 import { ImagePlus } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { type FileRejection, useDropzone } from 'react-dropzone';
 
 import { type PhotoDraft, shrinkPhoto } from '../lib/photo.ts';
 
+/** Il fuoco è nel campo o si è perso (il pulsante premuto è sparito): lo si può spostare. */
+const focusIsFree = (field: HTMLElement | null) => {
+  const active = document.activeElement;
+  return (
+    !active ||
+    active === document.body ||
+    active.getAttribute('role') === 'dialog' ||
+    (field?.contains(active) ?? false)
+  );
+};
+
 /**
  * Il campo «Foto» della finestra del prodotto: si trascina una foto nell'area o la si
  * sceglie col pulsante (sul telefono anche scattandola). La foto si rimpicciolisce subito;
- * `onReading` riceve la lettura in corso, così Salva può aspettarla.
+ * `onReading` riceve la lettura in corso, così Salva può aspettarla. Vale solo l'ultima
+ * scelta: una lettura lenta che finisce dopo un'altra scelta, o dopo «Togli foto», si scarta.
  */
 export function PhotoField({
   draft,
@@ -18,10 +30,17 @@ export function PhotoField({
 }: {
   draft: PhotoDraft;
   onChange: (draft: PhotoDraft) => void;
-  onReading: (job: Promise<PhotoDraft | null>) => void;
+  onReading: (job: Promise<void>) => void;
 }) {
   const labelId = useId();
   const [error, setError] = useState<string | null>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const chooseRef = useRef<HTMLButtonElement>(null);
+  const changeRef = useRef<HTMLButtonElement>(null);
+  // Il numero dell'ultima scelta: le letture con un numero vecchio non contano.
+  const latest = useRef(0);
+  // Dove va il fuoco quando la foto cambia (il pulsante premuto sparisce).
+  const focusNext = useRef<'choose' | 'change' | null>(null);
 
   // Le anteprime nuove sono URL blob: si liberano quando cambiano e quando il campo si smonta.
   const blobSrc = draft.kind === 'new' ? draft.src : null;
@@ -31,6 +50,21 @@ export function PhotoField({
     },
     [blobSrc],
   );
+  // Una lettura che finisce a finestra chiusa non cambia niente.
+  useEffect(
+    () => () => {
+      latest.current += 1;
+    },
+    [],
+  );
+  // Subito, nello stesso passaggio che toglie il pulsante premuto: la finestra (Base UI),
+  // trovando il fuoco perso, lo rimetterebbe su di sé, a volte dopo un useEffect.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: si sposta il fuoco a ogni foto nuova o tolta
+  useLayoutEffect(() => {
+    const target = focusNext.current === 'change' ? changeRef.current : chooseRef.current;
+    if (focusNext.current) target?.focus();
+    focusNext.current = null;
+  }, [draft]);
 
   const onDrop = (accepted: File[], rejected: FileRejection[]) => {
     const file = accepted[0];
@@ -38,17 +72,25 @@ export function PhotoField({
       if (rejected.length > 0) setError("Questo file non è un'immagine.");
       return;
     }
+    const mine = ++latest.current;
     setError(null);
-    const job = shrinkPhoto(file).then((blob): PhotoDraft | null => {
+    const job = shrinkPhoto(file).then((blob) => {
+      if (mine !== latest.current) return;
       if (!blob) {
         setError('Non riesco a leggere questa immagine.');
-        return null;
+        return;
       }
-      const next: PhotoDraft = { kind: 'new', blob, src: URL.createObjectURL(blob) };
-      onChange(next);
-      return next;
+      if (focusIsFree(fieldRef.current)) focusNext.current = 'change';
+      onChange({ kind: 'new', blob, src: URL.createObjectURL(blob) });
     });
     onReading(job);
+  };
+
+  const remove = () => {
+    latest.current += 1;
+    setError(null);
+    focusNext.current = 'choose';
+    onChange({ kind: 'none' });
   };
 
   const { getRootProps, getInputProps, open, isDragActive } = useDropzone({
@@ -60,7 +102,7 @@ export function PhotoField({
   });
 
   return (
-    <div className="grid gap-2">
+    <div ref={fieldRef} className="grid gap-2">
       <span id={labelId} className="text-sm leading-none font-medium">
         Foto
       </span>
@@ -75,7 +117,7 @@ export function PhotoField({
         {draft.kind === 'none' ? (
           <div className="flex w-full flex-col items-center gap-2 text-center">
             <p className="text-muted-foreground text-sm">Trascina qui una foto</p>
-            <Button type="button" variant="outline" onClick={open}>
+            <Button ref={chooseRef} type="button" variant="outline" onClick={open}>
               <ImagePlus /> Scegli una foto
             </Button>
           </div>
@@ -87,18 +129,10 @@ export function PhotoField({
               className="size-24 shrink-0 rounded-xl object-cover"
             />
             <div className="flex flex-col items-start gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={open}>
+              <Button ref={changeRef} type="button" variant="outline" size="sm" onClick={open}>
                 Cambia foto
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setError(null);
-                  onChange({ kind: 'none' });
-                }}
-              >
+              <Button type="button" variant="ghost" size="sm" onClick={remove}>
                 Togli foto
               </Button>
             </div>

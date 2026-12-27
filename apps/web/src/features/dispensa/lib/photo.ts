@@ -37,28 +37,33 @@ export const photoChange = (draft: PhotoDraft, hadPhoto: boolean): Blob | null |
 export const productPhotoSrc = (imageUrl: string | null): string | null =>
   imageUrl ? `${apiBaseUrl}${imageUrl}` : null;
 
+const toBlob = (canvas: HTMLCanvasElement, type: string) =>
+  new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
+
 /**
  * Rimpicciolisce la foto (girata nel verso giusto) per il caricamento. `null` se il file
- * non si legge (per esempio un HEIC dove il browser non lo apre).
+ * non si legge o non si riesce a disegnare (un HEIC dove il browser non lo apre, una foto
+ * enorme senza memoria): mai un errore, così la finestra non resta bloccata.
  */
 export async function shrinkPhoto(file: Blob): Promise<Blob | null> {
-  let bitmap: ImageBitmap;
   try {
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    try {
+      const { width, height } = fitWithin(bitmap.width, bitmap.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) return null;
+      context.drawImage(bitmap, 0, 0, width, height);
+      const webp = await toBlob(canvas, 'image/webp');
+      if (webp?.type === 'image/webp') return webp;
+      // Safari non sa scrivere WebP e restituisce PNG, che per una foto passa il mega: JPEG.
+      return await toBlob(canvas, 'image/jpeg');
+    } finally {
+      bitmap.close();
+    }
   } catch {
     return null;
   }
-  const { width, height } = fitWithin(bitmap.width, bitmap.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) {
-    bitmap.close();
-    return null;
-  }
-  context.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
-  // Se il browser non sa scrivere WebP restituisce PNG: va bene lo stesso.
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
 }

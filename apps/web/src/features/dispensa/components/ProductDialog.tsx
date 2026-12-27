@@ -49,11 +49,17 @@ export function ProductDialog({
   const [tracking, setTracking] = useState<'pieces' | 'level'>(product?.tracking ?? 'pieces');
   const trackingId = useId();
   const [busy, setBusy] = useState(false);
-  const [photo, setPhoto] = useState<PhotoDraft>(() =>
+  const [photo, setPhotoState] = useState<PhotoDraft>(() =>
     initialDraft(productPhotoSrc(product?.imageUrl ?? null)),
   );
+  // La foto in finestra adesso, anche dopo un'attesa: Salva manda questa.
+  const photoRef = useRef(photo);
+  const setPhoto = (draft: PhotoDraft) => {
+    photoRef.current = draft;
+    setPhotoState(draft);
+  };
   // La foto che si sta ancora leggendo: Salva la aspetta, così non si perde.
-  const reading = useRef<Promise<PhotoDraft | null> | null>(null);
+  const reading = useRef<Promise<void> | null>(null);
 
   const toggleTag = (id: string) =>
     setTagIds((cur) => (cur.includes(id) ? cur.filter((t) => t !== id) : [...cur, id]));
@@ -68,16 +74,19 @@ export function ProductDialog({
       tracking,
       ...(description.trim() && { description: description.trim() }),
     };
-    const read = reading.current ? await reading.current : null;
-    const result = await saveProduct(
-      product?.id,
-      body,
-      photoChange(read ?? photo, !!product?.imageUrl),
-    );
-    if (result === 'photo-failed') {
-      toast.error('Prodotto salvato, ma la foto non è stata caricata.');
+    try {
+      await reading.current;
+      const result = await saveProduct(
+        product?.id,
+        body,
+        photoChange(photoRef.current, !!product?.imageUrl),
+      );
+      if (result === 'photo-failed') {
+        toast.error('Prodotto salvato, ma la foto non è stata caricata.');
+      }
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
     onOpenChange(false);
   };
 
