@@ -111,7 +111,6 @@ export const ProductInput = z
     name: z.string().min(1).max(120),
     description: z.string().max(2000).optional(),
     unit: z.string().min(1).max(40),
-    imageUrl: z.string().url().max(2000).optional(),
     tagIds: z.array(z.string().uuid()).optional(),
     /** a pezzi (i movimenti) o a occhio (un livello) */
     tracking: z.enum(['pieces', 'level']).optional(),
@@ -140,15 +139,25 @@ export const Product = z
   })
   .openapi('DispensaProduct');
 
+/** L'indirizzo della foto: cambia a ogni foto nuova, così il browser la tiene in cache. */
+export const photoUrl = (productId: string, updatedAt: Date): string =>
+  `/api/dispensa/products/${productId}/image?v=${updatedAt.getTime()}`;
+
 export const toProduct = (
   row: DispensaProduct,
-  opts: { tagIds: string[]; options: z.infer<typeof Option>[]; currentStock: number },
+  opts: {
+    tagIds: string[];
+    options: z.infer<typeof Option>[];
+    currentStock: number;
+    /** Quando è stata messa la foto; null senza foto. */
+    imageUpdatedAt: Date | null;
+  },
 ): z.infer<typeof Product> => ({
   id: row.id,
   name: row.name,
   description: row.description,
   unit: row.unit,
-  imageUrl: row.imageUrl,
+  imageUrl: opts.imageUpdatedAt ? photoUrl(row.id, opts.imageUpdatedAt) : null,
   tagIds: opts.tagIds,
   options: opts.options,
   currentStock: opts.currentStock,

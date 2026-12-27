@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  customType,
   date,
   doublePrecision,
   index,
@@ -72,7 +73,6 @@ export const dispensaProducts = pgTable(
     description: text('description'),
     /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
     unit: text('unit').notNull(),
-    imageUrl: text('image_url'),
     tracking: dispensaTracking('tracking').notNull().default('pieces'),
     /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto; null finché non lo si sceglie */
     level: smallint('level'),
@@ -83,6 +83,27 @@ export const dispensaProducts = pgTable(
   },
   (t) => [check('dispensa_products_level_range', sql`${t.level} between 0 and 3`)],
 );
+
+/** I byte grezzi (bytea): drizzle-orm 0.45 non ha un tipo suo. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return 'bytea';
+  },
+});
+
+/** La foto di un prodotto, una sola: rimpicciolita nel browser (lato lungo ≤ 800 px). */
+export const dispensaProductImages = pgTable('dispensa_product_images', {
+  productId: uuid('product_id')
+    .primaryKey()
+    .references(() => dispensaProducts.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  /** image/webp, image/jpeg o image/png */
+  contentType: text('content_type').notNull(),
+  data: bytea('data').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const dispensaProductTags = pgTable(
   'dispensa_product_tags',

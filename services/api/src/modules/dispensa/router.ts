@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import {
   type Database,
+  dispensaProductImages,
   dispensaProductOptions,
   dispensaProducts,
   dispensaProductTags,
@@ -13,6 +14,7 @@ import { HTTPException } from 'hono/http-exception';
 
 import { getDb } from '../../lib/request.ts';
 import type { UserContext } from '../../lib/user.ts';
+import { photoRoutes } from './photo.ts';
 import {
   IdParam,
   Movement,
@@ -127,7 +129,8 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
   const ids = products.map((p) => p.id);
   if (ids.length === 0) return [];
 
-  const [options, tagLinks, stockRows] = await Promise.all([
+  // Delle foto solo quando sono cambiate, mai i byte: l'elenco resta leggero.
+  const [options, tagLinks, stockRows, photos] = await Promise.all([
     db.select().from(dispensaProductOptions).where(inArray(dispensaProductOptions.productId, ids)),
     db.select().from(dispensaProductTags).where(inArray(dispensaProductTags.productId, ids)),
     db
@@ -138,15 +141,24 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
       .from(dispensaStockMovements)
       .where(inArray(dispensaStockMovements.productId, ids))
       .groupBy(dispensaStockMovements.productId),
+    db
+      .select({
+        productId: dispensaProductImages.productId,
+        updatedAt: dispensaProductImages.updatedAt,
+      })
+      .from(dispensaProductImages)
+      .where(inArray(dispensaProductImages.productId, ids)),
   ]);
 
   const stockByProduct = new Map(stockRows.map((r) => [r.productId, r.stock]));
+  const photoByProduct = new Map(photos.map((r) => [r.productId, r.updatedAt]));
 
   return products.map((p) =>
     toProduct(p, {
       tagIds: tagLinks.filter((t) => t.productId === p.id).map((t) => t.tagId),
       options: options.filter((o) => o.productId === p.id).map(toOption),
       currentStock: stockByProduct.get(p.id) ?? 0,
+      imageUpdatedAt: photoByProduct.get(p.id) ?? null,
     }),
   );
 };
@@ -346,7 +358,6 @@ export const dispensaRouter = () => {
           name: input.name,
           description: input.description ?? null,
           unit: input.unit,
-          imageUrl: input.imageUrl ?? null,
           tracking: input.tracking ?? 'pieces',
           level: input.level ?? null,
           levelCheckedAt: input.level === undefined ? null : new Date(),
@@ -588,6 +599,7 @@ export const dispensaRouter = () => {
   );
 
   stockInRoutes(router);
+  photoRoutes(router);
 
   return router;
 };

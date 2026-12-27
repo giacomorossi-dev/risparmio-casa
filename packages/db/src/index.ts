@@ -8,6 +8,7 @@ export {
   type DispensaTag,
   dispensaLinks,
   dispensaMovementType,
+  dispensaProductImages,
   dispensaProductOptions,
   dispensaProducts,
   dispensaProductTags,

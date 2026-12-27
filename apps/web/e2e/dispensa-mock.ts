@@ -1,5 +1,5 @@
 // L'API della Dispensa finta, nel browser: niente database. Le voci stanno in memoria
-// e il test legge cosa la pagina ha mandato (`patches`, `movements`, `created`).
+// e il test legge cosa la pagina ha mandato (`patches`, `movements`, `created`, `photos`).
 import type { Page, Route } from '@playwright/test';
 
 export interface MockProduct {
@@ -47,7 +47,17 @@ export interface MockOptions {
   failReads?: boolean;
   /** Quante modifiche (PATCH) falliscono, dalla prima. */
   failPatches?: number;
+  /** Mettere o togliere una foto risponde 500. */
+  failPhotos?: boolean;
+  /** I file delle foto non si scaricano (404): la scheda deve mostrare il segnaposto. */
+  brokenPhotoFiles?: boolean;
 }
+
+/** Un PNG 1×1: il file di ogni foto finta. */
+const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
 
 export async function mockDispensaApi(
   page: Page,
@@ -66,6 +76,9 @@ export async function mockDispensaApi(
     created: [] as Record<string, unknown>[],
     patches: [] as { id: string; body: Record<string, unknown> }[],
     movements: [] as { id: string; body: { type: 'add' | 'remove'; quantity: number } }[],
+    /** Le foto messe (PUT, col tipo e i byte) e tolte (DELETE), nell'ordine. */
+    photos: [] as { id: string; method: 'PUT' | 'DELETE'; type?: string; size?: number }[],
+    photoVersion: 0,
   };
   const json = (body: unknown, status = 200) => ({
     status,
@@ -140,6 +153,40 @@ export async function mockDispensaApi(
     await route.fulfill(snapshot);
     state.served++;
   };
+  /** Il file della foto di una voce. */
+  const photoFile = (found: MockProduct) =>
+    opts.brokenPhotoFiles || !found.imageUrl
+      ? missing
+      : { status: 200, contentType: 'image/png', body: PNG_1X1 };
+  /** La foto di una voce: metterla, toglierla, scaricarne il file. */
+  const onPhoto = (route: Route, found: MockProduct | undefined) => {
+    const request = route.request();
+    const method = request.method();
+    if (!found) return route.fulfill(missing);
+    if (method === 'GET') return route.fulfill(photoFile(found));
+    if (opts.failPhotos) return route.fulfill(json({ message: 'Foto non salvata.' }, 500));
+    if (method === 'PUT') {
+      state.photos.push({
+        id: found.id,
+        method,
+        type: request.headers()['content-type'] ?? '',
+        size: request.postDataBuffer()?.length ?? 0,
+      });
+      found.imageUrl = `/api/dispensa/products/${found.id}/image?v=${++state.photoVersion}`;
+      return route.fulfill({ status: 204 });
+    }
+    if (method === 'DELETE') {
+      state.photos.push({ id: found.id, method });
+      found.imageUrl = null;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill(missing);
+  };
+  /** Il corpo, solo se è JSON: una foto arriva coi suoi byte. */
+  const jsonBody = (request: ReturnType<Route['request']>): Body => {
+    const isJson = (request.headers()['content-type'] ?? '').includes('application/json');
+    return (isJson && request.postData() ? request.postDataJSON() : {}) as Body;
+  };
   const failing = (method: string) =>
     method === 'PATCH' && state.failedPatches < (opts.failPatches ?? 0);
 
@@ -147,7 +194,14 @@ export async function mockDispensaApi(
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^.*\/api\/dispensa/, '');
     const method = request.method();
-    const body = (request.postData() ? request.postDataJSON() : {}) as Body;
+    const [, collection, id, sub] = path.split('/');
+    if (collection === 'products' && sub === 'image') {
+      return onPhoto(
+        route,
+        state.products.find((p) => p.id === id),
+      );
+    }
+    const body = jsonBody(request);
     if (method === 'GET' && path === '/products') return readProducts(route);
     if (failing(method)) {
       state.failedPatches++;
@@ -155,7 +209,6 @@ export async function mockDispensaApi(
     }
     const listed = onList(method, path, body);
     if (listed) return route.fulfill(listed);
-    const [, collection, id, sub] = path.split('/');
     const found = collection === 'products' && state.products.find((p) => p.id === id);
     const response = (found && onProduct(method, found, sub, body)) || missing;
     if (sub === 'movements') await wait(opts.slowMovesMs);
