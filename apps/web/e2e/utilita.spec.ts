@@ -28,12 +28,62 @@ test.describe('utilità', () => {
 
   test('pin: aggiunge ai preferiti e persiste in localStorage', async ({ page }) => {
     await page.goto('/utilita');
-    const card = page.locator('a[href="/utilita/sconto"]').locator('..');
-    await card.getByRole('button', { name: /preferiti/i }).click();
-
-    await expect(page.getByRole('heading', { name: 'Preferite' })).toBeVisible();
+    await page.getByRole('button', { name: 'Aggiungi «Sconto» ai preferiti' }).click();
+    await expect(page.getByRole('button', { name: 'Togli «Sconto» dai preferiti' })).toBeFocused();
     const stored = await page.evaluate(() => localStorage.getItem('utilita:pinned'));
     expect(stored).toContain('sconto');
+  });
+
+  test('tutte in una griglia sola, scelte coi filtri Gruppo e Mostra', async ({ page }) => {
+    await page.goto('/utilita');
+    const cards = page.locator('a[href^="/utilita/"]');
+    await expect(cards).toHaveCount(29);
+    await expect(page.getByText('29 utilità')).toBeVisible();
+    // Niente titoli dei gruppi: il gruppo si sceglie dal menu.
+    await expect(page.getByRole('heading', { name: 'Cucina', exact: true })).toHaveCount(0);
+
+    await page.getByRole('combobox', { name: 'Gruppo' }).click();
+    await page.getByRole('option', { name: 'Cucina' }).click();
+    await expect(cards).toHaveCount(7);
+    await expect(page.getByText('7 utilità')).toBeVisible();
+    await expect(page.locator('a[href="/utilita/forno"]')).toBeVisible();
+    await expect(page.locator('a[href="/utilita/sconto"]')).toHaveCount(0);
+
+    // Il filtro si ricorda.
+    await page.reload();
+    await expect(page.getByRole('combobox', { name: 'Gruppo' })).toContainText('Cucina');
+    await expect(cards).toHaveCount(7);
+  });
+
+  test('«Mostra: Preferite» tiene solo le fissate; senza, lo dice', async ({ page }) => {
+    await page.goto('/utilita');
+    await page.getByRole('button', { name: 'Aggiungi «Sconto» ai preferiti' }).click();
+    await page.getByRole('button', { name: 'Aggiungi «Forno» ai preferiti' }).click();
+    await page.getByRole('combobox', { name: 'Mostra' }).click();
+    await page.getByRole('option', { name: 'Preferite' }).click();
+    const cards = page.locator('a[href^="/utilita/"]');
+    await expect(cards).toHaveCount(2);
+
+    // Tolta una preferita, il fuoco va sulla puntina di quella che resta.
+    await page.getByRole('button', { name: 'Togli «Forno» dai preferiti' }).click();
+    await expect(cards).toHaveCount(1);
+    const last = page.getByRole('button', { name: 'Togli «Sconto» dai preferiti' });
+    await expect(last).toBeFocused();
+    await last.click();
+    await expect(page.getByText('Nessuna preferita')).toBeVisible();
+    const showAll = page.getByRole('button', { name: 'Mostra tutte' });
+    await expect(showAll).toBeFocused();
+    await showAll.click();
+    await expect(cards).toHaveCount(29);
+  });
+
+  test('nessun risultato: «Togli i filtri» rimette tutto', async ({ page }) => {
+    await page.goto('/utilita');
+    await page.getByRole('searchbox').fill('zzz');
+    await expect(page.getByText('Nessuna utilità con questi filtri')).toBeVisible();
+    await page.getByRole('button', { name: 'Togli i filtri' }).click();
+    await expect(page.getByRole('searchbox')).toHaveValue('');
+    await expect(page.locator('a[href^="/utilita/"]')).toHaveCount(29);
   });
 
   test('pagina tool: il componente lazy si carica e calcola', async ({ page }) => {
@@ -105,7 +155,7 @@ test.describe('utilità', () => {
     page,
   }) => {
     await openTool(page, 'calcolatrice');
-    const input = page.getByLabel('Conto');
+    const input = page.getByLabel('Conto', { exact: true });
     await input.fill('2x1,29 + 3,50');
     await expect(page.getByRole('status')).toContainText('6,08');
     await input.press('Enter');
@@ -123,7 +173,7 @@ test.describe('utilità', () => {
     page,
   }) => {
     await openTool(page, 'calcolatrice');
-    const input = page.getByLabel('Conto');
+    const input = page.getByLabel('Conto', { exact: true });
     const result = page.getByRole('status');
     await input.fill('10/3');
     await input.press('Enter');

@@ -146,8 +146,7 @@ test.describe('finestra Utilità', () => {
       .first()
       .click();
     await expect(page).toHaveURL(/\/utilita$/);
-    await expect(page.getByRole('heading', { name: 'Preferite' })).toBeVisible();
-    await expect(page.locator('a[href="/utilita/sconto"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Togli «Sconto» dai preferiti' })).toBeVisible();
   });
 
   test('Ctrl+clic su «Apri come pagina» apre un’altra scheda e lascia la finestra', async ({
