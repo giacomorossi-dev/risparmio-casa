@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'vitest';
 
-import { effectText, initialChoice, piecesOf, stockInItems } from './stockIn.ts';
+import {
+  dropGone,
+  effectText,
+  initialChoice,
+  namesake,
+  piecesOf,
+  stockInItems,
+} from './stockIn.ts';
 
 const milk = { id: 'p-milk', name: 'Latte', tracking: 'pieces' as const };
 const soap = { id: 'p-soap', name: 'Sapone', tracking: 'level' as const };
@@ -24,6 +31,35 @@ describe('dalla spesa alla dispensa', () => {
     // Collegata a una voce che non c'è più, o mai collegata: niente.
     expect(initialChoice(bought('detersivo'), links, products)).toEqual({ kind: 'none' });
     expect(initialChoice(bought('pasta'), links, products)).toEqual({ kind: 'none' });
+  });
+
+  test('initialChoice: senza collegamento, la voce con lo stesso nome', () => {
+    expect(initialChoice(bought('SAPÓNE'), [], products)).toEqual({
+      kind: 'product',
+      id: 'p-soap',
+    });
+    // Il collegamento vince sul nome.
+    expect(
+      initialChoice(bought('sapone'), [{ productKey: 'sapone', productId: 'p-milk' }], products),
+    ).toEqual({ kind: 'product', id: 'p-milk' });
+  });
+
+  test('namesake: la voce che ha già il nome di una «Nuova voce»', () => {
+    expect(namesake(bought(' latte '), products)).toBe(milk);
+    expect(namesake(bought('pasta'), products)).toBeUndefined();
+  });
+
+  test('dropGone: le scelte di voci sparite tornano a «Non metterlo»', () => {
+    const choices = [
+      { kind: 'product' as const, id: 'p-milk' },
+      { kind: 'product' as const, id: 'p-gone' },
+      { kind: 'new' as const },
+    ];
+    expect(dropGone(choices, products)).toEqual({
+      choices: [choices[0], { kind: 'none' }, choices[2]],
+      gone: [1],
+    });
+    expect(dropGone(choices.slice(0, 1), products).gone).toEqual([]);
   });
 
   test('piecesOf: pezzi interi, almeno uno', () => {
@@ -56,5 +92,16 @@ describe('dalla spesa alla dispensa', () => {
       { productKey: 'pasta', target: { newName: 'pasta' }, quantity: 2 },
       { productKey: 'Biscotti', target: { newName: 'Biscotti' }, quantity: 1 },
     ]);
+  });
+
+  test('stockInItems: nomi che l’API accetta', () => {
+    const long = 'a'.repeat(150);
+    const [item] = stockInItems([{ bought: bought(long), choice: { kind: 'new' } }]);
+    // Al più 120 caratteri, come vuole l'API per il nome di una voce.
+    expect(item?.target).toEqual({ newName: 'a'.repeat(120) });
+    expect(item?.productKey).toBe('a'.repeat(120));
+    // Un prodotto del preset senza lettere né cifre: vale il nome dell'offerta.
+    const [odd] = stockInItems([{ bought: bought('??', 1, 'Uova'), choice: { kind: 'new' } }]);
+    expect(odd).toEqual({ productKey: 'Uova', target: { newName: 'Uova' }, quantity: 1 });
   });
 });

@@ -3,7 +3,7 @@
 import { Button } from '@rc/ui/components/button';
 import { ButtonGroup } from '@rc/ui/components/button-group';
 
-import { LEVELS, type Level } from '../lib/stock.ts';
+import { LEVELS, type Level, levelOf } from '../lib/stock.ts';
 
 export function LevelButtons({
   name,
@@ -14,6 +14,7 @@ export function LevelButtons({
   level: number | null;
   onChoose: (level: Level) => void;
 }) {
+  const current = levelOf(level);
   return (
     <ButtonGroup aria-label={`Quanto ${name} c’è`}>
       {LEVELS.map((label, i) => (
@@ -21,8 +22,8 @@ export function LevelButtons({
           key={label}
           type="button"
           size="sm"
-          variant={level === i ? 'default' : 'outline'}
-          aria-pressed={level === i}
+          variant={current === i ? 'default' : 'outline'}
+          aria-pressed={current === i}
           onClick={() => onChoose(i as Level)}
         >
           {label}

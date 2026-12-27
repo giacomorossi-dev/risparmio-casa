@@ -23,16 +23,20 @@ import {
 import { toast } from '@rc/ui/components/sonner';
 import { Spinner } from '@rc/ui/components/spinner';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import {
   type Bought,
   type Choice,
+  dropGone,
   effectText,
   initialChoice,
+  namesake,
+  newItemName,
   piecesOf,
   stockInItems,
 } from '../lib/stockIn.ts';
+import type { PantryProduct } from '../lib/usePantry.ts';
 import { useStockIn } from '../lib/useStockIn.ts';
 
 const NONE = 'none';
@@ -46,8 +50,70 @@ const choiceOf = (value: string): Choice =>
       ? { kind: 'new' }
       : { kind: 'product', id: value };
 
+/** Una riga: l'acquisto, il menu della voce in cui va e cosa le succede. */
+function StockInRow({
+  bought: b,
+  choice,
+  products,
+  onChoose,
+}: {
+  bought: Bought;
+  choice: Choice;
+  products: readonly PantryProduct[];
+  onChoose: (choice: Choice) => void;
+}) {
+  const effectId = useId();
+  // Una voce con quel nome c'è già: si sceglie quella, non se ne crea un doppione.
+  const fresh = namesake(b, products) ? null : `Nuova voce «${newItemName(b)}»`;
+  return (
+    <li className="grid gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="line-clamp-2 font-medium">{b.name}</span>
+        <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
+          {piecesOf(b.quantity)} ×
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          items={[
+            { value: NONE, label: 'Non metterlo' },
+            ...products.map((p) => ({ value: p.id, label: p.name })),
+            ...(fresh ? [{ value: NEW, label: fresh }] : []),
+          ]}
+          value={choiceValue(choice)}
+          onValueChange={(v) => onChoose(choiceOf(v ?? NONE))}
+        >
+          <SelectTrigger
+            aria-label={`Dove va «${b.name}»`}
+            aria-describedby={effectId}
+            className="min-w-48"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NONE}>Non metterlo</SelectItem>
+            {products.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {p.name}
+              </SelectItem>
+            ))}
+            {fresh && <SelectItem value={NEW}>{fresh}</SelectItem>}
+          </SelectContent>
+        </Select>
+        <span id={effectId} className="text-muted-foreground text-xs">
+          {effectText(choice, products, b.quantity)}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+/** «Non c'è più la voce scelta per «X»: scegli di nuovo dove va.» */
+const goneText = (names: readonly string[]) =>
+  `Non c’è più la voce scelta per ${names.map((n) => `«${n}»`).join(', ')}: scegli di nuovo dove va${names.length === 1 ? '' : 'nno'}.`;
+
 export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: () => void }) {
-  const { data, error: loadError, submit } = useStockIn();
+  const { data, error: loadError, submit, reload } = useStockIn();
   const navigate = useNavigate();
   const [choices, setChoices] = useState<Choice[] | null>(null);
   // Lo stesso per tutti i tentativi: riprovare non raddoppia il carico.
@@ -58,8 +124,16 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
   const popup = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (data && choices === null)
+    if (!data) return;
+    if (choices === null) {
       setChoices(bought.map((b) => initialChoice(b, data.links, data.products)));
+      return;
+    }
+    // Una voce scelta è stata cancellata altrove: la scelta torna a «Non metterlo» e lo si dice.
+    const { choices: kept, gone } = dropGone(choices, data.products);
+    if (gone.length === 0) return;
+    setChoices(kept);
+    setError(goneText(gone.map((i) => bought[i]?.name ?? '')));
   }, [data, choices, bought]);
 
   const products = [...(data?.products ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'it'));
@@ -75,6 +149,8 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
     setBusy(false);
     if ('error' in result) {
       setError(result.error);
+      // Magari una voce non c'è più: rilette le voci, la sua scelta si rifà.
+      reload();
       return;
     }
     onClose();
@@ -120,46 +196,17 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
           ) : (
             <ul className="grid gap-4">
               {rows.map(({ bought: b, choice }, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: gli acquisti della finestra non cambiano; l'indice è la riga.
-                <li key={i} className="grid gap-2">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="line-clamp-2 font-medium">{b.name}</span>
-                    <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
-                      {piecesOf(b.quantity)} ×
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Select
-                      items={[
-                        { value: NONE, label: 'Non metterlo' },
-                        ...products.map((p) => ({ value: p.id, label: p.name })),
-                        { value: NEW, label: `Nuova voce «${b.query.trim() || b.name}»` },
-                      ]}
-                      value={choiceValue(choice)}
-                      onValueChange={(v) =>
-                        setChoices((cur) =>
-                          cur ? cur.map((c, k) => (k === i ? choiceOf(v ?? NONE) : c)) : cur,
-                        )
-                      }
-                    >
-                      <SelectTrigger aria-label={`Dove va «${b.name}»`} className="min-w-48">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NONE}>Non metterlo</SelectItem>
-                        {products.map((p) => (
-                          <SelectItem key={p.id} value={p.id}>
-                            {p.name}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value={NEW}>Nuova voce «{b.query.trim() || b.name}»</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <span className="text-muted-foreground text-xs">
-                      {effectText(choice, products, b.quantity)}
-                    </span>
-                  </div>
-                </li>
+                <StockInRow
+                  // biome-ignore lint/suspicious/noArrayIndexKey: gli acquisti della finestra non cambiano; l'indice è la riga.
+                  key={i}
+                  bought={b}
+                  choice={choice}
+                  products={products}
+                  onChoose={(next) => {
+                    setError(null);
+                    setChoices((cur) => (cur ? cur.map((c, k) => (k === i ? next : c)) : cur));
+                  }}
+                />
               ))}
             </ul>
           )}

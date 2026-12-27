@@ -84,6 +84,11 @@ export async function mockDispensaApi(
   const writes: Record<string, (body: Body) => ReturnType<typeof json>> = {
     '/stock-in': (body) => {
       const stockIn = body as (typeof state.stockIns)[number];
+      // Una voce scelta che non c'è (più): 404 e niente carico, come l'API vera.
+      const missing = stockIn.items.some(
+        (i) => 'productId' in i.target && !state.products.some((p) => p.id === i.target.productId),
+      );
+      if (missing) return json({ message: 'Voce della dispensa non trovata' }, 404);
       state.stockIns.push(stockIn);
       const targets = new Set(stockIn.items.map((i) => JSON.stringify(i.target)));
       return json({ updated: targets.size });

@@ -1826,7 +1826,8 @@ test.describe('volantini', () => {
 
   test('«Metti in dispensa» non si chiude per sbaglio', async ({ page }) => {
     await mockVolantiniApi(page, { state: { shoppingList: [{ ...PANE, query: 'pane' }] } });
-    await mockDispensaApi(page, [{ name: 'Pane' }]);
+    // Nessuna voce col nome del pane: si parte da «Non metterlo».
+    await mockDispensaApi(page, [{ name: 'Burro' }]);
     await page.goto('/volantini?scheda=lista');
     await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
     await page.getByRole('button', { name: 'Registra la spesa' }).click();
@@ -1863,6 +1864,45 @@ test.describe('volantini', () => {
       page.getByRole('region', { name: 'Lista Lidl', includeHidden: true }),
     ).toBeAttached();
     await expect(bread).toContainText('Nuova voce «pane»');
+  });
+
+  test('«Metti in dispensa»: la voce con lo stesso nome, senza doppioni', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [{ ...PANE, query: 'pane' }] } });
+    await mockDispensaApi(page, [{ name: 'Pane' }]);
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    await page.getByRole('button', { name: 'Registra la spesa' }).click();
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    const bread = stock.getByRole('combobox', { name: 'Dove va «Pane»' });
+    // Mai collegato, ma c'è una voce Pane: parte da lì, e non ne offre un'altra uguale.
+    await expect(bread).toContainText('Pane');
+    await expect(bread).toHaveAccessibleDescription('+1 pezzo');
+    await bread.click();
+    await expect(page.getByRole('option')).toHaveText(['Non metterlo', 'Pane']);
+  });
+
+  test('«Metti in dispensa»: una voce cancellata altrove si sceglie di nuovo', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [{ ...LATTE, query: 'latte' }] } });
+    const dispensa = await mockDispensaApi(
+      page,
+      [{ name: 'Latte' }],
+      [{ productKey: 'latte', productId: DISPENSA_FIRST }],
+    );
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    await page.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await page.getByRole('button', { name: 'Registra la spesa' }).click();
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    const milk = stock.getByRole('combobox', { name: 'Dove va «Latte intero 1 l»' });
+    await expect(milk).toContainText('Latte');
+    // Intanto la voce Latte si cancella dalla Dispensa, in un'altra scheda.
+    dispensa.products = [];
+    await stock.getByRole('button', { name: 'Metti in dispensa' }).click();
+    await expect(stock.getByRole('alert')).toContainText(
+      'Non c’è più la voce scelta per «Latte intero 1 l»: scegli di nuovo dove va.',
+    );
+    await expect(milk).toContainText('Non metterlo');
+    await expect(stock).toBeVisible();
   });
 
   test('«Salta» chiude senza mettere niente in dispensa', async ({ page }) => {
@@ -4747,6 +4787,11 @@ test.describe('Volantini: giro da utente', () => {
     const dialog = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
     await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
     await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
+    // Prima «Metti in dispensa»: l'avviso arriva quando la finestra si chiude, non sotto di lei.
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    await expect(stock.getByRole('combobox').first()).toBeVisible();
+    await expect(page.getByText('Spesa da Conad registrata: 2 acquisti.')).toHaveCount(0);
+    await stock.getByRole('button', { name: 'Salta' }).click();
     await expect(page.getByText('Spesa da Conad registrata: 2 acquisti.')).toBeVisible();
     await page.getByRole('button', { name: 'Vedi gli acquisti' }).click();
     await expect(tab(page, 'Acquisti')).toHaveAttribute('aria-selected', 'true');
@@ -4980,6 +5025,31 @@ test.describe('Volantini: giro da utente', () => {
     const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
     await dialog.getByLabel('Nome').fill('Yogurt (bianco intero)');
     await expect(dialog.getByText('trova yogurt e bianco e intero')).toBeVisible();
+  });
+
+  test('una parola scritta e non ancora aggiunta: «Salva» basta premerlo una volta', async ({
+    page,
+  }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Modifica latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «latte»' });
+    // Senza parole «Salva» è spento; poi se ne scrive una, senza Invio.
+    await editor.getByRole('button', { name: 'Togli «latte»' }).click();
+    const save = editor.getByRole('button', { name: 'Salva' });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+    await expect(save).toHaveCSS('opacity', '0.5');
+    await editor.getByRole('button', { name: 'Aggiungi una parola da cercare' }).click();
+    await editor.getByRole('textbox', { name: 'Parola da cercare' }).fill('panna');
+    // Un clic vero sul pulsante ancora spento, come lo fa chi lo vede lì: Playwright
+    // altrimenti aspetterebbe che si accenda.
+    await save.click({ force: true });
+    await expect(editor).toBeHidden();
+    await expect
+      .poll(() => mock.puts.find((p) => p.path === '/api/volantini/presets')?.body)
+      .toMatchObject({
+        presets: [{ products: [{ name: 'latte', expression: 'panna' }, { name: 'pasta' }] }],
+      });
   });
 
   test('un mattoncino con due parole le vuole una dopo l’altra', async ({ page }) => {

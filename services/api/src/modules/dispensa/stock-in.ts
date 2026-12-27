@@ -11,7 +11,7 @@ import {
   dispensaStockMovements,
 } from '@rc/db';
 import { productKey } from '@rc/dc/model';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 
 import { getDb } from '../../lib/request.ts';
@@ -40,7 +40,27 @@ async function chosenTracking(tx: Tx, userId: string, items: readonly Item[]): P
   return new Map(owned.map((p) => [p.id, p.tracking]));
 }
 
-/** Le voci nuove, a pezzi: una per nome, anche se più acquisti ci vanno. Nome → id. */
+/** Le voci già in dispensa per nome (senza maiuscole né accenti): la prima per nome. */
+async function namesakes(tx: Tx, userId: string) {
+  const rows = await tx
+    .select({
+      id: dispensaProducts.id,
+      name: dispensaProducts.name,
+      tracking: dispensaProducts.tracking,
+    })
+    .from(dispensaProducts)
+    .where(eq(dispensaProducts.userId, userId))
+    .orderBy(asc(dispensaProducts.createdAt), asc(dispensaProducts.id));
+  const byName = new Map<string, (typeof rows)[number]>();
+  for (const row of rows)
+    if (!byName.has(productKey(row.name))) byName.set(productKey(row.name), row);
+  return byName;
+}
+
+/**
+ * Le voci nuove, a pezzi: una per nome, anche se più acquisti ci vanno. Una voce con lo
+ * stesso nome c'è già (creata in un'altra scheda, o a mano)? Si usa quella. Nome → id.
+ */
 async function createProducts(
   tx: Tx,
   userId: string,
@@ -49,8 +69,16 @@ async function createProducts(
 ): Promise<Map<string, string>> {
   const created = new Map<string, string>();
   const names = items.flatMap((i) => ('newName' in i.target ? [i.target.newName] : []));
+  if (names.length === 0) return created;
+  const existing = await namesakes(tx, userId);
   for (const name of names) {
     if (created.has(productKey(name))) continue;
+    const same = existing.get(productKey(name));
+    if (same) {
+      created.set(productKey(name), same.id);
+      tracking.set(same.id, same.tracking);
+      continue;
+    }
     const [row] = await tx
       .insert(dispensaProducts)
       .values({ userId, name, unit: 'Pezzo', tracking: 'pieces' })
@@ -79,14 +107,23 @@ async function load(tx: Tx, userId: string, pieces: Map<string, number>, trackin
   }
 }
 
-/** Il carico intero; 0 se era già stato fatto. Ritorna quante voci sono cambiate. */
+const thisStockIn = (userId: string, id: string) =>
+  and(eq(dispensaStockIns.userId, userId), eq(dispensaStockIns.id, id));
+
+/** Il carico intero. Ritorna quante voci sono cambiate; se era già fatto, quante allora. */
 async function stockIn(tx: Tx, userId: string, id: string, items: readonly Item[]) {
   const [fresh] = await tx
     .insert(dispensaStockIns)
     .values({ id, userId })
     .onConflictDoNothing()
     .returning({ id: dispensaStockIns.id });
-  if (!fresh) return 0;
+  if (!fresh) {
+    const [done] = await tx
+      .select({ updated: dispensaStockIns.updated })
+      .from(dispensaStockIns)
+      .where(thisStockIn(userId, id));
+    return done?.updated ?? 0;
+  }
   const tracking = await chosenTracking(tx, userId, items);
   const created = await createProducts(tx, userId, items, tracking);
   const targetOf = (item: Item) =>
@@ -112,6 +149,7 @@ async function stockIn(tx: Tx, userId: string, id: string, items: readonly Item[
         set: { productId: target },
       });
   }
+  await tx.update(dispensaStockIns).set({ updated: pieces.size }).where(thisStockIn(userId, id));
   return pieces.size;
 }
 

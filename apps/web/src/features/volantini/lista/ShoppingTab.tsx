@@ -123,7 +123,7 @@ function Receipt({
 }: {
   shop: string;
   items: ShoppingItem[];
-  onBought: (bought: Bought[]) => void;
+  onBought: (bought: Bought[], announce: () => void) => void;
 }) {
   const { catalog, categories } = useVolantini();
   const slug = items.find((i) => i.retailerSlug)?.retailerSlug;
@@ -171,9 +171,9 @@ function Receipt({
           shop={shop}
           items={items}
           forced={false}
-          onDone={(bought) => {
+          onDone={(bought, announce) => {
             setClosing(false);
-            if (bought.length > 0) onBought(bought);
+            if (bought.length > 0) onBought(bought, announce);
           }}
           onCancel={() => setClosing(false)}
         />
@@ -188,13 +188,25 @@ export function ShoppingTab({ onGoToOffers }: { onGoToOffers: () => void }) {
   // chiusa la spesa lo scontrino può sparire (tutto preso), e la lista restare vuota. Fuori
   // dai due rami: passando da lista vuota a piena (o al contrario) la finestra non si
   // rimonta, e tiene scelte e id del carico. Una finestra per ogni spesa (`key`).
-  const [stockIn, setStockIn] = useState<{ key: number; bought: Bought[] } | null>(null);
-  const onBought = (bought: Bought[]) =>
-    setStockIn((cur) => ({ key: (cur?.key ?? 0) + 1, bought }));
+  // L'avviso della spesa aspetta che la finestra si chiuda: sotto di lei non si userebbe.
+  const [stockIn, setStockIn] = useState<{
+    key: number;
+    bought: Bought[];
+    announce: () => void;
+  } | null>(null);
+  const onBought = (bought: Bought[], announce: () => void) =>
+    setStockIn((cur) => ({ key: (cur?.key ?? 0) + 1, bought, announce }));
   return (
     <>
       {stockIn && (
-        <StockInDialog key={stockIn.key} bought={stockIn.bought} onClose={() => setStockIn(null)} />
+        <StockInDialog
+          key={stockIn.key}
+          bought={stockIn.bought}
+          onClose={() => {
+            setStockIn(null);
+            stockIn.announce();
+          }}
+        />
       )}
       {shopping.items.length === 0 ? (
         <EmptyState
@@ -216,7 +228,7 @@ export function ShoppingTab({ onGoToOffers }: { onGoToOffers: () => void }) {
 }
 
 /** Gli scontrini, uno per negozio, col totale da spendere. */
-function Receipts({ onBought }: { onBought: (bought: Bought[]) => void }) {
+function Receipts({ onBought }: { onBought: (bought: Bought[], announce: () => void) => void }) {
   const { shopping } = useVolantini();
   const { items } = shopping;
   const purchased = items.some((i) => i.purchased);

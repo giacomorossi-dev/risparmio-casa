@@ -1,7 +1,7 @@
 // Dalla spesa alla dispensa: il carico degli acquisti e i collegamenti (DB di test).
 import { randomUUID } from 'node:crypto';
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { users } from '@rc/db';
+import { dispensaProducts, users } from '@rc/db';
 import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
@@ -124,8 +124,43 @@ describeWithTestDb('dispensa: dalla spesa alla dispensa', () => {
     expect((await call(alice, 'POST', '/stock-in', body)).status).toBe(200);
     const again = await call(alice, 'POST', '/stock-in', body);
     expect(again.status).toBe(200);
-    expect(await again.json()).toEqual({ updated: 0 });
+    // Dice lo stesso della prima volta: la risposta persa non fa credere a niente fatto.
+    expect(await again.json()).toEqual({ updated: 1 });
     expect((await find(alice, oil.id))?.currentStock).toBe(2);
+  });
+
+  it('lo stesso id per un altro utente è un carico a parte', async () => {
+    const id = randomUUID();
+    const mine = await created(alice, { name: 'Farina' });
+    const theirs = await created(bob, { name: 'Farina di Bob' });
+    const send = (user: string, productId: string) =>
+      call(user, 'POST', '/stock-in', {
+        id,
+        items: [{ productKey: 'farina', target: { productId }, quantity: 1 }],
+      });
+    expect(await (await send(alice, mine.id)).json()).toEqual({ updated: 1 });
+    expect(await (await send(bob, theirs.id)).json()).toEqual({ updated: 1 });
+    expect((await find(bob, theirs.id))?.currentStock).toBe(1);
+  });
+
+  it('«Nuova voce» col nome di una voce che c’è già usa quella', async () => {
+    const bread = await created(alice, { name: 'Pane' });
+    const res = await call(alice, 'POST', '/stock-in', {
+      id: randomUUID(),
+      items: [{ productKey: 'pane', target: { newName: 'PANE ' }, quantity: 2 }],
+    });
+    expect(await res.json()).toEqual({ updated: 1 });
+    const breads = (await products(alice)).filter((p) => p.name.trim().toLowerCase() === 'pane');
+    expect(breads.map((p) => p.id)).toEqual([bread.id]);
+    expect((await find(alice, bread.id))?.currentStock).toBe(2);
+  });
+
+  it('il livello sta tra 0 e 3 anche nel DB', async () => {
+    await expect(
+      testDb()
+        .insert(dispensaProducts)
+        .values({ userId: alice, name: 'Troppo', unit: 'Pezzo', level: 5 }),
+    ).rejects.toThrow();
   });
 
   it('la voce di un altro utente: niente carico, niente di niente', async () => {

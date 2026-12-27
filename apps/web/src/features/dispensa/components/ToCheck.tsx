@@ -6,6 +6,7 @@ import { useEffect, useId, useRef } from 'react';
 
 import { type DispensaProduct, needsCheck } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
+import { useNow } from '../lib/useNow.ts';
 import { LevelButtons } from './LevelButtons.tsx';
 
 export function ToCheck({
@@ -20,7 +21,7 @@ export function ToCheck({
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
-  const now = new Date();
+  const now = useNow();
   const due = products
     .filter((p) => needsCheck(p, now))
     .sort((a, b) => a.name.localeCompare(b.name, 'it'));

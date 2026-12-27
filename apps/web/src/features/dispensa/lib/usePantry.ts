@@ -2,7 +2,7 @@
 // Fuori dal DispensaProvider; si rilegge quando la scheda del browser torna in vista
 // (la Dispensa può essere cambiata in un'altra scheda).
 import type { Schemas } from '@rc/api-client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { makeApiClient } from '../../../lib/api.ts';
 import type { Pantry } from './pantry.ts';
@@ -13,6 +13,7 @@ export function usePantry() {
   const client = useMemo(() => makeApiClient(), []);
   const [pantry, setPantry] = useState<Pantry<PantryProduct> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const reread = useRef<() => void>(() => {});
   useEffect(() => {
     let live = true;
     // Vale solo l'ultima lettura chiesta.
@@ -30,6 +31,7 @@ export function usePantry() {
         .catch(() => live && mine === latest && setError('La dispensa non risponde.'));
     };
     read();
+    reread.current = read;
     const onVisible = () => document.visibilityState === 'visible' && read();
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -37,5 +39,7 @@ export function usePantry() {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [client]);
-  return { pantry, error, client };
+  /** Rilegge voci e collegamenti (per esempio dopo un carico rifiutato). */
+  const reload = () => reread.current();
+  return { pantry, error, client, reload };
 }

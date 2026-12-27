@@ -40,15 +40,15 @@ export const cheapestOption = (options: readonly DispensaOption[]): DispensaOpti
 export const stockFromMovements = (movements: readonly DispensaMovement[]): number =>
   movements.reduce((sum, m) => sum + (m.type === 'add' ? m.quantity : -m.quantity), 0);
 
-/** Vero se la scorta è sotto (o pari a) la soglia minima (default 1). */
-export const isLowStock = (currentStock: number, threshold = 1): boolean =>
-  currentStock <= threshold;
-
 // ─── A pezzi o a occhio ──────────────────────────────────────────────────────
 
 /** I livelli di una voce a occhio, da 0 a 3. */
 export const LEVELS = ['Finito', 'Poco', 'Medio', 'Tanto'] as const;
 export type Level = 0 | 1 | 2 | 3;
+
+/** Il livello sulla scala 0–3, anche se arriva fuori (il DB lo tiene già lì). */
+export const levelOf = (level: number | null): Level | null =>
+  level === null ? null : (Math.min(3, Math.max(0, Math.round(level))) as Level);
 
 export type Tracked = Pick<
   DispensaProduct,
@@ -60,8 +60,7 @@ export type Tracked = Pick<
  * di più basta (null). A occhio il livello scelto, null finché non lo si sceglie.
  */
 export function stockLevel(p: Tracked): Level | null {
-  if (p.tracking === 'level')
-    return p.level === null ? null : (Math.min(3, Math.max(0, p.level)) as Level);
+  if (p.tracking === 'level') return levelOf(p.level);
   if (p.currentStock <= 0) return 0;
   return p.currentStock === 1 ? 1 : null;
 }

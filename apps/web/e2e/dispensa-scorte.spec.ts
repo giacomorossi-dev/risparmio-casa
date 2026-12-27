@@ -155,6 +155,39 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     await expect(due.getByText('Tutto a posto: niente da controllare.')).toHaveCount(0);
   });
 
+  test('«Da controllare» si aggiorna da solo quando passano i giorni', async ({ page }) => {
+    await page.clock.install({ time: new Date() });
+    await mockDispensaApi(page, [
+      { name: 'Sale', tracking: 'level', level: 3, levelCheckedAt: daysAgo(20) },
+    ]);
+    await page.goto('/dispensa');
+    const due = page.getByRole('region', { name: 'Da controllare' });
+    await expect(due.getByText('Tutto a posto: niente da controllare.')).toBeVisible();
+    // Due giorni dopo, con la pagina aperta, sono più di 3 settimane.
+    await page.clock.fastForward(2 * 24 * 60 * 60 * 1000);
+    await expect(due.getByRole('button', { name: 'Va bene così: Sale' })).toBeVisible();
+  });
+
+  test('«Carico…» apre il carico della voce', async ({ page }) => {
+    const mock = await mockDispensaApi(page, [{ name: 'Latte', currentStock: 1 }]);
+    await page.goto('/dispensa');
+    await card(page, 'Latte').getByRole('button', { name: 'Carico…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Carico di Latte' });
+    await dialog.getByLabel('Quantità (pezzi)').fill('3');
+    await dialog.getByRole('button', { name: 'Registra il carico' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(card(page, 'Latte').getByTestId('current-stock')).toHaveText('4');
+    expect(mock.movements[0]?.body).toMatchObject({ type: 'add', quantity: 3 });
+  });
+
+  test('il numero dei pezzi si annuncia quando cambia', async ({ page }) => {
+    await mockDispensaApi(page, [{ name: 'Latte', currentStock: 2 }]);
+    await page.goto('/dispensa');
+    const latte = card(page, 'Latte');
+    await latte.getByRole('button', { name: 'Togli un pezzo di Latte' }).click();
+    await expect(latte.locator('[aria-live="polite"]')).toHaveText('1 pezzo');
+  });
+
   test('la finestra della voce sceglie a pezzi o a occhio', async ({ page }) => {
     const mock = await mockDispensaApi(page);
     await page.goto('/dispensa');
