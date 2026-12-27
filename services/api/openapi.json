@@ -273,11 +273,6 @@
             "minLength": 1,
             "maxLength": 40
           },
-          "imageUrl": {
-            "type": "string",
-            "maxLength": 2000,
-            "format": "uri"
-          },
           "tagIds": {
             "type": "array",
             "items": {
@@ -2158,11 +2153,6 @@
                     "minLength": 1,
                     "maxLength": 40
                   },
-                  "imageUrl": {
-                    "type": "string",
-                    "maxLength": 2000,
-                    "format": "uri"
-                  },
                   "tagIds": {
                     "type": "array",
                     "items": {
@@ -2514,6 +2504,132 @@
           },
           "404": {
             "description": "Una voce non è dell’utente"
+          }
+        }
+      }
+    },
+    "/api/dispensa/products/{id}/image": {
+      "put": {
+        "summary": "Mette o sostituisce la foto del prodotto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Salvata"
+          },
+          "400": {
+            "description": "Foto vuota"
+          },
+          "403": {
+            "description": "Richiesta da un altro sito"
+          },
+          "404": {
+            "description": "Prodotto non trovato"
+          },
+          "413": {
+            "description": "Foto troppo grande"
+          },
+          "415": {
+            "description": "Tipo non accettato"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Toglie la foto del prodotto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Tolta (anche se non c’era)"
+          },
+          "403": {
+            "description": "Richiesta da un altro sito"
+          },
+          "404": {
+            "description": "Prodotto non trovato"
+          }
+        }
+      },
+      "get": {
+        "summary": "La foto del prodotto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La foto",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Foto non trovata"
           }
         }
       }
