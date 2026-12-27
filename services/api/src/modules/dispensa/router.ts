@@ -33,6 +33,7 @@ import {
   toStore,
   toTag,
 } from './schemas.ts';
+import { stockInRoutes } from './stock-in.ts';
 
 const json = <T extends z.ZodTypeAny>(schema: T, description: string) => ({
   content: { 'application/json': { schema } },
@@ -553,6 +554,8 @@ export const dispensaRouter = () => {
       return c.json(toMovement(row), 201);
     },
   );
+
+  stockInRoutes(router);
 
   return router;
 };

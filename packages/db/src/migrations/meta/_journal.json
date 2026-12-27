@@ -92,6 +92,13 @@
       "when": 1798367503529,
       "tag": "0012_dispensa_scorte",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798368253968,
+      "tag": "0013_dispensa_spesa",
+      "breakpoints": true
     }
   ]
 }

@@ -129,6 +129,33 @@ export const dispensaStockMovements = pgTable('dispensa_stock_movements', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Dalla spesa alla dispensa: un prodotto dei preset di Volantini (per nome, la chiave
+ * `productKey`) → la voce della dispensa in cui vanno i suoi acquisti.
+ */
+export const dispensaLinks = pgTable(
+  'dispensa_links',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    productKey: text('product_key').notNull(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => dispensaProducts.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.productKey] })],
+);
+
+/** I carichi della spesa già fatti (l'id lo sceglie il browser): riprovare non raddoppia. */
+export const dispensaStockIns = pgTable('dispensa_stock_ins', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type DispensaTag = typeof dispensaTags.$inferSelect;
 export type NewDispensaTag = typeof dispensaTags.$inferInsert;
 export type DispensaStore = typeof dispensaStores.$inferSelect;

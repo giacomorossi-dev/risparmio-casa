@@ -14,6 +14,8 @@ import { Checkbox } from '@rc/ui/components/checkbox';
 import { cn } from '@rc/ui/lib/utils';
 import { ShoppingCart, X } from 'lucide-react';
 import { useId, useState } from 'react';
+import { StockInDialog } from '../../dispensa/components/StockInDialog.tsx';
+import type { Bought } from '../../dispensa/lib/stockIn.ts';
 import { CategoryBadge, NO_CATEGORY } from '../components/CategoryBadge.tsx';
 import { EmptyState } from '../components/EmptyState.tsx';
 import { PageLink } from '../components/PageLink.tsx';
@@ -114,7 +116,15 @@ function CategoryGroup({
   );
 }
 
-function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
+function Receipt({
+  shop,
+  items,
+  onBought,
+}: {
+  shop: string;
+  items: ShoppingItem[];
+  onBought: (bought: Bought[]) => void;
+}) {
   const { catalog, categories } = useVolantini();
   const slug = items.find((i) => i.retailerSlug)?.retailerSlug;
   const retailer = slug ? catalog.bySlug.get(slug) : undefined;
@@ -161,7 +171,10 @@ function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
           shop={shop}
           items={items}
           forced={false}
-          onDone={() => setClosing(false)}
+          onDone={(bought) => {
+            setClosing(false);
+            if (bought.length > 0) onBought(bought);
+          }}
           onCancel={() => setClosing(false)}
         />
       )}
@@ -172,23 +185,31 @@ function Receipt({ shop, items }: { shop: string; items: ShoppingItem[] }) {
 export function ShoppingTab({ onGoToOffers }: { onGoToOffers: () => void }) {
   const { shopping } = useVolantini();
   const { items } = shopping;
+  // Gli acquisti dell'ultima spesa, da mettere in dispensa. Sta qui e non nello scontrino:
+  // chiusa la spesa lo scontrino può sparire (tutto preso), e la lista restare vuota.
+  const [bought, setBought] = useState<Bought[] | null>(null);
+  const stockIn = bought && <StockInDialog bought={bought} onClose={() => setBought(null)} />;
   if (items.length === 0)
     return (
-      <EmptyState
-        icon={ShoppingCart}
-        title="La lista è vuota"
-        actions={
-          <Button variant="outline" onClick={onGoToOffers}>
-            Vai alle offerte
-          </Button>
-        }
-      >
-        Nelle offerte, premi Aggiungi accanto al prezzo che ti interessa.
-      </EmptyState>
+      <>
+        {stockIn}
+        <EmptyState
+          icon={ShoppingCart}
+          title="La lista è vuota"
+          actions={
+            <Button variant="outline" onClick={onGoToOffers}>
+              Vai alle offerte
+            </Button>
+          }
+        >
+          Nelle offerte, premi Aggiungi accanto al prezzo che ti interessa.
+        </EmptyState>
+      </>
     );
   const purchased = items.some((i) => i.purchased);
   return (
     <div className="grid gap-8">
+      {stockIn}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground text-sm">
           Uno scontrino per negozio, con i prodotti di tutti i suoi volantini. In tutto da spendere:{' '}
@@ -204,7 +225,7 @@ export function ShoppingTab({ onGoToOffers }: { onGoToOffers: () => void }) {
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-8">
         {byShop(items).map(([shop, list]) => (
-          <Receipt key={shop} shop={shop} items={list} />
+          <Receipt key={shop} shop={shop} items={list} onBought={setBought} />
         ))}
       </div>
     </div>

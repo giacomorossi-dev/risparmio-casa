@@ -8,7 +8,7 @@ import type {
   SearchResult,
   ShoppingItem,
 } from '@rc/dc/model';
-
+import { mockDispensaApi } from './dispensa-mock.ts';
 import {
   BOLOGNA,
   CONAD,
@@ -25,6 +25,10 @@ import {
 
 // L'API di Volantini è tutta simulata nel browser (volantini-mock.ts): niente
 // API, DB né dc, quindi questi e2e non sono opt-in.
+
+/** L'id della prima voce della Dispensa finta (dispensa-mock.ts). */
+const DISPENSA_FIRST = '00000000-0000-4000-8000-000000000001';
+
 /** Un giorno di calendario locale, come lo leggono gli helper di scadenza: YYYY-MM-DD. */
 const day = (offset: number) => {
   const d = new Date();
@@ -1708,6 +1712,11 @@ test.describe('volantini', () => {
     await expect(dialog).toContainText('2,20 €');
     await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
     await expect(dialog).toBeHidden();
+    // Poi chiede se metterli in dispensa: qui no.
+    await page
+      .getByRole('dialog', { name: 'Metti in dispensa' })
+      .getByRole('button', { name: 'Salta' })
+      .click();
     const close = mock.posts.find((p) => p.path === '/api/volantini/purchases/close')?.body as {
       purchases: Record<string, unknown>[];
       shoppingList: unknown[];
@@ -1726,6 +1735,75 @@ test.describe('volantini', () => {
     await expect(conad).toContainText('Pane');
     // La lista nuova l'ha già salvata la chiusura: nessun PUT in più.
     expect(mock.puts).toHaveLength(0);
+  });
+
+  test('dopo la spesa, «Metti in dispensa»: la voce collegata, una nuova, i pezzi', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page, {
+      state: {
+        shoppingList: [
+          { ...LATTE, query: 'latte' },
+          { ...PANE, query: 'pane' },
+        ],
+      },
+    });
+    const dispensa = await mockDispensaApi(
+      page,
+      [
+        { name: 'Latte', currentStock: 1 },
+        { name: 'Detersivo', tracking: 'level', level: 1 },
+      ],
+      [{ productKey: 'latte', productId: DISPENSA_FIRST }],
+    );
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const close = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await close.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await close.getByLabel('Quantità di Latte intero 1 l').fill('2');
+    await close.getByLabel('Prezzo a pezzo di Latte intero 1 l').fill('1,10');
+    await close.getByRole('button', { name: 'Registra la spesa' }).click();
+
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    // Il latte è collegato alla voce Latte: parte da lì.
+    await expect(stock.getByRole('combobox', { name: 'Dove va «Latte intero 1 l»' })).toContainText(
+      'Latte',
+    );
+    await expect(stock.getByText('+2 pezzi')).toBeVisible();
+    // Il pane no: si sceglie una voce nuova col nome del prodotto del preset.
+    const bread = stock.getByRole('combobox', { name: 'Dove va «Pane»' });
+    await expect(bread).toContainText('Non metterlo');
+    await bread.click();
+    await page.getByRole('option', { name: 'Nuova voce «pane»' }).click();
+    await expect(stock.getByText('voce nuova, +1 pezzo')).toBeVisible();
+    await stock.getByRole('button', { name: 'Metti in dispensa' }).click();
+
+    await expect(stock).toBeHidden();
+    expect(dispensa.stockIns).toHaveLength(1);
+    expect(dispensa.stockIns[0]?.items).toEqual([
+      { productKey: 'latte', target: { productId: DISPENSA_FIRST }, quantity: 2 },
+      { productKey: 'pane', target: { newName: 'pane' }, quantity: 1 },
+    ]);
+    await expect(page.getByText('In dispensa: 2 voci aggiornate.')).toBeVisible();
+  });
+
+  test('«Salta» chiude senza mettere niente in dispensa', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [{ ...PANE, query: 'pane' }] } });
+    const dispensa = await mockDispensaApi(
+      page,
+      [{ name: 'Pane' }],
+      [{ productKey: 'pane', productId: DISPENSA_FIRST }],
+    );
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    await page.getByRole('button', { name: 'Registra la spesa' }).click();
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    await expect(stock.getByText('+1 pezzo')).toBeVisible();
+    await stock.getByRole('button', { name: 'Salta' }).click();
+    await expect(stock).toBeHidden();
+    // La lista ora è vuota, e la finestra si è aperta e chiusa lo stesso.
+    await expect(page.getByText('La lista è vuota')).toBeVisible();
+    expect(dispensa.stockIns).toHaveLength(0);
   });
 
   test('quantità e prezzo sbagliati bloccano la conferma', async ({ page }) => {
@@ -2165,6 +2243,11 @@ test.describe('volantini', () => {
     await dialog.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
     await dialog.getByRole('button', { name: 'Registra la spesa' }).click();
     await expect(dialog).toBeHidden();
+    // Poi chiede se metterli in dispensa: qui no.
+    await page
+      .getByRole('dialog', { name: 'Metti in dispensa' })
+      .getByRole('button', { name: 'Salta' })
+      .click();
     await tab(page, 'Acquisti').click();
     await expect(trips(page).first()).toContainText('Latte intero 1 l');
   });

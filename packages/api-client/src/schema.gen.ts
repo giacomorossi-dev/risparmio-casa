@@ -838,6 +838,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dispensa/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Collegamenti dai prodotti dei preset alle voci della dispensa */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Collegamenti */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DispensaLink"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dispensa/stock-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mette in dispensa gli acquisti di una spesa e ricorda i collegamenti */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DispensaStockInInput"];
+                };
+            };
+            responses: {
+                /** @description Fatto */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DispensaStockInResult"];
+                    };
+                };
+                /** @description Una voce non è dell’utente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/volantini/places": {
         parameters: {
             query?: never;
@@ -2230,6 +2313,28 @@ export interface components {
             storeId?: string;
             /** Format: uuid */
             optionId?: string;
+        };
+        DispensaLink: {
+            productKey: string;
+            /** Format: uuid */
+            productId: string;
+        };
+        DispensaStockInResult: {
+            updated: number;
+        };
+        DispensaStockInInput: {
+            /** Format: uuid */
+            id: string;
+            items: {
+                productKey: string;
+                target: {
+                    /** Format: uuid */
+                    productId: string;
+                } | {
+                    newName: string;
+                };
+                quantity: number;
+            }[];
         };
         VolantiniPlaceSuggestion: components["schemas"]["VolantiniPlace"] & {
             label: string;

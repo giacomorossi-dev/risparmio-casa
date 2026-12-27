@@ -421,6 +421,99 @@
           "quantity"
         ]
       },
+      "DispensaLink": {
+        "type": "object",
+        "properties": {
+          "productKey": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "productKey",
+          "productId"
+        ]
+      },
+      "DispensaStockInResult": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated"
+        ]
+      },
+      "DispensaStockInInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productKey": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "target": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "productId"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "newName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "newName"
+                      ]
+                    }
+                  ]
+                },
+                "quantity": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 999
+                }
+              },
+              "required": [
+                "productKey",
+                "target",
+                "quantity"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "id",
+          "items"
+        ]
+      },
       "VolantiniPlaceSuggestion": {
         "allOf": [
           {
@@ -2369,6 +2462,55 @@
           },
           "404": {
             "description": "Risorsa non trovata"
+          }
+        }
+      }
+    },
+    "/api/dispensa/links": {
+      "get": {
+        "summary": "Collegamenti dai prodotti dei preset alle voci della dispensa",
+        "responses": {
+          "200": {
+            "description": "Collegamenti",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispensaLink"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dispensa/stock-in": {
+      "post": {
+        "summary": "Mette in dispensa gli acquisti di una spesa e ricorda i collegamenti",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispensaStockInInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Fatto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaStockInResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Una voce non è dell’utente"
           }
         }
       }
