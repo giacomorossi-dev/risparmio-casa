@@ -11,11 +11,14 @@ import {
 } from '@rc/ui/components/dialog';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
+import { toast } from '@rc/ui/components/sonner';
 import { Textarea } from '@rc/ui/components/textarea';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
+import { initialDraft, type PhotoDraft, photoChange, productPhotoSrc } from '../lib/photo.ts';
 import type { DispensaProduct } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
+import { PhotoField } from './PhotoField.tsx';
 
 const UNIT_SUGGESTIONS = ['Litro', 'Kilo', 'Grammo', 'Lavaggio', 'Unità', 'Pezzo', 'Rotolo'];
 
@@ -46,6 +49,11 @@ export function ProductDialog({
   const [tracking, setTracking] = useState<'pieces' | 'level'>(product?.tracking ?? 'pieces');
   const trackingId = useId();
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<PhotoDraft>(() =>
+    initialDraft(productPhotoSrc(product?.imageUrl ?? null)),
+  );
+  // La foto che si sta ancora leggendo: Salva la aspetta, così non si perde.
+  const reading = useRef<Promise<PhotoDraft | null> | null>(null);
 
   const toggleTag = (id: string) =>
     setTagIds((cur) => (cur.includes(id) ? cur.filter((t) => t !== id) : [...cur, id]));
@@ -60,7 +68,15 @@ export function ProductDialog({
       tracking,
       ...(description.trim() && { description: description.trim() }),
     };
-    await saveProduct(product?.id, body, undefined);
+    const read = reading.current ? await reading.current : null;
+    const result = await saveProduct(
+      product?.id,
+      body,
+      photoChange(read ?? photo, !!product?.imageUrl),
+    );
+    if (result === 'photo-failed') {
+      toast.error('Prodotto salvato, ma la foto non è stata caricata.');
+    }
     setBusy(false);
     onOpenChange(false);
   };
@@ -81,6 +97,14 @@ export function ProductDialog({
             <Label htmlFor={nameId}>Nome</Label>
             <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
+
+          <PhotoField
+            draft={photo}
+            onChange={setPhoto}
+            onReading={(job) => {
+              reading.current = job;
+            }}
+          />
 
           <div className="grid gap-2">
             <Label htmlFor={unitId}>Unità di misura</Label>

@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader } from '@rc/ui/components/card';
 import { Minus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { TiServe } from '../../../components/TiServe.tsx';
+import { productPhotoSrc } from '../lib/photo.ts';
 import {
   cheapestOption,
   type DispensaProduct,
@@ -14,6 +15,7 @@ import { useDispensa } from '../lib/useDispensa.tsx';
 import { LevelButtons } from './LevelButtons.tsx';
 import { OptionDialog } from './OptionDialog.tsx';
 import { ProductDialog } from './ProductDialog.tsx';
+import { ProductPhoto } from './ProductPhoto.tsx';
 import { StockMovementDialog } from './StockMovementDialog.tsx';
 
 const storeName = (stores: DispensaStore[], id: string | null) =>
@@ -57,14 +59,17 @@ export function ProductCard({
     <Card className="flex flex-col" data-testid="product-card" data-product-name={product.name}>
       <CardHeader className="gap-2">
         <div className="flex items-start justify-between gap-2">
-          <div className="grid gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-lg leading-tight font-semibold">{product.name}</h3>
-              {needsBuying(product) && <TiServe />}
+          <div className="flex min-w-0 items-start gap-4">
+            <ProductPhoto src={productPhotoSrc(product.imageUrl)} />
+            <div className="grid gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-lg leading-tight font-semibold">{product.name}</h3>
+                {needsBuying(product) && <TiServe />}
+              </div>
+              <p className="text-muted-foreground text-xs">
+                {product.tracking === 'level' ? 'A occhio' : 'A pezzi'} · {product.unit}
+              </p>
             </div>
-            <p className="text-muted-foreground text-xs">
-              {product.tracking === 'level' ? 'A occhio' : 'A pezzi'} · {product.unit}
-            </p>
           </div>
           <div className="flex items-center gap-1">
             <Button
