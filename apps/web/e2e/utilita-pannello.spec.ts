@@ -138,7 +138,7 @@ test.describe('finestra Utilità', () => {
     await panel(page).getByRole('button', { name: 'Aggiungi ai preferiti' }).click();
     await panel(page).getByRole('button', { name: 'Tutte le utilità' }).click();
     await panel(page).getByRole('searchbox').fill('');
-    await expect(preferite.getByRole('button', { name: 'Sconto' })).toBeVisible();
+    await expect(preferite.getByRole('button', { name: 'Sconto', exact: true })).toBeVisible();
     await panel(page).getByRole('button', { name: 'Chiudi le utilità' }).click();
     await page.getByRole('button', { name: 'App' }).click();
     await page
@@ -180,6 +180,30 @@ test.describe('finestra Utilità', () => {
     await toggle(page).click();
     await expect(page.getByRole('alert')).toContainText('ricarica la pagina');
     await expect(page.getByRole('link', { name: 'Risparmio Casa' })).toBeVisible();
+  });
+
+  test('nell’elenco ogni utilità ha la sua riga di descrizione', async ({ page }) => {
+    await toggle(page).click();
+    await expect(
+      panel(page).getByRole('button', { name: 'Sconto', exact: true }),
+    ).toHaveAccessibleDescription(/prezzo finale dopo uno sconto/);
+    await expect(panel(page).getByText('Calcola il prezzo finale dopo uno sconto')).toBeVisible();
+  });
+
+  test('le preferite si fissano dall’elenco e salgono in cima', async ({ page }) => {
+    await toggle(page).click();
+    await panel(page).getByRole('button', { name: 'Aggiungi «Sconto» ai preferiti' }).click();
+    const first = panel(page).getByRole('list').first();
+    await expect(first).toHaveAccessibleName('Preferite');
+    await expect(first.getByRole('button', { name: 'Sconto', exact: true })).toBeVisible();
+    // Il fuoco segue la puntina, che ora sta tra le preferite.
+    const unpin = panel(page).getByRole('button', { name: 'Togli «Sconto» dai preferiti' });
+    await expect(unpin).toBeFocused();
+    await unpin.click();
+    await expect(panel(page).getByText('Nessuna ancora')).toBeVisible();
+    await expect(
+      panel(page).getByRole('button', { name: 'Aggiungi «Sconto» ai preferiti' }),
+    ).toBeFocused();
   });
 
   test('sul telefono sta dentro lo schermo', async ({ page }) => {
