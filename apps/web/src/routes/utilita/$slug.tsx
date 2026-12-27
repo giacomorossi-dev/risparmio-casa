@@ -1,11 +1,12 @@
 import { Button } from '@rc/ui/components/button';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
-import { Info, Pin } from 'lucide-react';
-import { Suspense } from 'react';
+import { Pin } from 'lucide-react';
+import { Suspense, useState } from 'react';
 
 import { BackLink } from '../../components/BackLink.tsx';
 
 import { getTool } from '../../features/utilita/catalog.tsx';
+import { EstimateNote, ResetButton } from '../../features/utilita/components/ToolActions.tsx';
 import { TOOL_COMPONENTS } from '../../features/utilita/lazy.tsx';
 import { usePinned } from '../../features/utilita/usePinned.ts';
 
@@ -27,6 +28,7 @@ export const Route = createFileRoute('/utilita/$slug')({
 function ToolPage() {
   const { slug } = Route.useParams();
   const { isPinned, toggle } = usePinned();
+  const [run, setRun] = useState(0);
   const tool = getTool(slug);
   const Body = TOOL_COMPONENTS[slug];
   if (!tool || !Body) return null;
@@ -70,16 +72,14 @@ function ToolPage() {
 
       <div className="bg-card max-w-md rounded-xl border p-4">
         <Suspense fallback={<div className="bg-muted/40 h-40 animate-pulse rounded-lg" />}>
-          <Body />
+          <Body key={run} />
         </Suspense>
       </div>
 
-      {tool.estimate && (
-        <p className="text-muted-foreground flex max-w-md items-start gap-2 text-xs">
-          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          Risultato indicativo: si basa su valori medi e può variare nella realtà.
-        </p>
-      )}
+      <div className="flex max-w-md flex-col items-start gap-4">
+        <ResetButton onReset={() => setRun((n) => n + 1)} />
+        {tool.estimate && <EstimateNote />}
+      </div>
 
       <div className="border-t pt-6">
         <BackLink to="/utilita">Torna alle utilità</BackLink>

@@ -1,7 +1,19 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 // Smoke e2e dell'app Utilità (gira key-less contro il build SSR): landing,
 // ricerca, pin con persistenza e pagina di un tool (componente lazy che calcola).
+
+/** Dalla landing, col clic sulla card (navigazione nel browser, niente corse con l'SSR). */
+async function openTool(page: Page, slug: string) {
+  await page.goto('/utilita');
+  await page.locator(`a[href="/utilita/${slug}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`/utilita/${slug}$`));
+}
+
+async function chooseUnit(page: Page, group: Locator, unit: string) {
+  await group.getByRole('combobox', { name: 'Unità' }).click();
+  await page.getByRole('option', { name: unit, exact: true }).click();
+}
 
 test.describe('utilità', () => {
   test('landing: card e ricerca per keyword', async ({ page }) => {
@@ -33,6 +45,92 @@ test.describe('utilità', () => {
     await page.getByLabel('Prezzo (€)').fill('100');
     await page.getByLabel('Sconto (%)').fill('30');
     await expect(page.getByText(/70,00\s*€/)).toBeVisible();
+  });
+
+  test('i campi accettano euro, percentuale e migliaia; i risultati ci sono sempre', async ({
+    page,
+  }) => {
+    await openTool(page, 'sconto');
+    await expect(page.getByRole('status').filter({ hasText: 'Risparmi' })).toContainText('—');
+    await page.getByLabel('Prezzo (€)').fill('1.234,50 €');
+    await page.getByLabel('Sconto (%)').fill('20 %');
+    await expect(page.getByText(/987,60\s*€/)).toBeVisible();
+    await expect(page.getByText(/246,90\s*€/)).toBeVisible();
+  });
+
+  test('«Ricomincia» cancella i numeri della pagina', async ({ page }) => {
+    await openTool(page, 'sconto');
+    await page.getByLabel('Prezzo (€)').fill('10');
+    await page.getByRole('button', { name: 'Ricomincia' }).click();
+    await expect(page.getByLabel('Prezzo (€)')).toHaveValue('');
+  });
+
+  test('Confronta prezzi: al litro, al kg o al pezzo, e il più conveniente', async ({ page }) => {
+    await openTool(page, 'confronta-prezzi');
+    const first = page.getByRole('group', { name: 'Prodotto 1' });
+    const second = page.getByRole('group', { name: 'Prodotto 2' });
+    await first.getByLabel('Prezzo (€)').fill('1,29');
+    await first.getByLabel('Quantità').fill('1');
+    await chooseUnit(page, first, 'l');
+    await second.getByLabel('Prezzo (€)').fill('0,75');
+    await second.getByLabel('Quantità').fill('500');
+    await chooseUnit(page, second, 'ml');
+    await expect(first).toContainText('1,29 € al litro');
+    await expect(first).toContainText('Il più conveniente');
+    await expect(second).toContainText('1,50 € al litro');
+    await expect(second).toContainText('16,3% in più');
+    await expect(page.getByRole('status').filter({ hasText: 'Conviene' })).toContainText(
+      'Prodotto 1',
+    );
+    // Un terzo prodotto, a confezioni.
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const third = page.getByRole('group', { name: 'Prodotto 3' });
+    await third.getByLabel('Prezzo (€)').fill('2');
+    await third.getByLabel('Quantità').fill('4x125');
+    await chooseUnit(page, third, 'g');
+    await expect(third).toContainText('4,00 € al kg');
+    await expect(page.getByRole('status').filter({ hasText: 'Conviene' })).toContainText(
+      'Non si confrontano',
+    );
+    await third.getByRole('button', { name: 'Togli il prodotto 3' }).click();
+    await expect(page.getByRole('group', { name: 'Prodotto 3' })).toHaveCount(0);
+  });
+
+  test('Calcolatrice: conti con la virgola, percentuali da cassa, conti fatti', async ({
+    page,
+  }) => {
+    await openTool(page, 'calcolatrice');
+    const input = page.getByLabel('Conto');
+    await input.fill('2x1,29 + 3,50');
+    await expect(page.getByRole('status')).toContainText('6,08');
+    await input.press('Enter');
+    await expect(input).toHaveValue('6,08');
+    const done = page.getByRole('list', { name: 'Conti fatti' });
+    await expect(done).toContainText('2x1,29 + 3,50 = 6,08');
+    await input.fill('50 - 20%');
+    await expect(page.getByRole('status')).toContainText('40');
+    await done.getByRole('button', { name: /6,08/ }).click();
+    await expect(input).toHaveValue('6,08');
+    await expect(input).toBeFocused();
+  });
+
+  test('Che sconto è?', async ({ page }) => {
+    await openTool(page, 'che-sconto');
+    await page.getByLabel('Prezzo prima (€)').fill('2,49');
+    await page.getByLabel('Prezzo ora (€)').fill('1,79');
+    await expect(page.getByText('28,1%')).toBeVisible();
+    await expect(page.getByText(/0,70\s*€/)).toBeVisible();
+    await page.getByLabel('Prezzo ora (€)').fill('2,50');
+    await expect(page.getByText('Aumento')).toBeVisible();
+  });
+
+  test('Buono spesa: quanto manca e sconto reale', async ({ page }) => {
+    await openTool(page, 'buono-spesa');
+    await page.getByLabel('Spesa minima (€)').fill('30');
+    await page.getByLabel('Valore del buono (€)').fill('5');
+    await page.getByLabel('La tua spesa (€)').fill('25,50');
+    await expect(page.getByText(/4,50\s*€/)).toBeVisible();
+    await expect(page.getByText('16,7%')).toBeVisible();
   });
 
   test('slug sconosciuto → 404', async ({ page }) => {

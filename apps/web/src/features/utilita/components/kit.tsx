@@ -6,7 +6,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@rc/ui/components/select';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, type Ref, useId } from 'react';
+
+import { parseNumber } from '../../../lib/calc/parse.ts';
 
 // Mattoncini condivisi per le card-utility: shell, campi e formattazione.
 
@@ -16,11 +18,8 @@ export const eur = new Intl.NumberFormat('it-IT', { style: 'currency', currency:
  *  vengano arrotondate a "0". */
 export const nfPrecise = new Intl.NumberFormat('it-IT', { maximumSignificantDigits: 6 });
 
-/** Parsa un input numerico accettando la virgola decimale (NaN se vuoto). */
-export function toNum(s: string): number {
-  const t = s.trim().replace(',', '.');
-  return t === '' ? Number.NaN : Number(t);
-}
+/** Legge un campo numerico all'italiana («1.234,50 €», «20%»); NaN se vuoto o sbagliato. */
+export const toNum = parseNumber;
 
 // Corpo interattivo di un tool, senza chrome: nome/icona/descrizione vivono nel
 // catalog ed è la pagina del tool a fornirli (niente duplicazione).
@@ -34,21 +33,24 @@ export function NumberField({
   value,
   onChange,
   placeholder,
+  inputRef,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1 text-sm">
+    <div className="flex flex-col gap-2 text-sm">
       <label htmlFor={id} className="text-muted-foreground">
         {label}
       </label>
       {/* text + inputMode=decimal: la tastiera resta numerica ma si può digitare
           la virgola (type=number la rifiuterebbe); il parsing lo fa toNum. */}
       <Input
+        ref={inputRef}
         id={id}
         type="text"
         inputMode="decimal"
@@ -77,7 +79,7 @@ export function SelectField({
   // invece del valore grezzo (id).
   const items = Object.fromEntries(options.map((o) => [o.value, o.label]));
   return (
-    <div className="flex flex-col gap-1 text-sm">
+    <div className="flex flex-col gap-2 text-sm">
       <label htmlFor={id} className="text-muted-foreground">
         {label}
       </label>

@@ -13,7 +13,7 @@ import { eur, NumberField, nf, Result, ToolBody, toNum } from './kit.tsx';
 export function CostoElettrodomestico() {
   const [watts, setWatts] = useState('');
   const [hours, setHours] = useState('');
-  const [price, setPrice] = useState('0.25');
+  const [price, setPrice] = useState('0,25');
   const vals = [watts, hours, price].map(toNum);
   const valid = !vals.some(Number.isNaN);
   const r = valid
@@ -50,14 +50,18 @@ export function Gas() {
         value={valid ? `${nf.format(gasM3ToKwh(nm))} kWh` : '—'}
         muted={!valid}
       />
-      {valid && !Number.isNaN(np) && <Result label="Costo" value={eur.format(gasCost(nm, np))} />}
+      <Result
+        label="Costo"
+        value={valid && !Number.isNaN(np) ? eur.format(gasCost(nm, np)) : '—'}
+        muted={!valid || Number.isNaN(np)}
+      />
     </ToolBody>
   );
 }
 
 export function RubinettoCheGocciola() {
   const [drops, setDrops] = useState('10');
-  const [price, setPrice] = useState('1.5');
+  const [price, setPrice] = useState('1,5');
   const [nd, np] = [toNum(drops), toNum(price)];
   const r = !Number.isNaN(nd) && !Number.isNaN(np) ? drippingTap(nd, np) : null;
   return (
@@ -87,7 +91,7 @@ export function Condizionatore() {
 export function Carburante() {
   const [km, setKm] = useState('');
   const [cons, setCons] = useState('6');
-  const [price, setPrice] = useState('1.8');
+  const [price, setPrice] = useState('1,8');
   const vals = [km, cons, price].map(toNum);
   const valid = !vals.some(Number.isNaN);
   const out = valid

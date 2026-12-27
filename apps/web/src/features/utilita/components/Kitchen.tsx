@@ -115,7 +115,7 @@ export function RiscalaRicetta() {
       </div>
       <NumberField label="Quantità ingrediente (facolt.)" value={qty} onChange={setQty} />
       <Result label="Fattore" value={factor} muted={factor === '—'} />
-      {scaled !== '—' && <Result label="Quantità adattata" value={scaled} />}
+      <Result label="Quantità adattata" value={scaled} muted={scaled === '—'} />
     </ToolBody>
   );
 }
@@ -160,7 +160,7 @@ export function AdattaStampo() {
       </div>
       <NumberField label="Quantità ingrediente (facolt.)" value={qty} onChange={setQty} />
       <Result label="Fattore" value={factor} muted={factor === '—'} />
-      {scaled !== '—' && <Result label="Quantità adattata" value={scaled} />}
+      <Result label="Quantità adattata" value={scaled} muted={scaled === '—'} />
     </ToolBody>
   );
 }

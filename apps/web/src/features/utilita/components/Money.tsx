@@ -32,7 +32,11 @@ export function Sconto() {
         value={valid ? eur.format(applyDiscount(np, npct)) : '—'}
         muted={!valid}
       />
-      {valid && <Result label="Risparmi" value={eur.format(np - applyDiscount(np, npct))} />}
+      <Result
+        label="Risparmi"
+        value={valid ? eur.format(np - applyDiscount(np, npct)) : '—'}
+        muted={!valid}
+      />
     </ToolBody>
   );
 }
@@ -191,7 +195,7 @@ export function Ammortamento() {
   const [oldKwh, setOldKwh] = useState('');
   const [newPrice, setNewPrice] = useState('');
   const [newKwh, setNewKwh] = useState('');
-  const [price, setPrice] = useState('0.25');
+  const [price, setPrice] = useState('0,25');
   const [years, setYears] = useState('10');
   const vals = [oldKwh, newPrice, newKwh, price, years].map(toNum);
   let res: ReturnType<typeof compareAppliances> | null = null;
