@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 test.describe('home', () => {
   test('ogni app si apre con un link che dice quale, senza Gratis o Premium', async ({ page }) => {
     await page.goto('/');
+    await expect(page.getByRole('heading', { level: 2, name: 'Le app' })).toBeVisible();
     await expect(page.getByText(/^(Gratis|Premium)$/)).toHaveCount(0);
     for (const [name, href] of [
       ['Apri Quale conviene', '/quale-conviene'],
