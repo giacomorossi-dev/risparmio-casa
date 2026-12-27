@@ -2,7 +2,16 @@ import { Button, buttonVariants } from '@rc/ui/components/button';
 import { Input } from '@rc/ui/components/input';
 import { cn } from '@rc/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, ChevronDown, GripVertical, Maximize2, Minus, Search, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronDown,
+  GripVertical,
+  Maximize2,
+  Minus,
+  Pin,
+  Search,
+  X,
+} from 'lucide-react';
 import {
   type MouseEvent,
   type RefObject,
@@ -36,16 +45,76 @@ const MAX_OPEN = 6;
 const sameTab = (e: MouseEvent) =>
   e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
 
+function ToolItem({
+  tool,
+  pinned,
+  onOpen,
+  onTogglePin,
+}: {
+  tool: Tool;
+  pinned: boolean;
+  onOpen: (slug: string) => void;
+  onTogglePin: (slug: string) => void;
+}) {
+  const description = useId();
+  const Icon = tool.icon;
+  const pin = pinned
+    ? `Togli «${tool.name}» dai preferiti`
+    : `Aggiungi «${tool.name}» ai preferiti`;
+  return (
+    <li className="hover:bg-muted flex items-start gap-1 rounded-md">
+      {/* Il nome è il nome del pulsante; la riga sotto la sua descrizione. */}
+      <button
+        type="button"
+        data-slug={tool.slug}
+        aria-label={tool.name}
+        aria-describedby={description}
+        onClick={() => onOpen(tool.slug)}
+        className="focus-visible:ring-ring/50 flex min-w-0 flex-1 items-start gap-2 rounded-md px-2 py-2 text-left outline-none focus-visible:ring-3"
+      >
+        <span className="bg-accent text-accent-foreground inline-flex size-7 shrink-0 items-center justify-center rounded-md">
+          <Icon className="size-4" aria-hidden="true" />
+        </span>
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="text-sm font-medium">{tool.name}</span>
+          <span id={description} className="text-muted-foreground text-xs leading-snug">
+            {tool.description}
+          </span>
+        </span>
+      </button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        data-pin={tool.slug}
+        aria-label={pin}
+        title={pin}
+        className="mt-1 mr-1 shrink-0"
+        onClick={() => onTogglePin(tool.slug)}
+      >
+        <Pin
+          className={pinned ? 'fill-primary text-primary' : 'text-muted-foreground/60'}
+          aria-hidden="true"
+        />
+      </Button>
+    </li>
+  );
+}
+
 function ToolList({
   title,
   tools,
   empty,
+  isPinned,
   onOpen,
+  onTogglePin,
 }: {
   title: string;
   tools: Tool[];
   empty?: string;
+  isPinned: (slug: string) => boolean;
   onOpen: (slug: string) => void;
+  onTogglePin: (slug: string) => void;
 }) {
   const id = useId();
   return (
@@ -57,24 +126,15 @@ function ToolList({
         <p className="text-muted-foreground text-sm">{empty}</p>
       ) : (
         <ul aria-labelledby={id} className="flex flex-col gap-1">
-          {tools.map((tool) => {
-            const Icon = tool.icon;
-            return (
-              <li key={tool.slug}>
-                <button
-                  type="button"
-                  data-slug={tool.slug}
-                  onClick={() => onOpen(tool.slug)}
-                  className="hover:bg-muted focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm outline-none focus-visible:ring-3"
-                >
-                  <span className="bg-accent text-accent-foreground inline-flex size-7 shrink-0 items-center justify-center rounded-md">
-                    <Icon className="size-4" aria-hidden="true" />
-                  </span>
-                  {tool.name}
-                </button>
-              </li>
-            );
-          })}
+          {tools.map((tool) => (
+            <ToolItem
+              key={tool.slug}
+              tool={tool}
+              pinned={isPinned(tool.slug)}
+              onOpen={onOpen}
+              onTogglePin={onTogglePin}
+            />
+          ))}
         </ul>
       )}
     </div>
@@ -92,11 +152,24 @@ function Home({
   onOpen: (slug: string) => void;
   onLeave: (e: MouseEvent) => void;
 }) {
-  const { isPinned } = usePinned();
+  const { isPinned, toggle } = usePinned();
   const results = useMemo(() => searchTools(query), [query]);
   const searching = query.trim() !== '';
+  const home = useRef<HTMLDivElement>(null);
+  /** La puntina appena toccata: la voce cambia lista, il fuoco la segue. */
+  const moved = useRef<string | null>(null);
+  useEffect(() => {
+    const slug = moved.current;
+    if (!slug) return;
+    moved.current = null;
+    home.current?.querySelector<HTMLElement>(`[data-pin="${slug}"]`)?.focus();
+  });
+  const togglePin = (slug: string) => {
+    moved.current = slug;
+    toggle(slug);
+  };
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div ref={home} className="flex flex-col gap-4 p-4">
       <div className="relative">
         <Search
           className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
@@ -118,9 +191,11 @@ function Home({
         empty={
           searching
             ? 'Nessuna preferita per questa ricerca.'
-            : 'Nessuna ancora: tocca la puntina di un’utilità per averla qui.'
+            : 'Nessuna ancora: tocca la puntina accanto a un’utilità per averla qui in cima.'
         }
+        isPinned={isPinned}
         onOpen={onOpen}
+        onTogglePin={togglePin}
       />
       {results.length === 0 ? (
         <p className="text-muted-foreground text-sm">
@@ -130,7 +205,16 @@ function Home({
         SECTIONS.map((s) => {
           const tools = results.filter((t) => t.section === s.id && !isPinned(t.slug));
           if (tools.length === 0) return null;
-          return <ToolList key={s.id} title={s.label} tools={tools} onOpen={onOpen} />;
+          return (
+            <ToolList
+              key={s.id}
+              title={s.label}
+              tools={tools}
+              isPinned={isPinned}
+              onOpen={onOpen}
+              onTogglePin={togglePin}
+            />
+          );
         })
       )}
       <Link
