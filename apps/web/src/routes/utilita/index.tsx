@@ -12,6 +12,7 @@ import { Pin, Search, SearchX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { appBySlug } from '../../apps.ts';
 import { Hero } from '../../components/Hero.tsx';
 import { SECTIONS, searchTools, TOOLS } from '../../features/utilita/catalog.tsx';
 import { ToolCard } from '../../features/utilita/components/ToolCard.tsx';
@@ -104,7 +105,7 @@ function UtilitaIndex() {
   return (
     <div ref={page} className="space-y-12">
       <Hero
-        eyebrow="Strumenti pratici"
+        icon={appBySlug('utilita').mascot}
         title={t('subapps.utilita.title')}
         subtitle={t('subapps.utilita.description')}
       />

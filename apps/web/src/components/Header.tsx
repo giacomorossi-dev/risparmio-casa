@@ -22,11 +22,21 @@ export const Header = () => {
   return (
     <header className="border-b">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <Link to="/" className="text-lg font-semibold">
+        {/* Il logo: un pallino per app, nel suo colore. Sul telefono il nome sta su due righe
+            strette, alte quanto i pulsanti accanto. */}
+        <Link
+          to="/"
+          className="flex items-center gap-2 text-base leading-4 font-semibold sm:text-lg sm:leading-7"
+        >
+          <span aria-hidden="true" className="grid shrink-0 grid-cols-2 gap-1">
+            {APPS.map((app) => (
+              <span key={app.slug} className={`theme-${app.theme} bg-app size-2.5 rounded-full`} />
+            ))}
+          </span>
           {t('app.name')}
         </Link>
 
-        <nav className="flex items-center gap-2">
+        <nav className="flex items-center gap-1 sm:gap-2">
           <NavigationMenu>
             <NavigationMenuList>
               <NavigationMenuItem>
@@ -39,17 +49,16 @@ export const Header = () => {
                         <li key={app.slug} className={`theme-${app.theme}`}>
                           <NavigationMenuLink
                             render={<Link to={`/${app.slug}`} />}
-                            className="group/app hover:from-primary hover:bg-gradient-to-br hover:to-[color-mix(in_oklch,var(--primary),#000_35%)] hover:text-white"
+                            className="hover:bg-app-soft hover:text-app-soft-foreground focus:bg-app-soft focus:text-app-soft-foreground"
                           >
-                            <Icon
-                              className="text-primary mt-0.5 shrink-0 group-hover/app:text-white"
-                              aria-hidden="true"
-                            />
+                            <span className="bg-app text-app-foreground flex size-8 shrink-0 items-center justify-center rounded-xl">
+                              <Icon className="size-4" aria-hidden="true" />
+                            </span>
                             <span className="flex flex-col gap-1">
-                              <span className="text-foreground leading-none font-medium group-hover/app:text-white">
+                              <span className="leading-none font-semibold">
                                 {t(`subapps.${app.slug}.title`)}
                               </span>
-                              <span className="text-muted-foreground text-xs leading-snug group-hover/app:text-white/80">
+                              <span className="text-xs leading-snug opacity-80">
                                 {t(`subapps.${app.slug}.description`)}
                               </span>
                             </span>
@@ -65,7 +74,7 @@ export const Header = () => {
 
           <ToolsButton />
 
-          <div className="mx-1 h-6">
+          <div className="mx-1 hidden h-6 sm:block">
             <Separator orientation="vertical" className="h-full" />
           </div>
 

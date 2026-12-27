@@ -1,9 +1,8 @@
-import { Badge } from '@rc/ui/components/badge';
 import { Button } from '@rc/ui/components/button';
 import { Card, CardContent, CardHeader } from '@rc/ui/components/card';
 import { Minus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-
+import { TiServe } from '../../../components/TiServe.tsx';
 import {
   cheapestOption,
   type DispensaProduct,
@@ -61,7 +60,7 @@ export function ProductCard({
           <div className="grid gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-lg leading-tight font-semibold">{product.name}</h3>
-              {needsBuying(product) && <Badge variant="destructive">ti serve</Badge>}
+              {needsBuying(product) && <TiServe />}
             </div>
             <p className="text-muted-foreground text-xs">
               {product.tracking === 'level' ? 'A occhio' : 'A pezzi'} · {product.unit}
@@ -165,15 +164,15 @@ export function ProductCard({
             return (
               <div
                 key={opt.id}
-                className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${
-                  isBest ? 'border-primary bg-primary/5' : ''
+                className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm ${
+                  isBest ? 'bg-app-soft text-app-soft-foreground border-transparent' : ''
                 }`}
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <span className="font-medium">{opt.brand ?? 'Senza marca'}</span>
                   {opt.quality ? <span className="ml-1">{'⭐'.repeat(opt.quality)}</span> : null}
                   {isBest && (
-                    <span className="bg-primary text-primary-foreground ml-2 rounded-full px-2 py-1 text-[10px] leading-none">
+                    <span className="bg-primary text-primary-foreground ml-2 inline-block rounded-full px-2 py-1 align-middle text-xs leading-none whitespace-nowrap">
                       più conveniente
                     </span>
                   )}
@@ -182,13 +181,13 @@ export function ProductCard({
                     {opt.packagePrice != null ? ` · ${opt.packagePrice.toFixed(2)} €` : ''}
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
-                  <span className="tabular-nums">
+                <div className="flex shrink-0 items-center gap-1">
+                  <span className="whitespace-nowrap tabular-nums">
                     {price !== null ? `${price.toFixed(2)} €/${product.unit}` : '—'}
                   </span>
                   <Button
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
                     aria-label="Modifica opzione"
                     onClick={() => setOptionDialog({ id: opt.id })}
                   >
@@ -196,7 +195,7 @@ export function ProductCard({
                   </Button>
                   <Button
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
                     aria-label="Elimina opzione"
                     onClick={() => deleteOption(product.id, opt.id)}
                   >

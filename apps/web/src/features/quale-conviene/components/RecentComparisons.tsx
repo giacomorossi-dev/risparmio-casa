@@ -45,7 +45,7 @@ export default function RecentComparisons({ limit = 4 }: Props) {
               key={`cat-${entry.slug}`}
               to="/quale-conviene/$category"
               params={{ category: entry.slug }}
-              className="group bg-card flex min-w-[200px] items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm transition-all hover:-translate-y-px hover:shadow-[0_12px_30px_-12px_rgba(13,148,136,0.4)]"
+              className="group bg-card flex min-w-[200px] items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm transition-all hover:-translate-y-px hover:shadow-soft"
             >
               <span className="group-hover:text-primary truncate font-medium">{entry.name}</span>
               <ArrowRight className="text-muted-foreground group-hover:text-foreground h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
@@ -54,7 +54,7 @@ export default function RecentComparisons({ limit = 4 }: Props) {
             <Link
               key={`custom-${entry.name}`}
               to="/quale-conviene/confronta"
-              className="group bg-card flex min-w-[200px] items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm transition-all hover:-translate-y-px hover:shadow-[0_12px_30px_-12px_rgba(13,148,136,0.4)]"
+              className="group bg-card flex min-w-[200px] items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm transition-all hover:-translate-y-px hover:shadow-soft"
             >
               <span className="group-hover:text-primary flex items-center gap-2 truncate font-medium">
                 <Wand2

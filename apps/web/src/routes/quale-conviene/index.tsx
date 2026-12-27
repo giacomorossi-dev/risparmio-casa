@@ -83,10 +83,6 @@ function Home() {
         aria-labelledby="custom-cta-heading"
         className="bg-card relative isolate overflow-hidden rounded-2xl border p-6 sm:p-8"
       >
-        <div
-          aria-hidden="true"
-          className="bg-primary pointer-events-none absolute -top-24 -right-12 h-48 w-48 rounded-full opacity-30 blur-2xl"
-        />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
             <h2 id="custom-cta-heading" className="flex items-center gap-3 text-xl font-semibold">

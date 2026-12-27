@@ -7,6 +7,15 @@ const card = (page: Page, name: string) =>
   page.locator(`[data-testid="product-card"][data-product-name="${name}"]`);
 
 test.describe('Dispensa: a pezzi o a occhio', () => {
+  test('le schede hanno il bordo sottile e, sotto, l’ombra morbida', async ({ page }) => {
+    await mockDispensaApi(page, [{ name: 'Latte', currentStock: 2 }]);
+    await page.goto('/dispensa');
+    const shadow = await card(page, 'Latte').evaluate((el) => getComputedStyle(el).boxShadow);
+    // Il bordo è un ring di 1 px (primitivo Card), l'ombra morbida viene dal wrapper.
+    expect(shadow).toContain('0px 0px 0px 1px');
+    expect(shadow).toContain('18px 36px -26px');
+  });
+
   test('a pezzi: −1 e +1 subito, e «ti serve» quando ne resta uno', async ({ page }) => {
     const mock = await mockDispensaApi(page, [{ name: 'Latte', currentStock: 2 }]);
     await page.goto('/dispensa');
@@ -17,7 +26,7 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     const minus = latte.getByRole('button', { name: 'Togli un pezzo di Latte' });
     await minus.click();
     await expect(latte.getByTestId('current-stock')).toHaveText('1');
-    await expect(latte.getByText('ti serve')).toBeVisible();
+    await expect(latte.getByText('ti serve!', { exact: true })).toBeVisible();
     // La scheda resta: il fuoco non cade sulla pagina.
     await expect(minus).toBeFocused();
 

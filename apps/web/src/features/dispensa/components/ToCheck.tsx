@@ -58,7 +58,12 @@ export function ToCheck({
       className="bg-card grid gap-3 rounded-xl border p-4"
     >
       <div className="grid gap-1">
-        <h2 id={headingId} ref={heading} tabIndex={-1} className="font-semibold outline-none">
+        <h2
+          id={headingId}
+          ref={heading}
+          tabIndex={-1}
+          className="font-hand text-4xl leading-none font-bold outline-none"
+        >
           Da controllare
         </h2>
         <p className="text-muted-foreground text-sm">

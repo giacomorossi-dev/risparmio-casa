@@ -1268,10 +1268,13 @@ test.describe('volantini', () => {
     await row.getByRole('combobox', { name: label }).click();
     await page.getByRole('option', { name: '3', exact: true }).click();
     await expect.poll(() => lastItems(mock)[0]?.quantity).toBe(3);
+    const menuHeight = (await row.getByRole('combobox', { name: label }).boundingBox())?.height;
     await row.getByRole('combobox', { name: label }).click();
     await page.getByRole('option', { name: 'Altro…' }).click();
     const field = row.getByRole('textbox', { name: label });
     await expect(field).toBeFocused();
+    // Il campo prende il posto del menu senza cambiare altezza.
+    expect((await field.boundingBox())?.height).toBe(menuHeight);
     await field.fill('1,5');
     await field.press('Enter');
     await expect.poll(() => lastItems(mock)[0]?.quantity).toBe(1.5);
@@ -1538,9 +1541,9 @@ test.describe('volantini', () => {
     await page.getByRole('combobox', { name: 'Preset', exact: true }).click();
     const list = page.getByRole('listbox');
     await expect(list).toBeVisible();
-    const primary = await list.evaluate((el) => getComputedStyle(el).getPropertyValue('--primary'));
-    // Il rosso volantino, oklch(0.575 0.205 28): la build lo scrive anche come 57.5%.
-    expect(primary).toMatch(/\.205\s+28/);
+    const app = await list.evaluate((el) => getComputedStyle(el).getPropertyValue('--app'));
+    // Il corallo di Volantini (themes.css): primary è uguale in tutte le app, il tema sta in --app.
+    expect(app.trim().toLowerCase()).toBe('#fb7185');
   });
 
   test('crea un preset', async ({ page }) => {
@@ -4093,7 +4096,9 @@ test.describe('volantini: categorie', () => {
       await page.setViewportSize({ width, height });
       await mockVolantiniApi(page, { state: THREE });
       await page.goto('/volantini/categorie');
-      await pick(page, 'latte').click();
+      // La prima riga: a 740 px la seconda sta sul bordo dello schermo, e per cliccarla
+      // Playwright farebbe scorrere la pagina da sé.
+      await pick(page, 'burro').click();
       const bar = page.getByRole('region', { name: 'Prodotti scelti' });
       await expect(bar).toContainText('1 scelto');
       await expect(bar).toBeInViewport({ ratio: 1 });

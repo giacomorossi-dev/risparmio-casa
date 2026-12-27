@@ -96,7 +96,7 @@ function QuantityField({
       }}
       // Uscendo con un valore sbagliato non si salva: torna quello di prima.
       onBlur={() => (parseQuantity(text) === null ? cancel(false) : commit(false))}
-      className="h-7 w-16 px-2 text-sm tabular-nums"
+      className="h-8 w-16 px-2 text-sm tabular-nums"
     />
   );
 }

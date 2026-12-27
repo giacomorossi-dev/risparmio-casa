@@ -7,17 +7,17 @@ type Props = {
   className?: string;
 };
 
-// Slot mascotte: per ora un'icona lucide in un badge morbido tinto col tema corrente.
-// Sostituire con un'illustrazione SVG dedicata per ogni app più avanti.
+// Slot mascotte: per ora l'icona lucide dell'app nel quadratino del suo colore vivo, che si
+// accende (shadow-glow, stile «Morbido»). Sostituire con un'illustrazione dedicata più avanti.
 export const MascotSlot = ({ icon: Icon, label, className }: Props) => (
   <div
     role="img"
     aria-label={label}
     className={cn(
-      'bg-accent text-accent-foreground flex size-16 shrink-0 items-center justify-center rounded-2xl',
+      'bg-app text-app-foreground shadow-glow flex size-14 shrink-0 items-center justify-center rounded-[1rem]',
       className,
     )}
   >
-    <Icon className="size-8" aria-hidden="true" />
+    <Icon className="size-7" aria-hidden="true" />
   </div>
 );

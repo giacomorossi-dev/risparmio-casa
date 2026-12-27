@@ -122,9 +122,8 @@ export default function CustomCategoryWizard({ initialName = '', onComplete }: P
                 onClick={() => setContext(opt.id)}
                 className={cn(
                   'group bg-card cursor-pointer rounded-lg border p-4 text-left transition-all',
-                  'hover:-translate-y-px hover:shadow-[0_12px_30px_-12px_rgba(13,148,136,0.4)]',
-                  active &&
-                    'border-primary ring-primary/30 shadow-[0_12px_30px_-12px_rgba(13,148,136,0.5)] ring-2',
+                  'hover:-translate-y-px hover:shadow-soft',
+                  active && 'border-primary ring-primary/30 shadow-soft ring-2',
                 )}
                 aria-pressed={active}
               >
@@ -134,7 +133,7 @@ export default function CustomCategoryWizard({ initialName = '', onComplete }: P
                     className={cn(
                       'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors',
                       active
-                        ? 'bg-primary text-white'
+                        ? 'bg-primary text-primary-foreground'
                         : 'bg-muted text-muted-foreground group-hover:bg-accent',
                     )}
                   >

@@ -4,11 +4,11 @@
 // con il ritorno all'elenco. Il gruppo scelto sta nell'indirizzo (`?gruppo=`).
 
 import type { Preset, RowData } from '@rc/dc/model';
-import { Badge } from '@rc/ui/components/badge';
 import { Button } from '@rc/ui/components/button';
 import { cn } from '@rc/ui/lib/utils';
 import { ArrowUp, Package } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
+import { TiServe } from '../../../components/TiServe.tsx';
 import { linkedProduct, type Pantry, pantryText } from '../../dispensa/lib/pantry.ts';
 import { needsBuying } from '../../dispensa/lib/stock.ts';
 import { usePantry } from '../../dispensa/lib/usePantry.ts';
@@ -107,7 +107,7 @@ const needed = (s: Section, grouping: Grouping, { pantry }: PantryState) => {
   return linked !== undefined && needsBuying(linked);
 };
 
-const NEEDED = <Badge variant="destructive">ti serve</Badge>;
+const NEEDED = <TiServe />;
 
 const paneItem = (s: Section, note: string | undefined, need: boolean): PaneItem => {
   const n = offerCount(s);
