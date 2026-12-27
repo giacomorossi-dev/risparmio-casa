@@ -17,7 +17,7 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     const minus = latte.getByRole('button', { name: 'Togli un pezzo di Latte' });
     await minus.click();
     await expect(latte.getByTestId('current-stock')).toHaveText('1');
-    await expect(latte.getByText('ti serve')).toBeVisible();
+    await expect(latte.getByText('ti serve!', { exact: true })).toBeVisible();
     // La scheda resta: il fuoco non cade sulla pagina.
     await expect(minus).toBeFocused();
 

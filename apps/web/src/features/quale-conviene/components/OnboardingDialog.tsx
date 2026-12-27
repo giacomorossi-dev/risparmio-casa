@@ -101,7 +101,7 @@ function StepHeader({ step }: { step: number }) {
       : 'Tre passaggi e hai il vincitore in mano.';
   return (
     <div className="flex items-start gap-3">
-      <div className="bg-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-[0_8px_24px_-10px_rgba(99,102,241,0.55)]">
+      <div className="bg-app text-app-foreground shadow-glow flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
         <Icon className="h-5 w-5" />
       </div>
       <div className="space-y-1">
@@ -167,7 +167,7 @@ function HowtoItem({
 }) {
   return (
     <li className="flex gap-3">
-      <span className="bg-primary flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white">
+      <span className="bg-app text-app-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
         {index}
       </span>
       <div className="space-y-1">

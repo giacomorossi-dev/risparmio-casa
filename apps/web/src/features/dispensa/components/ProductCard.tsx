@@ -1,9 +1,8 @@
-import { Badge } from '@rc/ui/components/badge';
 import { Button } from '@rc/ui/components/button';
 import { Card, CardContent, CardHeader } from '@rc/ui/components/card';
 import { Minus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-
+import { TiServe } from '../../../components/TiServe.tsx';
 import {
   cheapestOption,
   type DispensaProduct,
@@ -61,7 +60,7 @@ export function ProductCard({
           <div className="grid gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-lg leading-tight font-semibold">{product.name}</h3>
-              {needsBuying(product) && <Badge variant="destructive">ti serve</Badge>}
+              {needsBuying(product) && <TiServe />}
             </div>
             <p className="text-muted-foreground text-xs">
               {product.tracking === 'level' ? 'A occhio' : 'A pezzi'} · {product.unit}
