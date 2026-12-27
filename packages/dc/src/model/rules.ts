@@ -1,23 +1,26 @@
-// Le regole di ricerca dei prodotti: la sintassi dei motori di ricerca, quella
-// che Postgres chiama "websearch". Ogni parola vale dall'inizio di una parola
-// del nome, senza maiuscole né accenti; lo spazio vuol dire "e", `or` separa le
-// alternative, `-parola` o `-"frase"` esclude (per tutta la regola), `"frase"`
-// vuole le parole una dopo l'altra. Non dà mai errori: un'espressione senza
-// parole da cercare non trova niente.
+// Le regole di ricerca dei prodotti. Ogni parola vale dall'inizio di una parola del
+// nome, senza maiuscole né accenti; lo spazio vuol dire "e", `(a or b)` è un gruppo di
+// alternative (ne basta una), `-parola` o `-"frase"` esclude (per tutta la regola),
+// `"frase"` vuole le parole una dopo l'altra. Nella finestra del prodotto la regola si
+// costruisce a mattoncini (un gruppo per riga, gli esclusi a parte) e si salva con
+// `ruleToExpression`. Le espressioni di prima, con `or` fuori dalle parentesi
+// (alternative di gruppi, dall'importazione di dove-conviene), valgono come allora:
+// si riscrivono in gruppi equivalenti. Non dà mai errori: un'espressione senza parole
+// da cercare non trova niente.
 import type { ProductQuery } from './types.ts';
 
 /** Una parola o una frase da cercare. */
 export interface Term {
   /** Le parole, in minuscolo e senza accenti, una dopo l'altra. */
   words: readonly string[];
-  /** Com'è stata scritta, senza virgolette: per la descrizione. */
+  /** Com'è stata scritta, senza virgolette: per la descrizione e per i mattoncini. */
   text: string;
 }
 
 export interface ParsedRule {
-  /** Le alternative, separate da `or`: in ognuna devono esserci tutti i termini. */
-  any: readonly (readonly Term[])[];
-  /** I termini esclusi: un nome che ne contiene uno non passa, qualunque alternativa trovi. */
+  /** I gruppi, uno per mattoncino o riga di mattoncini: ci devono essere tutti, di ognuno basta un termine. */
+  all: readonly (readonly Term[])[];
+  /** I termini esclusi: un nome che ne contiene uno non passa, qualunque cosa trovino i gruppi. */
   none: readonly Term[];
 }
 
@@ -31,6 +34,7 @@ export const foldWords = (s: string): string[] =>
     .filter(Boolean);
 
 const isSpace = (c: string | undefined) => c !== undefined && /\s/.test(c);
+const isBreak = (c: string | undefined) => isSpace(c) || c === '(' || c === ')';
 
 /** Un pezzo dell'espressione: una parola, o una frase fra virgolette, forse col meno davanti. */
 interface Token {
@@ -51,38 +55,128 @@ function readToken(s: string, at: number): Token {
     return { text: s.slice(i + 1, stop), quoted: true, excluded, next: stop + 1 };
   }
   const start = i;
-  while (i < s.length && !isSpace(s[i])) i++;
-  return { text: s.slice(start, i), quoted: false, excluded, next: i };
+  while (i < s.length && !isBreak(s[i])) i++;
+  return { text: s.slice(start, i), quoted: false, excluded, next: Math.max(i, at + 1) };
+}
+
+type Group = readonly Term[];
+
+const termKey = (t: Term) => t.words.join(' ');
+
+/** L'unione di due gruppi, senza termini ripetuti. */
+const union = (a: Group, b: Group): Group => {
+  const keys = new Set(a.map(termKey));
+  return [...a, ...b.filter((t) => !keys.has(termKey(t)))];
+};
+
+/** Un gruppo che contiene tutti i termini di un altro è di troppo: basta l'altro. */
+const absorb = (groups: readonly Group[]): Group[] => {
+  const keys = groups.map((g) => new Set(g.map(termKey)));
+  /** Il gruppo i contiene tutti i termini del gruppo j. */
+  const covers = (i: number, j: number) =>
+    [...(keys[j] ?? [])].every((k) => keys[i]?.has(k) ?? false);
+  // Uguali: resta il primo.
+  return groups.filter(
+    (_, i) => !groups.some((__, j) => j !== i && covers(i, j) && (!covers(j, i) || j < i)),
+  );
+};
+
+/** Oltre tanti gruppi ci si ferma: solo un'espressione vecchia e strana ci arriva. */
+const MAX_GROUPS = 64;
+
+/** (A1 e A2) oppure (B1 e B2) → gruppi equivalenti: uno per ogni scelta di un gruppo per alternativa. */
+function distribute(alternatives: readonly (readonly Group[])[]): Group[] {
+  const [first, ...rest] = alternatives;
+  if (!first) return [];
+  if (rest.length === 0) return [...first];
+  let groups: Group[] = [...first];
+  for (const alternative of rest) {
+    groups = groups.flatMap((g) => alternative.map((a) => union(g, a))).slice(0, MAX_GROUPS);
+  }
+  return absorb(groups);
+}
+
+/** Chi legge un'espressione: le alternative di prima, i gruppi, gli esclusi. */
+function ruleReader() {
+  const alternatives: Group[][] = [];
+  const none: Term[] = [];
+  let current: Group[] = [];
+  let group: Term[] | null = null;
+  const closeGroup = () => {
+    if (group && group.length > 0) current.push(group);
+    group = null;
+  };
+  const closeAlternative = () => {
+    closeGroup();
+    if (current.length > 0) alternatives.push(current);
+    current = [];
+  };
+  return {
+    // Le parentesi non si annidano: una aperta dentro un gruppo non conta.
+    open: () => {
+      group ??= [];
+    },
+    close: closeGroup,
+    /** `or`: dentro un gruppo le alternative ci sono già; fuori, chiude un'alternativa di prima. */
+    or: () => {
+      if (group === null) closeAlternative();
+    },
+    add: (term: Term, excluded: boolean) => {
+      if (excluded) none.push(term);
+      else if (group !== null) group.push(term);
+      else current.push([term]);
+    },
+    result: (): ParsedRule => {
+      closeAlternative();
+      return { all: distribute(alternatives), none };
+    },
+  };
 }
 
 export function parseRule(expression: string): ParsedRule {
-  const any: Term[][] = [];
-  const none: Term[] = [];
-  let current: Term[] = [];
-  const closeAlternative = () => {
-    if (current.length > 0) any.push(current);
-    current = [];
-  };
+  const reader = ruleReader();
   let i = 0;
   while (i < expression.length) {
-    if (isSpace(expression[i])) {
+    const c = expression[i];
+    if (c === '(') reader.open();
+    else if (c === ')') reader.close();
+    if (isBreak(c)) {
       i++;
       continue;
     }
     const token = readToken(expression, i);
     i = token.next;
-    if (!token.excluded && !token.quoted && token.text.toLowerCase() === 'or') {
-      closeAlternative();
-      continue;
+    if (!token.excluded && !token.quoted && token.text.toLowerCase() === 'or') reader.or();
+    else {
+      const words = foldWords(token.text);
+      if (words.length > 0) reader.add({ words, text: token.text.trim() }, token.excluded);
     }
-    const words = foldWords(token.text);
-    if (words.length === 0) continue;
-    const term = { words, text: token.text.trim() };
-    if (token.excluded) none.push(term);
-    else current.push(term);
   }
-  closeAlternative();
-  return { any, none };
+  return reader.result();
+}
+
+/** Un mattoncino scritto: le parole, senza quello che la sintassi userebbe (meno davanti, virgolette, parentesi). */
+export function termOf(raw: string): Term | null {
+  const text = raw
+    .replace(/["()]/g, ' ')
+    .replace(/^[\s-]+/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const words = foldWords(text);
+  return words.length === 0 ? null : { words, text };
+}
+
+/** Un termine come si scrive nell'espressione: fra virgolette se ha spazi o è la parola `or`. */
+const written = (t: Term): string =>
+  /\s/.test(t.text) || t.text.toLowerCase() === 'or' ? `"${t.text}"` : t.text;
+
+/** I mattoncini come si salvano: `(a or b) c -d`. `parseRule` la rilegge uguale. */
+export function ruleToExpression(rule: ParsedRule): string {
+  const groups = rule.all.map((g) =>
+    g.length > 1 ? `(${g.map(written).join(' or ')})` : g.map(written).join(''),
+  );
+  const excluded = rule.none.map((t) => `-${written(t)}`);
+  return [...groups, ...excluded].join(' ');
 }
 
 /** Il termine a partire da una parola del nome: ogni sua parola è l'inizio di una parola del nome, in fila. */
@@ -90,10 +184,10 @@ const foundIn = (names: readonly string[], term: Term): boolean =>
   names.some((_, i) => term.words.every((w, k) => names[i + k]?.startsWith(w) ?? false));
 
 export function matchesRule(productName: string, rule: ParsedRule): boolean {
-  if (rule.any.length === 0) return false;
+  if (rule.all.length === 0) return false;
   const names = foldWords(productName);
   return (
-    rule.any.some((alternative) => alternative.every((t) => foundIn(names, t))) &&
+    rule.all.every((group) => group.some((t) => foundIn(names, t))) &&
     !rule.none.some((t) => foundIn(names, t))
   );
 }
@@ -107,13 +201,17 @@ const shown = (t: Term): string => {
 const list = (items: readonly string[], last: string): string =>
   items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} ${last} ${items.at(-1)}`;
 
-/** La regola in chiaro: "trova pizza, italpizza o regina; esclude buitoni". */
+/**
+ * La regola in chiaro: "trova pizza, italpizza o regina; esclude buitoni", o con più
+ * gruppi "trova (spaghetti o penne) e barilla".
+ */
 export function describeRule(rule: ParsedRule): string {
-  if (rule.any.length === 0) return 'non trova niente: scrivi almeno una parola da cercare';
-  const alternatives = rule.any.map((alt) => alt.map(shown).join(' e '));
-  const found = rule.any.some((alt) => alt.length > 1)
-    ? alternatives.join(' oppure ')
-    : list(alternatives, 'o');
+  if (rule.all.length === 0) return 'non trova niente: aggiungi almeno una parola da cercare';
+  const groups = rule.all.map((g) => list(g.map(shown), 'o'));
+  const found =
+    rule.all.length === 1
+      ? groups.join('')
+      : rule.all.map((g, i) => (g.length > 1 ? `(${groups[i]})` : groups[i])).join(' e ');
   const excluded = rule.none.length > 0 ? `; esclude ${list(rule.none.map(shown), 'e')}` : '';
   return `trova ${found}${excluded}`;
 }

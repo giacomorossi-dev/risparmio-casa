@@ -134,6 +134,28 @@ async function expectStatusCount(page: Page, name: RegExp, count: string) {
 
 /** Apre l'insegna e dà le righe dei suoi volantini (sul computer). */
 /** La riga di un prodotto nel riquadro del preset: quella col suo «Modifica». */
+/** «Cosa cercare» a mattoncini: aggiunge una parola da cercare (un gruppo nuovo). */
+async function addWord(dialog: Locator, word: string) {
+  await dialog.getByRole('button', { name: 'Aggiungi una parola da cercare' }).click();
+  const input = dialog.getByRole('textbox', { name: 'Parola da cercare' });
+  await input.fill(word);
+  await input.press('Enter');
+  await input.press('Escape');
+}
+
+/** «Cosa cercare» a mattoncini: aggiunge una parola da escludere. */
+async function excludeWord(dialog: Locator, word: string) {
+  await dialog.getByRole('button', { name: 'Aggiungi una parola da escludere' }).click();
+  const input = dialog.getByRole('textbox', { name: 'Parola da escludere' });
+  await input.fill(word);
+  await input.press('Enter');
+  await input.press('Escape');
+}
+
+/** Il mattoncino di una parola (il pulsante che lo modifica). */
+const block = (dialog: Locator, word: string) =>
+  dialog.getByRole('button', { name: `Modifica «${word}»` });
+
 const productRow = (scope: Page | Locator, name: string) =>
   scope
     .getByRole('listitem')
@@ -318,13 +340,17 @@ test.describe('volantini', () => {
     const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
     // Il più alto possibile: ogni campo pieno e il nome già usato, con il suo avviso.
     await dialog.getByLabel('Nome').fill('latte');
-    await dialog.getByLabel('Cosa cercare').fill('latte intero -soia -senza');
+    await addWord(dialog, 'intero');
+    await excludeWord(dialog, 'soia');
+    await excludeWord(dialog, 'senza');
     await dialog.getByLabel('Prezzo massimo').fill('1,50');
     await expect(dialog.getByRole('alert')).toBeVisible();
     const box = await dialog.boundingBox();
     expect(box?.y).toBeGreaterThanOrEqual(0);
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(640);
-    await expect(dialog.getByRole('button', { name: 'Aggiungi' })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole('button', { name: 'Aggiungi', exact: true })).toBeInViewport({
+      ratio: 1,
+    });
   });
 
   test('aggiungere un prodotto chiede tutto in una finestra', async ({ page }) => {
@@ -335,13 +361,13 @@ test.describe('volantini', () => {
     const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
     // Prima di scrivere niente non c'è un errore: solo Aggiungi spento.
     await expect(dialog.getByText(/non trova niente/)).toHaveCount(0);
-    await expect(dialog.getByRole('button', { name: 'Aggiungi' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Aggiungi', exact: true })).toBeDisabled();
     await dialog.getByLabel('Nome').fill('yogurt');
-    // «Cosa cercare» segue il nome finché non lo si cambia.
-    await expect(dialog.getByLabel('Cosa cercare')).toHaveValue('yogurt');
-    await dialog.getByLabel('Cosa cercare').fill('yogurt -soia');
+    // «Cosa cercare» segue il nome finché non si tocca un mattoncino.
+    await expect(block(dialog, 'yogurt')).toBeVisible();
+    await excludeWord(dialog, 'soia');
     await dialog.getByLabel('Prezzo massimo').fill('1,20');
-    await dialog.getByRole('button', { name: 'Aggiungi' }).click();
+    await dialog.getByRole('button', { name: 'Aggiungi', exact: true }).click();
 
     await expect(dialog).toBeHidden();
     await expect
@@ -404,7 +430,7 @@ test.describe('volantini', () => {
     await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
     const add = page.getByRole('dialog', { name: 'Nuovo prodotto' });
     await add.getByLabel('Nome').fill('yogurt');
-    await add.getByRole('button', { name: 'Aggiungi' }).click();
+    await add.getByRole('button', { name: 'Aggiungi', exact: true }).click();
     await expect(add).toBeHidden();
     await page.getByRole('button', { name: 'Modifica latte', exact: true }).click();
     const edit = page.getByRole('dialog', { name: 'Modifica «latte»' });
@@ -437,7 +463,7 @@ test.describe('volantini', () => {
     await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
     const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
     await dialog.getByLabel('Nome').fill('zucchine');
-    await dialog.getByRole('button', { name: 'Aggiungi' }).click();
+    await dialog.getByRole('button', { name: 'Aggiungi', exact: true }).click();
     await expect(page.getByRole('list', { name: 'Prodotti' }).getByRole('listitem')).toHaveCount(
       11,
     );
@@ -973,7 +999,7 @@ test.describe('volantini', () => {
     await page.goto('/volantini/preset');
     await page.getByRole('button', { name: 'Modifica pasta' }).click();
     const editor = page.getByRole('dialog', { name: 'Modifica «pasta»' });
-    await editor.getByLabel('Cosa cercare').fill('pasta -barilla');
+    await excludeWord(editor, 'barilla');
     await expect(editor.getByText('trova pasta; esclude barilla')).toBeVisible();
     await expect(editor.getByText('trova 3 offerte')).toBeVisible();
     await editor.getByRole('button', { name: 'Salva' }).click();
@@ -1006,9 +1032,10 @@ test.describe('volantini', () => {
     await page.goto('/volantini/preset');
     await page.getByRole('button', { name: 'Modifica pasta' }).click();
     const editor = page.getByRole('dialog', { name: 'Modifica «pasta»' });
-    await editor.getByLabel('Cosa cercare').fill('-barilla');
+    await excludeWord(editor, 'barilla');
+    await editor.getByRole('button', { name: 'Togli «pasta»' }).click();
     await expect(
-      editor.getByText('non trova niente: scrivi almeno una parola da cercare'),
+      editor.getByText('non trova niente: aggiungi almeno una parola da cercare'),
     ).toBeVisible();
     await expect(editor.getByRole('button', { name: 'Salva' })).toBeDisabled();
   });
@@ -1019,7 +1046,7 @@ test.describe('volantini', () => {
     await page.getByRole('button', { name: 'Modifica latte' }).click();
     const editor = page.getByRole('dialog', { name: 'Modifica «latte»' });
     // "Cosa cercare" parte dal nome: rinominando, la ricerca resta quella.
-    await expect(editor.getByLabel('Cosa cercare')).toHaveValue('latte');
+    await expect(block(editor, 'latte')).toBeVisible();
     await editor.getByLabel('Nome').fill('Latte fresco');
     await editor.getByRole('button', { name: 'Salva' }).click();
     await expect.poll(() => mock.puts.some((p) => p.path === '/api/volantini/presets')).toBe(true);
@@ -1085,7 +1112,7 @@ test.describe('volantini', () => {
     const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
     await dialog.getByLabel('Nome').fill('Làtte');
     await expect(dialog.getByText("C'è già un prodotto con questo nome")).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Aggiungi' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Aggiungi', exact: true })).toBeDisabled();
     await page.waitForTimeout(500);
     expect(mock.puts).toHaveLength(0);
   });
@@ -3107,7 +3134,8 @@ test.describe('volantini: categorie', () => {
     const editor = page.getByRole('dialog', { name: 'Modifica «latte»' });
     await expect(editor.getByRole('button', { name: 'Salva' })).toBeVisible();
     await expect(editor.getByRole('button', { name: 'Annulla' })).toBeVisible();
-    await expect(editor.getByRole('button', { name: /Togli/ })).toHaveCount(0);
+    // Le × dei mattoncini («Togli «latte»») non tolgono il prodotto.
+    await expect(editor.getByRole('button', { name: /^Togli(?! «)/ })).toHaveCount(0);
     await expect(editor.getByRole('link', { name: /Gestisci le categorie/ })).toHaveCount(0);
   });
 
@@ -4102,16 +4130,16 @@ test.describe('Volantini: preset insieme', () => {
     // Discount ha già il caffè: non si aggiunge; in Spesa sì.
     await dialog.getByLabel('Nome').fill('caffè');
     await expect(dialog.getByText("C'è già un prodotto con questo nome")).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Aggiungi' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Aggiungi', exact: true })).toBeDisabled();
     await preset.click();
     await page.getByRole('option', { name: 'Spesa' }).click();
     await expect(dialog.getByText("C'è già un prodotto con questo nome")).toHaveCount(0);
-    await expect(dialog.getByRole('button', { name: 'Aggiungi' })).toBeEnabled();
+    await expect(dialog.getByRole('button', { name: 'Aggiungi', exact: true })).toBeEnabled();
 
     await dialog.getByLabel('Nome').fill('yogurt');
     await preset.click();
     await page.getByRole('option', { name: 'Discount' }).click();
-    await dialog.getByRole('button', { name: 'Aggiungi' }).click();
+    await dialog.getByRole('button', { name: 'Aggiungi', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(products).toEqual([
       ['spesa', ['latte', 'pasta']],
@@ -4204,7 +4232,7 @@ test.describe('Volantini: preset insieme', () => {
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(preset).toContainText('Bevande');
     await dialog.getByLabel('Nome').fill('acqua');
-    await dialog.getByRole('button', { name: 'Aggiungi' }).click();
+    await dialog.getByRole('button', { name: 'Aggiungi', exact: true }).click();
     await expect
       .poll(() => mock.state.presets.find((p) => p.id === 'bevande')?.products.map((r) => r.name))
       .toEqual(['latte', 'pasta', 'acqua']);
@@ -4634,7 +4662,7 @@ test.describe('Volantini: giro da utente', () => {
     const select = dialog.getByRole('combobox', { name: 'Categoria' });
     await expect(select).toHaveText(/Latticini/);
     await expect(select).toBeFocused();
-    await dialog.getByRole('button', { name: 'Aggiungi' }).click();
+    await dialog.getByRole('button', { name: 'Aggiungi', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect
       .poll(() => {
@@ -4710,5 +4738,80 @@ test.describe('Volantini: giro da utente', () => {
     await page.getByRole('button', { name: /^Negozi / }).click();
     await expect(page.getByRole('dialog').getByText('Nessun negozio con offerte.')).toBeVisible();
     await expect(page.getByRole('dialog').getByText('Cerco le offerte…')).toHaveCount(0);
+  });
+
+  test('«Cosa cercare» a mattoncini: alternative, esclusi, modifica e togli', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await dialog.getByLabel('Nome').fill('riso');
+    await expect(block(dialog, 'riso')).toBeVisible();
+
+    // Due alternative nella stessa riga: Invio aggiunge e il campo resta per la prossima.
+    await dialog.getByRole('button', { name: "Aggiungi un'alternativa a «riso»" }).click();
+    const alt = dialog.getByRole('textbox', { name: 'Alternativa a «riso»' });
+    await alt.fill('basmati');
+    await alt.press('Enter');
+    await alt.fill('carnaroli');
+    await alt.press('Enter');
+    await alt.press('Escape');
+    // Esc chiude il campo, non la finestra.
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: "Aggiungi un'alternativa a «riso»" }),
+    ).toBeFocused();
+    await addWord(dialog, 'scotti');
+    await excludeWord(dialog, 'integrale');
+    await expect(
+      dialog.getByText('trova (riso, basmati o carnaroli) e scotti; esclude integrale'),
+    ).toBeVisible();
+
+    // Un clic sul mattoncino lo modifica; la × lo toglie.
+    await block(dialog, 'scotti').click();
+    const edit = dialog.getByRole('textbox', { name: 'Modifica «scotti»' });
+    await expect(edit).toHaveValue('scotti');
+    await edit.fill('Gallo');
+    await edit.press('Enter');
+    await expect(block(dialog, 'Gallo')).toBeFocused();
+    await dialog.getByRole('button', { name: 'Togli «carnaroli»' }).click();
+    await expect(block(dialog, 'carnaroli')).toHaveCount(0);
+    await expect(page.locator('body')).not.toBeFocused();
+
+    await dialog.getByRole('button', { name: 'Aggiungi', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect
+      .poll(() => mock.puts.find((p) => p.path === '/api/volantini/presets')?.body)
+      .toMatchObject({
+        presets: [
+          {
+            products: [
+              { name: 'latte' },
+              { name: 'pasta' },
+              { name: 'riso', expression: '(riso or basmati) Gallo -integrale' },
+            ],
+          },
+        ],
+      });
+  });
+
+  test('un mattoncino con due parole le vuole una dopo l’altra', async ({ page }) => {
+    const mock = await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Modifica latte' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica «latte»' });
+    await block(editor, 'latte').click();
+    const edit = editor.getByRole('textbox', { name: 'Modifica «latte»' });
+    await edit.fill('latte intero');
+    await edit.press('Enter');
+    await expect(editor.getByText('trova «latte intero»')).toBeVisible();
+    await editor.getByRole('button', { name: 'Salva' }).click();
+    await expect
+      .poll(() => mock.puts.find((p) => p.path === '/api/volantini/presets')?.body)
+      .toMatchObject({
+        presets: [
+          { products: [{ name: 'latte', expression: '"latte intero"' }, { name: 'pasta' }] },
+        ],
+      });
   });
 });
