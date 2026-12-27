@@ -9,6 +9,10 @@ test.describe('quale-conviene', () => {
   test('home: hero, griglia categorie e ricerca', async ({ page }) => {
     await page.goto('/quale-conviene');
     await expect(page).toHaveTitle(/Risparmio Casa/);
+    // Il banner dello stile «Morbido»: niente pillola sopra il titolo né numeri che contano.
+    await expect(page.getByText('Confronta. Calcola. Risparmia.')).toHaveCount(0);
+    await expect(page.getByText('contesti di calcolo')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Scopri come funziona' })).toBeVisible();
 
     const cards = page.locator('a[href^="/quale-conviene/"]');
     expect(await cards.count()).toBeGreaterThan(5);

@@ -1,58 +1,41 @@
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 type Props = {
-  /** Pillola/eyebrow sopra il titolo (opzionale). */
-  eyebrow?: ReactNode;
   title: ReactNode;
   subtitle?: ReactNode;
-  /** Contenuto extra sotto il sottotitolo (stat, CTA…), centrato. */
+  /** L'icona dell'app (`mascot` di apps.ts), nel cerchio che si accende a destra. */
+  icon: LucideIcon;
+  /** Le azioni sotto il sottotitolo (pulsanti, link). */
   children?: ReactNode;
   ariaLabel?: string;
 };
 
-// Banner hero riutilizzabile dalle sotto-app: sfondo a gradient sul colore
-// dell'app (`bg-primary` → segue il tema), blob bianchi neutri (vanno bene su
-// qualsiasi accento) e contenuto centrato in bianco. Vedi apps.ts/__root per il
-// tema applicato per pathname.
-export function Hero({ eyebrow, title, subtitle, children, ariaLabel }: Props) {
+// Il banner delle sotto-app, stile «Morbido» (docs/superpowers/specs/2026-12-27-stile-morbido-design.md):
+// la tinta dell'app, il testo a sinistra, a destra il cerchio col colore vivo dell'app che si accende
+// (shadow-glow) e un pezzetto di nastro adesivo in alto. Il colore viene dal tema della pagina
+// (apps.ts / __root).
+export function Hero({ title, subtitle, icon: Icon, children, ariaLabel }: Props) {
   return (
     <section
       aria-label={ariaLabel}
-      className="relative isolate flex min-h-[340px] items-center justify-center overflow-hidden rounded-2xl px-6 py-12 sm:min-h-[380px] sm:px-12 sm:py-14"
+      className="bg-app-soft text-app-soft-foreground relative flex items-center gap-8 rounded-[2rem] px-6 py-12 sm:px-12 sm:py-16"
     >
-      <div className="bg-primary absolute inset-0" aria-hidden="true" />
-
-      {/* Blob luminosi neutri: leggibili su teal/ambra/violetto allo stesso modo. */}
-      <div
+      <span
         aria-hidden="true"
-        className="absolute -top-24 -left-20 h-80 w-80 rounded-full bg-white/25 blur-2xl"
+        className="absolute -top-4 left-[calc(50%-4.5rem)] h-8 w-36 -rotate-2 border border-black/5 bg-white/60 dark:border-white/10 dark:bg-white/15"
       />
-      <div
-        aria-hidden="true"
-        className="absolute -right-12 -bottom-28 h-96 w-96 rounded-full bg-white/20 blur-2xl"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute top-1/4 right-1/3 h-56 w-56 rounded-full bg-white/15 blur-2xl"
-      />
-
-      {/* Velo scuro per mantenere leggibile il testo bianco su ogni accento. */}
-      <div aria-hidden="true" className="absolute inset-0 bg-black/10 dark:bg-black/25" />
-
-      <div className="relative z-10 max-w-3xl space-y-4 text-center text-white">
-        {eyebrow && (
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm">
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="text-4xl leading-[1.05] font-semibold tracking-tight drop-shadow-sm sm:text-5xl">
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="mx-auto max-w-xl text-sm text-white/90 sm:text-base">{subtitle}</p>
-        )}
-        {children}
+      <div className="flex max-w-2xl flex-1 flex-col gap-4">
+        <h1 className="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">{title}</h1>
+        {subtitle && <p className="max-w-[30em] text-base sm:text-lg">{subtitle}</p>}
+        {children && <div className="flex flex-wrap gap-2 pt-2">{children}</div>}
       </div>
+      <span
+        aria-hidden="true"
+        className="bg-app text-app-foreground shadow-glow hidden size-40 shrink-0 items-center justify-center rounded-full md:flex"
+      >
+        <Icon className="size-16" />
+      </span>
     </section>
   );
 }

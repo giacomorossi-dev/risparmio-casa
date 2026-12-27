@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { Plus, Store, Tags } from 'lucide-react';
 import { useState } from 'react';
 
+import { appBySlug } from '../../apps.ts';
 import { Hero } from '../../components/Hero.tsx';
 import { ProductCard } from '../../features/dispensa/components/ProductCard.tsx';
 import { ProductDialog } from '../../features/dispensa/components/ProductDialog.tsx';
@@ -29,7 +30,7 @@ function DispensaIndex() {
   return (
     <div className="space-y-8">
       <Hero
-        eyebrow="Dispensa"
+        icon={appBySlug('dispensa').mascot}
         title="La tua dispensa"
         subtitle="Cosa c’è in casa, a pezzi o a occhio: quello che sta finendo lo vedi subito."
       />
