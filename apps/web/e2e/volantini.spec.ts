@@ -1824,6 +1824,47 @@ test.describe('volantini', () => {
     await expect(page.getByText('In dispensa: 2 voci aggiornate.')).toBeVisible();
   });
 
+  test('«Metti in dispensa» non si chiude per sbaglio', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [{ ...PANE, query: 'pane' }] } });
+    await mockDispensaApi(page, [{ name: 'Pane' }]);
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    await page.getByRole('button', { name: 'Registra la spesa' }).click();
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    await expect(stock.getByRole('combobox', { name: 'Dove va «Pane»' })).toBeVisible();
+    // Il fuoco non parte da «Salta»: un Invio non butta via il passo.
+    await expect(stock.getByRole('button', { name: 'Salta' })).not.toBeFocused();
+    await expect(stock).toBeFocused();
+    // Niente di scelto: la conferma è spenta ma raggiungibile.
+    const confirm = stock.getByRole('button', { name: 'Metti in dispensa' });
+    await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await expect(confirm).toHaveCSS('opacity', '0.5');
+    // Un clic fuori non la chiude.
+    await page.mouse.click(5, 5);
+    await expect(stock).toBeVisible();
+  });
+
+  test('«Metti in dispensa» tiene le scelte se intanto la lista cambia', async ({ page }) => {
+    const mock = await mockVolantiniApi(page, {
+      state: { shoppingList: [{ ...PANE, query: 'pane' }] },
+    });
+    await mockDispensaApi(page);
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    await page.getByRole('button', { name: 'Registra la spesa' }).click();
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    const bread = stock.getByRole('combobox', { name: 'Dove va «Pane»' });
+    await bread.click();
+    await page.getByRole('option', { name: 'Nuova voce «pane»' }).click();
+    // La lista era vuota; un'altra scheda ci aggiunge la pasta.
+    mock.state.shoppingList = [PASTA];
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(
+      page.getByRole('region', { name: 'Lista Lidl', includeHidden: true }),
+    ).toBeAttached();
+    await expect(bread).toContainText('Nuova voce «pane»');
+  });
+
   test('«Salta» chiude senza mettere niente in dispensa', async ({ page }) => {
     await mockVolantiniApi(page, { state: { shoppingList: [{ ...PANE, query: 'pane' }] } });
     const dispensa = await mockDispensaApi(

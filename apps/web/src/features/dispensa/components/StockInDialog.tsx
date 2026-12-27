@@ -23,7 +23,7 @@ import {
 import { toast } from '@rc/ui/components/sonner';
 import { Spinner } from '@rc/ui/components/spinner';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   type Bought,
@@ -54,6 +54,8 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
   const [id] = useState(randomId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Il fuoco parte dalla finestra, non da «Salta»: un Invio non butta via il passo.
+  const popup = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (data && choices === null)
@@ -85,13 +87,19 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
   return (
     <Dialog
       open
+      // Un clic fuori non la chiude: non si riapre più.
+      disablePointerDismissal
       onOpenChange={(open, details) => {
         if (open) return;
         if (busy) details.cancel();
         else onClose();
       }}
     >
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg">
+      <DialogContent
+        ref={popup}
+        initialFocus={popup}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col outline-none sm:max-w-lg"
+      >
         <DialogHeader>
           <DialogTitle>Metti in dispensa</DialogTitle>
           <DialogDescription>
@@ -165,7 +173,12 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
           <Button variant="outline" disabled={busy} onClick={onClose}>
             Salta
           </Button>
-          <Button disabled={busy || items.length === 0} onClick={() => void confirm()}>
+          <Button
+            disabled={busy || items.length === 0}
+            focusableWhenDisabled
+            className="aria-disabled:opacity-50"
+            onClick={() => void confirm()}
+          >
             {busy && <Spinner />} Metti in dispensa
           </Button>
         </DialogFooter>

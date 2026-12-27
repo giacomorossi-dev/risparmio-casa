@@ -235,11 +235,22 @@ describe('countsLabel', () => {
 describe('randomId', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  test('senza crypto.randomUUID (pagina non sicura, http da un altro PC) ne fa uno lo stesso', () => {
-    vi.stubGlobal('crypto', {});
+  // Un UUID v4: l'API lo chiede, per esempio, per il carico della spesa in dispensa.
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+  test('senza crypto.randomUUID (pagina non sicura, http da un altro PC) è un UUID lo stesso', () => {
+    // getRandomValues c'è anche nelle pagine non sicure.
+    vi.stubGlobal('crypto', { getRandomValues: globalThis.crypto.getRandomValues.bind(crypto) });
     const a = randomId();
     const b = randomId();
-    expect(a).toMatch(/^\d+-[a-z0-9]+$/);
+    expect(a).toMatch(UUID);
     expect(a).not.toBe(b);
+  });
+
+  test('anche senza crypto è un UUID', () => {
+    vi.stubGlobal('crypto', undefined);
+    const a = randomId();
+    expect(a).toMatch(UUID);
+    expect(a).not.toBe(randomId());
   });
 });
