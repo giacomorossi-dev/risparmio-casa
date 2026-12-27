@@ -4795,6 +4795,31 @@ test.describe('Volantini: giro da utente', () => {
       });
   });
 
+  test('svuotare un mattoncino e uscire non lo toglie: la × tocca la parola giusta', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await dialog.getByLabel('Nome').fill('latte intero fresco');
+    await block(dialog, 'latte').click();
+    await dialog.getByRole('textbox', { name: 'Modifica «latte»' }).fill('');
+    await dialog.getByRole('button', { name: 'Togli «intero»' }).click();
+    await expect(block(dialog, 'intero')).toHaveCount(0);
+    await expect(block(dialog, 'latte')).toBeVisible();
+    await expect(block(dialog, 'fresco')).toBeVisible();
+  });
+
+  test('un nome con parentesi vuole tutte le sue parole, come prima', async ({ page }) => {
+    await mockVolantiniApi(page);
+    await page.goto('/volantini/preset');
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await dialog.getByLabel('Nome').fill('Yogurt (bianco intero)');
+    await expect(dialog.getByText('trova yogurt e bianco e intero')).toBeVisible();
+  });
+
   test('un mattoncino con due parole le vuole una dopo l’altra', async ({ page }) => {
     const mock = await mockVolantiniApi(page);
     await page.goto('/volantini/preset');

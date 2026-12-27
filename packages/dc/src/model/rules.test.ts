@@ -5,6 +5,7 @@ import {
   matchesRule,
   type ParsedRule,
   parseRule,
+  queryRule,
   ruleToExpression,
   sameRuleName,
   termOf,
@@ -60,11 +61,68 @@ describe('parseRule', () => {
     expect(words(parseRule(input))).toEqual({ all, none });
   });
 
+  test('molte alternative di prima: si semplifica a ogni passo, senza perdere niente', () => {
+    expect(
+      words(
+        parseRule(
+          'pasta barilla spaghetti or pasta barilla penne or pasta barilla fusilli or pasta barilla rigatoni',
+        ),
+      ),
+    ).toEqual({
+      all: [[['pasta']], [['barilla']], [['spaghetti'], ['penne'], ['fusilli'], ['rigatoni']]],
+      none: [],
+    });
+    const milk = parseRule(
+      'latte intero or latte scremato or latte parzialmente or latte zymil or latte bio or latte fresco or latte uht',
+    );
+    expect(milk.all).toHaveLength(2);
+    expect(matchesRule('Latte fresco Granarolo', milk)).toBe(true);
+    expect(matchesRule('Latte di capra', milk)).toBe(false);
+  });
+
+  test('troppi gruppi anche semplificando: vale la prima alternativa, che cerca di meno', () => {
+    const rule = parseRule(Array.from({ length: 7 }, (_, i) => `a${i} b${i}`).join(' or '));
+    expect(words(rule)).toEqual({ all: [[['a0']], [['b0']]], none: [] });
+    expect(matchesRule('a0 b0', rule)).toBe(true);
+    expect(matchesRule('a1 b1', rule)).toBe(false);
+  });
+
   test('keeps the text as typed, for the description', () => {
     expect(parseRule('Caffè -"Gran Crema"')).toEqual({
       all: [[{ words: ['caffe'], text: 'Caffè' }]],
       none: [{ words: ['gran', 'crema'], text: 'Gran Crema' }],
     });
+  });
+});
+
+describe('queryRule', () => {
+  // Il nome si legge com'era: le parentesi non fanno gruppi, `or` sì (come prima).
+  test.each<[string, string[][][]]>([
+    ['Yogurt (bianco intero)', [[['yogurt']], [['bianco']], [['intero']]]],
+    ['pasta(barilla)', [[['pasta', 'barilla']]]],
+    ['pizza or regina', [[['pizza'], ['regina']]]],
+  ])('nome %j', (name, all) => {
+    expect(words(queryRule({ name })).all).toEqual(all);
+  });
+
+  test('le parentesi del nome non restano nel testo mostrato', () => {
+    const rule = queryRule({ name: 'Yogurt (bianco intero) pasta(barilla)' });
+    expect(rule.all.map((g) => g.map((t) => t.text))).toEqual([
+      ['Yogurt'],
+      ['bianco'],
+      ['intero'],
+      ['pasta barilla'],
+    ]);
+    expect(describeRule(rule)).toBe('trova yogurt e bianco e intero e «pasta barilla»');
+    expect(parseRule(ruleToExpression(rule))).toEqual(rule);
+  });
+
+  test("l'espressione, se c'è, coi gruppi", () => {
+    expect(words(queryRule({ name: 'x', expression: '(a or b) c' })).all).toEqual([
+      [['a'], ['b']],
+      [['c']],
+    ]);
+    expect(words(queryRule({ name: 'pizza', expression: '  ' })).all).toEqual([[['pizza']]]);
   });
 });
 
@@ -105,6 +163,10 @@ describe('ruleToExpression', () => {
     'latte',
     '(spaghetti or penne or "fusilli bucati") Barilla -integrale -"senza glutine"',
     'coca-cola "or" (Caffè or tè)',
+    // Parole di prima fra virgolette, che senza cambierebbero senso.
+    '"-abc" pane',
+    '"a(b)"',
+    '"x(y" z w',
   ])('si rilegge uguale: %s', (expression) => {
     const rule = parseRule(expression);
     expect(parseRule(ruleToExpression(rule))).toEqual(rule);
@@ -172,6 +234,12 @@ test('compileRules: expression or name, trimmed label, blank names dropped', () 
   const [, gel] = rules;
   expect(gel && matchesRule('Gelati Sammontana', gel.rule)).toBe(true);
   expect(gel && matchesRule('Gelato Sammontana', gel.rule)).toBe(true);
+});
+
+test('compileRules: un nome con parentesi vuole tutte le parole, come prima', () => {
+  const [rule] = compileRules([{ name: 'Pasta (Barilla De Cecco)' }]);
+  expect(rule && matchesRule('Pasta Barilla', rule.rule)).toBe(false);
+  expect(rule && matchesRule('Pasta Barilla De Cecco', rule.rule)).toBe(true);
 });
 
 test('compileRules: a blank expression falls back to the name', () => {

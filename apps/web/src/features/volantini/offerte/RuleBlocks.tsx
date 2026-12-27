@@ -1,6 +1,6 @@
 // «Cosa cercare» a mattoncini, nella finestra del prodotto: le righe che il nome deve
 // contenere (tutte; in una riga basta una delle parole) e le parole che non deve
-// contenere. Un clic sul mattoncino lo modifica, la × lo toglie; «oppure», «Aggiungi una
+// contenere. Un clic sul mattoncino lo modifica (vuoto e Invio lo toglie), la × lo toglie; «oppure», «Aggiungi una
 // parola» e «Aggiungi» aprono un campo piccolo (Invio aggiunge e resta aperto, Esc chiude).
 
 import { type ParsedRule, type Term, termOf } from '@rc/dc/model';
@@ -86,9 +86,10 @@ function TermInput({
       }}
       onBlur={() => {
         if (closing.current) return;
-        // Uscendo, quello che c'è scritto vale: modificando, vuoto toglie il mattoncino.
+        // Uscendo, quello che c'è scritto vale; vuoto non toglie niente (lo fanno Invio e la
+        // ×): un mattoncino tolto mentre si clicca altrove sposterebbe gli altri sotto il puntatore.
         const term = termOf(value);
-        if (term || !keepOpen) onCommit(term);
+        if (term) onCommit(term);
         close(false);
       }}
     />

@@ -9,7 +9,7 @@ import {
   type ParsedRule,
   type ProductQuery,
   parseRule,
-  ruleExpression,
+  queryRule,
   ruleToExpression,
   sameRuleName,
 } from '@rc/dc/model';
@@ -51,7 +51,7 @@ export function ruleOf(
 ): ProductQuery {
   const n = name.trim();
   const e = expression.trim();
-  const same = ruleWords(parseRule(e)) === ruleWords(parseRule(n));
+  const same = ruleWords(parseRule(e)) === ruleWords(queryRule({ name: n }));
   return {
     name: n,
     ...(e && !same && { expression: e }),
@@ -120,10 +120,8 @@ function useRuleForm(
   // I mattoncini. Modificando partono da cosa cerca il prodotto: rinominando restano quelli
   // (l'espressione si salva solo se cerca altro dal nome). Aggiungendo seguono il nome
   // finché non se ne tocca uno (null).
-  const [typedRule, setRule] = useState<ParsedRule | null>(
-    rule ? parseRule(ruleExpression(rule)) : null,
-  );
-  const parsed = typedRule ?? parseRule(name);
+  const [typedRule, setRule] = useState<ParsedRule | null>(rule ? queryRule(rule) : null);
+  const parsed = typedRule ?? queryRule({ name });
   const expression = ruleToExpression(parsed);
   const [price, setPrice] = useState(
     rule?.maxPrice === undefined ? '' : String(rule.maxPrice).replace('.', ','),

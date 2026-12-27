@@ -34,7 +34,7 @@ export const foldWords = (s: string): string[] =>
     .filter(Boolean);
 
 const isSpace = (c: string | undefined) => c !== undefined && /\s/.test(c);
-const isBreak = (c: string | undefined) => isSpace(c) || c === '(' || c === ')';
+const isGroupBreak = (c: string | undefined) => isSpace(c) || c === '(' || c === ')';
 
 /** Un pezzo dell'espressione: una parola, o una frase fra virgolette, forse col meno davanti. */
 interface Token {
@@ -45,7 +45,10 @@ interface Token {
   next: number;
 }
 
-function readToken(s: string, at: number): Token {
+/** Dove finisce una parola: allo spazio e, se le parentesi fanno gruppi, alle parentesi. */
+type Breaks = (c: string | undefined) => boolean;
+
+function readToken(s: string, at: number, isBreak: Breaks): Token {
   let i = at;
   const excluded = s[i] === '-';
   if (excluded) i++;
@@ -81,19 +84,24 @@ const absorb = (groups: readonly Group[]): Group[] => {
   );
 };
 
-/** Oltre tanti gruppi ci si ferma: solo un'espressione vecchia e strana ci arriva. */
+/** Oltre tanti gruppi, anche semplificando, ci si ferma: solo un'espressione vecchia e strana ci arriva. */
 const MAX_GROUPS = 64;
 
-/** (A1 e A2) oppure (B1 e B2) → gruppi equivalenti: uno per ogni scelta di un gruppo per alternativa. */
+/**
+ * (A1 e A2) oppure (B1 e B2) → gruppi equivalenti: uno per ogni scelta di un gruppo per
+ * alternativa, semplificando a ogni passo (togliere un gruppo che ne contiene un altro non
+ * cambia cosa trova). Se restano troppi gruppi vale la prima alternativa: cerca di meno,
+ * mai di più.
+ */
 function distribute(alternatives: readonly (readonly Group[])[]): Group[] {
   const [first, ...rest] = alternatives;
   if (!first) return [];
-  if (rest.length === 0) return [...first];
   let groups: Group[] = [...first];
   for (const alternative of rest) {
-    groups = groups.flatMap((g) => alternative.map((a) => union(g, a))).slice(0, MAX_GROUPS);
+    groups = absorb(groups.flatMap((g) => alternative.map((a) => union(g, a))));
+    if (groups.length > MAX_GROUPS) return [...first];
   }
-  return absorb(groups);
+  return groups;
 }
 
 /** Chi legge un'espressione: le alternative di prima, i gruppi, gli esclusi. */
@@ -133,24 +141,38 @@ function ruleReader() {
   };
 }
 
-export function parseRule(expression: string): ParsedRule {
+/** Una parola letta: `or` separa le alternative, le altre si aggiungono (se hanno lettere o cifre). */
+function readWord(reader: ReturnType<typeof ruleReader>, token: Token) {
+  if (!token.excluded && !token.quoted && token.text.toLowerCase() === 'or') {
+    reader.or();
+    return;
+  }
+  const words = foldWords(token.text);
+  const text = token.text.replace(/\s+/g, ' ').trim();
+  if (words.length > 0) reader.add({ words, text }, token.excluded);
+}
+
+/**
+ * La regola di un'espressione. Con `groups: false` le parentesi sono lettere come le altre:
+ * così si legge un nome, com'era prima che i gruppi ci fossero.
+ */
+export function parseRule(expression: string, { groups = true } = {}): ParsedRule {
   const reader = ruleReader();
+  const isBreak: Breaks = groups ? isGroupBreak : isSpace;
   let i = 0;
   while (i < expression.length) {
     const c = expression[i];
-    if (c === '(') reader.open();
-    else if (c === ')') reader.close();
+    // Senza gruppi le parentesi non sono separatori: qui non arrivano.
     if (isBreak(c)) {
+      if (c === '(') reader.open();
+      else if (c === ')') reader.close();
       i++;
       continue;
     }
-    const token = readToken(expression, i);
+    const token = readToken(expression, i, isBreak);
     i = token.next;
-    if (!token.excluded && !token.quoted && token.text.toLowerCase() === 'or') reader.or();
-    else {
-      const words = foldWords(token.text);
-      if (words.length > 0) reader.add({ words, text: token.text.trim() }, token.excluded);
-    }
+    // In un nome le parentesi sono lettere per la ricerca, ma non si mostrano: «(bianco» è bianco.
+    readWord(reader, groups ? token : { ...token, text: token.text.replace(/[()]+/g, ' ') });
   }
   return reader.result();
 }
@@ -166,9 +188,12 @@ export function termOf(raw: string): Term | null {
   return words.length === 0 ? null : { words, text };
 }
 
-/** Un termine come si scrive nell'espressione: fra virgolette se ha spazi o è la parola `or`. */
+/**
+ * Un termine come si scrive nell'espressione: fra virgolette se senza cambierebbe senso
+ * (spazi, la parola `or`, un meno davanti, parentesi).
+ */
 const written = (t: Term): string =>
-  /\s/.test(t.text) || t.text.toLowerCase() === 'or' ? `"${t.text}"` : t.text;
+  /[\s()]|^-/.test(t.text) || t.text.toLowerCase() === 'or' ? `"${t.text}"` : t.text;
 
 /** I mattoncini come si salvano: `(a or b) c -d`. `parseRule` la rilegge uguale. */
 export function ruleToExpression(rule: ParsedRule): string {
@@ -216,8 +241,14 @@ export function describeRule(rule: ParsedRule): string {
   return `trova ${found}${excluded}`;
 }
 
-/** Cosa cerca un prodotto del preset: la sua espressione, o il nome se non ne ha. */
-export const ruleExpression = (q: ProductQuery): string => q.expression?.trim() || q.name.trim();
+/**
+ * Cosa cerca un prodotto del preset: la sua espressione, coi gruppi, o il nome se non ne
+ * ha, letto com'era (le parentesi del nome non fanno gruppi).
+ */
+export const queryRule = (q: Pick<ProductQuery, 'name' | 'expression'>): ParsedRule => {
+  const expression = q.expression?.trim();
+  return expression ? parseRule(expression) : parseRule(q.name.trim(), { groups: false });
+};
 
 /** Un prodotto del preset pronto per il confronto. */
 export interface CompiledRule {
@@ -232,7 +263,7 @@ export const compileRules = (products: readonly ProductQuery[]): CompiledRule[] 
   products.flatMap((p) => {
     const label = p.name.trim();
     if (!label) return [];
-    return [{ label, rule: parseRule(ruleExpression(p)), maxPrice: p.maxPrice }];
+    return [{ label, rule: queryRule(p), maxPrice: p.maxPrice }];
   });
 
 /** Due nomi di prodotto uguali per la ricerca: senza maiuscole, accenti e spazi doppi. */
