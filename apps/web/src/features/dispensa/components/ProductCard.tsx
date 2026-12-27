@@ -36,7 +36,7 @@ export function ProductCard({
   onStoreUsed?: ((storeId: string) => void) | undefined;
 }) {
   const { stores, tags, deleteProduct, deleteOption, updateProduct, addMovement } = useDispensa();
-  const [movement, setMovement] = useState<'add' | 'remove' | null>(null);
+  const [carico, setCarico] = useState(false);
   const [editingProduct, setEditingProduct] = useState(false);
   const [optionDialog, setOptionDialog] = useState<{ id: string | null } | null>(null);
 
@@ -120,11 +120,12 @@ export function ProductCard({
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p>
+            {/* Cambia con −1 e +1 senza spostare il fuoco: lo si annuncia. */}
+            <p aria-live="polite">
               <span className="text-2xl font-bold tabular-nums" data-testid="current-stock">
                 {pieces}
-              </span>
-              <span className="text-muted-foreground ml-1 text-sm">
+              </span>{' '}
+              <span className="text-muted-foreground text-sm">
                 {pieces === 1 ? 'pezzo' : 'pezzi'}
               </span>
             </p>
@@ -149,7 +150,7 @@ export function ProductCard({
                 <Plus className="size-4" />
               </Button>
               {/* Il carico con quantità, negozio e opzione d'acquisto. */}
-              <Button variant="ghost" size="sm" onClick={() => setMovement('add')}>
+              <Button variant="ghost" size="sm" onClick={() => setCarico(true)}>
                 Carico…
               </Button>
             </div>
@@ -216,12 +217,11 @@ export function ProductCard({
         </div>
       </CardContent>
 
-      {movement && (
+      {carico && (
         <StockMovementDialog
           product={product}
-          type={movement}
           open
-          onOpenChange={(o) => !o && setMovement(null)}
+          onOpenChange={(o) => !o && setCarico(false)}
           lastStoreId={lastStoreId}
           onStoreUsed={onStoreUsed}
         />

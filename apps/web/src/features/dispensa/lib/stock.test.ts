@@ -4,7 +4,7 @@ import {
   cheapestOption,
   type DispensaMovement,
   type DispensaOption,
-  isLowStock,
+  levelOf,
   needsBuying,
   needsCheck,
   stockFromMovements,
@@ -70,15 +70,6 @@ describe('stockFromMovements', () => {
   });
 });
 
-describe('isLowStock', () => {
-  it('vero a 0 o sotto soglia', () => {
-    expect(isLowStock(0)).toBe(true);
-    expect(isLowStock(1)).toBe(true);
-    expect(isLowStock(2)).toBe(false);
-    expect(isLowStock(3, 5)).toBe(true);
-  });
-});
-
 describe('a pezzi o a occhio', () => {
   const pieces = (currentStock: number) => ({
     tracking: 'pieces' as const,
@@ -125,5 +116,15 @@ describe('a pezzi o a occhio', () => {
     expect(stockText(byEye(3))).toBe('tanto');
     expect(stockText(byEye(0))).toBe('finito');
     expect(stockText(byEye(null))).toBe('livello da scegliere');
+  });
+});
+
+describe('levelOf', () => {
+  test('il livello sulla scala 0–3, anche se arriva fuori', () => {
+    expect(levelOf(2)).toBe(2);
+    expect(levelOf(7)).toBe(3);
+    expect(levelOf(-1)).toBe(0);
+    expect(levelOf(1.6)).toBe(2);
+    expect(levelOf(null)).toBeNull();
   });
 });

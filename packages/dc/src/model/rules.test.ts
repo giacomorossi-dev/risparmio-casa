@@ -57,6 +57,11 @@ describe('parseRule', () => {
     ['', [], []],
     ['-buitoni', [], [['buitoni']]],
     ['!! ""', [], []],
+    // Un gruppo col meno davanti: nessuna delle sue parole (non «una di loro»).
+    ['latte -(capra or pecora)', [[['latte']]], [['capra'], ['pecora']]],
+    ['latte -(capra pecora)', [[['latte']]], [['capra'], ['pecora']]],
+    ['-(capra or "latte di pecora") latte', [[['latte']]], [['capra'], ['latte', 'di', 'pecora']]],
+    ['-( ) latte', [[['latte']]], []],
   ])('%j', (input, all, none) => {
     expect(words(parseRule(input))).toEqual({ all, none });
   });

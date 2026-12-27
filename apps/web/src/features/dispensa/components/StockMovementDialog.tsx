@@ -24,16 +24,15 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 
 const NONE = '__none__';
 
+/** Il carico di una voce a pezzi: quanti, quando, dove e quale opzione d'acquisto. */
 export function StockMovementDialog({
   product,
-  type,
   open,
   onOpenChange,
   lastStoreId,
   onStoreUsed,
 }: {
   product: DispensaProduct;
-  type: 'add' | 'remove';
   open: boolean;
   onOpenChange: (open: boolean) => void;
   lastStoreId?: string | undefined;
@@ -48,8 +47,6 @@ export function StockMovementDialog({
   const [storeId, setStoreId] = useState(lastStoreId ?? NONE);
   const [optionId, setOptionId] = useState(() => cheapestOption(product.options)?.id ?? NONE);
   const [busy, setBusy] = useState(false);
-
-  const isAdd = type === 'add';
 
   // Base UI Select: `items` (valore→etichetta) fa mostrare l'etichetta nel trigger.
   const storeItems: Record<string, string> = {
@@ -72,11 +69,11 @@ export function StockMovementDialog({
     if (quantity <= 0) return;
     setBusy(true);
     await addMovement(product.id, {
-      type,
+      type: 'add',
       quantity,
       occurredAt: new Date(date).toISOString(),
       ...(storeId !== NONE && { storeId }),
-      ...(isAdd && optionId !== NONE && { optionId }),
+      ...(optionId !== NONE && { optionId }),
     });
     if (storeId !== NONE) onStoreUsed?.(storeId);
     setBusy(false);
@@ -87,14 +84,8 @@ export function StockMovementDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {isAdd ? 'Aggiungi scorta' : 'Rimuovi scorta'} · {product.name}
-          </DialogTitle>
-          <DialogDescription>
-            {isAdd
-              ? 'Registra un carico: quantità, data e dove l’hai comprato.'
-              : 'Registra un consumo: quantità e data.'}
-          </DialogDescription>
+          <DialogTitle>Carico di {product.name}</DialogTitle>
+          <DialogDescription>Quanti pezzi, quando e dove li hai comprati.</DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4">
@@ -122,7 +113,7 @@ export function StockMovementDialog({
           </div>
 
           <div className="grid gap-2">
-            <Label>Negozio {isAdd ? '' : '(opzionale)'}</Label>
+            <Label>Negozio</Label>
             <Select items={storeItems} value={storeId} onValueChange={(v) => setStoreId(v ?? NONE)}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Nessuno" />
@@ -138,7 +129,7 @@ export function StockMovementDialog({
             </Select>
           </div>
 
-          {isAdd && product.options.length > 0 && (
+          {product.options.length > 0 && (
             <div className="grid gap-2">
               <Label>Opzione acquistata (opzionale)</Label>
               <Select
@@ -169,7 +160,7 @@ export function StockMovementDialog({
             Annulla
           </Button>
           <Button onClick={submit} disabled={busy || quantity <= 0}>
-            {isAdd ? 'Aggiungi' : 'Rimuovi'}
+            Registra il carico
           </Button>
         </DialogFooter>
       </DialogContent>

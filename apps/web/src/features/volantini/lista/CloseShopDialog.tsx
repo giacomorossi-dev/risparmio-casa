@@ -115,8 +115,11 @@ export function CloseShopDialog({
   shop: string;
   items: ShoppingItem[];
   forced: boolean;
-  /** Chiusa: gli acquisti appena registrati (nessuno nella chiusura d'obbligo), per la dispensa. */
-  onDone: (bought: Bought[]) => void;
+  /**
+   * Chiusa: gli acquisti appena registrati (nessuno nella chiusura d'obbligo), per la
+   * dispensa, e l'avviso della spesa, da mostrare quando la finestra della dispensa si chiude.
+   */
+  onDone: (bought: Bought[], announce: () => void) => void;
   onCancel: () => void;
 }) {
   const { purchases } = useVolantini();
@@ -147,7 +150,18 @@ export function CloseShopDialog({
     setBusy(false);
     setError(failure);
     if (failure !== null) return;
-    // Gli acquisti di una spesa vera vanno poi in dispensa; quelli d'obbligo sono vecchi.
+    // Gli acquisti finiscono in un'altra scheda: l'avviso dice che ci sono e ci porta.
+    const taken = lines.filter((l) => l?.taken).length;
+    const announce = () =>
+      toast(`Spesa da ${shop} registrata: ${taken === 1 ? '1 acquisto' : `${taken} acquisti`}.`, {
+        action: {
+          label: 'Vedi gli acquisti',
+          onClick: () =>
+            void navigate({ to: '/volantini', search: { scheda: 'acquisti' }, replace: true }),
+        },
+      });
+    // Gli acquisti di una spesa vera vanno poi in dispensa; quelli d'obbligo sono vecchi, e
+    // non hanno avviso: la prossima finestra lo coprirebbe.
     onDone(
       forced
         ? []
@@ -157,18 +171,8 @@ export function CloseShopDialog({
               ? [{ name: d.item.productName, query: d.item.query ?? '', quantity: line.quantity }]
               : [];
           }),
+      announce,
     );
-    // Gli acquisti finiscono in un'altra scheda: l'avviso dice che ci sono e ci porta.
-    // Non dopo una chiusura d'obbligo: la prossima finestra lo coprirebbe.
-    const taken = lines.filter((l) => l?.taken).length;
-    if (taken > 0 && !forced)
-      toast(`Spesa da ${shop} registrata: ${taken === 1 ? '1 acquisto' : `${taken} acquisti`}.`, {
-        action: {
-          label: 'Vedi gli acquisti',
-          onClick: () =>
-            void navigate({ to: '/volantini', search: { scheda: 'acquisti' }, replace: true }),
-        },
-      });
   };
 
   return (

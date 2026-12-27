@@ -31,7 +31,7 @@ test.describe('dispensa', () => {
     // Carico +3
     await card.getByRole('button', { name: 'Carico…' }).click();
     await page.getByLabel('Quantità (pezzi)').fill('3');
-    await page.getByRole('button', { name: 'Aggiungi', exact: true }).click();
+    await page.getByRole('button', { name: 'Registra il carico' }).click();
     await expect(card.getByTestId('current-stock')).toHaveText('3');
 
     // Scarico -1 → 2

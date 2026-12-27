@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   date,
   doublePrecision,
   index,
@@ -60,24 +61,28 @@ export const dispensaStores = pgTable('dispensa_stores', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const dispensaProducts = pgTable('dispensa_products', {
-  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  description: text('description'),
-  /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
-  unit: text('unit').notNull(),
-  imageUrl: text('image_url'),
-  tracking: dispensaTracking('tracking').notNull().default('pieces'),
-  /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto; null finché non lo si sceglie */
-  level: smallint('level'),
-  /** l'ultima volta che si è scelto o confermato il livello */
-  levelCheckedAt: timestamp('level_checked_at', { withTimezone: true }),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const dispensaProducts = pgTable(
+  'dispensa_products',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description'),
+    /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
+    unit: text('unit').notNull(),
+    imageUrl: text('image_url'),
+    tracking: dispensaTracking('tracking').notNull().default('pieces'),
+    /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto; null finché non lo si sceglie */
+    level: smallint('level'),
+    /** l'ultima volta che si è scelto o confermato il livello */
+    levelCheckedAt: timestamp('level_checked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('dispensa_products_level_range', sql`${t.level} between 0 and 3`)],
+);
 
 export const dispensaProductTags = pgTable(
   'dispensa_product_tags',
@@ -147,14 +152,22 @@ export const dispensaLinks = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.productKey] })],
 );
 
-/** I carichi della spesa già fatti (l'id lo sceglie il browser): riprovare non raddoppia. */
-export const dispensaStockIns = pgTable('dispensa_stock_ins', {
-  id: uuid('id').primaryKey(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+/**
+ * I carichi della spesa già fatti (l'id lo sceglie il browser): riprovare non raddoppia,
+ * e risponde quante voci erano cambiate (`updated`).
+ */
+export const dispensaStockIns = pgTable(
+  'dispensa_stock_ins',
+  {
+    id: uuid('id').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    updated: integer('updated').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.id] })],
+);
 
 export type DispensaTag = typeof dispensaTags.$inferSelect;
 export type NewDispensaTag = typeof dispensaTags.$inferInsert;

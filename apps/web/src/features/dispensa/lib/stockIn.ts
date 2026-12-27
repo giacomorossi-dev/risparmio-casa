@@ -20,22 +20,55 @@ type Item = Schemas['DispensaStockInInput']['items'][number];
 
 interface Target {
   id: string;
+  name: string;
   tracking: 'pieces' | 'level';
 }
 
-/** Il nome con cui si collega (e si crea) la voce: il prodotto del preset, o l'offerta. */
-const keyOf = (b: Bought) => b.query.trim() || b.name.trim();
+/** Il nome più lungo che l'API accetta per una voce. */
+const MAX_NAME = 120;
+const hasWord = (s: string) => /[\p{L}\p{N}]/u.test(s);
 
+/**
+ * Il nome con cui si collega (e si crea) la voce: il prodotto del preset o, se non ha né
+ * lettere né cifre, l'offerta; al più 120 caratteri, come li accetta l'API.
+ */
+export const newItemName = (b: Bought) => {
+  const query = b.query.trim();
+  return (hasWord(query) ? query : b.name.trim()).slice(0, MAX_NAME).trim();
+};
+
+/** La voce che ha già il nome con cui l'acquisto ne creerebbe una nuova. */
+export function namesake<T extends Target>(b: Bought, products: readonly T[]): T | undefined {
+  const key = productKey(newItemName(b));
+  return products.find((p) => productKey(p.name) === key);
+}
+
+/** La voce collegata al prodotto del preset; se non c'è, quella con lo stesso nome. */
 export function initialChoice(
   b: Bought,
   links: readonly Link[],
   products: readonly Target[],
 ): Choice {
-  const key = productKey(keyOf(b));
+  const key = productKey(newItemName(b));
   const link = links.find((l) => l.productKey === key);
-  return link && products.some((p) => p.id === link.productId)
-    ? { kind: 'product', id: link.productId }
-    : { kind: 'none' };
+  if (link && products.some((p) => p.id === link.productId))
+    return { kind: 'product', id: link.productId };
+  const same = namesake(b, products);
+  return same ? { kind: 'product', id: same.id } : { kind: 'none' };
+}
+
+/** Le scelte di voci che non ci sono più (cancellate altrove) tornano a «Non metterlo». */
+export function dropGone(
+  choices: readonly Choice[],
+  products: readonly Pick<Target, 'id'>[],
+): { choices: Choice[]; gone: number[] } {
+  const gone: number[] = [];
+  const kept = choices.map((c, i): Choice => {
+    if (c.kind !== 'product' || products.some((p) => p.id === c.id)) return c;
+    gone.push(i);
+    return { kind: 'none' };
+  });
+  return { choices: kept, gone };
 }
 
 /** Quanti pezzi accetta l'API per un acquisto. */
@@ -58,7 +91,7 @@ export function effectText(choice: Choice, products: readonly Target[], quantity
 export function stockInItems(rows: readonly { bought: Bought; choice: Choice }[]): Item[] {
   return rows.flatMap(({ bought, choice }): Item[] => {
     if (choice.kind === 'none') return [];
-    const key = keyOf(bought);
+    const key = newItemName(bought);
     const target = choice.kind === 'product' ? { productId: choice.id } : { newName: key };
     return [{ productKey: key, target, quantity: piecesOf(bought.quantity) }];
   });

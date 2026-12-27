@@ -206,6 +206,7 @@ export function RuleEditor({
   const { category, choose, saveCategory } = useRuleCategory(rule?.name ?? '', name);
   const { categories } = useVolantini();
   const [creating, setCreating] = useState(false);
+  const saved = useRef(false);
   const newCategory = useRef<HTMLButtonElement>(null);
   const createdCategory = useRef(false);
   return (
@@ -214,7 +215,9 @@ export function RuleEditor({
       className="flex min-h-0 flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!valid) return;
+        // Una volta sola: il salvataggio partito alla pressione e il clic che segue.
+        if (!valid || saved.current) return;
+        saved.current = true;
         // La finestra si chiude con un'animazione, e intanto il prodotto è già nel
         // preset: il controllo del nome resta quello di adesso, senza dire «già usato».
         setFrozenOthers(others);
@@ -312,11 +315,30 @@ export function RuleEditor({
           )}
         </div>
       </div>
-      <DialogFooter>
+      <DialogFooter
+        // Premendo «Salva» con una parola scritta e non ancora aggiunta: la parola entra
+        // (il campo perde il fuoco, che il pulsante spento non prenderebbe) e si salva subito
+        // dopo, senza aspettare il clic: la frase sotto i mattoncini cambia, la finestra si
+        // stringe e il pulsante si sposta sotto il puntatore, e il clic andrebbe perso.
+        onPointerDownCapture={(e) => {
+          const active = document.activeElement;
+          const form = e.currentTarget.closest('form');
+          if (!(active instanceof HTMLInputElement) || !form?.contains(active)) return;
+          active.blur();
+          if ((e.target as Element).closest('button[type="submit"]'))
+            requestAnimationFrame(() => form.requestSubmit());
+        }}
+      >
         <Button type="button" variant="outline" onClick={onCancel}>
           Annulla
         </Button>
-        <Button type="submit" disabled={!valid}>
+        {/* Spento tiene il fuoco, e si vede spento. */}
+        <Button
+          type="submit"
+          disabled={!valid}
+          focusableWhenDisabled
+          className="aria-disabled:opacity-50"
+        >
           {submitLabel}
         </Button>
       </DialogFooter>

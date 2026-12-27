@@ -7,7 +7,7 @@ import { usePantry } from './usePantry.ts';
 type Item = Schemas['DispensaStockInInput']['items'][number];
 
 export function useStockIn() {
-  const { pantry: data, error, client } = usePantry();
+  const { pantry: data, error, client, reload } = usePantry();
 
   /** Il carico; `id` lo stesso a ogni tentativo. Ritorna le voci cambiate, o l'errore. */
   const submit = async (
@@ -24,5 +24,5 @@ export function useStockIn() {
     }
   };
 
-  return { data, error, submit };
+  return { data, error, submit, reload };
 }

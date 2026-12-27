@@ -110,9 +110,12 @@ function ruleReader() {
   const none: Term[] = [];
   let current: Group[] = [];
   let group: Term[] | null = null;
+  // Un gruppo col meno davanti, `-(a or b)`: le sue parole vanno tra gli esclusi.
+  let groupExcluded = false;
   const closeGroup = () => {
-    if (group && group.length > 0) current.push(group);
+    if (group && group.length > 0 && !groupExcluded) current.push(group);
     group = null;
+    groupExcluded = false;
   };
   const closeAlternative = () => {
     closeGroup();
@@ -121,8 +124,10 @@ function ruleReader() {
   };
   return {
     // Le parentesi non si annidano: una aperta dentro un gruppo non conta.
-    open: () => {
-      group ??= [];
+    open: (excluded = false) => {
+      if (group !== null) return;
+      group = [];
+      groupExcluded = excluded;
     },
     close: closeGroup,
     /** `or`: dentro un gruppo le alternative ci sono già; fuori, chiude un'alternativa di prima. */
@@ -130,7 +135,7 @@ function ruleReader() {
       if (group === null) closeAlternative();
     },
     add: (term: Term, excluded: boolean) => {
-      if (excluded) none.push(term);
+      if (excluded || (group !== null && groupExcluded)) none.push(term);
       else if (group !== null) group.push(term);
       else current.push([term]);
     },
@@ -162,6 +167,12 @@ export function parseRule(expression: string, { groups = true } = {}): ParsedRul
   let i = 0;
   while (i < expression.length) {
     const c = expression[i];
+    // `-(`: un gruppo da escludere.
+    if (groups && c === '-' && expression[i + 1] === '(') {
+      reader.open(true);
+      i += 2;
+      continue;
+    }
     // Senza gruppi le parentesi non sono separatori: qui non arrivano.
     if (isBreak(c)) {
       if (c === '(') reader.open();

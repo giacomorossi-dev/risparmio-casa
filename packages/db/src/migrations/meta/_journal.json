@@ -99,6 +99,13 @@
       "when": 1798368253968,
       "tag": "0013_dispensa_spesa",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798371506306,
+      "tag": "0014_dispensa_piccolezze",
+      "breakpoints": true
     }
   ]
 }
