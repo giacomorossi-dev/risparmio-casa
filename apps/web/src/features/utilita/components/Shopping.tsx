@@ -20,9 +20,19 @@ import { eur, NumberField, Result, SelectField, ToolBody, toNum } from './kit.ts
 // Utilità della spesa: confronta prezzi, calcolatrice, che sconto è, buono spesa.
 
 const pct = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
-const precise = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 4 });
-/** Per rimettere un risultato nel campo: senza punti delle migliaia, che il conto non legge. */
-const plain = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 4, useGrouping: false });
+/** Il risultato a vista; «negative»: un numero piccolissimo sotto zero non diventa «-0». */
+const precise = new Intl.NumberFormat('it-IT', {
+  maximumFractionDigits: 4,
+  signDisplay: 'negative',
+});
+/**
+ * Per rimettere un risultato nel campo: 12 cifre, così 10/3 e poi ×3 fa ancora 10, e
+ * senza punti delle migliaia, che il conto non legge.
+ */
+const plain = new Intl.NumberFormat('it-IT', {
+  maximumSignificantDigits: 12,
+  useGrouping: false,
+});
 
 const UNIT_OPTIONS: { value: PriceUnit; label: string }[] = [
   { value: 'g', label: 'g' },

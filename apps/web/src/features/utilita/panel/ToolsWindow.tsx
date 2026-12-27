@@ -3,7 +3,16 @@ import { Input } from '@rc/ui/components/input';
 import { cn } from '@rc/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, ChevronDown, GripVertical, Maximize2, Minus, Search, X } from 'lucide-react';
-import { type RefObject, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  type MouseEvent,
+  type RefObject,
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { getTool, SECTIONS, searchTools, type Tool } from '../catalog.tsx';
 import { EstimateNote, PinButton, ResetButton } from '../components/ToolActions.tsx';
@@ -17,6 +26,10 @@ import { useFloating } from './useFloating.ts';
 // ultime utilità aperte restano montate (nascoste) e tengono i numeri scritti.
 
 const MAX_OPEN = 6;
+
+/** Un clic che apre il link in un'altra scheda (Ctrl, Cmd, Maiusc): la finestra resta. */
+const sameTab = (e: MouseEvent) =>
+  e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
 
 function ToolList({
   title,
@@ -72,7 +85,7 @@ function Home({
   query: string;
   onQuery: (q: string) => void;
   onOpen: (slug: string) => void;
-  onLeave: () => void;
+  onLeave: (e: MouseEvent) => void;
 }) {
   const { isPinned } = usePinned();
   const results = useMemo(() => searchTools(query), [query]);
@@ -135,7 +148,7 @@ function ToolHeader({
   tool: Tool;
   onBack: () => void;
   onReset: () => void;
-  onLeave: () => void;
+  onLeave: (e: MouseEvent) => void;
 }) {
   const { isPinned, toggle } = usePinned();
   return (
@@ -209,6 +222,7 @@ function TitleBar({
   onToggleSize: () => void;
   onClose: () => void;
 }) {
+  const hint = useId();
   return (
     <div
       className={cn(
@@ -222,12 +236,16 @@ function TitleBar({
         variant="ghost"
         size="icon-sm"
         aria-label="Sposta la finestra"
+        aria-describedby={hint}
         title="Trascina per spostarla, o usa le frecce"
         className="cursor-[inherit]"
         onKeyDown={floating.onKeyDown}
       >
         <GripVertical />
       </Button>
+      <span id={hint} className="sr-only">
+        Trascinala, o usa le frecce: con Maiusc si sposta di più.
+      </span>
       <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
       <Button
         data-no-drag
@@ -278,6 +296,9 @@ export default function ToolsWindow() {
     setView(slug);
     focusNext(['[data-back]']);
   };
+  const leave = (e: MouseEvent) => {
+    if (sameTab(e)) close(false);
+  };
   const back = () => {
     focusNext([`[data-slug="${view}"]`, '[data-search]']);
     setView(null);
@@ -310,14 +331,14 @@ export default function ToolsWindow() {
       />
       <div hidden={minimized} className="min-h-0 flex-1 overflow-y-auto">
         <div hidden={view !== null}>
-          <Home query={query} onQuery={setQuery} onOpen={show} onLeave={() => close(false)} />
+          <Home query={query} onQuery={setQuery} onOpen={show} onLeave={leave} />
         </div>
         {tool && (
           <ToolHeader
             tool={tool}
             onBack={back}
             onReset={() => setRuns((r) => ({ ...r, [tool.slug]: (r[tool.slug] ?? 0) + 1 }))}
-            onLeave={() => close(false)}
+            onLeave={leave}
           />
         )}
         {opened.map((slug) => {

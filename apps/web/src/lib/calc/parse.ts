@@ -16,11 +16,20 @@ export function parseNumber(input: string): number {
   return NUMBER.test(s) ? Number(s) : Number.NaN;
 }
 
+/** Solo punti delle migliaia, senza zero davanti: «1.500», «1.234.567». */
+const DOTTED_THOUSANDS = /^[1-9]\d{0,2}(?:\.\d{3})+$/;
+
+/** In una quantità «1.500» (g, ml) sono millecinquecento: nei prezzi resta 1,5. */
+function quantityNumber(input: string): number {
+  const s = input.replace(/\s/g, '');
+  return DOTTED_THOUSANDS.test(s) ? Number(s.replaceAll('.', '')) : parseNumber(input);
+}
+
 /** Una quantità, anche a confezioni: «4x125» → 500, «6 × 1,5» → 9. NaN se incompleta. */
 export function parseQuantity(input: string): number {
   const parts = input.split(/[x×*]/i);
-  if (parts.length === 1) return parseNumber(input);
+  if (parts.length === 1) return quantityNumber(input);
   if (parts.length !== 2) return Number.NaN;
   const [count = '', size = ''] = parts;
-  return parseNumber(count) * parseNumber(size);
+  return quantityNumber(count) * quantityNumber(size);
 }

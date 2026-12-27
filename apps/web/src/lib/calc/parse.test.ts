@@ -41,6 +41,16 @@ describe('parseQuantity', () => {
     expect(parseQuantity('500')).toBe(500);
     expect(parseQuantity('1,5')).toBe(1.5);
   });
+  it('il punto con tre cifre dopo è delle migliaia: «1.500» g sono 1500', () => {
+    expect(parseQuantity('1.500')).toBe(1500);
+    expect(parseQuantity('4x1.000')).toBe(4000);
+    expect(parseQuantity('1.234.567')).toBe(1234567);
+    expect(parseQuantity('0.500')).toBe(0.5);
+    expect(parseQuantity('1.5')).toBe(1.5);
+    expect(parseQuantity('1.50')).toBe(1.5);
+    // Nei prezzi resta decimale.
+    expect(parseNumber('1.500')).toBe(1.5);
+  });
   it('incompleto → NaN', () => {
     expect(parseQuantity('4x')).toBeNaN();
     expect(parseQuantity('x125')).toBeNaN();

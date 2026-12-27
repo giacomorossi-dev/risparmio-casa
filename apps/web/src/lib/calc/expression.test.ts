@@ -29,6 +29,10 @@ describe('evaluate (calcolatrice)', () => {
     expect(evaluate('20%')).toBe(0.2);
     expect(evaluate('(40 + 10) - 20%')).toBe(40);
   });
+  it('mai «-0»', () => {
+    expect(Object.is(evaluate('0 * -1'), 0)).toBe(true);
+    expect(Object.is(evaluate('-0'), 0)).toBe(true);
+  });
   it('conto incompleto o sbagliato → null', () => {
     expect(evaluate('')).toBeNull();
     expect(evaluate('2+')).toBeNull();

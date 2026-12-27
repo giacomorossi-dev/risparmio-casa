@@ -58,7 +58,10 @@ interface Part {
 
 class Parser {
   private at = 0;
-  constructor(private readonly tokens: Token[]) {}
+  private readonly tokens: Token[];
+  constructor(tokens: Token[]) {
+    this.tokens = tokens;
+  }
 
   private peek(): Token | undefined {
     return this.tokens[this.at];
@@ -125,7 +128,8 @@ export function evaluate(input: string): number | null {
   try {
     const parser = new Parser(tokenize(input));
     const value = parser.sum();
-    return parser.done() && Number.isFinite(value) ? value : null;
+    if (!parser.done() || !Number.isFinite(value)) return null;
+    return value === 0 ? 0 : value; // mai «-0»
   } catch (e) {
     if (e instanceof Invalid) return null;
     throw e;

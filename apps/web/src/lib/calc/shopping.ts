@@ -44,16 +44,23 @@ export interface PriceComparison {
   mixed: boolean;
 }
 
-/** Confronta i prodotti per prezzo al kg, al litro o al pezzo; le righe null restano fuori. */
+/** Per confrontare: al milionesimo di euro, così un pareggio non lo decidono gli arrotondamenti. */
+const key = (value: number) => Math.round(value * 1e6);
+
+/**
+ * Confronta i prodotti per prezzo al kg, al litro o al pezzo; le righe null restano fuori.
+ * Il più conveniente c'è solo con almeno due prodotti dello stesso tipo di unità.
+ */
 export function comparePrices(rows: (PriceRow | null)[]): PriceComparison {
   const prices = rows.map((r) => (r ? unitPriceOf(r.price, r.quantity, r.unit) : null));
   const pers = new Set(prices.flatMap((p) => (p ? [p.per] : [])));
   const mixed = pers.size > 1;
+  const compared = prices.filter((p) => p !== null).length;
   let best: number | null = null;
-  if (!mixed) {
+  if (!mixed && compared >= 2) {
     prices.forEach((p, i) => {
       const current = best === null ? null : prices[best];
-      if (p && (!current || p.value < current.value)) best = i;
+      if (p && (!current || key(p.value) < key(current.value))) best = i;
     });
   }
   const bestValue = best === null ? null : (prices[best]?.value ?? null);
@@ -66,7 +73,7 @@ export function comparePrices(rows: (PriceRow | null)[]): PriceComparison {
 
 function extraOf(value: number, best: number | null): number | null {
   if (best === null) return null;
-  if (value === best) return 0;
+  if (key(value) === key(best)) return 0;
   return best > 0 ? (value / best - 1) * 100 : null;
 }
 

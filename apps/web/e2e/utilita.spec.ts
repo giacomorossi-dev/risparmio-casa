@@ -114,6 +114,21 @@ test.describe('utilità', () => {
     await expect(input).toBeFocused();
   });
 
+  test('Calcolatrice: un risultato rimesso nel campo non perde precisione; mai «-0»', async ({
+    page,
+  }) => {
+    await openTool(page, 'calcolatrice');
+    const input = page.getByLabel('Conto');
+    const result = page.getByRole('status');
+    await input.fill('10/3');
+    await input.press('Enter');
+    await input.press('End');
+    await input.pressSequentially('*3');
+    await expect(result).toHaveText(/Risultato:\s*10$/);
+    await input.fill('-1/30000');
+    await expect(result).toHaveText(/Risultato:\s*0$/);
+  });
+
   test('Che sconto è?', async ({ page }) => {
     await openTool(page, 'che-sconto');
     await page.getByLabel('Prezzo prima (€)').fill('2,49');

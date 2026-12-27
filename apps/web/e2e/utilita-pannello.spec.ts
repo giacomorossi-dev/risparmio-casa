@@ -141,6 +141,38 @@ test.describe('finestra Utilità', () => {
     await expect(page.locator('a[href="/utilita/sconto"]')).toBeVisible();
   });
 
+  test('Ctrl+clic su «Apri come pagina» apre un’altra scheda e lascia la finestra', async ({
+    page,
+    context,
+  }) => {
+    await toggle(page).click();
+    await openTool(page, 'sconto', 'Sconto');
+    const tab = context.waitForEvent('page');
+    await panel(page)
+      .getByRole('link', { name: 'Apri come pagina' })
+      .click({ modifiers: ['ControlOrMeta'] });
+    await (await tab).close();
+    await expect(panel(page)).toBeVisible();
+  });
+
+  test('la maniglia dice come spostarla; il pulsante punta alla finestra solo quando c’è', async ({
+    page,
+  }) => {
+    await expect(toggle(page)).not.toHaveAttribute('aria-controls');
+    await toggle(page).click();
+    await expect(toggle(page)).toHaveAttribute('aria-controls', 'utilita-finestra');
+    await expect(
+      panel(page).getByRole('button', { name: 'Sposta la finestra' }),
+    ).toHaveAccessibleDescription(/frecce/);
+  });
+
+  test('se il codice della finestra non arriva, la pagina resta e lo dice', async ({ page }) => {
+    await page.route(/ToolsWindow-[^/]*\.js$/, (route) => route.abort());
+    await toggle(page).click();
+    await expect(page.getByRole('alert')).toContainText('ricarica la pagina');
+    await expect(page.getByRole('link', { name: 'Risparmio Casa' })).toBeVisible();
+  });
+
   test('sul telefono sta dentro lo schermo', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await toggle(page).click();

@@ -29,9 +29,17 @@ describe('comparePrices', () => {
     expect(r.rows[1]?.extraPct).toBeCloseTo(16.28, 1);
   });
   it('le righe incomplete restano fuori dal confronto', () => {
-    const r = comparePrices([null, { price: 2, quantity: 500, unit: 'g' }, null]);
-    expect(r.rows).toEqual([null, { value: 4, per: 'kg', extraPct: 0 }, null]);
-    expect(r.best).toBe(1);
+    const r = comparePrices([
+      null,
+      { price: 2, quantity: 500, unit: 'g' },
+      null,
+      { price: 3, quantity: 1, unit: 'kg' },
+    ]);
+    expect(r.rows[0]).toBeNull();
+    expect(r.rows[2]).toBeNull();
+    expect(r.rows[1]?.extraPct).toBeCloseTo(33.33, 1);
+    expect(r.rows[3]).toEqual({ value: 3, per: 'kg', extraPct: 0 });
+    expect(r.best).toBe(3);
   });
   it('a pari prezzo il primo è il più conveniente', () => {
     const r = comparePrices([
@@ -40,6 +48,19 @@ describe('comparePrices', () => {
     ]);
     expect(r.best).toBe(0);
     expect(r.rows[1]?.extraPct).toBe(0);
+  });
+  it('un pareggio non lo decidono gli arrotondamenti', () => {
+    const r = comparePrices([
+      { price: 0.3, quantity: 3, unit: 'pz' },
+      { price: 0.1, quantity: 1, unit: 'pz' },
+    ]);
+    expect(r.best).toBe(0);
+    expect(r.rows[1]?.extraPct).toBe(0);
+  });
+  it('con un prodotto solo non c’è un più conveniente', () => {
+    const r = comparePrices([{ price: 1, quantity: 1, unit: 'kg' }, null]);
+    expect(r.best).toBeNull();
+    expect(r.rows[0]).toEqual({ value: 1, per: 'kg', extraPct: null });
   });
   it('unità di tipo diverso non si confrontano', () => {
     const r = comparePrices([
