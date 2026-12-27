@@ -10,7 +10,7 @@ import {
   useState,
 } from 'react';
 
-import { makeApiClient } from '../../../lib/api.ts';
+import { apiBaseUrl, makeApiClient } from '../../../lib/api.ts';
 import type { DispensaOption, DispensaProduct, DispensaStore, DispensaTag } from './stock.ts';
 
 type ProductInput = Schemas['DispensaProductInput'];
@@ -18,6 +18,9 @@ type OptionInput = Schemas['DispensaOptionInput'];
 type MovementInput = Schemas['DispensaMovementInput'];
 type StoreInput = Schemas['DispensaStoreInput'];
 type TagInput = Schemas['DispensaTagInput'];
+
+/** Com'è andato il salvataggio di un prodotto con la sua foto. */
+export type SaveResult = 'saved' | 'photo-failed' | 'failed';
 
 type DispensaState = {
   products: DispensaProduct[];
@@ -29,7 +32,15 @@ type DispensaState = {
   error: string | null;
   reload: () => Promise<void>;
   // prodotti
-  createProduct: (input: ProductInput) => Promise<boolean>;
+  /**
+   * Crea (`id` assente) o modifica il prodotto, poi la foto: `Blob` la mette, `null` la
+   * toglie, `undefined` la lascia. Una sola rilettura alla fine.
+   */
+  saveProduct: (
+    id: string | undefined,
+    input: ProductInput,
+    photo: Blob | null | undefined,
+  ) => Promise<SaveResult>;
   updateProduct: (id: string, input: Partial<ProductInput>) => Promise<boolean>;
   deleteProduct: (id: string) => Promise<boolean>;
   // opzioni
@@ -123,6 +134,49 @@ function useDispensaState(client: ApiClient): DispensaState {
     [reload],
   );
 
+  const saveProduct = useCallback(
+    async (
+      id: string | undefined,
+      input: ProductInput,
+      photo: Blob | null | undefined,
+    ): Promise<SaveResult> => {
+      let productId: string;
+      try {
+        const res = id
+          ? await client.PATCH('/api/dispensa/products/{id}', {
+              params: { path: { id } },
+              body: input,
+            })
+          : await client.POST('/api/dispensa/products', { body: input });
+        if (res.error || !res.data) {
+          setError(unwrap(res.error));
+          return 'failed';
+        }
+        productId = res.data.id;
+      } catch (e) {
+        setError(unwrap(e));
+        return 'failed';
+      }
+      let result: SaveResult = 'saved';
+      if (photo !== undefined) {
+        const url = `${apiBaseUrl}/api/dispensa/products/${productId}/image`;
+        const sent = await fetch(
+          url,
+          photo
+            ? { method: 'PUT', headers: { 'content-type': photo.type }, body: photo }
+            : { method: 'DELETE' },
+        ).then(
+          (r) => r.ok,
+          () => false,
+        );
+        if (!sent) result = 'photo-failed';
+      }
+      await reload();
+      return result;
+    },
+    [client, reload],
+  );
+
   return useMemo<DispensaState>(
     () => ({
       products,
@@ -132,7 +186,7 @@ function useDispensaState(client: ApiClient): DispensaState {
       loaded,
       error,
       reload,
-      createProduct: (body) => run(() => client.POST('/api/dispensa/products', { body })),
+      saveProduct,
       updateProduct: (id, body) =>
         run(() => client.PATCH('/api/dispensa/products/{id}', { params: { path: { id } }, body })),
       deleteProduct: (id) =>
@@ -175,7 +229,7 @@ function useDispensaState(client: ApiClient): DispensaState {
       deleteTag: (id) =>
         run(() => client.DELETE('/api/dispensa/tags/{id}', { params: { path: { id } } })),
     }),
-    [products, stores, tags, loading, loaded, error, reload, run, client],
+    [products, stores, tags, loading, loaded, error, reload, run, client, saveProduct],
   );
 }
 

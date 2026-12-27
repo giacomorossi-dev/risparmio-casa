@@ -33,7 +33,7 @@ export function ProductDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { tags, createProduct, updateProduct } = useDispensa();
+  const { tags, saveProduct } = useDispensa();
   const nameId = useId();
   const unitId = useId();
   const descId = useId();
@@ -60,8 +60,7 @@ export function ProductDialog({
       tracking,
       ...(description.trim() && { description: description.trim() }),
     };
-    if (product) await updateProduct(product.id, body);
-    else await createProduct(body);
+    await saveProduct(product?.id, body, undefined);
     setBusy(false);
     onOpenChange(false);
   };
