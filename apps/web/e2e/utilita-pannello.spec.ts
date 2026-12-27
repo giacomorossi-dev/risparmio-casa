@@ -43,6 +43,15 @@ test.describe('finestra Utilità', () => {
     await expect(panel(page).getByLabel('Prezzo (€)')).toHaveValue('10');
   });
 
+  test('nella finestra la spiegazione si apre con «Come funziona»', async ({ page }) => {
+    await toggle(page).click();
+    await openTool(page, 'sconto', 'Sconto');
+    const example = panel(page).getByText(/Esempio: 100 € scontati del 30%/);
+    await expect(example).toBeHidden();
+    await panel(page).getByText('Come funziona').click();
+    await expect(example).toBeVisible();
+  });
+
   test('Esc la chiude e il fuoco torna sul pulsante', async ({ page }) => {
     await toggle(page).click();
     await panel(page).getByRole('searchbox').press('Escape');

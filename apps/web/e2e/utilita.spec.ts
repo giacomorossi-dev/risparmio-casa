@@ -58,6 +58,11 @@ test.describe('utilità', () => {
     await expect(page.getByText(/246,90\s*€/)).toBeVisible();
   });
 
+  test('la pagina di un’utilità la spiega in qualche riga, con un esempio', async ({ page }) => {
+    await openTool(page, 'confronta-prezzi');
+    await expect(page.getByText(/Esempio: latte da 1 l a 1,29 €/)).toBeVisible();
+  });
+
   test('«Ricomincia» cancella i numeri della pagina', async ({ page }) => {
     await openTool(page, 'sconto');
     await page.getByLabel('Prezzo (€)').fill('10');
@@ -133,10 +138,11 @@ test.describe('utilità', () => {
     await openTool(page, 'che-sconto');
     await page.getByLabel('Prezzo prima (€)').fill('2,49');
     await page.getByLabel('Prezzo ora (€)').fill('1,79');
-    await expect(page.getByText('28,1%')).toBeVisible();
-    await expect(page.getByText(/0,70\s*€/)).toBeVisible();
+    const results = page.getByRole('status');
+    await expect(results.filter({ hasText: 'Sconto' })).toContainText('28,1%');
+    await expect(results.filter({ hasText: 'Risparmi' })).toContainText(/0,70\s*€/);
     await page.getByLabel('Prezzo ora (€)').fill('2,50');
-    await expect(page.getByText('Aumento')).toBeVisible();
+    await expect(results.filter({ hasText: 'Aumento' })).toContainText('0,4%');
   });
 
   test('Buono spesa: quanto manca e sconto reale', async ({ page }) => {
@@ -144,8 +150,9 @@ test.describe('utilità', () => {
     await page.getByLabel('Spesa minima (€)').fill('30');
     await page.getByLabel('Valore del buono (€)').fill('5');
     await page.getByLabel('La tua spesa (€)').fill('25,50');
-    await expect(page.getByText(/4,50\s*€/)).toBeVisible();
-    await expect(page.getByText('16,7%')).toBeVisible();
+    const results = page.getByRole('status');
+    await expect(results.filter({ hasText: 'Ti mancano' })).toContainText(/4,50\s*€/);
+    await expect(results.filter({ hasText: 'Sconto reale' })).toContainText('16,7%');
   });
 
   test('slug sconosciuto → 404', async ({ page }) => {

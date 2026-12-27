@@ -6,7 +6,11 @@ import { Suspense, useState } from 'react';
 import { BackLink } from '../../components/BackLink.tsx';
 
 import { getTool } from '../../features/utilita/catalog.tsx';
-import { EstimateNote, ResetButton } from '../../features/utilita/components/ToolActions.tsx';
+import {
+  EstimateNote,
+  ResetButton,
+  ToolAbout,
+} from '../../features/utilita/components/ToolActions.tsx';
 import { TOOL_COMPONENTS } from '../../features/utilita/lazy.tsx';
 import { usePinned } from '../../features/utilita/usePinned.ts';
 
@@ -55,7 +59,7 @@ function ToolPage() {
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{tool.name}</h1>
-          <p className="text-muted-foreground max-w-2xl leading-relaxed">{tool.description}</p>
+          <ToolAbout slug={tool.slug} className="text-muted-foreground max-w-2xl leading-relaxed" />
         </div>
         <Button
           type="button"

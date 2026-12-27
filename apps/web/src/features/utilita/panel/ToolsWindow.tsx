@@ -15,7 +15,12 @@ import {
 } from 'react';
 
 import { getTool, SECTIONS, searchTools, type Tool } from '../catalog.tsx';
-import { EstimateNote, PinButton, ResetButton } from '../components/ToolActions.tsx';
+import {
+  EstimateNote,
+  PinButton,
+  ResetButton,
+  ToolAboutToggle,
+} from '../components/ToolActions.tsx';
 import { TOOL_COMPONENTS } from '../lazy.tsx';
 import { usePinned } from '../usePinned.ts';
 import { PANEL_ID, useToolsPanel } from './ToolsPanel.tsx';
@@ -164,7 +169,10 @@ function ToolHeader({
         <ArrowLeft />
         Tutte le utilità
       </Button>
-      <p className="text-muted-foreground text-sm">{tool.description}</p>
+      <div className="flex flex-col gap-2">
+        <p className="text-muted-foreground text-sm">{tool.description}</p>
+        <ToolAboutToggle slug={tool.slug} />
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <PinButton pinned={isPinned(tool.slug)} onToggle={() => toggle(tool.slug)} />
         <ResetButton onReset={onReset} />
