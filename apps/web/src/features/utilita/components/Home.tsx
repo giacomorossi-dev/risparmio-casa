@@ -54,7 +54,11 @@ export function Piastrelle() {
         <NumberField label="Pezzi/scatola" value={perBox} onChange={setPerBox} />
       </div>
       <Result label="Pezzi" value={r ? nf.format(r.tiles) : '—'} muted={!r} />
-      {r?.boxes !== undefined && <Result label="Scatole" value={nf.format(r.boxes)} />}
+      <Result
+        label="Scatole"
+        value={r?.boxes === undefined ? '—' : nf.format(r.boxes)}
+        muted={r?.boxes === undefined}
+      />
     </ToolBody>
   );
 }
@@ -62,7 +66,7 @@ export function Piastrelle() {
 export function StanzaAreaVolume() {
   const [w, setW] = useState('');
   const [l, setL] = useState('');
-  const [h, setH] = useState('2.7');
+  const [h, setH] = useState('2,7');
   const [nw, nl, nh] = [toNum(w), toNum(l), toNum(h)];
   const areaOk = !Number.isNaN(nw) && !Number.isNaN(nl);
   const volOk = areaOk && !Number.isNaN(nh);

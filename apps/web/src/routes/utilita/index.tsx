@@ -42,6 +42,11 @@ function UtilitaIndex() {
         subtitle={t('subapps.utilita.description')}
       />
 
+      <p className="text-muted-foreground -mt-8 max-w-xl text-sm">
+        Le trovi anche su ogni pagina, dal pulsante «Utilità» in alto: si aprono in una finestra che
+        puoi spostare, senza lasciare quello che stai guardando.
+      </p>
+
       <div className="relative max-w-xl">
         <Search
           className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
@@ -63,25 +68,31 @@ function UtilitaIndex() {
         </p>
       ) : (
         <>
-          {pinnedResults.length > 0 && (
-            <SectionGrid
-              title={
-                <span className="inline-flex items-center gap-2">
-                  <Pin className="fill-primary text-primary size-4" />
-                  Preferite
-                </span>
-              }
-            >
-              {pinnedResults.map((tool) => (
+          <SectionGrid
+            title={
+              <span className="inline-flex items-center gap-2">
+                <Pin className="fill-primary text-primary size-4" />
+                Preferite
+              </span>
+            }
+          >
+            {pinnedResults.length === 0 ? (
+              <p className="text-muted-foreground text-sm sm:col-span-2 lg:col-span-3">
+                {query.trim()
+                  ? 'Nessuna preferita per questa ricerca.'
+                  : 'Nessuna ancora: tocca la puntina di un’utilità per averla qui e in cima alla finestra Utilità.'}
+              </p>
+            ) : (
+              pinnedResults.map((tool) => (
                 <ToolCard
                   key={tool.slug}
                   tool={tool}
                   pinned
                   onTogglePin={() => toggle(tool.slug)}
                 />
-              ))}
-            </SectionGrid>
-          )}
+              ))
+            )}
+          </SectionGrid>
 
           {SECTIONS.map((s) => {
             const tools = results.filter((tool) => tool.section === s.id && !isPinned(tool.slug));

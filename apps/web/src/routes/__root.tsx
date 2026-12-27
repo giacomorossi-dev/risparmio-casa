@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { themeForPath } from '../apps.ts';
 import { Footer } from '../components/Footer.tsx';
 import { Header } from '../components/Header.tsx';
+import { ToolsPanelHost, ToolsPanelProvider } from '../features/utilita/panel/ToolsPanel.tsx';
 import appCss from '../styles.css?url';
 
 export const Route = createRootRoute({
@@ -41,24 +42,30 @@ function RootComponent() {
   return (
     <I18nextProvider i18n={i18n}>
       <RootDocument>
-        <div className={`theme-${theme} bg-background text-foreground flex min-h-screen flex-col`}>
-          <Header />
-          <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
-            <Outlet />
-          </main>
-          <Footer />
-          {/* Gli avvisi (es. «Annulla» dopo aver spostato prodotti): dentro il tema della sotto-app. */}
-          <Toaster
-            position="bottom-center"
-            containerAriaLabel="Avvisi"
-            // Più in alto del solito, su tutto il sito: sopra la barra delle azioni che
-            // nelle Categorie sta ferma in fondo (una riga; due sul telefono).
-            offset={{ bottom: 72 }}
-            mobileOffset={{ bottom: 112 }}
-            // Sonner mette sul contenitore un carattere di sistema: qui quello del sito.
-            toastOptions={{ classNames: { toast: 'cn-toast font-sans' } }}
-          />
-        </div>
+        <ToolsPanelProvider>
+          <div
+            className={`theme-${theme} bg-background text-foreground flex min-h-screen flex-col`}
+          >
+            <Header />
+            <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+              <Outlet />
+            </main>
+            <Footer />
+            {/* La finestra Utilità: galleggia sopra ogni pagina, aperta dall'intestazione. */}
+            <ToolsPanelHost />
+            {/* Gli avvisi (es. «Annulla» dopo aver spostato prodotti): dentro il tema della sotto-app. */}
+            <Toaster
+              position="bottom-center"
+              containerAriaLabel="Avvisi"
+              // Più in alto del solito, su tutto il sito: sopra la barra delle azioni che
+              // nelle Categorie sta ferma in fondo (una riga; due sul telefono).
+              offset={{ bottom: 72 }}
+              mobileOffset={{ bottom: 112 }}
+              // Sonner mette sul contenitore un carattere di sistema: qui quello del sito.
+              toastOptions={{ classNames: { toast: 'cn-toast font-sans' } }}
+            />
+          </div>
+        </ToolsPanelProvider>
       </RootDocument>
     </I18nextProvider>
   );

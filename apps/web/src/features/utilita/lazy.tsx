@@ -4,6 +4,18 @@ import { type ComponentType, lazy } from 'react';
 // NON entra nel chunk principale / della landing, ma solo nel chunk della pagina
 // del tool quando viene aperta. Vedi catalog.tsx per i metadati.
 export const TOOL_COMPONENTS: Record<string, ComponentType> = {
+  calcolatrice: lazy(() =>
+    import('./components/Shopping.tsx').then((m) => ({ default: m.Calcolatrice })),
+  ),
+  'confronta-prezzi': lazy(() =>
+    import('./components/Shopping.tsx').then((m) => ({ default: m.ConfrontaPrezzi })),
+  ),
+  'che-sconto': lazy(() =>
+    import('./components/Shopping.tsx').then((m) => ({ default: m.CheSconto })),
+  ),
+  'buono-spesa': lazy(() =>
+    import('./components/Shopping.tsx').then((m) => ({ default: m.BuonoSpesa })),
+  ),
   'convertitore-unita': lazy(() =>
     import('./components/Converters.tsx').then((m) => ({ default: m.UnitConverter })),
   ),

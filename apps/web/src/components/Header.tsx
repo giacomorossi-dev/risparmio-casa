@@ -13,6 +13,7 @@ import { Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { APPS } from '../apps.ts';
+import { ToolsButton } from '../features/utilita/panel/ToolsPanel.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
 
 export const Header = () => {
@@ -61,6 +62,8 @@ export const Header = () => {
               </NavigationMenuItem>
             </NavigationMenuList>
           </NavigationMenu>
+
+          <ToolsButton />
 
           <div className="mx-1 h-6">
             <Separator orientation="vertical" className="h-full" />

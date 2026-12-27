@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  BadgePercent,
   CakeSlice,
   Calculator,
   CalendarClock,
@@ -19,7 +20,10 @@ import {
   Scale,
   Snowflake,
   Tags,
+  Ticket,
   Users,
+  WashingMachine,
+  Weight,
   Wheat,
   Zap,
 } from 'lucide-react';
@@ -50,6 +54,15 @@ export const SECTIONS: { id: ToolSection; label: string }[] = [
 
 export const TOOLS: Tool[] = [
   // --- Conversioni ---
+  {
+    slug: 'calcolatrice',
+    name: 'Calcolatrice',
+    description:
+      'Fai un conto al volo con la virgola, anche con le percentuali da cassa: «50 - 20%» fa 40.',
+    keywords: ['calcolatrice', 'conto', 'somma', 'totale', 'calcolo', 'operazioni', 'percentuale'],
+    icon: Calculator,
+    section: 'conversioni',
+  },
   {
     slug: 'convertitore-unita',
     name: 'Convertitore unità',
@@ -149,6 +162,42 @@ export const TOOLS: Tool[] = [
   },
   // --- Risparmio ---
   {
+    slug: 'confronta-prezzi',
+    name: 'Confronta prezzi',
+    description:
+      'Quale formato conviene: prezzo al kg, al litro o al pezzo di più prodotti, anche a confezioni (4x125 g).',
+    keywords: [
+      'confronta',
+      'prezzo al kg',
+      'prezzo al litro',
+      'al pezzo',
+      'formato',
+      'confezione',
+      'conviene',
+      'unitario',
+    ],
+    icon: Weight,
+    section: 'risparmio',
+  },
+  {
+    slug: 'che-sconto',
+    name: 'Che sconto è?',
+    description:
+      'Dal prezzo di prima a quello di ora: lo sconto vero in percentuale e quanto risparmi.',
+    keywords: ['sconto', 'percentuale', 'prezzo barrato', 'offerta', 'volantino', 'risparmio'],
+    icon: BadgePercent,
+    section: 'risparmio',
+  },
+  {
+    slug: 'buono-spesa',
+    name: 'Buono spesa',
+    description:
+      '«5 € ogni 30 € di spesa»: quanto ti manca per il buono e quanto vale davvero in percentuale.',
+    keywords: ['buono', 'soglia', 'spesa minima', 'coupon', 'cashback', 'punti', 'sconto'],
+    icon: Ticket,
+    section: 'risparmio',
+  },
+  {
     slug: 'sconto',
     name: 'Sconto',
     description: 'Calcola il prezzo finale dopo uno sconto e quanto risparmi.',
@@ -201,7 +250,7 @@ export const TOOLS: Tool[] = [
     name: 'Cambio elettrodomestico',
     description: 'Capisci se conviene sostituire un elettrodomestico con uno più efficiente.',
     keywords: ['elettrodomestico', 'classe energetica', 'ammortamento', 'consumo', 'frigo'],
-    icon: Calculator,
+    icon: WashingMachine,
     section: 'risparmio',
     estimate: true,
   },
