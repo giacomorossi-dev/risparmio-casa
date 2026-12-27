@@ -2462,6 +2462,9 @@
           },
           "404": {
             "description": "Risorsa non trovata"
+          },
+          "409": {
+            "description": "Scarico più grande della scorta"
           }
         }
       }

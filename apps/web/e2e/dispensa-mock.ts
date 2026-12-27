@@ -1,6 +1,6 @@
 // L'API della Dispensa finta, nel browser: niente database. Le voci stanno in memoria
 // e il test legge cosa la pagina ha mandato (`patches`, `movements`, `created`).
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 
 export interface MockProduct {
   id: string;
@@ -38,12 +38,28 @@ const product = (over: Partial<MockProduct> & { name: string }, i: number): Mock
   ...over,
 });
 
+export interface MockOptions {
+  /** Quanto aspetta la risposta di un movimento (lo stato cambia subito). */
+  slowMovesMs?: number;
+  /** L'attesa di ogni lettura dell'elenco, nell'ordine: la prima è quella di apertura. */
+  readDelays?: number[];
+  /** L'elenco non si legge: 500. */
+  failReads?: boolean;
+  /** Quante modifiche (PATCH) falliscono, dalla prima. */
+  failPatches?: number;
+}
+
 export async function mockDispensaApi(
   page: Page,
   products: (Partial<MockProduct> & { name: string })[] = [],
   links: { productKey: string; productId: string }[] = [],
+  opts: MockOptions = {},
 ) {
   const state = {
+    /** Le letture dell'elenco chieste e quelle già arrivate al browser. */
+    reads: 0,
+    served: 0,
+    failedPatches: 0,
     products: products.map(product),
     links,
     stockIns: [] as { id: string; items: { target: Record<string, string> }[] }[],
@@ -109,17 +125,36 @@ export async function mockDispensaApi(
     return null;
   };
   const missing = json({ message: 'non c’è' }, 404);
+  const wait = (ms: number | undefined) =>
+    ms ? new Promise((resolve) => setTimeout(resolve, ms)) : undefined;
+  /** L'elenco com'è adesso, consegnato dopo l'attesa scelta per quella lettura. */
+  const readProducts = async (route: Route) => {
+    if (opts.failReads) return route.fulfill(json({ message: 'La dispensa non risponde.' }, 500));
+    const snapshot = json(state.products);
+    await wait(opts.readDelays?.[state.reads++]);
+    await route.fulfill(snapshot);
+    state.served++;
+  };
+  const failing = (method: string) =>
+    method === 'PATCH' && state.failedPatches < (opts.failPatches ?? 0);
 
   await page.route('**/api/dispensa/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^.*\/api\/dispensa/, '');
     const method = request.method();
     const body = (request.postData() ? request.postDataJSON() : {}) as Body;
+    if (method === 'GET' && path === '/products') return readProducts(route);
+    if (failing(method)) {
+      state.failedPatches++;
+      return route.fulfill(json({ message: 'Modifica non salvata.' }, 500));
+    }
     const listed = onList(method, path, body);
     if (listed) return route.fulfill(listed);
     const [, collection, id, sub] = path.split('/');
     const found = collection === 'products' && state.products.find((p) => p.id === id);
-    return route.fulfill((found && onProduct(method, found, sub, body)) || missing);
+    const response = (found && onProduct(method, found, sub, body)) || missing;
+    if (sub === 'movements') await wait(opts.slowMovesMs);
+    return route.fulfill(response);
   });
   return state;
 }

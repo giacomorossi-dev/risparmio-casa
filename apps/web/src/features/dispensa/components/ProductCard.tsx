@@ -2,7 +2,7 @@ import { Badge } from '@rc/ui/components/badge';
 import { Button } from '@rc/ui/components/button';
 import { Card, CardContent, CardHeader } from '@rc/ui/components/card';
 import { Minus, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import {
   cheapestOption,
@@ -39,6 +39,16 @@ export function ProductCard({
   const [movement, setMovement] = useState<'add' | 'remove' | null>(null);
   const [editingProduct, setEditingProduct] = useState(false);
   const [optionDialog, setOptionDialog] = useState<{ id: string | null } | null>(null);
+
+  // −1 e +1 uno alla volta: finché la scorta non è riletta, un secondo clic (o Invio
+  // tenuto premuto) partirebbe dal numero vecchio.
+  const moving = useRef(false);
+  const move = async (type: 'add' | 'remove') => {
+    if (moving.current) return;
+    moving.current = true;
+    await addMovement(product.id, { type, quantity: 1 });
+    moving.current = false;
+  };
 
   const best = cheapestOption(product.options);
   const pieces = Math.max(0, product.currentStock);
@@ -126,7 +136,7 @@ export function ProductCard({
                 disabled={pieces <= 0}
                 focusableWhenDisabled
                 className="aria-disabled:opacity-50"
-                onClick={() => void addMovement(product.id, { type: 'remove', quantity: 1 })}
+                onClick={() => void move('remove')}
               >
                 <Minus className="size-4" />
               </Button>
@@ -134,7 +144,7 @@ export function ProductCard({
                 variant="outline"
                 size="icon"
                 aria-label={`Aggiungi un pezzo di ${product.name}`}
-                onClick={() => void addMovement(product.id, { type: 'add', quantity: 1 })}
+                onClick={() => void move('add')}
               >
                 <Plus className="size-4" />
               </Button>

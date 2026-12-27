@@ -90,6 +90,25 @@ describeWithTestDb('dispensa: a pezzi o a occhio', () => {
     });
   });
 
+  it('uno scarico non porta la scorta sotto zero', async () => {
+    const p = await json(call('POST', '/products', { name: 'Uova', unit: 'Pezzo' }), 201);
+    const move = (type: string, quantity: number) =>
+      call('POST', `/products/${p.id}/movements`, { type, quantity });
+    expect((await move('add', 1)).status).toBe(201);
+    expect((await move('remove', 2)).status).toBe(409);
+    expect((await move('remove', 1)).status).toBe(201);
+    expect((await move('remove', 1)).status).toBe(409);
+  });
+
+  it('le voci arrivano in ordine di nome, anche dopo una modifica', async () => {
+    const z = await json(call('POST', '/products', { name: 'Zucchero', unit: 'Pezzo' }), 201);
+    await json(call('POST', '/products', { name: 'Aceto', unit: 'Pezzo' }), 201);
+    await json(call('PATCH', `/products/${z.id}`, { tracking: 'level', level: 1 }));
+    const r = await call('GET', '/products');
+    const names = ((await r.json()) as { name: string }[]).map((p) => p.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'it')));
+  });
+
   it('cambiare il nome non tocca la data del controllo', async () => {
     const p = await json(call('POST', '/products', { name: 'Pasta', unit: 'Unità' }), 201);
     const set = await json(call('PATCH', `/products/${p.id}`, { tracking: 'level', level: 3 }));

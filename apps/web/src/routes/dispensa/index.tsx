@@ -19,7 +19,7 @@ export const Route = createFileRoute('/dispensa/')({
 });
 
 function DispensaIndex() {
-  const { products, loading, error } = useDispensa();
+  const { products, loading, loaded, error } = useDispensa();
   const [newProduct, setNewProduct] = useState(false);
   const [storesOpen, setStoresOpen] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
@@ -47,16 +47,20 @@ function DispensaIndex() {
       </div>
 
       {error && (
-        <p className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm">{error}</p>
+        <p role="alert" className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm">
+          {error}
+        </p>
       )}
 
-      {!loading && <ToCheck products={products} />}
+      {!loading && <ToCheck products={products} unread={!loaded} />}
 
       {loading ? (
         <p className="text-muted-foreground">Caricamento…</p>
       ) : products.length === 0 ? (
         <p className="text-muted-foreground">
-          Nessun prodotto ancora. Aggiungi il primo con “Nuovo prodotto”.
+          {loaded
+            ? 'Nessun prodotto ancora. Aggiungi il primo con “Nuovo prodotto”.'
+            : 'I prodotti non si sono letti: ricarica la pagina per riprovare.'}
         </p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
