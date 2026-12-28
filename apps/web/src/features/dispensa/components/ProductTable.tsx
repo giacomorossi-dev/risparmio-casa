@@ -68,11 +68,14 @@ function QualityMark({ choice }: { choice: DispensaProduct['choice'] }) {
 function Title({ product, needed }: { product: DispensaProduct; needed: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-2">
+      {/* Niente precaricamento: la pagina non ha dati suoi da leggere (li ha la Dispensa), e
+          col precaricamento il menu ⋯ appena chiuso di un'altra riga a volte restava aperto. */}
       <Link
         to="/dispensa/prodotto/$id"
         params={{ id: product.id }}
         state={FROM_DISPENSA}
         data-product-link={product.id}
+        preload={false}
         className="focus-visible:ring-ring/50 rounded-md underline-offset-4 outline-none hover:underline focus-visible:ring-3"
       >
         {product.brand && <span className="font-semibold">{product.brand} </span>}
