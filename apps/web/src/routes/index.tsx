@@ -38,15 +38,19 @@ function HomePage() {
             </a>
           </div>
         </div>
-        <div aria-hidden="true" className="hidden shrink-0 grid-cols-2 gap-6 md:grid">
+        {/* Un cerchio per app, tre per riga e il resto centrato sotto. */}
+        <div
+          aria-hidden="true"
+          className="hidden w-[272px] shrink-0 flex-wrap justify-center gap-4 lg:flex"
+        >
           {APPS.map((app) => {
             const Icon = app.mascot;
             return (
               <span
                 key={app.slug}
-                className={`theme-${app.theme} bg-app text-app-foreground shadow-glow flex size-24 items-center justify-center rounded-full`}
+                className={`theme-${app.theme} bg-app text-app-foreground shadow-glow flex size-20 items-center justify-center rounded-full`}
               >
-                <Icon className="size-10" />
+                <Icon className="size-8" />
               </span>
             );
           })}

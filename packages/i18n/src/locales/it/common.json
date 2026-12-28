@@ -48,6 +48,10 @@
     "volantini": {
       "title": "Volantini",
       "description": "Cerca i prodotti nei volantini dei negozi vicini, salva preset e lista della spesa."
+    },
+    "depuratore": {
+      "title": "Depuratore",
+      "description": "Ti conviene un depuratore d’acqua? Qualche domanda su casa tua e su quanta acqua compri, e fai i conti."
     }
   },
   "common": {

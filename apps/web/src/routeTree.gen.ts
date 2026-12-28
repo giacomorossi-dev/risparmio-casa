@@ -15,6 +15,7 @@ import { Route as DispensaRouteRouteImport } from './routes/dispensa/route'
 import { Route as ImpostazioniRouteImport } from './routes/impostazioni'
 import { Route as QualeConvieneRouteRouteImport } from './routes/quale-conviene/route'
 import { Route as VolantiniRouteRouteImport } from './routes/volantini/route'
+import { Route as DepuratoreIndexRouteImport } from './routes/depuratore/index'
 import { Route as DispensaIndexRouteImport } from './routes/dispensa/index'
 import { Route as QualeConvieneIndexRouteImport } from './routes/quale-conviene/index'
 import { Route as QualeConvieneCategoryRouteImport } from './routes/quale-conviene/$category'
@@ -55,6 +56,11 @@ const QualeConvieneRouteRoute = QualeConvieneRouteRouteImport.update({
 const VolantiniRouteRoute = VolantiniRouteRouteImport.update({
   id: '/volantini',
   path: '/volantini',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DepuratoreIndexRoute = DepuratoreIndexRouteImport.update({
+  id: '/depuratore/',
+  path: '/depuratore/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DispensaIndexRoute = DispensaIndexRouteImport.update({
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/volantini/importa': typeof VolantiniImportaRoute
   '/volantini/lista': typeof VolantiniListaRoute
   '/volantini/preset': typeof VolantiniPresetRoute
+  '/depuratore/': typeof DepuratoreIndexRoute
   '/dispensa/': typeof DispensaIndexRoute
   '/quale-conviene/': typeof QualeConvieneIndexRoute
   '/utilita/': typeof UtilitaIndexRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/volantini/importa': typeof VolantiniImportaRoute
   '/volantini/lista': typeof VolantiniListaRoute
   '/volantini/preset': typeof VolantiniPresetRoute
+  '/depuratore': typeof DepuratoreIndexRoute
   '/dispensa': typeof DispensaIndexRoute
   '/quale-conviene': typeof QualeConvieneIndexRoute
   '/utilita': typeof UtilitaIndexRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   '/volantini/importa': typeof VolantiniImportaRoute
   '/volantini/lista': typeof VolantiniListaRoute
   '/volantini/preset': typeof VolantiniPresetRoute
+  '/depuratore/': typeof DepuratoreIndexRoute
   '/dispensa/': typeof DispensaIndexRoute
   '/quale-conviene/': typeof QualeConvieneIndexRoute
   '/utilita/': typeof UtilitaIndexRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/volantini/importa'
     | '/volantini/lista'
     | '/volantini/preset'
+    | '/depuratore/'
     | '/dispensa/'
     | '/quale-conviene/'
     | '/utilita/'
@@ -200,6 +210,7 @@ export interface FileRouteTypes {
     | '/volantini/importa'
     | '/volantini/lista'
     | '/volantini/preset'
+    | '/depuratore'
     | '/dispensa'
     | '/quale-conviene'
     | '/utilita'
@@ -219,6 +230,7 @@ export interface FileRouteTypes {
     | '/volantini/importa'
     | '/volantini/lista'
     | '/volantini/preset'
+    | '/depuratore/'
     | '/dispensa/'
     | '/quale-conviene/'
     | '/utilita/'
@@ -233,6 +245,7 @@ export interface RootRouteChildren {
   DesignRoute: typeof DesignRoute
   ImpostazioniRoute: typeof ImpostazioniRoute
   UtilitaSlugRoute: typeof UtilitaSlugRoute
+  DepuratoreIndexRoute: typeof DepuratoreIndexRoute
   UtilitaIndexRoute: typeof UtilitaIndexRoute
 }
 
@@ -278,6 +291,13 @@ declare module '@tanstack/react-router' {
       path: '/volantini'
       fullPath: '/volantini'
       preLoaderRoute: typeof VolantiniRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/depuratore/': {
+      id: '/depuratore/'
+      path: '/depuratore'
+      fullPath: '/depuratore/'
+      preLoaderRoute: typeof DepuratoreIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dispensa/': {
@@ -415,6 +435,7 @@ const rootRouteChildren: RootRouteChildren = {
   DesignRoute: DesignRoute,
   ImpostazioniRoute: ImpostazioniRoute,
   UtilitaSlugRoute: UtilitaSlugRoute,
+  DepuratoreIndexRoute: DepuratoreIndexRoute,
   UtilitaIndexRoute: UtilitaIndexRoute,
 }
 export const routeTree = rootRouteImport
