@@ -399,6 +399,195 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/dispensa/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista voci (in ordine di nome) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Voci */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DispensaGroup"][];
+                    };
+                };
+                /** @description Non autenticato */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Risorsa non trovata */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Crea voce */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DispensaGroupInput"];
+                };
+            };
+            responses: {
+                /** @description Voce creata */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DispensaGroup"];
+                    };
+                };
+                /** @description Non autenticato */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Risorsa non trovata */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dispensa/groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Elimina voce, con le sue varianti */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Eliminata */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Non autenticato */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Risorsa non trovata */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Aggiorna voce */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        /** Format: uuid */
+                        sectionId?: string | null;
+                        /** @enum {string} */
+                        tracking?: "pieces" | "level";
+                        level?: number;
+                        lowBelow?: number | null;
+                        fullFrom?: number | null;
+                        /** @enum {string|null} */
+                        countUnit?: "l" | "kg" | "lavaggio" | "capsula" | "rotolo" | "strappo" | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Voce aggiornata */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DispensaGroup"];
+                    };
+                };
+                /** @description Non autenticato */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Risorsa non trovata */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/dispensa/products": {
         parameters: {
             query?: never;
@@ -547,7 +736,8 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        name?: string;
+                        /** Format: uuid */
+                        groupId?: string;
                         brand?: string | null;
                         packageQty?: number | null;
                         unit?: string | null;
@@ -557,11 +747,6 @@ export interface paths {
                         /** @enum {string|null} */
                         choice?: "quality" | "saving" | null;
                         note?: string | null;
-                        /** Format: uuid */
-                        sectionId?: string | null;
-                        /** @enum {string} */
-                        tracking?: "pieces" | "level";
-                        level?: number;
                     };
                 };
             };
@@ -2231,9 +2416,40 @@ export interface components {
             name: string;
             address?: string;
         };
+        DispensaGroup: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            sectionId: string | null;
+            /** @enum {string} */
+            tracking: "pieces" | "level";
+            level: number | null;
+            levelCheckedAt: string | null;
+            lowBelow: number | null;
+            fullFrom: number | null;
+            /** @enum {string|null} */
+            countUnit: "l" | "kg" | "lavaggio" | "capsula" | "rotolo" | "strappo" | null;
+            createdAt: string;
+            updatedAt: string;
+        };
+        DispensaGroupInput: {
+            name: string;
+            /** Format: uuid */
+            sectionId?: string | null;
+            /** @enum {string} */
+            tracking?: "pieces" | "level";
+            level?: number;
+            lowBelow?: number | null;
+            fullFrom?: number | null;
+            /** @enum {string|null} */
+            countUnit?: "l" | "kg" | "lavaggio" | "capsula" | "rotolo" | "strappo" | null;
+        };
         DispensaProduct: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            groupId: string;
             name: string;
             brand: string | null;
             packageQty: number | null;
@@ -2251,13 +2467,12 @@ export interface components {
             currentStock: number;
             /** @enum {string} */
             tracking: "pieces" | "level";
-            level: number | null;
-            levelCheckedAt: string | null;
             createdAt: string;
             updatedAt: string;
         };
         DispensaProductInput: {
-            name: string;
+            /** Format: uuid */
+            groupId: string;
             brand?: string | null;
             packageQty?: number | null;
             unit?: string | null;
@@ -2267,11 +2482,6 @@ export interface components {
             /** @enum {string|null} */
             choice?: "quality" | "saving" | null;
             note?: string | null;
-            /** Format: uuid */
-            sectionId?: string | null;
-            /** @enum {string} */
-            tracking?: "pieces" | "level";
-            level?: number;
         };
         DispensaMovement: {
             /** Format: uuid */

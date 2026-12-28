@@ -10,7 +10,7 @@ import type { UserContext } from '../../lib/user.ts';
 import { describeWithTestDb, testDb } from '../../test/db.ts';
 import { dispensaRouter } from './router.ts';
 
-type Product = Record<string, unknown> & { id: string; name: string };
+type Product = Record<string, unknown> & { id: string; name: string; groupId: string };
 
 describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
   // Due utenti oltre a quello locale: il test controlla che non si vedano a vicenda.
@@ -36,6 +36,15 @@ describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
     const r = await res;
     expect(r.status).toBe(201);
     return (await r.json()) as T;
+  };
+
+  /** Una voce (nome e sezione) con una variante (il resto): la variante. */
+  const newProduct = async (
+    user: string,
+    { name, sectionId, ...rest }: Record<string, unknown>,
+  ) => {
+    const group = await created(call(user, 'POST', '/groups', { name, sectionId }));
+    return created(call(user, 'POST', '/products', { ...rest, groupId: group.id }));
   };
 
   const list = async (user: string) =>
@@ -69,19 +78,17 @@ describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
 
   describe('il prodotto è una riga del foglio', () => {
     it('un prodotto ha marca, confezione, prezzo, negozio, scelta, extra e sezione', async () => {
-      const product = await created(
-        call(bob, 'POST', '/products', {
-          name: 'Detergente piatti',
-          brand: 'Svelto',
-          packageQty: 3,
-          unit: 'Litro',
-          packagePrice: 2.97,
-          storeId: ids.bobStore,
-          choice: 'quality',
-          note: 'Pacco da 3',
-          sectionId: ids.bobSection,
-        }),
-      );
+      const product = await newProduct(bob, {
+        name: 'Detergente piatti',
+        brand: 'Svelto',
+        packageQty: 3,
+        unit: 'Litro',
+        packagePrice: 2.97,
+        storeId: ids.bobStore,
+        choice: 'quality',
+        note: 'Pacco da 3',
+        sectionId: ids.bobSection,
+      });
       expect(product).toMatchObject({
         name: 'Detergente piatti',
         brand: 'Svelto',
@@ -102,8 +109,9 @@ describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
       expect(product).not.toHaveProperty('description');
     });
 
-    it('basta il nome', async () => {
-      const product = await created(call(bob, 'POST', '/products', { name: 'Scottex' }));
+    it('basta la voce', async () => {
+      const product = await newProduct(bob, { name: 'Scottex' });
+      expect(product.name).toBe('Scottex');
       for (const field of [
         'brand',
         'unit',
@@ -119,15 +127,13 @@ describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
     });
 
     it('in modifica null svuota un campo, omesso lo lascia', async () => {
-      const product = await created(
-        call(bob, 'POST', '/products', {
-          name: 'Sale',
-          brand: 'Finish',
-          packageQty: 1,
-          unit: 'Kilo',
-          packagePrice: 1.05,
-        }),
-      );
+      const product = await newProduct(bob, {
+        name: 'Sale',
+        brand: 'Finish',
+        packageQty: 1,
+        unit: 'Kilo',
+        packagePrice: 1.05,
+      });
       const res = await call(bob, 'PATCH', `/products/${product.id}`, {
         brand: null,
         packagePrice: null,
@@ -144,31 +150,34 @@ describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
     });
 
     it('prezzo zero va bene, quantità zero no', async () => {
-      const gift = await created(
-        call(bob, 'POST', '/products', { name: 'Omaggio', packagePrice: 0 }),
-      );
+      const gift = await newProduct(bob, { name: 'Omaggio', packagePrice: 0 });
       expect(gift.packagePrice).toBe(0);
-      const res = await call(bob, 'POST', '/products', { name: 'Vuoto', packageQty: 0 });
+      const res = await call(bob, 'POST', '/products', {
+        groupId: gift.groupId,
+        packageQty: 0,
+      });
       expect(res.status).toBe(400);
     });
 
     it("l'elenco è in ordine di nome, poi marca", async () => {
-      await created(call(alice, 'POST', '/products', { name: 'Latte', brand: 'Parmalat' }));
-      await created(call(alice, 'POST', '/products', { name: 'Acqua', brand: 'Levissima' }));
-      await created(call(alice, 'POST', '/products', { name: 'Latte', brand: 'Granarolo' }));
+      const milk = await newProduct(alice, { name: 'Latte', brand: 'Parmalat' });
+      await newProduct(alice, { name: 'Acqua', brand: 'Levissima' });
+      await created(
+        call(alice, 'POST', '/products', { groupId: milk.groupId, brand: 'Granarolo' }),
+      );
       const names = (await list(alice)).map((p) => `${p.name} ${p.brand}`);
       expect(names).toEqual(['Acqua Levissima', 'Latte Granarolo', 'Latte Parmalat']);
     });
 
     it('le opzioni non ci sono più', async () => {
-      const product = await created(call(bob, 'POST', '/products', { name: 'Pasta' }));
+      const product = await newProduct(bob, { name: 'Pasta' });
       const res = await call(bob, 'POST', `/products/${product.id}/options`, { packageQty: 1 });
       expect(res.status).toBe(404);
     });
   });
 
   describe('sezioni', () => {
-    it('sezioni: crea, rinomina, elimina; i prodotti restano senza sezione', async () => {
+    it('sezioni: crea, rinomina, elimina; le voci restano senza sezione', async () => {
       const section = await created<{ id: string; name: string }>(
         call(bob, 'POST', '/sections', { name: 'Pulizia casa' }),
       );
@@ -177,9 +186,7 @@ describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
       expect(renamed.status).toBe(200);
       expect(((await renamed.json()) as { name: string }).name).toBe('Pavimenti');
 
-      const product = await created(
-        call(bob, 'POST', '/products', { name: 'Candeggina', sectionId: section.id }),
-      );
+      const product = await newProduct(bob, { name: 'Candeggina', sectionId: section.id });
       const sections = (await (await call(bob, 'GET', '/sections')).json()) as { name: string }[];
       expect(sections.map((s) => s.name)).toContain('Pavimenti');
 
@@ -197,31 +204,51 @@ describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
   });
 
   describe('negozio o sezione di un altro utente: 404', () => {
-    it.each([
-      ['il negozio', () => ({ storeId: ids.aliceStore })],
-      ['la sezione', () => ({ sectionId: ids.aliceSection })],
-    ])('non crea un prodotto con %s di un altro utente', async (_label, ref) => {
-      const res = await call(bob, 'POST', '/products', { name: 'Altrui', ...ref() });
+    it('non crea un prodotto col negozio di un altro utente', async () => {
+      const own = await newProduct(bob, { name: 'Mio' });
+      const res = await call(bob, 'POST', '/products', {
+        groupId: own.groupId,
+        brand: 'Altrui',
+        storeId: ids.aliceStore,
+      });
       expect(res.status).toBe(404);
-      expect((await list(bob)).map((p) => p.name)).not.toContain('Altrui');
+      expect((await list(bob)).map((p) => p.brand)).not.toContain('Altrui');
     });
 
-    it.each([
-      ['il negozio', () => ({ storeId: ids.aliceStore })],
-      ['la sezione', () => ({ sectionId: ids.aliceSection })],
-    ])('non aggiorna un prodotto con %s di un altro utente, nemmeno in parte', async (_l, ref) => {
-      const product = await created(call(bob, 'POST', '/products', { name: 'Riso' }));
+    it('non crea una voce con la sezione di un altro utente', async () => {
+      const res = await call(bob, 'POST', '/groups', {
+        name: 'Altrui',
+        sectionId: ids.aliceSection,
+      });
+      expect(res.status).toBe(404);
+      const groups = (await (await call(bob, 'GET', '/groups')).json()) as { name: string }[];
+      expect(groups.map((g) => g.name)).not.toContain('Altrui');
+    });
+
+    it('non aggiorna un prodotto col negozio di un altro utente, nemmeno in parte', async () => {
+      const product = await newProduct(bob, { name: 'Riso', brand: 'Gallo' });
       const res = await call(bob, 'PATCH', `/products/${product.id}`, {
-        name: 'Rinominato',
-        ...ref(),
+        brand: 'Scotti',
+        storeId: ids.aliceStore,
       });
       expect(res.status).toBe(404);
       const after = (await list(bob)).find((p) => p.id === product.id);
-      expect(after?.name).toBe('Riso');
+      expect(after?.brand).toBe('Gallo');
+    });
+
+    it('non aggiorna una voce con la sezione di un altro utente, nemmeno in parte', async () => {
+      const product = await newProduct(bob, { name: 'Farro' });
+      const res = await call(bob, 'PATCH', `/groups/${product.groupId}`, {
+        name: 'Rinominato',
+        sectionId: ids.aliceSection,
+      });
+      expect(res.status).toBe(404);
+      const after = (await list(bob)).find((p) => p.id === product.id);
+      expect(after?.name).toBe('Farro');
     });
 
     it('non registra un movimento con il negozio di un altro utente', async () => {
-      const product = await created(call(bob, 'POST', '/products', { name: 'Olio' }));
+      const product = await newProduct(bob, { name: 'Olio' });
       const res = await call(bob, 'POST', `/products/${product.id}/movements`, {
         type: 'add',
         quantity: 1,
@@ -235,13 +262,11 @@ describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
     });
 
     it('accetta sezione e negozio propri, e il movimento col negozio', async () => {
-      const product = await created(
-        call(bob, 'POST', '/products', {
-          name: 'Caffè',
-          sectionId: ids.bobSection,
-          storeId: ids.bobStore,
-        }),
-      );
+      const product = await newProduct(bob, {
+        name: 'Caffè',
+        sectionId: ids.bobSection,
+        storeId: ids.bobStore,
+      });
       const movement = await created<Record<string, unknown>>(
         call(bob, 'POST', `/products/${product.id}/movements`, {
           type: 'add',
@@ -252,10 +277,11 @@ describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
       expect(movement).not.toHaveProperty('optionId');
       const patched = await call(bob, 'PATCH', `/products/${product.id}`, {
         storeId: ids.bobStore,
-        sectionId: null,
       });
       expect(patched.status).toBe(200);
-      expect(((await patched.json()) as Product).sectionId).toBeNull();
+      const group = await call(bob, 'PATCH', `/groups/${product.groupId}`, { sectionId: null });
+      expect(group.status).toBe(200);
+      expect((await list(bob)).find((p) => p.id === product.id)?.sectionId).toBeNull();
     });
   });
 });

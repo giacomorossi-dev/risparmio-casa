@@ -43,7 +43,10 @@ describeWithTestDb('dispensa: foto del prodotto', () => {
     });
 
   const newProduct = async (user: string, name: string) => {
-    const res = await call(user, 'POST', '/products', { name, unit: 'Unità' });
+    const group = await call(user, 'POST', '/groups', { name });
+    expect(group.status).toBe(201);
+    const { id: groupId } = (await group.json()) as { id: string };
+    const res = await call(user, 'POST', '/products', { groupId, unit: 'Unità' });
     expect(res.status).toBe(201);
     return ((await res.json()) as { id: string }).id;
   };

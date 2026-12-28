@@ -20,7 +20,7 @@
 
 ## Review Focus
 
-1. Migrazione sui dati veri: 58 prodotti → 42 voci, movimenti, foto e collegamenti restano sulla stessa variante; nessuna voce senza sezione inventata.
+1. Migrazione sui dati veri: 58 prodotti → 41 voci, movimenti, foto e collegamenti restano sulla stessa variante; nessuna voce senza sezione inventata.
 2. Una voce a pezzi senza soglie si comporta come oggi le alternative: «ti serve» con 1 pezzo o meno in tutto.
 3. Unità che non si convertono («Pacco da 100», «Unità» con «Conta in» litri): contano nei pezzi, non nella quantità, e non rompono il conto.
 4. Cambiare la voce di una variante (PATCH `groupId`) verso una voce di un altro utente: 404.
@@ -45,7 +45,7 @@
 - [ ] Step 2: eseguirli — FAIL.
 - [ ] Step 3: schema + `db:generate` in due passi; 0019 con i dati: una voce per (utente, sezione, `lower(trim(name))`), nome del primo per data, a occhio se uno lo era (livello e controllo più alti dei prodotti a occhio).
 - [ ] Step 4: API e stock-in; `bun run --cwd services/api build` per openapi.json, `bun run --cwd packages/api-client generate`.
-- [ ] Step 5: `bun run db:test` e test API — PASS. Prova della migrazione su una copia del DB vero (58 → 42).
+- [ ] Step 5: `bun run db:test` e test API — PASS. Prova della migrazione su una copia del DB vero (58 → 41).
 - [ ] Step 6: commit.
 
 ### Task 2: regole pure

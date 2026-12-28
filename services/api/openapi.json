@@ -100,10 +100,161 @@
           "name"
         ]
       },
+      "DispensaGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sectionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "tracking": {
+            "type": "string",
+            "enum": [
+              "pieces",
+              "level"
+            ]
+          },
+          "level": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "levelCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lowBelow": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fullFrom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "countUnit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "l",
+              "kg",
+              "lavaggio",
+              "capsula",
+              "rotolo",
+              "strappo",
+              null
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sectionId",
+          "tracking",
+          "level",
+          "levelCheckedAt",
+          "lowBelow",
+          "fullFrom",
+          "countUnit",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "DispensaGroupInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "sectionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "tracking": {
+            "type": "string",
+            "enum": [
+              "pieces",
+              "level"
+            ]
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "lowBelow": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000
+          },
+          "fullFrom": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000
+          },
+          "countUnit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "l",
+              "kg",
+              "lavaggio",
+              "capsula",
+              "rotolo",
+              "strappo",
+              null
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "DispensaProduct": {
         "type": "object",
         "properties": {
           "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupId": {
             "type": "string",
             "format": "uuid"
           },
@@ -187,18 +338,6 @@
               "level"
             ]
           },
-          "level": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "levelCheckedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "createdAt": {
             "type": "string"
           },
@@ -208,6 +347,7 @@
         },
         "required": [
           "id",
+          "groupId",
           "name",
           "brand",
           "packageQty",
@@ -221,8 +361,6 @@
           "imageUrl",
           "currentStock",
           "tracking",
-          "level",
-          "levelCheckedAt",
           "createdAt",
           "updatedAt"
         ]
@@ -230,10 +368,9 @@
       "DispensaProductInput": {
         "type": "object",
         "properties": {
-          "name": {
+          "groupId": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 120
+            "format": "uuid"
           },
           "brand": {
             "type": [
@@ -292,29 +429,10 @@
             ],
             "minLength": 1,
             "maxLength": 240
-          },
-          "sectionId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "tracking": {
-            "type": "string",
-            "enum": [
-              "pieces",
-              "level"
-            ]
-          },
-          "level": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 3
           }
         },
         "required": [
-          "name"
+          "groupId"
         ]
       },
       "DispensaMovement": {
@@ -2005,6 +2123,187 @@
         }
       }
     },
+    "/api/dispensa/groups": {
+      "get": {
+        "summary": "Lista voci (in ordine di nome)",
+        "responses": {
+          "200": {
+            "description": "Voci",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispensaGroup"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crea voce",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispensaGroupInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Voce creata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaGroup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      }
+    },
+    "/api/dispensa/groups/{id}": {
+      "patch": {
+        "summary": "Aggiorna voce",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "sectionId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "tracking": {
+                    "type": "string",
+                    "enum": [
+                      "pieces",
+                      "level"
+                    ]
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "lowBelow": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000000
+                  },
+                  "fullFrom": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000000
+                  },
+                  "countUnit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "l",
+                      "kg",
+                      "lavaggio",
+                      "capsula",
+                      "rotolo",
+                      "strappo",
+                      null
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Voce aggiornata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispensaGroup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Elimina voce, con le sue varianti",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Eliminata"
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          }
+        }
+      }
+    },
     "/api/dispensa/products": {
       "get": {
         "summary": "Lista prodotti (con scorta corrente e foto)",
@@ -2081,10 +2380,9 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "name": {
+                  "groupId": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 120
+                    "format": "uuid"
                   },
                   "brand": {
                     "type": [
@@ -2143,25 +2441,6 @@
                     ],
                     "minLength": 1,
                     "maxLength": 240
-                  },
-                  "sectionId": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "uuid"
-                  },
-                  "tracking": {
-                    "type": "string",
-                    "enum": [
-                      "pieces",
-                      "level"
-                    ]
-                  },
-                  "level": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 3
                   }
                 }
               }

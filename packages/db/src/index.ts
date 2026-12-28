@@ -1,11 +1,14 @@
 export { createDb, type Database } from './client.ts';
 export * as schema from './schema.ts';
 export {
+  DISPENSA_COUNT_UNITS,
+  type DispensaGroup,
   type DispensaProduct,
   type DispensaSection,
   type DispensaStockMovement,
   type DispensaStore,
   dispensaChoice,
+  dispensaGroups,
   dispensaLinks,
   dispensaMovementType,
   dispensaProductImages,
@@ -14,6 +17,7 @@ export {
   dispensaStockIns,
   dispensaStockMovements,
   dispensaStores,
+  type NewDispensaGroup,
   type NewDispensaProduct,
   type NewDispensaSection,
   type NewDispensaStockMovement,

@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import {
   type Database,
+  dispensaGroups,
   dispensaProductImages,
   dispensaProducts,
   dispensaSections,
@@ -14,6 +15,8 @@ import { getDb } from '../../lib/request.ts';
 import type { UserContext } from '../../lib/user.ts';
 import { photoRoutes } from './photo.ts';
 import {
+  Group,
+  GroupInput,
   IdParam,
   Movement,
   MovementInput,
@@ -24,6 +27,7 @@ import {
   SectionInput,
   Store,
   StoreInput,
+  toGroup,
   toMovement,
   toProduct,
   toSection,
@@ -51,6 +55,15 @@ const assertProductOwned = async (db: Database, userId: string, productId: strin
     where: and(eq(dispensaProducts.id, productId), eq(dispensaProducts.userId, userId)),
   });
   if (!row) throw new HTTPException(404, { message: 'Prodotto non trovato' });
+  return row;
+};
+
+/** Verifica che la voce appartenga all'utente, altrimenti 404. */
+const assertGroupOwned = async (db: Database, userId: string, groupId: string) => {
+  const row = await db.query.dispensaGroups.findFirst({
+    where: and(eq(dispensaGroups.id, groupId), eq(dispensaGroups.userId, userId)),
+  });
+  if (!row) throw new HTTPException(404, { message: 'Voce non trovata' });
   return row;
 };
 
@@ -96,11 +109,22 @@ const productColumns = ({ packageQty, packagePrice, ...rest }: ProductFields) =>
   ...(packagePrice !== undefined && { packagePrice: numericText(packagePrice) }),
 });
 
-/** Negozio e sezione del prodotto devono essere dell'utente. */
+/** Voce e negozio del prodotto devono essere dell'utente. */
 const assertRefsOwned = async (db: Database, userId: string, input: ProductFields) => {
   await assertStoreOwned(db, userId, input.storeId);
-  await assertSectionOwned(db, userId, input.sectionId);
+  if (input.groupId) await assertGroupOwned(db, userId, input.groupId);
 };
+
+/** La modifica di una voce: ogni campo è facoltativo (anche il nome). */
+const GroupPatch = GroupInput.partial();
+type GroupFields = z.infer<typeof GroupPatch>;
+
+/** I campi della voce come le colonne: le soglie in testo (numeric), `null` le toglie. */
+const groupColumns = ({ lowBelow, fullFrom, ...rest }: GroupFields) => ({
+  ...rest,
+  ...(lowBelow !== undefined && { lowBelow: numericText(lowBelow) }),
+  ...(fullFrom !== undefined && { fullFrom: numericText(fullFrom) }),
+});
 
 /** La somma dei movimenti: carichi meno scarichi. */
 const stockSum = sql<number>`coalesce(sum(case when ${dispensaStockMovements.type} = 'add' then ${dispensaStockMovements.quantity} else -${dispensaStockMovements.quantity} end), 0)`;
@@ -122,14 +146,22 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
     ? and(eq(dispensaProducts.userId, userId), eq(dispensaProducts.id, onlyProductId))
     : eq(dispensaProducts.userId, userId);
 
-  // In ordine di nome e marca: senza, una voce appena cambiata finirebbe in fondo (e la
-  // sua riga, spostata, perderebbe il fuoco).
-  const products = await db
-    .select()
+  // In ordine di nome (della voce) e marca: senza, una voce appena cambiata finirebbe in
+  // fondo (e la sua riga, spostata, perderebbe il fuoco).
+  const rows = await db
+    .select({
+      product: dispensaProducts,
+      group: {
+        name: dispensaGroups.name,
+        sectionId: dispensaGroups.sectionId,
+        tracking: dispensaGroups.tracking,
+      },
+    })
     .from(dispensaProducts)
+    .innerJoin(dispensaGroups, eq(dispensaGroups.id, dispensaProducts.groupId))
     .where(where)
-    .orderBy(asc(dispensaProducts.name), asc(dispensaProducts.brand), asc(dispensaProducts.id));
-  const ids = products.map((p) => p.id);
+    .orderBy(asc(dispensaGroups.name), asc(dispensaProducts.brand), asc(dispensaProducts.id));
+  const ids = rows.map((r) => r.product.id);
   if (ids.length === 0) return [];
 
   // Delle foto solo quando sono cambiate, mai i byte: l'elenco resta leggero.
@@ -154,10 +186,10 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
   const stockByProduct = new Map(stockRows.map((r) => [r.productId, r.stock]));
   const photoByProduct = new Map(photos.map((r) => [r.productId, r.updatedAt]));
 
-  return products.map((p) =>
-    toProduct(p, {
-      currentStock: stockByProduct.get(p.id) ?? 0,
-      imageUpdatedAt: photoByProduct.get(p.id) ?? null,
+  return rows.map(({ product, group }) =>
+    toProduct(product, group, {
+      currentStock: stockByProduct.get(product.id) ?? 0,
+      imageUpdatedAt: photoByProduct.get(product.id) ?? null,
     }),
   );
 };
@@ -324,6 +356,104 @@ export const dispensaRouter = () => {
     },
   );
 
+  // ─── Voci ────────────────────────────────────────────────────────────────────
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/groups',
+      summary: 'Lista voci (in ordine di nome)',
+      responses: { 200: json(z.array(Group), 'Voci'), ...ErrorResponses },
+    }),
+    async (c) => {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(dispensaGroups)
+        .where(eq(dispensaGroups.userId, c.get('userId')))
+        .orderBy(asc(dispensaGroups.name), asc(dispensaGroups.id));
+      return c.json(rows.map(toGroup));
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/groups',
+      summary: 'Crea voce',
+      request: body(GroupInput),
+      responses: { 201: json(Group, 'Voce creata'), ...ErrorResponses },
+    }),
+    async (c) => {
+      const db = getDb();
+      const userId = c.get('userId');
+      const input = c.req.valid('json');
+      await assertSectionOwned(db, userId, input.sectionId);
+      const [row] = await db
+        .insert(dispensaGroups)
+        .values({
+          ...groupColumns(input),
+          userId,
+          name: input.name,
+          levelCheckedAt: input.level === undefined ? null : new Date(),
+        })
+        .returning();
+      if (!row) throw new HTTPException(500, { message: 'Creazione voce non riuscita' });
+      return c.json(toGroup(row), 201);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/groups/{id}',
+      summary: 'Aggiorna voce',
+      request: { params: IdParam, ...body(GroupPatch) },
+      responses: { 200: json(Group, 'Voce aggiornata'), ...ErrorResponses },
+    }),
+    async (c) => {
+      const db = getDb();
+      const userId = c.get('userId');
+      const { id } = c.req.valid('param');
+      const current = await assertGroupOwned(db, userId, id);
+      const fields = c.req.valid('json');
+      await assertSectionOwned(db, userId, fields.sectionId);
+      if (Object.keys(fields).length === 0) return c.json(toGroup(current));
+      const now = new Date();
+      const [row] = await db
+        .update(dispensaGroups)
+        // Un livello, anche lo stesso di prima, è un controllo: ne segna la data.
+        .set({
+          ...groupColumns(fields),
+          ...(fields.level !== undefined && { levelCheckedAt: now }),
+          updatedAt: now,
+        })
+        .where(and(eq(dispensaGroups.id, id), eq(dispensaGroups.userId, userId)))
+        .returning();
+      if (!row) throw new HTTPException(404, { message: 'Voce non trovata' });
+      return c.json(toGroup(row));
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/groups/{id}',
+      summary: 'Elimina voce, con le sue varianti',
+      request: { params: IdParam },
+      responses: { 204: { description: 'Eliminata' }, ...ErrorResponses },
+    }),
+    async (c) => {
+      const db = getDb();
+      const userId = c.get('userId');
+      const { id } = c.req.valid('param');
+      await assertGroupOwned(db, userId, id);
+      await db
+        .delete(dispensaGroups)
+        .where(and(eq(dispensaGroups.id, id), eq(dispensaGroups.userId, userId)));
+      return c.body(null, 204);
+    },
+  );
+
   // ─── Prodotti ────────────────────────────────────────────────────────────────
   router.openapi(
     createRoute({
@@ -354,12 +484,7 @@ export const dispensaRouter = () => {
       await assertRefsOwned(db, userId, input);
       const [row] = await db
         .insert(dispensaProducts)
-        .values({
-          ...productColumns(input),
-          userId,
-          name: input.name,
-          levelCheckedAt: input.level === undefined ? null : new Date(),
-        })
+        .values({ ...productColumns(input), userId, groupId: input.groupId })
         .returning();
       if (!row) throw new HTTPException(500, { message: 'Creazione prodotto non riuscita' });
       const [product] = await loadProducts(db, userId, row.id);
@@ -383,15 +508,9 @@ export const dispensaRouter = () => {
       const fields = c.req.valid('json');
       await assertRefsOwned(db, userId, fields);
       if (Object.keys(fields).length > 0) {
-        const now = new Date();
         await db
           .update(dispensaProducts)
-          // Un livello, anche lo stesso di prima, è un controllo: ne segna la data.
-          .set({
-            ...productColumns(fields),
-            ...(fields.level !== undefined && { levelCheckedAt: now }),
-            updatedAt: now,
-          })
+          .set({ ...productColumns(fields), updatedAt: new Date() })
           .where(and(eq(dispensaProducts.id, id), eq(dispensaProducts.userId, userId)));
       }
       const [product] = await loadProducts(db, userId, id);

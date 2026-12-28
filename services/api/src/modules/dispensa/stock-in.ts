@@ -1,10 +1,11 @@
 // Dalla spesa alla dispensa: i collegamenti (prodotto del preset → voce) e il carico
 // degli acquisti dopo «Ho fatto la spesa». Le voci a pezzi ricevono un carico (la somma
-// degli acquisti che ci vanno), quelle a occhio vanno a Tanto. Tutto in una transazione:
+// degli acquisti che ci vanno) sulla variante, quelle a occhio vanno a Tanto (la voce). Tutto in una transazione:
 // una voce che non è dell'utente annulla il carico intero.
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import {
   type Database,
+  dispensaGroups,
   dispensaLinks,
   dispensaProducts,
   dispensaStockIns,
@@ -23,49 +24,73 @@ const FULL = 3;
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 type Item = z.infer<typeof StockInInput>['items'][number];
-type Tracking = Map<string, 'pieces' | 'level'>;
+/** Per ogni variante scelta, la sua voce e il modo della voce. */
+type Targets = Map<string, { groupId: string; tracking: 'pieces' | 'level' }>;
 
-/** Il modo delle voci scelte; 404 se una non è dell'utente. */
-async function chosenTracking(tx: Tx, userId: string, items: readonly Item[]): Promise<Tracking> {
+/** Voce e modo delle varianti scelte; 404 se una non è dell'utente. */
+async function chosenTargets(tx: Tx, userId: string, items: readonly Item[]): Promise<Targets> {
   const chosen = [
     ...new Set(items.flatMap((i) => ('productId' in i.target ? [i.target.productId] : []))),
   ];
   if (chosen.length === 0) return new Map();
   const owned = await tx
-    .select({ id: dispensaProducts.id, tracking: dispensaProducts.tracking })
+    .select({
+      id: dispensaProducts.id,
+      groupId: dispensaProducts.groupId,
+      tracking: dispensaGroups.tracking,
+    })
     .from(dispensaProducts)
+    .innerJoin(dispensaGroups, eq(dispensaGroups.id, dispensaProducts.groupId))
     .where(and(eq(dispensaProducts.userId, userId), inArray(dispensaProducts.id, chosen)));
   if (owned.length !== chosen.length)
     throw new HTTPException(404, { message: 'Voce della dispensa non trovata' });
-  return new Map(owned.map((p) => [p.id, p.tracking]));
-}
-
-/** Le voci già in dispensa per nome (senza maiuscole né accenti): la prima per nome. */
-async function namesakes(tx: Tx, userId: string) {
-  const rows = await tx
-    .select({
-      id: dispensaProducts.id,
-      name: dispensaProducts.name,
-      tracking: dispensaProducts.tracking,
-    })
-    .from(dispensaProducts)
-    .where(eq(dispensaProducts.userId, userId))
-    .orderBy(asc(dispensaProducts.createdAt), asc(dispensaProducts.id));
-  const byName = new Map<string, (typeof rows)[number]>();
-  for (const row of rows)
-    if (!byName.has(productKey(row.name))) byName.set(productKey(row.name), row);
-  return byName;
+  return new Map(owned.map((p) => [p.id, { groupId: p.groupId, tracking: p.tracking }]));
 }
 
 /**
- * Le voci nuove, a pezzi: una per nome, anche se più acquisti ci vanno. Una voce con lo
- * stesso nome c'è già (creata in un'altra scheda, o a mano)? Si usa quella. Nome → id.
+ * Le voci già in dispensa per nome (senza maiuscole né accenti): la prima per data, con la
+ * sua prima variante se ne ha.
+ */
+async function namesakes(tx: Tx, userId: string) {
+  const groups = await tx
+    .select({ id: dispensaGroups.id, name: dispensaGroups.name, tracking: dispensaGroups.tracking })
+    .from(dispensaGroups)
+    .where(eq(dispensaGroups.userId, userId))
+    .orderBy(asc(dispensaGroups.createdAt), asc(dispensaGroups.id));
+  const variants = await tx
+    .select({ id: dispensaProducts.id, groupId: dispensaProducts.groupId })
+    .from(dispensaProducts)
+    .where(eq(dispensaProducts.userId, userId))
+    .orderBy(asc(dispensaProducts.createdAt), asc(dispensaProducts.id));
+  const byName = new Map<string, (typeof groups)[number] & { variantId: string | null }>();
+  for (const group of groups) {
+    if (byName.has(productKey(group.name))) continue;
+    const variant = variants.find((v) => v.groupId === group.id);
+    byName.set(productKey(group.name), { ...group, variantId: variant?.id ?? null });
+  }
+  return byName;
+}
+
+/** Una variante nuova (senza marca né confezione) nella voce. */
+async function newVariant(tx: Tx, userId: string, groupId: string): Promise<string> {
+  const [row] = await tx
+    .insert(dispensaProducts)
+    .values({ userId, groupId })
+    .returning({ id: dispensaProducts.id });
+  if (!row) throw new HTTPException(500, { message: 'Variante non creata' });
+  return row.id;
+}
+
+/**
+ * Le voci nuove, a pezzi, con una variante: una per nome, anche se più acquisti ci vanno.
+ * Una voce con lo stesso nome c'è già (creata in un'altra scheda, o a mano)? Si usa la sua
+ * prima variante, o una nuova se non ne ha. Nome → id della variante.
  */
 async function createProducts(
   tx: Tx,
   userId: string,
   items: readonly Item[],
-  tracking: Tracking,
+  targets: Targets,
 ): Promise<Map<string, string>> {
   const created = new Map<string, string>();
   const names = items.flatMap((i) => ('newName' in i.target ? [i.target.newName] : []));
@@ -75,30 +100,36 @@ async function createProducts(
     if (created.has(productKey(name))) continue;
     const same = existing.get(productKey(name));
     if (same) {
-      created.set(productKey(name), same.id);
-      tracking.set(same.id, same.tracking);
+      const variantId = same.variantId ?? (await newVariant(tx, userId, same.id));
+      created.set(productKey(name), variantId);
+      targets.set(variantId, { groupId: same.id, tracking: same.tracking });
       continue;
     }
-    const [row] = await tx
-      .insert(dispensaProducts)
+    const [group] = await tx
+      .insert(dispensaGroups)
       .values({ userId, name, tracking: 'pieces' })
-      .returning({ id: dispensaProducts.id });
-    if (!row) throw new HTTPException(500, { message: 'Voce non creata' });
-    created.set(productKey(name), row.id);
-    tracking.set(row.id, 'pieces');
+      .returning({ id: dispensaGroups.id });
+    if (!group) throw new HTTPException(500, { message: 'Voce non creata' });
+    const variantId = await newVariant(tx, userId, group.id);
+    created.set(productKey(name), variantId);
+    targets.set(variantId, { groupId: group.id, tracking: 'pieces' });
   }
   return created;
 }
 
-/** A pezzi un carico con la somma, a occhio il livello a Tanto (e la data del controllo). */
-async function load(tx: Tx, userId: string, pieces: Map<string, number>, tracking: Tracking) {
+/**
+ * A pezzi un carico con la somma sulla variante, a occhio la voce a Tanto (e la data del
+ * controllo).
+ */
+async function load(tx: Tx, userId: string, pieces: Map<string, number>, targets: Targets) {
   const now = new Date();
   for (const [productId, quantity] of pieces) {
-    if (tracking.get(productId) === 'level') {
+    const target = targets.get(productId);
+    if (target?.tracking === 'level') {
       await tx
-        .update(dispensaProducts)
+        .update(dispensaGroups)
         .set({ level: FULL, levelCheckedAt: now, updatedAt: now })
-        .where(eq(dispensaProducts.id, productId));
+        .where(eq(dispensaGroups.id, target.groupId));
     } else {
       await tx
         .insert(dispensaStockMovements)
@@ -124,8 +155,8 @@ async function stockIn(tx: Tx, userId: string, id: string, items: readonly Item[
       .where(thisStockIn(userId, id));
     return done?.updated ?? 0;
   }
-  const tracking = await chosenTracking(tx, userId, items);
-  const created = await createProducts(tx, userId, items, tracking);
+  const targets = await chosenTargets(tx, userId, items);
+  const created = await createProducts(tx, userId, items, targets);
   const targetOf = (item: Item) =>
     'productId' in item.target
       ? item.target.productId
@@ -136,7 +167,7 @@ async function stockIn(tx: Tx, userId: string, id: string, items: readonly Item[
     const target = targetOf(item);
     pieces.set(target, (pieces.get(target) ?? 0) + item.quantity);
   }
-  await load(tx, userId, pieces, tracking);
+  await load(tx, userId, pieces, targets);
 
   // I collegamenti restano per le prossime spese; l'ultimo scelto vince.
   for (const item of items) {

@@ -15,7 +15,7 @@ Oggi il gruppo esiste già, nascosto: stesso nome nella stessa sezione (`alterna
 - **Totale della voce**: i pezzi sommati e, con «Conta in» un'unità, la quantità: pezzi × confezione, convertita (500 ml = 0,5 l; 250 g = 0,25 kg). Le varianti con un'unità non convertibile non contano nella quantità (contano nei pezzi).
 - **Livello della voce** (a pezzi): 0 pezzi in tutto = Finito; sotto «poco sotto» = Poco; sotto «tanto da» = Medio; da lì = Tanto. Senza «poco sotto»: Poco con 1 pezzo o meno in tutto (la regola di oggi). Senza «tanto da»: sopra «poco» nessun livello, solo il totale. A occhio: il livello scelto sulla voce; le varianti dicono cosa si compra, senza scorta.
 - **Ti serve** = livello Finito o Poco, sulla voce (e sulle sue varianti dove serve, come nelle Offerte).
-- **Migrazione**: una voce per ogni gruppo di oggi (stesso nome senza maiuscole, stessa sezione, stesso utente), col nome del primo; a occhio se lo era uno dei prodotti (livello e controllo più alti). Dai dati veri: 58 righe → 42 voci. Unire voci («Balsamo 200ml» e «Balsamo 220ml») si fa spostando le varianti.
+- **Migrazione**: una voce per ogni gruppo di oggi (stesso nome senza maiuscole, stessa sezione, stesso utente), col nome del primo; a occhio se lo era uno dei prodotti (livello e controllo più alti). Dai dati veri: 58 righe → 41 voci. Unire voci («Balsamo 200ml» e «Balsamo 220ml») si fa spostando le varianti.
 
 ## Fuori (parte 2, dopo)
 

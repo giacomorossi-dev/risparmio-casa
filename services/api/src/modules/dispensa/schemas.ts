@@ -1,9 +1,11 @@
 import { z } from '@hono/zod-openapi';
-import type {
-  DispensaProduct,
-  DispensaSection,
-  DispensaStockMovement,
-  DispensaStore,
+import {
+  DISPENSA_COUNT_UNITS,
+  type DispensaGroup,
+  type DispensaProduct,
+  type DispensaSection,
+  type DispensaStockMovement,
+  type DispensaStore,
 } from '@rc/db';
 
 // ─── Sezione ─────────────────────────────────────────────────────────────────
@@ -58,10 +60,67 @@ const optionalText = (max: number) => z.string().trim().min(1).max(max).nullable
 /** I numeri stanno in numeric(12,4): oltre il milione non ha senso per una confezione. */
 const MAX_NUMBER = 1_000_000;
 
-/** Un prodotto è una riga del foglio: basta il nome, il resto è facoltativo. */
-export const ProductInput = z
+const numberOrNull = (value: string | null) => (value === null ? null : Number(value));
+
+/**
+ * Una voce: quello che serve in casa («Detergente piatti»). Basta il nome; le varianti (i
+ * prodotti) si sommano, il modo e le soglie stanno qui.
+ */
+export const GroupInput = z
   .object({
     name: z.string().trim().min(1).max(120),
+    sectionId: z.string().uuid().nullable().optional(),
+    /** a pezzi (i movimenti delle varianti) o a occhio (un livello) */
+    tracking: z.enum(['pieces', 'level']).optional(),
+    /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto. Segna la data del controllo, anche se è lo stesso. */
+    level: z.number().int().min(0).max(3).optional(),
+    /** a pezzi: sotto questa quantità è poco (ti serve); null = 1 pezzo o meno */
+    lowBelow: z.number().positive().max(MAX_NUMBER).nullable().optional(),
+    /** a pezzi: da questa quantità è tanto, sotto medio */
+    fullFrom: z.number().positive().max(MAX_NUMBER).nullable().optional(),
+    /** l'unità delle soglie; null = pezzi */
+    countUnit: z.enum(DISPENSA_COUNT_UNITS).nullable().optional(),
+  })
+  .openapi('DispensaGroupInput');
+
+export const Group = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string(),
+    sectionId: z.string().uuid().nullable(),
+    tracking: z.enum(['pieces', 'level']),
+    level: z.number().int().nullable(),
+    /** l'ultima volta che si è scelto o confermato il livello */
+    levelCheckedAt: z.string().nullable(),
+    lowBelow: z.number().nullable(),
+    fullFrom: z.number().nullable(),
+    countUnit: z.enum(DISPENSA_COUNT_UNITS).nullable(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .openapi('DispensaGroup');
+
+const countUnitOf = (value: string | null) => DISPENSA_COUNT_UNITS.find((u) => u === value) ?? null;
+
+export const toGroup = (row: DispensaGroup): z.infer<typeof Group> => ({
+  id: row.id,
+  name: row.name,
+  sectionId: row.sectionId,
+  tracking: row.tracking,
+  level: row.level,
+  levelCheckedAt: row.levelCheckedAt?.toISOString() ?? null,
+  lowBelow: numberOrNull(row.lowBelow),
+  fullFrom: numberOrNull(row.fullFrom),
+  countUnit: countUnitOf(row.countUnit),
+  createdAt: row.createdAt.toISOString(),
+  updatedAt: row.updatedAt.toISOString(),
+});
+
+/** Un prodotto è una variante di una voce, una riga del foglio: basta la voce. */
+export const ProductInput = z
+  .object({
+    /** la voce di cui è una variante */
+    groupId: z.string().uuid(),
     brand: optionalText(120),
     /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del foglio, es. 0.94) */
     packageQty: z.number().positive().max(MAX_NUMBER).nullable().optional(),
@@ -74,17 +133,14 @@ export const ProductInput = z
     choice: z.enum(['quality', 'saving']).nullable().optional(),
     /** note libere (colonna "Extra" del foglio) */
     note: optionalText(240),
-    sectionId: z.string().uuid().nullable().optional(),
-    /** a pezzi (i movimenti) o a occhio (un livello) */
-    tracking: z.enum(['pieces', 'level']).optional(),
-    /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto. Segna la data del controllo, anche se è lo stesso. */
-    level: z.number().int().min(0).max(3).optional(),
   })
   .openapi('DispensaProductInput');
 
 export const Product = z
   .object({
     id: z.string().uuid(),
+    groupId: z.string().uuid(),
+    /** della voce: il nome, la sezione, il modo */
     name: z.string(),
     brand: z.string().nullable(),
     packageQty: z.number().nullable(),
@@ -100,9 +156,6 @@ export const Product = z
     /** scorta corrente (pezzi) = Σ carichi − Σ scarichi */
     currentStock: z.number(),
     tracking: z.enum(['pieces', 'level']),
-    level: z.number().int().nullable(),
-    /** l'ultima volta che si è scelto o confermato il livello */
-    levelCheckedAt: z.string().nullable(),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
@@ -112,10 +165,9 @@ export const Product = z
 export const photoUrl = (productId: string, updatedAt: Date): string =>
   `/api/dispensa/products/${productId}/image?v=${updatedAt.getTime()}`;
 
-const numberOrNull = (value: string | null) => (value === null ? null : Number(value));
-
 export const toProduct = (
   row: DispensaProduct,
+  group: Pick<DispensaGroup, 'name' | 'sectionId' | 'tracking'>,
   opts: {
     currentStock: number;
     /** Quando è stata messa la foto; null senza foto. */
@@ -126,7 +178,8 @@ export const toProduct = (
   const packagePrice = numberOrNull(row.packagePrice);
   return {
     id: row.id,
-    name: row.name,
+    groupId: row.groupId,
+    name: group.name,
     brand: row.brand,
     packageQty,
     unit: row.unit,
@@ -138,12 +191,10 @@ export const toProduct = (
     storeId: row.storeId,
     choice: row.choice,
     note: row.note,
-    sectionId: row.sectionId,
+    sectionId: group.sectionId,
     imageUrl: opts.imageUpdatedAt ? photoUrl(row.id, opts.imageUpdatedAt) : null,
     currentStock: opts.currentStock,
-    tracking: row.tracking,
-    level: row.level,
-    levelCheckedAt: row.levelCheckedAt?.toISOString() ?? null,
+    tracking: group.tracking,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

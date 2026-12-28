@@ -63,36 +63,72 @@ export const dispensaStores = pgTable('dispensa_stores', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const dispensaProducts = pgTable(
-  'dispensa_products',
+/**
+ * Le unità in cui una voce conta le sue soglie, oltre ai pezzi (null): litri, chili, lavaggi…
+ * Le varianti si sommano convertendo la loro confezione (500 ml = 0,5 l).
+ */
+export const DISPENSA_COUNT_UNITS = [
+  'l',
+  'kg',
+  'lavaggio',
+  'capsula',
+  'rotolo',
+  'strappo',
+] as const;
+
+/**
+ * Una voce della dispensa: quello che serve in casa («Detergente piatti»). Le varianti (i
+ * prodotti: Svelto 1 l, Dexal 1 l) si sommano; il modo e le soglie stanno qui.
+ */
+export const dispensaGroups = pgTable(
+  'dispensa_groups',
   {
     id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
-    brand: text('brand'),
-    /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del foglio, es. 0.94) */
-    packageQty: numeric('package_qty', { precision: 12, scale: 4 }),
-    /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
-    unit: text('unit'),
-    /** prezzo della confezione in € */
-    packagePrice: numeric('package_price', { precision: 12, scale: 4 }),
-    storeId: uuid('store_id').references(() => dispensaStores.id, { onDelete: 'set null' }),
-    choice: dispensaChoice('choice'),
-    /** note libere (colonna "Extra" del foglio) */
-    note: text('note'),
     sectionId: uuid('section_id').references(() => dispensaSections.id, { onDelete: 'set null' }),
     tracking: dispensaTracking('tracking').notNull().default('pieces'),
     /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto; null finché non lo si sceglie */
     level: smallint('level'),
     /** l'ultima volta che si è scelto o confermato il livello */
     levelCheckedAt: timestamp('level_checked_at', { withTimezone: true }),
+    /** a pezzi: sotto questa quantità è «poco» (ti serve); null = 1 pezzo o meno */
+    lowBelow: numeric('low_below', { precision: 12, scale: 4 }),
+    /** a pezzi: da questa quantità è «tanto», sotto «medio»; null = nessuno dei due */
+    fullFrom: numeric('full_from', { precision: 12, scale: 4 }),
+    /** l'unità delle soglie (`DISPENSA_COUNT_UNITS`); null = pezzi */
+    countUnit: text('count_unit'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check('dispensa_products_level_range', sql`${t.level} between 0 and 3`)],
+  (t) => [check('dispensa_groups_level_range', sql`${t.level} between 0 and 3`)],
 );
+
+export const dispensaProducts = pgTable('dispensa_products', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  /** la voce di cui il prodotto è una variante */
+  groupId: uuid('group_id')
+    .notNull()
+    .references(() => dispensaGroups.id, { onDelete: 'cascade' }),
+  brand: text('brand'),
+  /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del foglio, es. 0.94) */
+  packageQty: numeric('package_qty', { precision: 12, scale: 4 }),
+  /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
+  unit: text('unit'),
+  /** prezzo della confezione in € */
+  packagePrice: numeric('package_price', { precision: 12, scale: 4 }),
+  storeId: uuid('store_id').references(() => dispensaStores.id, { onDelete: 'set null' }),
+  choice: dispensaChoice('choice'),
+  /** note libere (colonna "Extra" del foglio) */
+  note: text('note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 /** I byte grezzi (bytea): drizzle-orm 0.45 non ha un tipo suo. */
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -171,6 +207,8 @@ export type DispensaSection = typeof dispensaSections.$inferSelect;
 export type NewDispensaSection = typeof dispensaSections.$inferInsert;
 export type DispensaStore = typeof dispensaStores.$inferSelect;
 export type NewDispensaStore = typeof dispensaStores.$inferInsert;
+export type DispensaGroup = typeof dispensaGroups.$inferSelect;
+export type NewDispensaGroup = typeof dispensaGroups.$inferInsert;
 export type DispensaProduct = typeof dispensaProducts.$inferSelect;
 export type NewDispensaProduct = typeof dispensaProducts.$inferInsert;
 export type DispensaStockMovement = typeof dispensaStockMovements.$inferSelect;

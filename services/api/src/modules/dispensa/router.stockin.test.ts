@@ -1,7 +1,7 @@
 // Dalla spesa alla dispensa: il carico degli acquisti e i collegamenti (DB di test).
 import { randomUUID } from 'node:crypto';
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { dispensaProducts, users } from '@rc/db';
+import { dispensaGroups, users } from '@rc/db';
 import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
@@ -11,11 +11,17 @@ import { dispensaRouter } from './router.ts';
 
 interface Product {
   id: string;
+  groupId: string;
   name: string;
   tracking: string;
+  currentStock: number;
+}
+
+interface Group {
+  id: string;
+  name: string;
   level: number | null;
   levelCheckedAt: string | null;
-  currentStock: number;
 }
 
 describeWithTestDb('dispensa: dalla spesa alla dispensa', () => {
@@ -34,11 +40,19 @@ describeWithTestDb('dispensa: dalla spesa alla dispensa', () => {
       headers: { 'x-test-user': user, 'content-type': 'application/json' },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
+  /** Una voce (nome, modo, livello) con una variante: la variante. */
   const created = async (user: string, body: Record<string, unknown>) => {
-    const r = await call(user, 'POST', '/products', { unit: 'Pezzo', ...body });
+    const g = await call(user, 'POST', '/groups', body);
+    expect(g.status).toBe(201);
+    const { id: groupId } = (await g.json()) as Group;
+    const r = await call(user, 'POST', '/products', { unit: 'Pezzo', groupId });
     expect(r.status).toBe(201);
     return (await r.json()) as Product;
   };
+  const groups = async (user: string) =>
+    (await (await call(user, 'GET', '/groups')).json()) as Group[];
+  const groupOf = async (user: string, p: Product) =>
+    (await groups(user)).find((g) => g.id === p.groupId);
   const products = async (user: string) =>
     (await (await call(user, 'GET', '/products')).json()) as Product[];
   const find = async (user: string, id: string) => (await products(user)).find((p) => p.id === id);
@@ -63,6 +77,7 @@ describeWithTestDb('dispensa: dalla spesa alla dispensa', () => {
   it('a pezzi somma, a occhio va a Tanto, una voce nuova nasce a pezzi; i collegamenti restano', async () => {
     const milk = await created(alice, { name: 'Latte' });
     const soap = await created(alice, { name: 'Sapone', tracking: 'level', level: 0 });
+    const soapBefore = await groupOf(alice, soap);
     const res = await call(alice, 'POST', '/stock-in', {
       id: randomUUID(),
       items: [
@@ -76,10 +91,11 @@ describeWithTestDb('dispensa: dalla spesa alla dispensa', () => {
     expect(await res.json()).toEqual({ updated: 3 });
 
     expect((await find(alice, milk.id))?.currentStock).toBe(4);
-    const soapNow = await find(alice, soap.id);
+    // A occhio il livello è della voce.
+    const soapNow = await groupOf(alice, soap);
     expect(soapNow).toMatchObject({ level: 3 });
     expect(Date.parse(soapNow?.levelCheckedAt ?? '')).toBeGreaterThan(
-      Date.parse(soap.levelCheckedAt ?? ''),
+      Date.parse(soapBefore?.levelCheckedAt ?? ''),
     );
     const pasta = (await products(alice)).find((p) => p.name === 'Pasta');
     expect(pasta).toMatchObject({ tracking: 'pieces', currentStock: 3 });
@@ -155,11 +171,33 @@ describeWithTestDb('dispensa: dalla spesa alla dispensa', () => {
     expect((await find(alice, bread.id))?.currentStock).toBe(2);
   });
 
+  it('«Nuova voce» col nome di una voce senza varianti le aggiunge una variante', async () => {
+    const empty = await call(alice, 'POST', '/groups', { name: 'Burro' });
+    const { id: groupId } = (await empty.json()) as Group;
+    const res = await call(alice, 'POST', '/stock-in', {
+      id: randomUUID(),
+      items: [{ productKey: 'burro', target: { newName: 'Burro' }, quantity: 1 }],
+    });
+    expect(await res.json()).toEqual({ updated: 1 });
+    expect((await groups(alice)).filter((g) => g.name === 'Burro')).toHaveLength(1);
+    const butter = (await products(alice)).filter((p) => p.groupId === groupId);
+    expect(butter).toMatchObject([{ name: 'Burro', currentStock: 1 }]);
+  });
+
+  it('una voce nuova dalla spesa ha la sua variante, che riceve i pezzi', async () => {
+    const res = await call(alice, 'POST', '/stock-in', {
+      id: randomUUID(),
+      items: [{ productKey: 'yogurt', target: { newName: 'Yogurt' }, quantity: 2 }],
+    });
+    expect(await res.json()).toEqual({ updated: 1 });
+    const [group] = (await groups(alice)).filter((g) => g.name === 'Yogurt');
+    const variants = (await products(alice)).filter((p) => p.groupId === group?.id);
+    expect(variants).toMatchObject([{ name: 'Yogurt', tracking: 'pieces', currentStock: 2 }]);
+  });
+
   it('il livello sta tra 0 e 3 anche nel DB', async () => {
     await expect(
-      testDb()
-        .insert(dispensaProducts)
-        .values({ userId: alice, name: 'Troppo', unit: 'Pezzo', level: 5 }),
+      testDb().insert(dispensaGroups).values({ userId: alice, name: 'Troppo', level: 5 }),
     ).rejects.toThrow();
   });
 
