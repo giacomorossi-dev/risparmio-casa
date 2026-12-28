@@ -171,3 +171,95 @@ test.describe('Dispensa: tornando dalla pagina del prodotto', () => {
     await expect(link(page, LAST)).toBeInViewport();
   });
 });
+
+test.describe('Dispensa: uscire dalla pagina del prodotto senza salvare', () => {
+  const leaveDialog = (page: Page) =>
+    page.getByRole('alertdialog', { name: 'Uscire senza salvare?' });
+  const openSvelto = async (page: Page) => {
+    await page.goto('/dispensa');
+    await row(page, 'Svelto Detergente piatti')
+      .getByRole('link', { name: 'Svelto Detergente piatti' })
+      .click();
+    return page.getByRole('region', { name: 'Svelto Detergente piatti' });
+  };
+
+  test('con modifiche, Torna alla Dispensa chiede', async ({ page }) => {
+    const mock = await open(page);
+    const form = await openSvelto(page);
+    await form.getByLabel('Marca').fill('Svelto Gel');
+    await page.getByRole('link', { name: 'Torna alla Dispensa' }).click();
+    await expect(leaveDialog(page)).toBeVisible();
+    await expect(leaveDialog(page)).toContainText('Le modifiche a questo prodotto si perdono.');
+    await leaveDialog(page).getByRole('button', { name: 'Resta' }).click();
+    await expect(leaveDialog(page)).toBeHidden();
+    await expect(page).toHaveURL(productUrl(SVELTO));
+    await expect(form.getByLabel('Marca')).toHaveValue('Svelto Gel');
+    await page.getByRole('link', { name: 'Torna alla Dispensa' }).click();
+    await leaveDialog(page).getByRole('button', { name: 'Esci senza salvare' }).click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    expect(mock.patches).toEqual([]);
+  });
+
+  test('indietro del browser con modifiche chiede, e Resta lascia tutto com’era', async ({
+    page,
+  }) => {
+    await open(page);
+    const form = await openSvelto(page);
+    await form.getByLabel('Extra').fill('in offerta');
+    await page.goBack();
+    await expect(leaveDialog(page)).toBeVisible();
+    await leaveDialog(page).getByRole('button', { name: 'Resta' }).click();
+    await expect(page).toHaveURL(productUrl(SVELTO));
+    await expect(form.getByLabel('Extra')).toHaveValue('in offerta');
+  });
+
+  test('senza modifiche si esce senza chiedere', async ({ page }) => {
+    await open(page);
+    await page.goto('/dispensa');
+    await row(page, 'Latte').getByRole('link', { name: 'Latte' }).click();
+    const form = page.getByRole('region', { name: 'Latte' });
+    await expect(form.getByLabel('Quantità per confezione')).toHaveValue('0,94');
+    await expect(form.getByRole('img', { name: 'Anteprima della foto' })).toBeVisible();
+    await page.getByRole('link', { name: 'Torna alla Dispensa' }).click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    await expect(leaveDialog(page)).toHaveCount(0);
+  });
+
+  test('Salva e Annulla non chiedono', async ({ page }) => {
+    await open(page);
+    let form = await openSvelto(page);
+    await form.getByLabel('Marca').fill('Svelto Gel');
+    await form.getByRole('button', { name: 'Salva' }).click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await row(page, 'Svelto Gel Detergente piatti')
+      .getByRole('link', { name: 'Svelto Gel Detergente piatti' })
+      .click();
+    form = page.getByRole('region', { name: 'Svelto Gel Detergente piatti' });
+    await form.getByLabel('Marca').fill('Svelto');
+    await form.getByRole('button', { name: 'Annulla' }).click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    await expect(leaveDialog(page)).toHaveCount(0);
+  });
+
+  test('anche cambiare solo la foto conta come modifica', async ({ page }) => {
+    await open(page);
+    await page.goto('/dispensa');
+    await row(page, 'Latte').getByRole('link', { name: 'Latte' }).click();
+    const form = page.getByRole('region', { name: 'Latte' });
+    await form.getByRole('button', { name: 'Togli foto' }).click();
+    await page.getByRole('link', { name: 'Torna alla Dispensa' }).click();
+    await expect(leaveDialog(page)).toBeVisible();
+  });
+
+  test('chiudendo la scheda con modifiche avvisa il browser', async ({ page }) => {
+    await open(page);
+    const form = await openSvelto(page);
+    await form.getByLabel('Marca').fill('Svelto Gel');
+    const asked = page.waitForEvent('dialog');
+    await page.close({ runBeforeUnload: true });
+    const dialog = await asked;
+    expect(dialog.type()).toBe('beforeunload');
+    await dialog.dismiss();
+  });
+});

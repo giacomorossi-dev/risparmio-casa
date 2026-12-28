@@ -1,6 +1,15 @@
 // La pagina del prodotto («Nuovo prodotto» / «Modifica prodotto»): una riga del foglio, in
 // tre riquadri. Obbligatorio solo il nome; quantità e prezzo si leggono come li scrive una
 // persona («0,94», «2,97 €»). Dove andare dopo «Salva» o «Annulla» lo decide la pagina.
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@rc/ui/components/alert-dialog';
 import { Button } from '@rc/ui/components/button';
 import { ButtonGroup } from '@rc/ui/components/button-group';
 import { Card, CardContent, CardHeader } from '@rc/ui/components/card';
@@ -14,6 +23,7 @@ import {
   SelectValue,
 } from '@rc/ui/components/select';
 import { toast } from '@rc/ui/components/sonner';
+import { useBlocker } from '@tanstack/react-router';
 import { type ReactNode, useId, useRef, useState } from 'react';
 import { BackLink } from '../../../components/BackLink.tsx';
 import { parseNumber } from '../../../lib/calc/parse.ts';
@@ -128,6 +138,21 @@ function writtenLabel(name: string, brand: string, packageQty: number | null, un
   });
 }
 
+/** I campi come li tiene la pagina: testi, scelte e id. */
+type Fields = Record<string, string | null>;
+
+/** Qualcosa da salvare: un campo cambiato, la foto cambiata o ancora in lettura. */
+function isDirty(
+  fields: Fields,
+  start: Fields,
+  photo: PhotoDraft,
+  hadPhoto: boolean,
+  readingPhoto: boolean,
+) {
+  if (readingPhoto || photoChange(photo, hadPhoto) !== undefined) return true;
+  return Object.keys(fields).some((key) => fields[key] !== start[key]);
+}
+
 /** Un riquadro della pagina: titolo (h2) e i suoi campi. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -182,7 +207,7 @@ export function ProductForm({
   const [photo, setPhotoState] = useState<PhotoDraft>(() =>
     initialDraft(productPhotoSrc(product?.imageUrl ?? null)),
   );
-  // La foto in finestra adesso, anche dopo un'attesa: Salva manda questa.
+  // La foto nella pagina adesso, anche dopo un'attesa: Salva manda questa.
   const photoRef = useRef(photo);
   const setPhoto = (draft: PhotoDraft) => {
     photoRef.current = draft;
@@ -190,6 +215,38 @@ export function ProductForm({
   };
   // La foto che si sta ancora leggendo: Salva la aspetta, così non si perde.
   const reading = useRef<Promise<void> | null>(null);
+  const [readingPhoto, setReadingPhoto] = useState(false);
+  const onReading = (job: Promise<void>) => {
+    reading.current = job;
+    setReadingPhoto(true);
+    const done = () => {
+      if (reading.current === job) setReadingPhoto(false);
+    };
+    job.then(done, done);
+  };
+
+  // Modifiche non salvate: un campo o la foto diversi da come la pagina li ha aperti.
+  // Uscendo da un'altra parte si chiede; ricaricando o chiudendo avvisa il browser.
+  const fields = {
+    name,
+    brand,
+    qtyText,
+    unit,
+    priceText,
+    storeId,
+    choice,
+    sectionId,
+    tracking,
+    note,
+  };
+  const [start] = useState(fields);
+  const dirty = useRef(false);
+  dirty.current = isDirty(fields, start, photo, !!product?.imageUrl, readingPhoto);
+  const blocker = useBlocker({
+    shouldBlockFn: () => dirty.current,
+    enableBeforeUnload: () => dirty.current,
+    withResolver: true,
+  });
 
   const packageQty = readNumber(qtyText, (n) => n > 0);
   const packagePrice = readNumber(priceText, (n) => n >= 0);
@@ -289,13 +346,7 @@ export function ProductForm({
             />
           </div>
 
-          <PhotoField
-            draft={photo}
-            onChange={setPhoto}
-            onReading={(job) => {
-              reading.current = job;
-            }}
-          />
+          <PhotoField draft={photo} onChange={setPhoto} onReading={onReading} />
         </Section>
 
         <div className="grid gap-6">
@@ -462,6 +513,26 @@ export function ProductForm({
           </Button>
         </div>
       </div>
+
+      <AlertDialog
+        open={blocker.status === 'blocked'}
+        onOpenChange={(open) => {
+          if (!open) blocker.reset?.();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Uscire senza salvare?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Le modifiche a questo prodotto si perdono.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Resta</AlertDialogCancel>
+            <Button onClick={() => blocker.proceed?.()}>Esci senza salvare</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }
