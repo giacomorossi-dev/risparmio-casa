@@ -39,9 +39,17 @@ export const productLabel = (
 // ─── Prezzi ──────────────────────────────────────────────────────────────────
 
 /** «2,97 €»; sotto i 10 centesimi tre decimali («0,041 €»), se no sembrano tutti uguali. */
+const euroDigits = (n: number) => (n > 0 && n < 0.1 ? 3 : 2);
+
 export const euro = (n: number): string => {
-  const digits = n < 0.1 ? 3 : 2;
+  const digits = euroDigits(n);
   return `${n.toLocaleString('it-IT', { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`;
+};
+
+/** Il prezzo arrotondato come lo scrive `euro`, per confrontare quello che si legge. */
+const shownPrice = (n: number) => {
+  const scale = 10 ** euroDigits(n);
+  return Math.round(n * scale) / scale;
 };
 
 /** «0,99 €/Litro»; null se manca l'unità o non c'è un prezzo unitario. */
@@ -54,7 +62,8 @@ export const unitPriceText = (
 
 /**
  * I più convenienti: in ogni gruppo di almeno due prodotti con un prezzo unitario, lo
- * stesso nome e la stessa unità (senza maiuscole né accenti), quello che costa meno.
+ * stesso nome e la stessa unità (senza maiuscole né accenti), quello che costa meno (a pari
+ * prezzo, come si legge, tutti quelli; nessuno se costano tutti uguale).
  */
 export function cheapestIds(products: readonly DispensaProduct[]): Set<string> {
   const groups = new Map<string, { id: string; price: number }[]>();
@@ -67,8 +76,11 @@ export function cheapestIds(products: readonly DispensaProduct[]): Set<string> {
   const ids = new Set<string>();
   for (const group of groups.values()) {
     if (group.length < 2) continue;
-    const best = group.reduce((a, b) => (b.price < a.price ? b : a));
-    ids.add(best.id);
+    // A pari prezzo, come si legge, li segna tutti; se sono tutti uguali, nessuno.
+    const shown = group.map((g) => ({ id: g.id, price: shownPrice(g.price) }));
+    const low = Math.min(...shown.map((g) => g.price));
+    const best = shown.filter((g) => g.price === low);
+    if (best.length < shown.length) for (const g of best) ids.add(g.id);
   }
   return ids;
 }
@@ -150,6 +162,46 @@ export const needsBuying = (p: Tracked): boolean => {
   return level !== null && level <= 1;
 };
 
+/** Quello che serve per riconoscere le alternative di un prodotto. */
+export type Alternative = Tracked & Pick<DispensaProduct, 'id' | 'name' | 'sectionId'>;
+
+const alternativeKey = (p: Alternative) => `${p.sectionId ?? ''}|${productKey(p.name)}`;
+
+/**
+ * Le alternative di un prodotto, lui compreso: stesso nome (senza maiuscole né accenti) nella
+ * stessa sezione. Svelto e Dexal «Detergente piatti» in Cucina sono la stessa cosa da comprare.
+ */
+export function alternativesOf<P extends Alternative>(p: P, products: readonly P[]): P[] {
+  const key = alternativeKey(p);
+  return products.filter((x) => alternativeKey(x) === key);
+}
+
+/**
+ * Ti serve, guardando anche le alternative: finite o quasi tutte, e messe insieme meno di 2
+ * pezzi. Dexal a 0 non serve se lo Svelto ne ha 6; due alternative a un pezzo fanno 2 pezzi.
+ */
+export function needsBuyingAll(group: readonly Tracked[]): boolean {
+  if (group.length === 0 || !group.every(needsBuying)) return false;
+  const pieces = group
+    .filter((p) => p.tracking === 'pieces')
+    .reduce((n, p) => n + Math.max(0, p.currentStock), 0);
+  return pieces <= 1;
+}
+
+/** I prodotti che ti servono: per ogni gruppo di alternative, tutti o nessuno. */
+export function neededIds(products: readonly Alternative[]): Set<string> {
+  const groups = new Map<string, Alternative[]>();
+  for (const p of products) {
+    const key = alternativeKey(p);
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
+  const ids = new Set<string>();
+  for (const group of groups.values()) {
+    if (needsBuyingAll(group)) for (const p of group) ids.add(p.id);
+  }
+  return ids;
+}
+
 /** Dopo quanti giorni una voce a occhio va ricontrollata. */
 export const CHECK_AFTER_DAYS = 21;
 
@@ -161,6 +213,26 @@ export function needsCheck(p: Tracked, now: Date): boolean {
 }
 
 /** La scorta in parole: «3 pezzi», «tanto». */
+/**
+ * Quanto ce n'è in un gruppo di alternative, a parole: i pezzi sommati, il livello più alto,
+ * o tutti e due («1 pezzo e poco»).
+ */
+export function groupStockText(group: readonly Tracked[]): string {
+  if (group.length === 1 && group[0]) return stockText(group[0]);
+  const counted = group.filter((p) => p.tracking === 'pieces');
+  const levels = group
+    .filter((p) => p.tracking === 'level')
+    .map(stockLevel)
+    .filter((l): l is Level => l !== null);
+  const parts: string[] = [];
+  if (counted.length > 0) {
+    const n = counted.reduce((sum, p) => sum + Math.max(0, p.currentStock), 0);
+    parts.push(n === 1 ? '1 pezzo' : `${n} pezzi`);
+  }
+  if (levels.length > 0) parts.push(LEVELS[Math.max(...levels) as Level].toLowerCase());
+  return parts.join(' e ') || 'livello da scegliere';
+}
+
 export function stockText(p: Tracked): string {
   if (p.tracking === 'level') {
     const level = stockLevel(p);

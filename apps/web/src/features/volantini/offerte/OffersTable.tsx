@@ -9,8 +9,8 @@ import { cn } from '@rc/ui/lib/utils';
 import { ArrowUp, Package } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 import { TiServe } from '../../../components/TiServe.tsx';
-import { linkedProduct, type Pantry, pantryText } from '../../dispensa/lib/pantry.ts';
-import { needsBuying } from '../../dispensa/lib/stock.ts';
+import { linkedGroup, type Pantry, pantryText } from '../../dispensa/lib/pantry.ts';
+import { needsBuyingAll } from '../../dispensa/lib/stock.ts';
 import { usePantry } from '../../dispensa/lib/usePantry.ts';
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import {
@@ -101,10 +101,13 @@ interface PantryState {
   error: string | null;
 }
 
-/** Il prodotto del gruppo è finito o quasi in dispensa. Solo raggruppando per prodotto. */
+/**
+ * Il prodotto del gruppo è finito o quasi in dispensa, contando le alternative della voce
+ * collegata (stesso nome, stessa sezione). Solo raggruppando per prodotto.
+ */
 const needed = (s: Section, grouping: Grouping, { pantry }: PantryState) => {
-  const linked = grouping === 'ricerca' && pantry ? linkedProduct(pantry, s.title) : undefined;
-  return linked !== undefined && needsBuying(linked);
+  const linked = grouping === 'ricerca' && pantry ? linkedGroup(pantry, s.title) : undefined;
+  return linked !== undefined && needsBuyingAll(linked);
 };
 
 const NEEDED = <TiServe />;
@@ -124,7 +127,7 @@ const paneItem = (s: Section, note: string | undefined, need: boolean): PaneItem
 
 /** Sotto il titolo del gruppo di un prodotto: quanto ce n'è in dispensa, e se ti serve. */
 function PantryLine({ name, state }: { name: string; state: PantryState }) {
-  const linked = state.pantry ? linkedProduct(state.pantry, name) : undefined;
+  const linked = state.pantry ? linkedGroup(state.pantry, name) : undefined;
   const text = linked
     ? pantryText(linked)
     : state.pantry
@@ -139,7 +142,7 @@ function PantryLine({ name, state }: { name: string; state: PantryState }) {
     >
       <Package aria-hidden className="text-muted-foreground size-4 shrink-0" />
       {text}
-      {linked && needsBuying(linked) && NEEDED}
+      {linked && needsBuyingAll(linked) && NEEDED}
     </p>
   );
 }

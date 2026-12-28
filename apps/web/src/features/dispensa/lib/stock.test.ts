@@ -1,13 +1,16 @@
 import { describe, expect, it, test } from 'vitest';
 
 import {
+  alternativesOf,
   cheapestIds,
   type DispensaMovement,
   type DispensaProduct,
   type DispensaSection,
   euro,
   levelOf,
+  neededIds,
   needsBuying,
+  needsBuyingAll,
   needsCheck,
   productLabel,
   productTitle,
@@ -108,6 +111,10 @@ describe('prezzi', () => {
     expect(euro(0.04125)).toBe('0,041 €');
   });
 
+  test('euro: zero è «0,00 €», non «0,000 €»', () => {
+    expect(euro(0)).toBe('0,00 €');
+  });
+
   test('unitPriceText: «0,99 €/Litro», null senza unità o senza prezzo unitario', () => {
     expect(unitPriceText({ packagePrice: 2.97, packageQty: 3, unit: 'Litro' })).toBe(
       '0,99 €/Litro',
@@ -146,6 +153,21 @@ describe('prezzi', () => {
       packagePrice: 4,
     });
     expect(cheapestIds([litro, lavaggi]).size).toBe(0);
+  });
+
+  test('cheapestIds: a pari prezzo (come si legge) li segna tutti, e nessuno se sono tutti uguali', () => {
+    const at = (brand: string, packagePrice: number, packageQty = 1) =>
+      product({ name: 'Sale', brand, packageQty, unit: 'Kilo', packagePrice });
+    const a = at('A', 1);
+    const b = at('B', 2, 2); // 1 €/Kilo anche lui
+    const c = at('C', 2);
+    expect(cheapestIds([a, b, c])).toEqual(new Set([a.id, b.id]));
+    expect(cheapestIds([a, b]).size).toBe(0);
+    // 0,994 e 0,991 si leggono tutti e due «0,99 €»: pari.
+    expect(cheapestIds([at('D', 0.994), at('E', 0.991)]).size).toBe(0);
+    // Un omaggio è il più conveniente.
+    const gift = at('F', 0);
+    expect(cheapestIds([a, gift])).toEqual(new Set([gift.id]));
   });
 });
 
@@ -204,6 +226,58 @@ describe('sectionGroups', () => {
         'Detersivo Zeta',
       ],
     );
+  });
+});
+
+describe('ti serve, guardando le alternative', () => {
+  const cucina = '00000000-0000-4000-8000-0000000000c1';
+  const bagno = '00000000-0000-4000-8000-0000000000c2';
+
+  test('le alternative: stesso nome, senza maiuscole né accenti, nella stessa sezione', () => {
+    const svelto = product({ name: 'Detergente piatti', brand: 'Svelto', sectionId: cucina });
+    const dexal = product({ name: 'detergente  PIATTI', brand: 'Dexal', sectionId: cucina });
+    const altrove = product({ name: 'Detergente piatti', sectionId: bagno });
+    const altro = product({ name: 'Sale', sectionId: cucina });
+    const all = [svelto, dexal, altrove, altro];
+    expect(alternativesOf(svelto, all)).toEqual([svelto, dexal]);
+    expect(alternativesOf(altrove, all)).toEqual([altrove]);
+  });
+
+  test('Dexal a 0 non ti serve se lo Svelto ne ha 6', () => {
+    const svelto = product({ name: 'Detergente piatti', currentStock: 6 });
+    const dexal = product({ name: 'Detergente piatti', currentStock: 0 });
+    expect(needsBuyingAll([svelto, dexal])).toBe(false);
+    expect(neededIds([svelto, dexal])).toEqual(new Set());
+  });
+
+  test('finiti tutti: ti servono tutti', () => {
+    const a = product({ name: 'Sale', currentStock: 0 });
+    const b = product({ name: 'Sale', currentStock: 1 });
+    expect(needsBuyingAll([a, b])).toBe(true);
+    expect(neededIds([a, b])).toEqual(new Set([a.id, b.id]));
+  });
+
+  test('due alternative a un pezzo fanno 2 pezzi: non serve', () => {
+    const a = product({ name: 'Sale', currentStock: 1 });
+    const b = product({ name: 'Sale', currentStock: 1 });
+    expect(needsBuyingAll([a, b])).toBe(false);
+  });
+
+  test('a occhio e a pezzi insieme: serve se sono poco o finiti tutti', () => {
+    const occhio = product({ name: 'Detersivo', tracking: 'level', level: 1 });
+    expect(needsBuyingAll([occhio, product({ name: 'Detersivo', currentStock: 1 })])).toBe(true);
+    expect(needsBuyingAll([occhio, product({ name: 'Detersivo', currentStock: 3 })])).toBe(false);
+    const tanto = product({ name: 'Detersivo', tracking: 'level', level: 3 });
+    expect(needsBuyingAll([tanto, product({ name: 'Detersivo', currentStock: 0 })])).toBe(false);
+    // Un livello mai scelto non dice che è finito.
+    const ignoto = product({ name: 'Detersivo', tracking: 'level', level: null });
+    expect(needsBuyingAll([ignoto, product({ name: 'Detersivo', currentStock: 0 })])).toBe(false);
+  });
+
+  test('da solo vale come prima', () => {
+    const a = product({ name: 'Latte', currentStock: 1 });
+    expect(needsBuyingAll([a])).toBe(needsBuying(a));
+    expect(needsBuyingAll([])).toBe(false);
   });
 });
 

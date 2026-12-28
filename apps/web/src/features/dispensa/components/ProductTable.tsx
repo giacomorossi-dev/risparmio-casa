@@ -28,7 +28,7 @@ import {
   cheapestIds,
   type DispensaProduct,
   euro,
-  needsBuying,
+  neededIds,
   productLabel,
   productTitle,
   type SectionGroup,
@@ -60,15 +60,18 @@ function QualityMark({ choice }: { choice: DispensaProduct['choice'] }) {
   return null;
 }
 
-/** Marca in grassetto e nome, come si dice al negozio; «ti serve!» quando sta finendo. */
-function Title({ product }: { product: DispensaProduct }) {
+/**
+ * Marca in grassetto e nome, come si dice al negozio; «ti serve!» quando stanno finendo lui e
+ * le sue alternative (stesso nome, stessa sezione).
+ */
+function Title({ product, needed }: { product: DispensaProduct; needed: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-2">
       <span>
         {product.brand && <span className="font-semibold">{product.brand} </span>}
         {product.name}
       </span>
-      {needsBuying(product) && <TiServe />}
+      {needed && <TiServe />}
     </span>
   );
 }
@@ -85,10 +88,11 @@ interface RowProps {
   product: DispensaProduct;
   store: string | null;
   cheapest: boolean;
+  needed: boolean;
   onAction: (action: RowAction, product: DispensaProduct, from: HTMLElement | null) => void;
 }
 
-function TableRowOf({ product, store, cheapest, onAction }: RowProps) {
+function TableRowOf({ product, store, cheapest, needed, onAction }: RowProps) {
   const unit = unitPriceText(product);
   return (
     <TableRow data-testid="product-row" data-product-name={productTitle(product)}>
@@ -97,7 +101,7 @@ function TableRowOf({ product, store, cheapest, onAction }: RowProps) {
       </TableCell>
       <TableCell className="break-words whitespace-normal">
         <div className="grid gap-1">
-          <Title product={product} />
+          <Title product={product} needed={needed} />
           {product.note && <p className="text-muted-foreground text-xs">{product.note}</p>}
         </div>
       </TableCell>
@@ -125,7 +129,7 @@ function TableRowOf({ product, store, cheapest, onAction }: RowProps) {
   );
 }
 
-function CompactRow({ product, store, cheapest, onAction }: RowProps) {
+function CompactRow({ product, store, cheapest, needed, onAction }: RowProps) {
   const where = [sizeText(product), store].filter(Boolean).join(' · ');
   const price = [
     product.packagePrice === null ? null : euro(product.packagePrice),
@@ -143,7 +147,7 @@ function CompactRow({ product, store, cheapest, onAction }: RowProps) {
       <div className="grid min-w-0 flex-1 content-start gap-1">
         <span className="flex items-start gap-2">
           <QualityMark choice={product.choice} />
-          <Title product={product} />
+          <Title product={product} needed={needed} />
         </span>
         {where && <p className="text-muted-foreground text-xs">{where}</p>}
         {(price || cheapest) && (
@@ -236,10 +240,12 @@ export function ProductTable({
   const { products, sections, stores, deleteProduct } = useDispensa();
   const wide = useWide('lg');
   const cheapest = cheapestIds(products);
+  const needed = neededIds(products);
   const storeName = (id: string | null) => stores.find((s) => s.id === id)?.name ?? null;
   const row = (p: DispensaProduct) => ({
     store: storeName(p.storeId),
     cheapest: cheapest.has(p.id),
+    needed: needed.has(p.id),
   });
 
   const [editing, setEditing] = useState<DispensaProduct | null>(null);

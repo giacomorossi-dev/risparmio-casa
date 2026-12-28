@@ -97,6 +97,24 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await expect(dexal).toContainText('0,60 €/Litro');
   });
 
+  test('«ti serve!» guarda le alternative: stesso nome nella stessa sezione', async ({ page }) => {
+    await open(page);
+    await page.goto('/dispensa');
+    // Scottex non ha alternative ed è a 0: serve. (Aspettarlo dice anche che le righe ci sono.)
+    await expect(row(page, 'Scottex').getByText('ti serve!', { exact: true })).toBeVisible();
+    // Dexal è a 0, ma lo Svelto (stesso nome, stessa sezione) ne ha 6: non serve.
+    await expect(row(page, 'Dexal Detergente piatti').getByText('ti serve!')).toHaveCount(0);
+    await expect(row(page, 'Svelto Detergente piatti').getByText('ti serve!')).toHaveCount(0);
+    // Lo Svelto scende a 1: messi insieme fanno 1 pezzo, e ora servono tutti e due.
+    const svelto = row(page, 'Svelto Detergente piatti');
+    for (let i = 0; i < 5; i += 1) {
+      await svelto.getByRole('button', { name: /^Togli un pezzo di/ }).click();
+      await expect(svelto.getByTestId('current-stock')).toHaveText(String(5 - i));
+    }
+    await expect(svelto.getByText('ti serve!', { exact: true })).toBeVisible();
+    await expect(row(page, 'Dexal Detergente piatti').getByText('ti serve!')).toBeVisible();
+  });
+
   test('sul telefono le righe compatte', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page);
