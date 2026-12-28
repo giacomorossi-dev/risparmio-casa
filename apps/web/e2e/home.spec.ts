@@ -9,7 +9,6 @@ test.describe('home', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Le app' })).toBeVisible();
     await expect(page.getByText(/^(Gratis|Premium)$/)).toHaveCount(0);
     for (const [name, href] of [
-      ['Apri Quale conviene', '/quale-conviene'],
       ['Apri Dispensa', '/dispensa'],
       ['Apri Utilità', '/utilita'],
       ['Apri Volantini', '/volantini'],

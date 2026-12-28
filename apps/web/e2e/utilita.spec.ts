@@ -186,6 +186,14 @@ test.describe('utilità', () => {
     await expect(page.getByText('Il più conveniente')).toHaveCount(2);
   });
 
+  test('il vecchio indirizzo di Quale conviene porta all’utilità', async ({ page }) => {
+    for (const path of ['/quale-conviene', '/quale-conviene/detersivo-lavatrice']) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/utilita\/confronta-prezzi$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Quale conviene?' })).toBeVisible();
+    }
+  });
+
   test('Calcolatrice: conti con la virgola, percentuali da cassa, conti fatti', async ({
     page,
   }) => {

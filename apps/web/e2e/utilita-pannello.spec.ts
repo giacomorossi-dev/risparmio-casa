@@ -14,7 +14,7 @@ async function openTool(page: Page, search: string, name: string) {
 
 test.describe('finestra Utilità', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/quale-conviene');
+    await page.goto('/depuratore');
     await expect(toggle(page)).toBeVisible();
   });
 
@@ -27,7 +27,7 @@ test.describe('finestra Utilità', () => {
     await panel(page).getByLabel('Prezzo (€)').fill('10');
     await panel(page).getByLabel('Sconto (%)').fill('20');
     await expect(panel(page).getByText('8,00 €')).toBeVisible();
-    await expect(page).toHaveURL(/\/quale-conviene$/);
+    await expect(page).toHaveURL(/\/depuratore$/);
   });
 
   test('i numeri restano chiudendo la finestra e cambiando pagina', async ({ page }) => {
