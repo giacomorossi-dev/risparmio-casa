@@ -105,12 +105,28 @@ const UNIT_WORDS: [RegExp, PriceUnit][] = [
   [/^ml$/, 'ml'],
   [/^cl$/, 'cl'],
   [/^(?:l|lt|litro|litri)$/, 'l'],
-  [/^(?:pz|pezzo|pezzi)$/, 'pz'],
+  [/^(?:pz|pezzo|pezzi|unit[àa])$/, 'pz'],
   [/^lavaggi[oi]?$/, 'lavaggi'],
   [/^capsul[ae]$/, 'capsule'],
   [/^rotol[oi]$/, 'rotoli'],
   [/^strapp[oi]$/, 'strappi'],
 ];
+
+/**
+ * Quanto c'è in una confezione, nella sua unità di base: 500 ml → 0,5 l, 250 g → 0,25 kg,
+ * 80 lavaggi → 80. `null` senza quantità o se l'unità non si legge («Pacco da 100»).
+ */
+export function measureOf(
+  qty: number | null,
+  unit: string | null,
+): { per: PricePer; amount: number } | null {
+  if (qty === null || !(qty > 0) || unit === null) return null;
+  const word = unit.trim().toLowerCase();
+  const found = UNIT_WORDS.find(([pattern]) => pattern.test(word))?.[1];
+  if (!found) return null;
+  const { per, size } = UNITS[found];
+  return { per, amount: qty / size };
+}
 
 /** Una parola in fondo: dopo una cifra, uno spazio, un punto o una virgola, o da sola. */
 const TRAILING_WORD = /(^|[\d\s.,])([a-zà-ù]+)$/i;

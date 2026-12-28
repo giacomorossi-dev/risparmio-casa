@@ -1,35 +1,35 @@
 import { describe, expect, it, test } from 'vitest';
 
 import {
-  alternativesOf,
   cheapestIds,
+  type DispensaGroup,
   type DispensaMovement,
   type DispensaProduct,
   type DispensaSection,
   euro,
+  groupSections,
+  groupSummary,
   levelOf,
-  neededIds,
-  needsBuying,
-  needsBuyingAll,
+  neededGroupIds,
   needsCheck,
   productLabel,
   productTitle,
-  sectionGroups,
   sizeText,
   stockFromMovements,
-  stockLevel,
-  stockText,
   unitPrice,
   unitPriceText,
+  variantsOf,
 } from './stock.ts';
 
 let nextId = 0;
-const product = (over: Partial<DispensaProduct> & { name: string }): DispensaProduct => {
+const product = (over: Partial<DispensaProduct> & { name?: string }): DispensaProduct => {
   nextId += 1;
   const packageQty = over.packageQty ?? null;
   const packagePrice = over.packagePrice ?? null;
   return {
     id: `00000000-0000-4000-8000-${String(nextId).padStart(12, '0')}`,
+    groupId: '00000000-0000-4000-8000-0000000000a0',
+    name: 'Prodotto',
     brand: null,
     packageQty,
     unit: null,
@@ -42,13 +42,32 @@ const product = (over: Partial<DispensaProduct> & { name: string }): DispensaPro
     imageUrl: null,
     currentStock: 0,
     tracking: 'pieces',
-    level: null,
-    levelCheckedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...over,
   };
 };
+
+const group = (over: Partial<DispensaGroup> & { name: string }): DispensaGroup => {
+  nextId += 1;
+  return {
+    id: `00000000-0000-4000-8000-${String(nextId).padStart(12, '0')}`,
+    sectionId: null,
+    tracking: 'pieces',
+    level: null,
+    levelCheckedAt: null,
+    lowBelow: null,
+    fullFrom: null,
+    countUnit: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...over,
+  };
+};
+
+/** Una variante della voce, con la scorta e la confezione. */
+const variant = (g: DispensaGroup, over: Partial<DispensaProduct> = {}): DispensaProduct =>
+  product({ groupId: g.id, name: g.name, sectionId: g.sectionId, ...over });
 
 const section = (id: string, name: string): DispensaSection => ({
   id,
@@ -123,31 +142,37 @@ describe('prezzi', () => {
     expect(unitPriceText({ packagePrice: null, packageQty: 3, unit: 'Litro' })).toBeNull();
   });
 
-  test('cheapestIds: il prezzo unitario più basso tra prodotti con lo stesso nome e unità', () => {
-    const svelto = product({
-      name: 'Detergente piatti',
+  test('cheapestIds: il prezzo unitario più basso tra le varianti della voce con la stessa unità', () => {
+    const piatti = group({ name: 'Detergente piatti' });
+    const svelto = variant(piatti, {
       brand: 'Svelto',
       packageQty: 3,
       unit: 'Litro',
       packagePrice: 2.97,
     });
-    const dexal = product({
-      name: 'detergente PIATTI',
+    const dexal = variant(piatti, {
       brand: 'Dexal',
       packageQty: 3,
       unit: 'litro',
       packagePrice: 1.79,
     });
-    const senzaPrezzo = product({ name: 'Detergente piatti', packageQty: 1, unit: 'Litro' });
-    expect([...cheapestIds([svelto, dexal, senzaPrezzo])]).toEqual([dexal.id]);
+    const senzaPrezzo = variant(piatti, { packageQty: 1, unit: 'Litro' });
+    // Un'altra voce, anche con lo stesso nome, non si confronta.
+    const altrove = product({
+      groupId: '00000000-0000-4000-8000-0000000000ee',
+      name: 'Detergente piatti',
+      packageQty: 1,
+      unit: 'Litro',
+      packagePrice: 0.1,
+    });
+    expect([...cheapestIds([svelto, dexal, senzaPrezzo, altrove])]).toEqual([dexal.id]);
   });
 
   test('cheapestIds: un prodotto solo, o unità diverse, non si confrontano', () => {
-    const solo = product({ name: 'Sale', packageQty: 1, unit: 'Kilo', packagePrice: 1.05 });
+    const solo = product({ packageQty: 1, unit: 'Kilo', packagePrice: 1.05 });
     expect(cheapestIds([solo]).size).toBe(0);
-    const litro = product({ name: 'Detersivo', packageQty: 1, unit: 'Litro', packagePrice: 4 });
+    const litro = product({ packageQty: 1, unit: 'Litro', packagePrice: 4 });
     const lavaggi = product({
-      name: 'Detersivo',
       packageQty: 40,
       unit: 'Lavaggio',
       packagePrice: 4,
@@ -157,7 +182,7 @@ describe('prezzi', () => {
 
   test('cheapestIds: a pari prezzo (come si legge) li segna tutti, e nessuno se sono tutti uguali', () => {
     const at = (brand: string, packagePrice: number, packageQty = 1) =>
-      product({ name: 'Sale', brand, packageQty, unit: 'Kilo', packagePrice });
+      product({ brand, packageQty, unit: 'Kilo', packagePrice });
     const a = at('A', 1);
     const b = at('B', 2, 2); // 1 €/Kilo anche lui
     const c = at('C', 2);
@@ -171,113 +196,149 @@ describe('prezzi', () => {
   });
 });
 
-describe('sectionGroups', () => {
+describe('groupSections', () => {
   const cucina = section('00000000-0000-4000-8000-0000000000c1', 'Cucina');
   const lavatrice = section('00000000-0000-4000-8000-0000000000c2', 'Lavatrice');
   const bagno = section('00000000-0000-4000-8000-0000000000c3', 'Bagno');
 
   test('sezioni in ordine alfabetico, anche vuote; «Senza sezione» in fondo e solo se serve', () => {
-    const latte = product({ name: 'Latte', sectionId: cucina.id });
-    const sciolto = product({ name: 'Sapone' });
-    const groups = sectionGroups([latte, sciolto], [lavatrice, cucina, bagno]);
-    expect(groups.map((g) => [g.title, g.products.map((p) => p.name)])).toEqual([
+    const latte = group({ name: 'Latte', sectionId: cucina.id });
+    const sapone = group({ name: 'Sapone' });
+    const sections = groupSections([latte, sapone], [], [lavatrice, cucina, bagno]);
+    expect(sections.map((s) => [s.title, s.rows.map((r) => r.group.name)])).toEqual([
       ['Bagno', []],
       ['Cucina', ['Latte']],
       ['Lavatrice', []],
       ['Senza sezione', ['Sapone']],
     ]);
-    expect(sectionGroups([latte], [cucina]).map((g) => g.title)).toEqual(['Cucina']);
+    expect(groupSections([latte], [], [cucina]).map((s) => s.title)).toEqual(['Cucina']);
   });
 
-  test('un prodotto con una sezione che non c’è più va in «Senza sezione»', () => {
-    const perso = product({ name: 'Riso', sectionId: '00000000-0000-4000-8000-0000000000ff' });
-    expect(sectionGroups([perso], []).map((g) => g.title)).toEqual(['Senza sezione']);
+  test('una voce con una sezione che non c’è più va in «Senza sezione»', () => {
+    const perso = group({ name: 'Riso', sectionId: '00000000-0000-4000-8000-0000000000ff' });
+    expect(groupSections([perso], [], []).map((s) => s.title)).toEqual(['Senza sezione']);
   });
 
-  test('dentro: nome, poi ⭐ prima di 💸 prima di nessuna, poi marca, poi quantità', () => {
+  test('voci per nome; dentro le varianti ⭐ prima di 💸 prima di nessuna, poi marca, poi quantità', () => {
+    const detersivo = group({ name: 'Detersivo', sectionId: cucina.id });
+    const brillantante = group({ name: 'Brillantante', sectionId: cucina.id });
+    const vuota = group({ name: 'Ammorbidente', sectionId: cucina.id });
     const rows = [
-      product({ name: 'Detersivo', brand: 'Zeta', sectionId: cucina.id }),
-      product({ name: 'Detersivo', brand: 'Dexal', choice: 'saving', sectionId: cucina.id }),
-      product({ name: 'Brillantante', brand: 'Finish', sectionId: cucina.id }),
-      product({
-        name: 'Detersivo',
-        brand: 'Finish',
-        choice: 'quality',
-        packageQty: 2,
-        sectionId: cucina.id,
-      }),
-      product({
-        name: 'Detersivo',
-        brand: 'Finish',
-        choice: 'quality',
-        packageQty: 1,
-        sectionId: cucina.id,
-      }),
-      product({ name: 'Detersivo', brand: 'Alfa', sectionId: cucina.id }),
+      variant(detersivo, { brand: 'Zeta' }),
+      variant(detersivo, { brand: 'Dexal', choice: 'saving' }),
+      variant(brillantante, { brand: 'Finish' }),
+      variant(detersivo, { brand: 'Finish', choice: 'quality', packageQty: 2 }),
+      variant(detersivo, { brand: 'Finish', choice: 'quality', packageQty: 1 }),
+      variant(detersivo, { brand: 'Alfa' }),
     ];
-    const [group] = sectionGroups(rows, [cucina]);
-    expect(group?.products.map((p) => `${p.name} ${p.brand} ${p.packageQty ?? ''}`.trim())).toEqual(
-      [
-        'Brillantante Finish',
-        'Detersivo Finish 1',
-        'Detersivo Finish 2',
-        'Detersivo Dexal',
-        'Detersivo Alfa',
-        'Detersivo Zeta',
-      ],
-    );
+    const [cucinaRows] = groupSections([detersivo, brillantante, vuota], rows, [cucina]);
+    expect(
+      cucinaRows?.rows.map((r) => [
+        r.group.name,
+        r.variants.map((p) => `${p.brand} ${p.packageQty ?? ''}`.trim()),
+      ]),
+    ).toEqual([
+      ['Ammorbidente', []],
+      ['Brillantante', ['Finish']],
+      ['Detersivo', ['Finish 1', 'Finish 2', 'Dexal', 'Alfa', 'Zeta']],
+    ]);
+    expect(variantsOf(detersivo.id, rows).map((p) => p.brand)).toEqual([
+      'Finish',
+      'Finish',
+      'Dexal',
+      'Alfa',
+      'Zeta',
+    ]);
   });
 });
 
-describe('ti serve, guardando le alternative', () => {
-  const cucina = '00000000-0000-4000-8000-0000000000c1';
-  const bagno = '00000000-0000-4000-8000-0000000000c2';
-
-  test('le alternative: stesso nome, senza maiuscole né accenti, nella stessa sezione', () => {
-    const svelto = product({ name: 'Detergente piatti', brand: 'Svelto', sectionId: cucina });
-    const dexal = product({ name: 'detergente  PIATTI', brand: 'Dexal', sectionId: cucina });
-    const altrove = product({ name: 'Detergente piatti', sectionId: bagno });
-    const altro = product({ name: 'Sale', sectionId: cucina });
-    const all = [svelto, dexal, altrove, altro];
-    expect(alternativesOf(svelto, all)).toEqual([svelto, dexal]);
-    expect(alternativesOf(altrove, all)).toEqual([altrove]);
+describe('quanto ce n’è in una voce', () => {
+  test('l’esempio del design: 3 × 1 l, 1 × 1 l e 1 × 500 ml fanno 4,5 litri, medio con 4 e 5', () => {
+    const piatti = group({ name: 'Detergente piatti', lowBelow: 4, fullFrom: 5, countUnit: 'l' });
+    const variants = [
+      variant(piatti, { brand: 'Svelto', packageQty: 1, unit: 'Litro', currentStock: 3 }),
+      variant(piatti, { brand: 'Dexal', packageQty: 1, unit: 'Litro', currentStock: 1 }),
+      variant(piatti, { brand: 'Svelto', packageQty: 500, unit: 'ml', currentStock: 1 }),
+    ];
+    expect(groupSummary(piatti, variants)).toEqual({
+      level: 2,
+      pieces: 5,
+      amount: 4.5,
+      needed: false,
+      text: '5 pezzi · 4,5 litri · medio',
+    });
   });
 
-  test('Dexal a 0 non ti serve se lo Svelto ne ha 6', () => {
-    const svelto = product({ name: 'Detergente piatti', currentStock: 6 });
-    const dexal = product({ name: 'Detergente piatti', currentStock: 0 });
-    expect(needsBuyingAll([svelto, dexal])).toBe(false);
-    expect(neededIds([svelto, dexal])).toEqual(new Set());
+  test('le soglie in litri: sotto la prima poco (ti serve), dalla seconda tanto', () => {
+    const piatti = group({ name: 'Detergente piatti', lowBelow: 4, fullFrom: 5, countUnit: 'l' });
+    const liters = (n: number) =>
+      groupSummary(piatti, [variant(piatti, { packageQty: 1, unit: 'Litro', currentStock: n })]);
+    expect(liters(3)).toMatchObject({ level: 1, needed: true });
+    expect(liters(4)).toMatchObject({ level: 2, needed: false });
+    expect(liters(5)).toMatchObject({ level: 3, needed: false, text: '5 pezzi · 5 litri · tanto' });
+    expect(liters(0)).toMatchObject({ level: 0, needed: true, text: '0 pezzi · 0 litri · finito' });
   });
 
-  test('finiti tutti: ti servono tutti', () => {
-    const a = product({ name: 'Sale', currentStock: 0 });
-    const b = product({ name: 'Sale', currentStock: 1 });
-    expect(needsBuyingAll([a, b])).toBe(true);
-    expect(neededIds([a, b])).toEqual(new Set([a.id, b.id]));
+  test('senza soglie come prima: 1 pezzo o meno in tutto ti serve, di più basta', () => {
+    const sale = group({ name: 'Sale' });
+    const at = (...stocks: number[]) =>
+      groupSummary(
+        sale,
+        stocks.map((currentStock) => variant(sale, { currentStock })),
+      );
+    expect(at(0, 0)).toMatchObject({ level: 0, needed: true, text: '0 pezzi · finito' });
+    expect(at(1, 0)).toMatchObject({ level: 1, needed: true, text: '1 pezzo · poco' });
+    // Dexal a 0 non serve se lo Svelto ne ha 6; due a un pezzo fanno 2 pezzi.
+    expect(at(6, 0)).toMatchObject({ level: null, needed: false, text: '6 pezzi' });
+    expect(at(1, 1)).toMatchObject({ level: null, needed: false, amount: null });
+    // Una voce senza varianti non ha niente: finita.
+    expect(at()).toMatchObject({ level: 0, pieces: 0, needed: true });
   });
 
-  test('due alternative a un pezzo fanno 2 pezzi: non serve', () => {
-    const a = product({ name: 'Sale', currentStock: 1 });
-    const b = product({ name: 'Sale', currentStock: 1 });
-    expect(needsBuyingAll([a, b])).toBe(false);
+  test('le soglie in pezzi, senza unità: «poco sotto 3» con 2 pezzi ti serve', () => {
+    const uova = group({ name: 'Uova', lowBelow: 3, fullFrom: 6 });
+    const at = (currentStock: number) => groupSummary(uova, [variant(uova, { currentStock })]);
+    expect(at(2)).toMatchObject({ level: 1, needed: true, amount: null });
+    expect(at(4)).toMatchObject({ level: 2, text: '4 pezzi · medio' });
+    expect(at(6)).toMatchObject({ level: 3 });
   });
 
-  test('a occhio e a pezzi insieme: serve se sono poco o finiti tutti', () => {
-    const occhio = product({ name: 'Detersivo', tracking: 'level', level: 1 });
-    expect(needsBuyingAll([occhio, product({ name: 'Detersivo', currentStock: 1 })])).toBe(true);
-    expect(needsBuyingAll([occhio, product({ name: 'Detersivo', currentStock: 3 })])).toBe(false);
-    const tanto = product({ name: 'Detersivo', tracking: 'level', level: 3 });
-    expect(needsBuyingAll([tanto, product({ name: 'Detersivo', currentStock: 0 })])).toBe(false);
-    // Un livello mai scelto non dice che è finito.
-    const ignoto = product({ name: 'Detersivo', tracking: 'level', level: null });
-    expect(needsBuyingAll([ignoto, product({ name: 'Detersivo', currentStock: 0 })])).toBe(false);
+  test('una confezione che non si converte conta nei pezzi, non nella quantità', () => {
+    const guanti = group({ name: 'Guanti', countUnit: 'l', lowBelow: 1 });
+    const summary = groupSummary(guanti, [
+      variant(guanti, { packageQty: 1, unit: 'Pacco da 100', currentStock: 2 }),
+      variant(guanti, { packageQty: 0.5, unit: 'Litro', currentStock: 3 }),
+      variant(guanti, { packageQty: null, unit: 'Litro', currentStock: 1 }),
+    ]);
+    expect(summary).toMatchObject({ pieces: 6, amount: 1.5, level: null });
   });
 
-  test('da solo vale come prima', () => {
-    const a = product({ name: 'Latte', currentStock: 1 });
-    expect(needsBuyingAll([a])).toBe(needsBuying(a));
-    expect(needsBuyingAll([])).toBe(false);
+  test('i chili si sommano in chili, le confezioni in grammi comprese', () => {
+    const sale = group({ name: 'Sale', countUnit: 'kg', lowBelow: 1 });
+    const summary = groupSummary(sale, [
+      variant(sale, { packageQty: 1, unit: 'Kilo', currentStock: 1 }),
+      variant(sale, { packageQty: 500, unit: 'g', currentStock: 1 }),
+    ]);
+    expect(summary).toMatchObject({ amount: 1.5, text: '2 pezzi · 1,5 kg' });
+  });
+
+  test('a occhio vale il livello della voce, le varianti non contano', () => {
+    const detersivo = group({ name: 'Detersivo', tracking: 'level', level: 1 });
+    const v = variant(detersivo, { currentStock: 9 });
+    expect(groupSummary(detersivo, [v])).toMatchObject({ level: 1, needed: true, text: 'poco' });
+    const ignoto = group({ name: 'Sapone', tracking: 'level', level: null });
+    expect(groupSummary(ignoto, [])).toMatchObject({
+      level: null,
+      needed: false,
+      text: 'livello da scegliere',
+    });
+  });
+
+  test('neededGroupIds: le voci che ti servono', () => {
+    const sale = group({ name: 'Sale' });
+    const olio = group({ name: 'Olio' });
+    const products = [variant(sale, { currentStock: 1 }), variant(olio, { currentStock: 4 })];
+    expect(neededGroupIds([sale, olio], products)).toEqual(new Set([sale.id]));
   });
 });
 
@@ -288,52 +349,15 @@ describe('stockFromMovements', () => {
   });
 });
 
-describe('a pezzi o a occhio', () => {
-  const pieces = (currentStock: number) => ({
-    tracking: 'pieces' as const,
-    level: null,
-    levelCheckedAt: null,
-    currentStock,
-  });
-  const byEye = (level: number | null, levelCheckedAt: string | null = null) => ({
-    tracking: 'level' as const,
-    level,
-    levelCheckedAt,
-    currentStock: 0,
-  });
-
-  test('stockLevel: a pezzi 0 è finito, 1 è poco, di più basta', () => {
-    expect(stockLevel(pieces(0))).toBe(0);
-    expect(stockLevel(pieces(-2))).toBe(0);
-    expect(stockLevel(pieces(1))).toBe(1);
-    expect(stockLevel(pieces(2))).toBeNull();
-    expect(stockLevel(byEye(3))).toBe(3);
-    expect(stockLevel(byEye(null))).toBeNull();
-  });
-
-  test('needsBuying: finito o poco', () => {
-    expect(needsBuying(pieces(1))).toBe(true);
-    expect(needsBuying(pieces(3))).toBe(false);
-    expect(needsBuying(byEye(0))).toBe(true);
-    expect(needsBuying(byEye(2))).toBe(false);
-    expect(needsBuying(byEye(null))).toBe(false);
-  });
-
-  test('needsCheck: a occhio, mai controllato o da più di 3 settimane', () => {
+describe('da controllare', () => {
+  test('needsCheck: voci a occhio, mai controllate o da più di 3 settimane', () => {
     const now = new Date('2026-12-27T12:00:00Z');
-    expect(needsCheck(byEye(2, '2026-12-10T12:00:00Z'), now)).toBe(false);
-    expect(needsCheck(byEye(2, '2026-12-06T11:59:00Z'), now)).toBe(true);
+    const byEye = (levelCheckedAt: string | null) =>
+      group({ name: 'Detersivo', tracking: 'level', level: 2, levelCheckedAt });
+    expect(needsCheck(byEye('2026-12-10T12:00:00Z'), now)).toBe(false);
+    expect(needsCheck(byEye('2026-12-06T11:59:00Z'), now)).toBe(true);
     expect(needsCheck(byEye(null), now)).toBe(true);
-    expect(needsCheck(pieces(0), now)).toBe(false);
-  });
-
-  test('stockText: pezzi o livello in parole', () => {
-    expect(stockText(pieces(1))).toBe('1 pezzo');
-    expect(stockText(pieces(3))).toBe('3 pezzi');
-    expect(stockText(pieces(-1))).toBe('0 pezzi');
-    expect(stockText(byEye(3))).toBe('tanto');
-    expect(stockText(byEye(0))).toBe('finito');
-    expect(stockText(byEye(null))).toBe('livello da scegliere');
+    expect(needsCheck(group({ name: 'Latte' }), now)).toBe(false);
   });
 });
 

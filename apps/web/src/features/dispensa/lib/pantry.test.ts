@@ -2,19 +2,31 @@ import { describe, expect, test } from 'vitest';
 
 import { linkedGroup, linkedProduct, pantryText } from './pantry.ts';
 
-const item = (over: Record<string, unknown>) => ({
-  id: 'p',
+const group = (over: Record<string, unknown>) => ({
+  id: 'g',
   name: 'x',
   tracking: 'pieces' as const,
   level: null,
   levelCheckedAt: null,
-  currentStock: 0,
-  sectionId: null,
+  lowBelow: null,
+  fullFrom: null,
+  countUnit: null,
   ...over,
 });
-const milk = item({ id: 'p-milk', name: 'Latte', currentStock: 3 });
-const soap = item({ id: 'p-soap', name: 'Sapone', tracking: 'level', level: 1 });
+const item = (over: Record<string, unknown>) => ({
+  id: 'p',
+  groupId: 'g',
+  currentStock: 0,
+  packageQty: null,
+  unit: null,
+  ...over,
+});
+const milkGroup = group({ id: 'g-milk', name: 'Latte' });
+const soapGroup = group({ id: 'g-soap', name: 'Sapone', tracking: 'level', level: 1 });
+const milk = item({ id: 'p-milk', groupId: 'g-milk', currentStock: 3 });
+const soap = item({ id: 'p-soap', groupId: 'g-soap' });
 const pantry = {
+  groups: [milkGroup, soapGroup],
   products: [milk, soap],
   links: [
     { productKey: 'latte intero', productId: 'p-milk' },
@@ -24,45 +36,46 @@ const pantry = {
 };
 
 describe('le Offerte e la dispensa', () => {
-  test('linkedProduct: la voce collegata al prodotto del preset, per nome', () => {
+  test('linkedProduct: la variante collegata al prodotto del preset, per nome', () => {
     // Senza maiuscole né accenti, con gli spazi in più.
     expect(linkedProduct(pantry, ' Latte  INTERO')).toBe(milk);
     expect(linkedProduct(pantry, 'Sapóne')).toBe(soap);
-    // Collegato a una voce che non c'è più, o mai collegato.
+    // Collegato a una variante che non c'è più, o mai collegato.
     expect(linkedProduct(pantry, 'pane')).toBeUndefined();
     expect(linkedProduct(pantry, 'pasta')).toBeUndefined();
   });
 
-  test('pantryText: quanto ce n’è, a pezzi o a occhio', () => {
-    expect(pantryText([milk])).toBe('In dispensa: 3 pezzi');
-    expect(pantryText([item({ currentStock: 1 })])).toBe('In dispensa: 1 pezzo');
-    expect(pantryText([soap])).toBe('In dispensa: poco');
-    expect(pantryText([item({ tracking: 'level', level: null })])).toBe(
+  test('linkedGroup: la voce della variante collegata e le sue varianti, lei per prima', () => {
+    const piatti = group({ id: 'g-piatti', name: 'Detergente piatti' });
+    const svelto = item({ id: 'p-svelto', groupId: 'g-piatti', currentStock: 6 });
+    const dexal = item({ id: 'p-dexal', groupId: 'g-piatti', currentStock: 0 });
+    const altrove = item({ id: 'p-altrove', groupId: 'g-altrove' });
+    const withVariants = {
+      groups: [piatti, group({ id: 'g-altrove', name: 'Detergente piatti' })],
+      products: [svelto, dexal, altrove],
+      links: [{ productKey: 'detergente piatti', productId: 'p-dexal' }],
+    };
+    expect(linkedGroup(withVariants, 'Detergente piatti')).toEqual({
+      group: piatti,
+      variants: [dexal, svelto],
+    });
+    expect(linkedGroup(withVariants, 'Sale')).toBeUndefined();
+  });
+
+  test('pantryText: quanto ce n’è nella voce, a pezzi o a occhio', () => {
+    expect(pantryText({ group: milkGroup, variants: [milk] })).toBe('In dispensa: 3 pezzi');
+    expect(pantryText({ group: soapGroup, variants: [soap] })).toBe('In dispensa: poco');
+    expect(pantryText({ group: group({ tracking: 'level', level: null }), variants: [soap] })).toBe(
       'In dispensa: livello da scegliere',
     );
   });
 
-  test('linkedGroup: la voce collegata e le sue alternative, lei per prima', () => {
-    const svelto = item({ id: 'p-svelto', name: 'Detergente piatti', currentStock: 6 });
-    const dexal = item({ id: 'p-dexal', name: 'Detergente piatti', currentStock: 0 });
-    const altrove = item({ id: 'p-altrove', name: 'Detergente piatti', sectionId: 'bagno' });
-    const withAlternatives = {
-      products: [svelto, dexal, altrove],
-      links: [{ productKey: 'detergente piatti', productId: 'p-dexal' }],
-    };
-    expect(linkedGroup(withAlternatives, 'Detergente piatti')).toEqual([dexal, svelto]);
-    expect(linkedGroup(withAlternatives, 'Sale')).toBeUndefined();
-  });
-
-  test('pantryText con le alternative: le conta insieme e dice quante sono', () => {
-    const six = item({ currentStock: 6 });
-    const none = item({ currentStock: 0 });
-    expect(pantryText([none, six])).toBe('In dispensa: 6 pezzi (2 prodotti)');
-    expect(pantryText([soap, item({ tracking: 'level', level: 3 })])).toBe(
-      'In dispensa: tanto (2 prodotti)',
-    );
-    expect(pantryText([item({ currentStock: 1 }), soap])).toBe(
-      'In dispensa: 1 pezzo e poco (2 prodotti)',
+  test('pantryText con più varianti: le conta insieme e dice quante sono', () => {
+    const piatti = group({ name: 'Detergente piatti', lowBelow: 4, fullFrom: 5, countUnit: 'l' });
+    const liters = (currentStock: number, packageQty = 1) =>
+      item({ currentStock, packageQty, unit: 'Litro' });
+    expect(pantryText({ group: piatti, variants: [liters(3), liters(1), liters(1, 0.5)] })).toBe(
+      'In dispensa: 5 pezzi · 4,5 litri · medio (3 prodotti)',
     );
   });
 });
