@@ -97,7 +97,6 @@ describeWithTestDb('volantini: dati dell’utente', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       presets: [],
-      activePresetId: null,
       place: null,
       shoppingList: [],
       categories: { list: [], byProduct: {} },
@@ -109,11 +108,10 @@ describeWithTestDb('volantini: dati dell’utente', () => {
     const presets = [preset('a', 1_700_000_000_000), preset('b', 1_700_000_100_000)];
     const items = [item(1, true), item(2, false)];
     expect((await call(user, 'PUT', '/presets', { presets })).status).toBe(204);
-    expect((await call(user, 'PUT', '/settings', { activePresetId: 'b', place })).status).toBe(204);
+    expect((await call(user, 'PUT', '/settings', { place })).status).toBe(204);
     expect((await call(user, 'PUT', '/shopping-list', { items })).status).toBe(204);
     expect(await state(user)).toEqual({
       presets,
-      activePresetId: 'b',
       place,
       shoppingList: items,
       categories: { list: [], byProduct: {} },
@@ -189,11 +187,10 @@ describeWithTestDb('volantini: dati dell’utente', () => {
 
   it("i dati di un utente non si vedono dall'altro", async () => {
     await call(alice, 'PUT', '/presets', { presets: [preset('a', 1)] });
-    await call(alice, 'PUT', '/settings', { activePresetId: 'a', place });
+    await call(alice, 'PUT', '/settings', { place });
     await call(alice, 'PUT', '/shopping-list', { items: [item(1, true)] });
     expect(await state(bob)).toEqual({
       presets: [],
-      activePresetId: null,
       place: null,
       shoppingList: [],
       categories: { list: [], byProduct: {} },
@@ -239,7 +236,7 @@ describeWithTestDb('volantini: dati dell’utente', () => {
     const user = await newTestUser(db);
     expect(await isEmpty(db, user)).toBe(true);
 
-    await saveSettings(db, user, { activePresetId: null, place: null });
+    await saveSettings(db, user, { place: null });
     expect(await isEmpty(db, user)).toBe(true);
 
     await call(user, 'PUT', '/presets', { presets: [preset('a', 1)] });
@@ -252,7 +249,7 @@ describeWithTestDb('volantini: dati dell’utente', () => {
     await call(user, 'PUT', '/shopping-list', { items: [] });
     expect(await isEmpty(db, user)).toBe(true);
 
-    await saveSettings(db, user, { activePresetId: null, place });
+    await saveSettings(db, user, { place });
     expect(await isEmpty(db, user)).toBe(false);
   });
 

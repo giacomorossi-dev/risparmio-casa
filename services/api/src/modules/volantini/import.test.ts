@@ -102,7 +102,6 @@ describeWithTestDb('volantini: importazione da dove-conviene', () => {
         { name: 'Settimana', retailers: 2, products: 2 },
         { name: 'Weekend', retailers: 2, products: 2 },
       ],
-      activePreset: 'Weekend',
       shoppingItems: 3,
       place: 'Rimini - 47921',
       unresolved: [],
@@ -111,7 +110,6 @@ describeWithTestDb('volantini: importazione da dove-conviene', () => {
     });
     expect(await (await withConad(user, 'GET', '/state')).json()).toEqual({
       presets: [],
-      activePresetId: null,
       place: null,
       shoppingList: [],
       categories: { list: [], byProduct: {} },
@@ -125,12 +123,10 @@ describeWithTestDb('volantini: importazione da dove-conviene', () => {
     expect(((await res.json()) as { canImport: boolean }).canImport).toBe(true);
     const state = (await (await withConad(user, 'GET', '/state')).json()) as {
       presets: { id: string; name: string }[];
-      activePresetId: string;
       place: unknown;
       shoppingList: { productName: string }[];
     };
     expect(state.presets.map((p) => p.id)).toEqual(['p1', 'p2']);
-    expect(state.activePresetId).toBe('p2');
     expect(state.shoppingList.map((i) => i.productName)).toEqual([
       'Prodotto 1',
       'Prodotto 2',

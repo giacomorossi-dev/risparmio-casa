@@ -370,7 +370,6 @@ export const volantiniSettings = pgTable('volantini_settings', {
   userId: uuid('user_id')
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
-  activePresetId: text('active_preset_id'),
   place: jsonb('place').$type<JsonPlace>(),
 });
 

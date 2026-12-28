@@ -31,7 +31,7 @@ const catalog = [{ name: 'Conad', slug: 'conad' }];
 const json = (v: unknown) => JSON.stringify(v);
 
 describe('readDoveConvieneExport', () => {
-  it("legge preset, preset attivo, lista e località come dove-conviene all'avvio", () => {
+  it("legge preset, lista e località come dove-conviene all'avvio", () => {
     const data = readDoveConvieneExport(
       {
         [DOVE_CONVIENE_KEYS.presets]: json([
@@ -47,7 +47,7 @@ describe('readDoveConvieneExport', () => {
     );
     expect(data.hasData).toBe(true);
     expect(data.presets).toHaveLength(2);
-    expect(data.activePresetId).toBe('p1');
+    expect(data).not.toHaveProperty('activePresetId');
     expect(data.shoppingList).toHaveLength(1);
     expect(data.place?.name).toBe('Rimini');
     expect(data.needsCatalog).toBe(false);
@@ -110,21 +110,6 @@ describe('readDoveConvieneExport', () => {
     expect(data.shoppingList.every((i) => !i.purchased)).toBe(true);
   });
 
-  it('preset attivo sparito: diventa attivo il più recente', () => {
-    const data = readDoveConvieneExport(
-      {
-        [DOVE_CONVIENE_KEYS.presets]: json([
-          preset({ id: 'p1', updatedAt: NOW - DAY }),
-          preset({ id: 'p2', name: 'Altro', updatedAt: NOW }),
-        ]),
-        [DOVE_CONVIENE_KEYS.activePreset]: 'sparito',
-      },
-      catalog,
-      NOW,
-    );
-    expect(data.activePresetId).toBe('p2');
-  });
-
   it('località dei formati vecchi: quella del preset attivo', () => {
     const data = readDoveConvieneExport(
       {
@@ -153,7 +138,6 @@ describe('readDoveConvieneExport', () => {
       catalog,
       NOW,
     );
-    expect(data.activePresetId).toBe('p1');
     expect(data.place).toBeNull();
   });
 
@@ -161,7 +145,6 @@ describe('readDoveConvieneExport', () => {
     const data = readDoveConvieneExport({ foo: 'x' }, catalog, NOW);
     expect(data.hasData).toBe(false);
     expect(data.presets).toEqual([]);
-    expect(data.activePresetId).toBeNull();
     expect(data.place).toBeNull();
     expect(data.shoppingList).toEqual([]);
   });

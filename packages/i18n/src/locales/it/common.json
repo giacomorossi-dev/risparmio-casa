@@ -4,7 +4,6 @@
     "tagline": "Strumenti pratici per risparmiare in casa"
   },
   "nav": {
-    "home": "Home",
     "apps": "App",
     "settings": "Impostazioni"
   },
@@ -28,7 +27,6 @@
   "home": {
     "heroTitle": "Risparmia ogni giorno, senza fatica",
     "heroSubtitle": "Una raccolta di piccole app pensate per la spesa, le scorte di casa e le bollette.",
-    "ctaPrimary": "Inizia gratis",
     "ctaSecondary": "Scopri le app",
     "appsTitle": "Le app"
   },
@@ -55,16 +53,7 @@
     }
   },
   "common": {
-    "comingSoon": "In arrivo",
-    "open": "Apri",
-    "notifyMe": "Avvisami quando esce",
-    "emailPlaceholder": "tua@email.it",
-    "back": "Indietro"
-  },
-  "errors": {
-    "generic": "Qualcosa è andato storto. Riprova tra poco.",
-    "unauthorized": "Devi accedere per continuare.",
-    "notFound": "Pagina non trovata."
+    "open": "Apri"
   },
   "footer": {
     "sections": {

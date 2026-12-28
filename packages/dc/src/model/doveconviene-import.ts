@@ -1,12 +1,6 @@
 // One-time import of dove-conviene's browser data (its localStorage keys).
 import { parsePlace } from './places.ts';
-import {
-  mostRecent,
-  type Preset,
-  parsePresets,
-  resolveLegacyRetailers,
-  storedPresetPlace,
-} from './presets.ts';
+import { type Preset, parsePresets, resolveLegacyRetailers, storedPresetPlace } from './presets.ts';
 import { initialShoppingList, type ShoppingItem } from './shopping.ts';
 import type { Place, Retailer } from './types.ts';
 
@@ -22,7 +16,6 @@ export interface DoveConvieneData {
   /** Almeno una chiave dove-conviene:* con un valore stringa. */
   hasData: boolean;
   presets: Preset[];
-  activePresetId: string | null;
   place: Place | null;
   shoppingList: ShoppingItem[];
   /** Insegne di preset vecchi che l'elenco non riconosce (verranno perse). */
@@ -33,8 +26,9 @@ export interface DoveConvieneData {
 
 /**
  * What dove-conviene shows at startup, from its exported localStorage:
- * presets (legacy retailer names matched against the catalog), the active
- * preset, the shopping list (or the old named lists) and the place.
+ * presets (legacy retailer names matched against the catalog), the shopping
+ * list (or the old named lists) and the place (in the old formats, the active
+ * preset's place). The active preset itself isn't kept: Volantini searches all.
  * Values that aren't strings are ignored.
  */
 export function readDoveConvieneExport(
@@ -63,15 +57,9 @@ export function readDoveConvieneExport(
   const presets =
     catalog.length === 0 ? parsed : parsed.map((p) => resolveLegacyRetailers(p, catalog));
 
-  const activePresetId =
-    (activeRaw !== null && presets.some((p) => p.id === activeRaw)
-      ? activeRaw
-      : mostRecent(presets)?.id) ?? null;
-
   return {
     hasData: Object.values(DOVE_CONVIENE_KEYS).some((key) => typeof raw[key] === 'string'),
     presets,
-    activePresetId,
     place: parsePlace(read(DOVE_CONVIENE_KEYS.place)) ?? storedPresetPlace(presetsRaw, activeRaw),
     shoppingList: initialShoppingList(
       read(DOVE_CONVIENE_KEYS.shoppingList),

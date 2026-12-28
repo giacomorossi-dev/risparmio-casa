@@ -650,12 +650,6 @@
               "$ref": "#/components/schemas/VolantiniPreset"
             }
           },
-          "activePresetId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "place": {
             "anyOf": [
               {
@@ -678,7 +672,6 @@
         },
         "required": [
           "presets",
-          "activePresetId",
           "place",
           "shoppingList",
           "categories"
@@ -928,12 +921,6 @@
       "VolantiniSettings": {
         "type": "object",
         "properties": {
-          "activePresetId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "place": {
             "anyOf": [
               {
@@ -946,7 +933,6 @@
           }
         },
         "required": [
-          "activePresetId",
           "place"
         ]
       },
@@ -1210,12 +1196,6 @@
               ]
             }
           },
-          "activePreset": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "shoppingItems": {
             "type": "integer"
           },
@@ -1258,7 +1238,6 @@
         },
         "required": [
           "presets",
-          "activePreset",
           "shoppingItems",
           "place",
           "unresolved",

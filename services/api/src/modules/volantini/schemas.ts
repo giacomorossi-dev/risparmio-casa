@@ -240,7 +240,6 @@ export const VolantiniShoppingItemSchema = z
 
 export const VolantiniSettingsSchema = z
   .object({
-    activePresetId: z.string().nullable(),
     place: nullablePlace(),
   })
   .openapi('VolantiniSettings');
@@ -281,7 +280,6 @@ export const VolantiniProductCategoriesSchema = z
 export const VolantiniStateSchema = z
   .object({
     presets: z.array(VolantiniPresetSchema),
-    activePresetId: z.string().nullable(),
     place: nullablePlace(),
     shoppingList: z.array(VolantiniShoppingItemSchema),
     categories: VolantiniProductCategoriesSchema,
@@ -369,7 +367,6 @@ export const VolantiniImportSummarySchema = z
     presets: z.array(
       z.object({ name: z.string(), retailers: z.number().int(), products: z.number().int() }),
     ),
-    activePreset: z.string().nullable(),
     shoppingItems: z.number().int(),
     place: z.string().nullable(),
     unresolved: z.array(z.object({ preset: z.string(), names: z.array(z.string()) })),

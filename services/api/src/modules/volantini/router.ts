@@ -259,7 +259,6 @@ const summarize = (data: DoveConvieneData, empty: boolean) => ({
     retailers: p.retailers.length,
     products: p.products.length,
   })),
-  activePreset: data.presets.find((p) => p.id === data.activePresetId)?.name ?? null,
   shoppingItems: data.shoppingList.length,
   place: data.place ? placeLabel(data.place) : null,
   unresolved: data.unresolved,
