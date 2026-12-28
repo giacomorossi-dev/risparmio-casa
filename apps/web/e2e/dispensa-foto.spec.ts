@@ -56,8 +56,8 @@ const slowFirstRead = (page: Page) =>
 const CAFFE = { groups: [{ name: 'Caffè' }] };
 
 const openNew = async (page: Page) => {
-  await page.getByRole('link', { name: 'Aggiungi una variante a Caffè' }).click();
-  return page.getByRole('region', { name: 'Nuova variante' });
+  await page.getByRole('link', { name: 'Aggiungi una marca a Caffè' }).click();
+  return page.getByRole('region', { name: 'Nuova marca' });
 };
 
 const openEdit = async (page: Page, name: string) => {
@@ -220,7 +220,7 @@ test.describe('Dispensa: la foto del prodotto', () => {
     await expect(preview(form)).toBeVisible();
     await form.getByRole('button', { name: 'Salva' }).click();
     await expect(
-      page.getByText('Prodotto salvato, ma la foto non è stata caricata.'),
+      page.getByText('Marca salvata, ma la foto non è stata caricata.'),
     ).toBeVisible();
     expect(mock.created).toHaveLength(1);
     await expect(card(page, 'Caffè')).toBeVisible();

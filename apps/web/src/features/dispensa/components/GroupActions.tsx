@@ -1,4 +1,5 @@
-// Il menu ⋯ della riga di una voce: «Aggiungi una variante», «Modifica voce», «Elimina voce».
+// Il menu ⋯ della riga di un prodotto: «Aggiungi una marca», «Modifica prodotto»,
+// «Elimina prodotto».
 // La conferma dell'eliminazione sta nella tabella: la riga sparisce e la porterebbe via.
 import { Button } from '@rc/ui/components/button';
 import {
@@ -29,20 +30,24 @@ export function GroupActions({
       <DropdownMenuTrigger
         ref={trigger}
         render={
-          <Button variant="ghost" size="icon-sm" aria-label={`Azioni per la voce ${group.name}`} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Azioni per il prodotto ${group.name}`}
+          />
         }
       >
         <Ellipsis />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => act('add')}>
-          <Plus /> Aggiungi una variante
+          <Plus /> Aggiungi una marca
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => act('edit')}>
-          <Pencil /> Modifica voce
+          <Pencil /> Modifica prodotto
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onClick={() => act('delete')}>
-          <Trash2 /> Elimina voce
+          <Trash2 /> Elimina prodotto
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

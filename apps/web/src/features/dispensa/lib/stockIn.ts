@@ -83,7 +83,7 @@ const piecesText = (n: number) => (n === 1 ? '+1 pezzo' : `+${n} pezzi`);
 /** Cosa succede alla voce scelta: «+2 pezzi», «→ Tanto». */
 export function effectText(choice: Choice, products: readonly Target[], quantity: number): string {
   if (choice.kind === 'none') return 'resta fuori';
-  if (choice.kind === 'new') return `voce nuova, ${piecesText(piecesOf(quantity))}`;
+  if (choice.kind === 'new') return `prodotto nuovo, ${piecesText(piecesOf(quantity))}`;
   const product = products.find((p) => p.id === choice.id);
   return product?.tracking === 'level' ? '→ Tanto' : piecesText(piecesOf(quantity));
 }

@@ -55,17 +55,17 @@ export function useLeaveProductPage(
       if (id) return { productId: id };
       return groupId ? { groupId } : 'new';
     },
-    (label) => (product ? `Salvato «${label}».` : `Aggiunto «${label}».`),
+    (label) => (product ? `Salvata «${label}».` : `Aggiunta «${label}».`),
   );
 }
 
-/** La pagina della voce; `group` assente: una voce nuova. */
+/** La pagina del prodotto (nel codice «group»); `group` assente: un prodotto nuovo. */
 export function useLeaveGroupPage(group?: DispensaGroup | undefined): (outcome: FormDone) => void {
   return useLeaveDispensaPage(
     (saved) => {
       const id = saved ?? group?.id;
       return id ? { groupId: id } : 'new';
     },
-    (label) => (group ? `Salvata «${label}».` : `Aggiunta «${label}».`),
+    (label) => (group ? `Salvato «${label}».` : `Aggiunto «${label}».`),
   );
 }

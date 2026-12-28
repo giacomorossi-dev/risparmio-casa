@@ -75,7 +75,7 @@ describe('dalla spesa alla dispensa', () => {
     expect(effectText({ kind: 'product', id: 'p-milk' }, products, 2)).toBe('+2 pezzi');
     expect(effectText({ kind: 'product', id: 'p-milk' }, products, 1)).toBe('+1 pezzo');
     expect(effectText({ kind: 'product', id: 'p-soap' }, products, 3)).toBe('→ Tanto');
-    expect(effectText({ kind: 'new' }, products, 2)).toBe('voce nuova, +2 pezzi');
+    expect(effectText({ kind: 'new' }, products, 2)).toBe('prodotto nuovo, +2 pezzi');
     expect(effectText({ kind: 'none' }, products, 2)).toBe('resta fuori');
   });
 

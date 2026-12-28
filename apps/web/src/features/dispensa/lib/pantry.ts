@@ -60,8 +60,8 @@ export function linkedGroup<G extends PantryGroup, P extends PantryProduct>(
 export const linkedNeeded = (linked: Linked): boolean =>
   groupSummary(linked.group, linked.variants).needed;
 
-/** «In dispensa: 3 pezzi», «In dispensa: tanto»; con più varianti «… (3 prodotti)». */
+/** «In dispensa: 3 pezzi», «In dispensa: tanto»; con più marche «… (3 marche)». */
 export function pantryText(linked: Linked): string {
-  const more = linked.variants.length > 1 ? ` (${linked.variants.length} prodotti)` : '';
+  const more = linked.variants.length > 1 ? ` (${linked.variants.length} marche)` : '';
   return `In dispensa: ${groupSummary(linked.group, linked.variants).text}${more}`;
 }

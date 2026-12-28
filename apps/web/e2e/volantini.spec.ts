@@ -707,7 +707,7 @@ test.describe('volantini', () => {
     await expect(pasta).not.toContainText('ti serve');
   });
 
-  test('in dispensa conta anche le alternative della voce collegata', async ({ page }) => {
+  test('in dispensa conta anche le altre marche del prodotto collegato', async ({ page }) => {
     await mockVolantiniApi(page);
     await mockDispensaApi(
       page,
@@ -720,12 +720,12 @@ test.describe('volantini', () => {
     );
     await page.goto('/volantini');
     const latte = page.getByRole('region', { name: 'latte', exact: true });
-    await expect(latte).toContainText('In dispensa: 3 pezzi (2 prodotti)');
+    await expect(latte).toContainText('In dispensa: 3 pezzi (2 marche)');
     await expect(latte).not.toContainText('ti serve');
     await expect(groupButton(page, /^latte/)).not.toContainText('ti serve');
   });
 
-  test('in dispensa somma le varianti nell’unità della voce, con le sue soglie', async ({
+  test('in dispensa somma le marche nell’unità del prodotto, con le sue soglie', async ({
     page,
   }) => {
     await mockVolantiniApi(page);
@@ -740,7 +740,7 @@ test.describe('volantini', () => {
     );
     await page.goto('/volantini');
     const latte = page.getByRole('region', { name: 'latte', exact: true });
-    await expect(latte).toContainText('In dispensa: 4 pezzi · 3,5 litri · medio (2 prodotti)');
+    await expect(latte).toContainText('In dispensa: 4 pezzi · 3,5 litri · medio (2 marche)');
     await expect(latte).not.toContainText('ti serve');
   });
 
@@ -1814,7 +1814,7 @@ test.describe('volantini', () => {
     expect(mock.puts).toHaveLength(0);
   });
 
-  test('dopo la spesa, «Metti in dispensa»: la voce collegata, una nuova, i pezzi', async ({
+  test('dopo la spesa, «Metti in dispensa»: il prodotto collegato, uno nuovo, i pezzi', async ({
     page,
   }) => {
     await mockVolantiniApi(page, {
@@ -1851,8 +1851,8 @@ test.describe('volantini', () => {
     const bread = stock.getByRole('combobox', { name: 'Dove va «Pane»' });
     await expect(bread).toContainText('Non metterlo');
     await bread.click();
-    await page.getByRole('option', { name: 'Nuova voce «pane»' }).click();
-    await expect(stock.getByText('voce nuova, +1 pezzo')).toBeVisible();
+    await page.getByRole('option', { name: 'Nuovo prodotto «pane»' }).click();
+    await expect(stock.getByText('prodotto nuovo, +1 pezzo')).toBeVisible();
     await stock.getByRole('button', { name: 'Metti in dispensa' }).click();
 
     await expect(stock).toBeHidden();
@@ -1861,7 +1861,7 @@ test.describe('volantini', () => {
       { productKey: 'latte', target: { productId: DISPENSA_FIRST }, quantity: 2 },
       { productKey: 'pane', target: { newName: 'pane' }, quantity: 1 },
     ]);
-    await expect(page.getByText('In dispensa: 2 voci aggiornate.')).toBeVisible();
+    await expect(page.getByText('In dispensa: 2 prodotti aggiornati.')).toBeVisible();
   });
 
   test('«Metti in dispensa» non si chiude per sbaglio', async ({ page }) => {
@@ -1896,17 +1896,17 @@ test.describe('volantini', () => {
     const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
     const bread = stock.getByRole('combobox', { name: 'Dove va «Pane»' });
     await bread.click();
-    await page.getByRole('option', { name: 'Nuova voce «pane»' }).click();
+    await page.getByRole('option', { name: 'Nuovo prodotto «pane»' }).click();
     // La lista era vuota; un'altra scheda ci aggiunge la pasta.
     mock.state.shoppingList = [PASTA];
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(
       page.getByRole('region', { name: 'Lista Lidl', includeHidden: true }),
     ).toBeAttached();
-    await expect(bread).toContainText('Nuova voce «pane»');
+    await expect(bread).toContainText('Nuovo prodotto «pane»');
   });
 
-  test('«Metti in dispensa»: la voce con lo stesso nome, senza doppioni', async ({ page }) => {
+  test('«Metti in dispensa»: il prodotto con lo stesso nome, senza doppioni', async ({ page }) => {
     await mockVolantiniApi(page, { state: { shoppingList: [{ ...PANE, query: 'pane' }] } });
     await mockDispensaApi(page, [{ name: 'Pane' }]);
     await page.goto('/volantini?scheda=lista');
@@ -1937,11 +1937,13 @@ test.describe('volantini', () => {
       'Non metterlo',
       'Dexal Detergente piatti · 1 Litro',
       'Svelto Detergente piatti · 3 Litro',
-      'Nuova voce «pane»',
+      'Nuovo prodotto «pane»',
     ]);
   });
 
-  test('«Metti in dispensa»: una voce cancellata altrove si sceglie di nuovo', async ({ page }) => {
+  test('«Metti in dispensa»: un prodotto cancellato altrove si sceglie di nuovo', async ({
+    page,
+  }) => {
     await mockVolantiniApi(page, { state: { shoppingList: [{ ...LATTE, query: 'latte' }] } });
     const dispensa = await mockDispensaApi(
       page,
@@ -1959,7 +1961,7 @@ test.describe('volantini', () => {
     dispensa.products = [];
     await stock.getByRole('button', { name: 'Metti in dispensa' }).click();
     await expect(stock.getByRole('alert')).toContainText(
-      'Non c’è più la voce scelta per «Latte intero 1 l»: scegli di nuovo dove va.',
+      'Non c’è più il prodotto scelto per «Latte intero 1 l»: scegli di nuovo dove va.',
     );
     await expect(milk).toContainText('Non metterlo');
     await expect(stock).toBeVisible();

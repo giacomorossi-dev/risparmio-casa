@@ -64,7 +64,7 @@ function StockInRow({
 }) {
   const effectId = useId();
   // Una voce con quel nome c'è già: si sceglie quella, non se ne crea un doppione.
-  const fresh = namesake(b, products) ? null : `Nuova voce «${newItemName(b)}»`;
+  const fresh = namesake(b, products) ? null : `Nuovo prodotto «${newItemName(b)}»`;
   return (
     <li className="grid gap-2">
       <div className="flex items-baseline justify-between gap-2">
@@ -110,7 +110,7 @@ function StockInRow({
 
 /** «Non c'è più la voce scelta per «X»: scegli di nuovo dove va.» */
 const goneText = (names: readonly string[]) =>
-  `Non c’è più la voce scelta per ${names.map((n) => `«${n}»`).join(', ')}: scegli di nuovo dove va${names.length === 1 ? '' : 'nno'}.`;
+  `Non c’è più il prodotto scelto per ${names.map((n) => `«${n}»`).join(', ')}: scegli di nuovo dove va${names.length === 1 ? '' : 'nno'}.`;
 
 export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: () => void }) {
   const { data, error: loadError, submit, reload } = useStockIn();
@@ -157,7 +157,7 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
     }
     onClose();
     const n = result.updated;
-    toast(`In dispensa: ${n === 1 ? '1 voce aggiornata' : `${n} voci aggiornate`}.`, {
+    toast(`In dispensa: ${n === 1 ? '1 prodotto aggiornato' : `${n} prodotti aggiornati`}.`, {
       action: { label: 'Vedi la dispensa', onClick: () => void navigate({ to: '/dispensa' }) },
     });
   };
@@ -181,8 +181,8 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
         <DialogHeader>
           <DialogTitle>Metti in dispensa</DialogTitle>
           <DialogDescription>
-            Scegli dove va ogni acquisto: le voci a pezzi ricevono i pezzi, quelle a occhio vanno a
-            Tanto. La scelta resta per le prossime spese.
+            Scegli dove va ogni acquisto: i prodotti a pezzi ricevono i pezzi, quelli a occhio vanno
+            a Tanto. La scelta resta per le prossime spese.
           </DialogDescription>
         </DialogHeader>
         <div className="-m-1 min-h-0 flex-1 overflow-y-auto p-1">

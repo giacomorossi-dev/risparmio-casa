@@ -67,7 +67,7 @@ export function ToCheck({
           Da controllare
         </h2>
         <p className="text-muted-foreground text-sm">
-          Le voci a occhio che non guardi da più di 3 settimane: quanto ne resta?
+          I prodotti a occhio che non guardi da più di 3 settimane: quanto ne resta?
         </p>
       </div>
       {unread ? (

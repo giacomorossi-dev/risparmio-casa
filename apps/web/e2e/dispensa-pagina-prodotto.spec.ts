@@ -21,7 +21,7 @@ const open = (page: Page) => mockDispensaApi(page, PRODUCTS);
 const row = (page: Page, title: string) =>
   page.locator(`[data-testid="product-row"][data-product-name="${title}"]`);
 
-const productUrl = (id: string) => new RegExp(`/dispensa/prodotto/${id}$`);
+const productUrl = (id: string) => new RegExp(`/dispensa/marca/${id}$`);
 
 test.describe('Dispensa: la pagina del prodotto', () => {
   test('il nome nella riga apre la pagina del prodotto', async ({ page }) => {
@@ -34,10 +34,10 @@ test.describe('Dispensa: la pagina del prodotto', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Svelto Detergente piatti' }),
     ).toBeVisible();
-    for (const name of ['Il prodotto', 'Confezione e prezzo', 'Qualità e note']) {
+    for (const name of ['La marca', 'Confezione e prezzo', 'Qualità e note']) {
       await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
     }
-    await expect(page).toHaveTitle('Modifica prodotto · Dispensa · Risparmio Casa');
+    await expect(page).toHaveTitle('Modifica marca · Dispensa · Risparmio Casa');
     await expect(page.getByRole('link', { name: 'Torna alla Dispensa' })).toBeVisible();
     const form = page.getByRole('region', { name: 'Svelto Detergente piatti' });
     await expect(form.getByLabel('Prezzo (€)')).toHaveValue('2,97');
@@ -55,13 +55,13 @@ test.describe('Dispensa: la pagina del prodotto', () => {
 
   test('aperta direttamente, Salva e Annulla portano alla Dispensa', async ({ page }) => {
     const mock = await open(page);
-    await page.goto(`/dispensa/prodotto/${LATTE}`);
+    await page.goto(`/dispensa/marca/${LATTE}`);
     const form = page.getByRole('region', { name: 'Latte' });
     await expect(form.getByLabel('Quantità per confezione')).toHaveValue('0,94');
     await form.getByRole('button', { name: 'Salva' }).click();
     await expect(page).toHaveURL(/\/dispensa$/);
     expect(mock.patches).toHaveLength(1);
-    await page.goto(`/dispensa/prodotto/${LATTE}`);
+    await page.goto(`/dispensa/marca/${LATTE}`);
     await form.getByRole('button', { name: 'Annulla' }).click();
     await expect(page).toHaveURL(/\/dispensa$/);
     expect(mock.patches).toHaveLength(1);
@@ -78,28 +78,28 @@ test.describe('Dispensa: la pagina del prodotto', () => {
     await form.getByRole('button', { name: 'Salva' }).click();
     await expect(page).toHaveURL(/\/dispensa$/);
     await page.goBack();
-    await expect(page).not.toHaveURL(/\/dispensa\/prodotto\//);
+    await expect(page).not.toHaveURL(/\/dispensa\/marca\//);
   });
 
   test('un prodotto che non c’è', async ({ page }) => {
     await open(page);
-    await page.goto('/dispensa/prodotto/00000000-0000-4000-8000-00000000dead');
-    await expect(page.getByText('Questo prodotto non c’è più.')).toBeVisible();
+    await page.goto('/dispensa/marca/00000000-0000-4000-8000-00000000dead');
+    await expect(page.getByText('Questa marca non c’è più.')).toBeVisible();
     await page.getByRole('link', { name: 'Torna alla Dispensa' }).click();
     await expect(page).toHaveURL(/\/dispensa$/);
   });
 
-  test('Aggiungi una variante apre la pagina vuota, con la voce già scelta', async ({ page }) => {
+  test('Aggiungi una marca apre la pagina vuota, col prodotto già scelto', async ({ page }) => {
     await open(page);
     await page.goto('/dispensa');
-    await page.getByRole('button', { name: 'Azioni per la voce Latte' }).click();
-    await page.getByRole('menuitem', { name: 'Aggiungi una variante' }).click();
-    await expect(page).toHaveURL(/\/dispensa\/nuovo\?voce=/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Nuova variante' })).toBeVisible();
-    await expect(page).toHaveTitle('Nuova variante · Dispensa · Risparmio Casa');
-    const form = page.getByRole('region', { name: 'Nuova variante' });
-    await expect(form.getByText(/^Una marca e una confezione di una voce/)).toBeVisible();
-    await expect(form.getByRole('combobox', { name: 'Voce' })).toContainText('Latte');
+    await page.getByRole('button', { name: 'Azioni per il prodotto Latte' }).click();
+    await page.getByRole('menuitem', { name: 'Aggiungi una marca' }).click();
+    await expect(page).toHaveURL(/\/dispensa\/marca\/nuova\?prodotto=/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Nuova marca' })).toBeVisible();
+    await expect(page).toHaveTitle('Nuova marca · Dispensa · Risparmio Casa');
+    const form = page.getByRole('region', { name: 'Nuova marca' });
+    await expect(form.getByText(/^Una marca e una confezione di un prodotto/)).toBeVisible();
+    await expect(form.getByRole('combobox', { name: 'Prodotto' })).toContainText('Latte');
     await expect(form.getByLabel('Marca')).toHaveValue('');
     await expect(form.getByRole('button', { name: 'Salva' })).not.toHaveAttribute(
       'aria-disabled',
@@ -107,16 +107,18 @@ test.describe('Dispensa: la pagina del prodotto', () => {
     );
   });
 
-  test('una variante senza voce non si salva', async ({ page }) => {
+  test('una marca senza prodotto non si salva', async ({ page }) => {
     const mock = await open(page);
-    await page.goto('/dispensa/nuovo');
-    const form = page.getByRole('region', { name: 'Nuova variante' });
-    await expect(form.getByRole('combobox', { name: 'Voce' })).toContainText('Scegli la voce');
+    await page.goto('/dispensa/marca/nuova');
+    const form = page.getByRole('region', { name: 'Nuova marca' });
+    await expect(form.getByRole('combobox', { name: 'Prodotto' })).toContainText(
+      'Scegli il prodotto',
+    );
     const save = form.getByRole('button', { name: 'Salva' });
     await expect(save).toHaveAttribute('aria-disabled', 'true');
     await form.getByLabel('Marca').fill('Granarolo');
     await save.click({ force: true });
-    await expect(page).toHaveURL(/\/dispensa\/nuovo$/);
+    await expect(page).toHaveURL(/\/dispensa\/marca\/nuova$/);
     expect(mock.created).toEqual([]);
   });
 });
@@ -137,24 +139,24 @@ test.describe('Dispensa: tornando dalla pagina del prodotto', () => {
     await form.getByLabel('Marca').fill('Nuova');
     await form.getByRole('button', { name: 'Salva' }).click();
     await expect(page).toHaveURL(/\/dispensa$/);
-    await expect(page.getByText('Salvato «Nuova Prodotto 30».')).toBeVisible();
+    await expect(page.getByText('Salvata «Nuova Prodotto 30».')).toBeVisible();
     await expect(link(page, LAST)).toBeFocused();
     await expect(link(page, LAST)).toBeInViewport();
   });
 
-  test('una variante nuova: Aggiunto e fuoco sulla sua riga', async ({ page }) => {
+  test('una marca nuova: Aggiunta e fuoco sulla sua riga', async ({ page }) => {
     await open(page);
     await page.goto('/dispensa');
-    await page.getByRole('button', { name: 'Azioni per la voce Latte' }).click();
-    await page.getByRole('menuitem', { name: 'Aggiungi una variante' }).click();
-    const form = page.getByRole('region', { name: 'Nuova variante' });
+    await page.getByRole('button', { name: 'Azioni per il prodotto Latte' }).click();
+    await page.getByRole('menuitem', { name: 'Aggiungi una marca' }).click();
+    const form = page.getByRole('region', { name: 'Nuova marca' });
     await form.getByLabel('Marca').fill('Granarolo');
     await form.getByRole('button', { name: 'Salva' }).click();
-    await expect(page.getByText('Aggiunto «Granarolo Latte».')).toBeVisible();
+    await expect(page.getByText('Aggiunta «Granarolo Latte».')).toBeVisible();
     await expect(row(page, 'Granarolo Latte').locator('[data-product-link]')).toBeFocused();
   });
 
-  test('Annulla torna col fuoco sul prodotto, o su Nuova voce', async ({ page }) => {
+  test('Annulla torna col fuoco sulla marca, o su Nuovo prodotto', async ({ page }) => {
     await open(page);
     await page.goto('/dispensa');
     await link(page, SVELTO).click();
@@ -163,18 +165,18 @@ test.describe('Dispensa: tornando dalla pagina del prodotto', () => {
       .getByRole('button', { name: 'Annulla' })
       .click();
     await expect(link(page, SVELTO)).toBeFocused();
-    await expect(page.getByText(/^Salvato/)).toHaveCount(0);
-    await page.getByRole('link', { name: 'Nuova voce' }).click();
+    await expect(page.getByText(/^Salvat/)).toHaveCount(0);
+    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
     await page
-      .getByRole('region', { name: 'Nuova voce' })
+      .getByRole('region', { name: 'Nuovo prodotto' })
       .getByRole('button', { name: 'Annulla' })
       .click();
-    await expect(page.getByRole('link', { name: 'Nuova voce' })).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Nuovo prodotto' })).toBeFocused();
   });
 
   test('aperta direttamente, dopo Salva il fuoco va sul prodotto', async ({ page }) => {
     await mockDispensaApi(page, MANY);
-    await page.goto(`/dispensa/prodotto/${LAST}`);
+    await page.goto(`/dispensa/marca/${LAST}`);
     await page
       .getByRole('region', { name: 'Prodotto 30' })
       .getByRole('button', { name: 'Salva' })
@@ -202,7 +204,7 @@ test.describe('Dispensa: uscire dalla pagina del prodotto senza salvare', () => 
     await form.getByLabel('Marca').fill('Svelto Gel');
     await page.getByRole('link', { name: 'Torna alla Dispensa' }).click();
     await expect(leaveDialog(page)).toBeVisible();
-    await expect(leaveDialog(page)).toContainText('Le modifiche a questo prodotto si perdono.');
+    await expect(leaveDialog(page)).toContainText('Le modifiche a questa marca si perdono.');
     await leaveDialog(page).getByRole('button', { name: 'Resta' }).click();
     await expect(leaveDialog(page)).toBeHidden();
     await expect(page).toHaveURL(productUrl(SVELTO));

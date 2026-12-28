@@ -65,8 +65,8 @@ const section = (page: Page, name: string) =>
 
 /** «Aggiungi una variante» dal menu ⋯ della voce. */
 const newVariant = async (page: Page, group: string) => {
-  await page.getByRole('button', { name: `Azioni per la voce ${group}` }).click();
-  await page.getByRole('menuitem', { name: 'Aggiungi una variante' }).click();
+  await page.getByRole('button', { name: `Azioni per il prodotto ${group}` }).click();
+  await page.getByRole('menuitem', { name: 'Aggiungi una marca' }).click();
 };
 
 const groupIdOf = (mock: { groups: { id: string; name: string }[] }, name: string) =>
@@ -82,8 +82,8 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
       'Bagno',
       'Senza categoria',
     ]);
-    await expect(section(page, 'Bagno')).toContainText('Nessuna voce in questa sezione.');
-    await expect(section(page, 'Cucina')).toContainText('2 voci');
+    await expect(section(page, 'Bagno')).toContainText('Nessun prodotto in questa categoria.');
+    await expect(section(page, 'Cucina')).toContainText('2 prodotti');
     expect(
       await section(page, 'Cucina')
         .getByTestId('group-row')
@@ -119,7 +119,7 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await expect(dexal).toContainText('0,60 €/Litro');
   });
 
-  test('«ti serve!» sta sulla voce e somma le sue varianti', async ({ page }) => {
+  test('«ti serve!» sta sul prodotto e somma le sue marche', async ({ page }) => {
     await open(page);
     await page.goto('/dispensa');
     // Scottex non ha altre varianti ed è a 0: serve. (Aspettarlo dice anche che le righe ci sono.)
@@ -166,12 +166,12 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Sì, elimina' }).click();
     await expect(row(page, 'Scottex')).toHaveCount(0);
     expect(mock.deleted).toHaveLength(1);
-    await expect(page.getByRole('link', { name: 'Nuova voce' })).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Nuovo prodotto' })).toBeFocused();
     // La voce resta, senza varianti.
-    await expect(page.getByRole('link', { name: 'Aggiungi una variante a Scottex' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Aggiungi una marca a Scottex' })).toBeVisible();
   });
 
-  test('a occhio: il livello si sceglie dal menu della voce', async ({ page }) => {
+  test('a occhio: il livello si sceglie dal menu del prodotto', async ({ page }) => {
     const mock = await mockDispensaApi(page, [
       { name: 'Detersivo', tracking: 'level', level: 2, levelCheckedAt: daysAgo(1) },
     ]);
@@ -188,12 +188,14 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     expect(mock.groupWrites.map((w) => w.body)).toEqual([{ level: 1 }]);
   });
 
-  test('una variante nuova con tutti i campi', async ({ page }) => {
+  test('una marca nuova con tutti i campi', async ({ page }) => {
     const mock = await open(page);
     await page.goto('/dispensa');
     await newVariant(page, 'Detergente piatti');
-    const dialog = page.getByRole('region', { name: 'Nuova variante' });
-    await expect(dialog.getByRole('combobox', { name: 'Voce' })).toContainText('Detergente piatti');
+    const dialog = page.getByRole('region', { name: 'Nuova marca' });
+    await expect(dialog.getByRole('combobox', { name: 'Prodotto' })).toContainText(
+      'Detergente piatti',
+    );
     await dialog.getByLabel('Marca').fill('Finish');
     await dialog.getByLabel('Quantità per confezione').fill('0,94');
     await dialog.getByLabel('Unità', { exact: true }).fill('Litro');
@@ -237,7 +239,9 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await expect(dialog.getByLabel('Quantità per confezione')).toHaveValue('3');
     await expect(dialog.getByLabel('Prezzo (€)')).toHaveValue('2,97');
     await expect(dialog.getByRole('combobox', { name: 'Negozio' })).toContainText('Risparmio Casa');
-    await expect(dialog.getByRole('combobox', { name: 'Voce' })).toContainText('Detergente piatti');
+    await expect(dialog.getByRole('combobox', { name: 'Prodotto' })).toContainText(
+      'Detergente piatti',
+    );
     await expect(
       dialog.getByRole('group', { name: 'Qualità o risparmio' }).getByRole('button', {
         name: '⭐ Qualità',
@@ -261,7 +265,7 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     const mock = await open(page);
     await page.goto('/dispensa');
     await newVariant(page, 'Scottex');
-    const dialog = page.getByRole('region', { name: 'Nuova variante' });
+    const dialog = page.getByRole('region', { name: 'Nuova marca' });
     const qty = dialog.getByLabel('Quantità per confezione');
     await qty.fill('abc');
     // L'errore compare uscendo dal campo: mentre si scrive «0,» non è ancora un numero.
@@ -280,7 +284,7 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await save.focus();
     await expect(save).toBeFocused();
     await save.click({ force: true });
-    await expect(page).toHaveURL(/\/dispensa\/nuovo\?voce=/);
+    await expect(page).toHaveURL(/\/dispensa\/marca\/nuova\?prodotto=/);
     expect(mock.created).toEqual([]);
   });
 
@@ -307,12 +311,12 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     );
     await page.goto('/dispensa');
     await newVariant(page, 'Scottex');
-    const dialog = page.getByRole('region', { name: 'Nuova variante' });
+    const dialog = page.getByRole('region', { name: 'Nuova marca' });
     await dialog.getByLabel('Marca').fill('Scottex');
     await dialog.getByLabel('Extra').fill('Rotoli da 4');
     await dialog.getByRole('button', { name: 'Salva' }).click();
-    await expect(dialog.getByRole('alert')).toContainText('Prodotto non salvato');
-    await expect(page).toHaveURL(/\/dispensa\/nuovo\?voce=/);
+    await expect(dialog.getByRole('alert')).toContainText('Marca non salvata');
+    await expect(page).toHaveURL(/\/dispensa\/marca\/nuova\?prodotto=/);
     await expect(dialog.getByLabel('Marca')).toHaveValue('Scottex');
     await expect(dialog.getByLabel('Extra')).toHaveValue('Rotoli da 4');
     expect(mock.created).toEqual([]);
@@ -344,7 +348,7 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await expect(load).toBeHidden();
 
     // Il menu di prima può essere ancora nella sua animazione d'uscita: «Elimina» va
-    // cercato nel menu di questa voce.
+    // cercato nel menu di questo prodotto.
     await page.getByRole('button', { name: `Azioni per ${big}`, exact: true }).click();
     await page
       .getByRole('menu', { name: `Azioni per ${big}` })

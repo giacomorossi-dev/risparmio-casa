@@ -6,18 +6,18 @@ import { expect, test } from '@playwright/test';
 test.describe('dispensa', () => {
   test.skip(process.env.DISPENSA_E2E !== '1', 'Richiede API + DB (DISPENSA_E2E=1)');
 
-  test('crea una voce e una variante, carica e scarica la scorta', async ({ page }) => {
+  test('crea un prodotto e una marca, carica e scarica la scorta', async ({ page }) => {
     const name = `E2E Caffè ${Date.now()}`;
     await page.goto('/dispensa');
     await expect(page.getByRole('heading', { name: 'La tua dispensa' })).toBeVisible();
 
     // La voce, poi una variante: 0,25 Kilo a 3,00 € → 12,00 €/Kilo
-    await page.getByRole('link', { name: 'Nuova voce' }).click();
-    const voce = page.getByRole('region', { name: 'Nuova voce' });
+    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
+    const voce = page.getByRole('region', { name: 'Nuovo prodotto' });
     await voce.getByLabel('Nome').fill(name);
     await voce.getByRole('button', { name: 'Salva' }).click();
-    await page.getByRole('link', { name: `Aggiungi una variante a ${name}` }).click();
-    const form = page.getByRole('region', { name: 'Nuova variante' });
+    await page.getByRole('link', { name: `Aggiungi una marca a ${name}` }).click();
+    const form = page.getByRole('region', { name: 'Nuova marca' });
     await form.getByLabel('Quantità per confezione').fill('0,25');
     await form.getByLabel('Unità', { exact: true }).fill('Kilo');
     await form.getByLabel('Prezzo (€)').fill('3');
@@ -41,8 +41,8 @@ test.describe('dispensa', () => {
     await expect(row.getByTestId('current-stock')).toHaveText('2');
 
     // Pulizia: elimina la voce creata, e con lei la variante
-    await page.getByRole('button', { name: `Azioni per la voce ${name}` }).click();
-    await page.getByRole('menuitem', { name: 'Elimina voce' }).click();
+    await page.getByRole('button', { name: `Azioni per il prodotto ${name}` }).click();
+    await page.getByRole('menuitem', { name: 'Elimina prodotto' }).click();
     await page.getByRole('button', { name: 'Sì, elimina' }).click();
     await expect(page.locator(`[data-testid="group-row"][data-group-name="${name}"]`)).toHaveCount(
       0,

@@ -163,7 +163,7 @@ export function ProductForm({
   };
   const sortedGroups = [...groups].sort((a, b) => a.name.localeCompare(b.name, 'it'));
   const groupItems: Record<string, string> = {
-    [NONE]: 'Scegli la voce',
+    [NONE]: 'Scegli il prodotto',
     ...Object.fromEntries(groups.map((g) => [g.id, g.name])),
   };
 
@@ -200,7 +200,7 @@ export function ProductForm({
         return;
       }
       if (result === 'photo-failed') {
-        toast.error('Prodotto salvato, ma la foto non è stata caricata.');
+        toast.error('Marca salvata, ma la foto non è stata caricata.');
       }
       saved = id;
     } finally {
@@ -211,15 +211,15 @@ export function ProductForm({
 
   return (
     <section aria-labelledby={titleId} className="grid gap-8">
-      <FormHeader titleId={titleId} title={product ? productTitle(product) : 'Nuova variante'}>
-        Una marca e una confezione di una voce, come una riga del foglio: serve solo la voce, il
-        resto quando lo sai.
+      <FormHeader titleId={titleId} title={product ? productTitle(product) : 'Nuova marca'}>
+        Una marca e una confezione di un prodotto, come una riga del foglio: serve solo il prodotto,
+        il resto quando lo sai.
       </FormHeader>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <FormSection title="Il prodotto">
+        <FormSection title="La marca">
           <div className="grid gap-2">
-            <Label id={groupLabelId}>Voce</Label>
+            <Label id={groupLabelId}>Prodotto</Label>
             <Select items={groupItems} value={groupId} onValueChange={(v) => setGroupId(v ?? NONE)}>
               <SelectTrigger className="w-full" aria-labelledby={groupLabelId}>
                 <SelectValue />
@@ -233,7 +233,7 @@ export function ProductForm({
               </SelectContent>
             </Select>
             <p className="text-muted-foreground text-xs">
-              Quello che ti serve in casa: nome, sezione e come la conti stanno nella voce.
+              Quello che ti serve in casa: nome, categoria e come lo conti stanno nel prodotto.
             </p>
           </div>
 
@@ -347,13 +347,13 @@ export function ProductForm({
       </div>
 
       <SaveBar
-        failed={failed ? 'Prodotto non salvato: controlla che l’app sia avviata e riprova.' : null}
+        failed={failed ? 'Marca non salvata: controlla che l’app sia avviata e riprova.' : null}
         busy={busy}
         valid={valid}
         onCancel={() => onDone({ saved: null, label: null })}
         onSave={submit}
       />
-      <LeaveGuard dirty={dirty} what="questo prodotto" />
+      <LeaveGuard dirty={dirty} what="questa marca" />
     </section>
   );
 }

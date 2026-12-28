@@ -3,9 +3,9 @@ import { createFileRoute } from '@tanstack/react-router';
 import { GroupForm } from '../../features/dispensa/components/GroupForm.tsx';
 import { useLeaveGroupPage } from '../../features/dispensa/lib/useLeavePage.ts';
 
-export const Route = createFileRoute('/dispensa/voce/nuova')({
+export const Route = createFileRoute('/dispensa/prodotto/nuovo')({
   head: () => ({
-    meta: [{ title: 'Nuova voce · Dispensa · Risparmio Casa' }],
+    meta: [{ title: 'Nuovo prodotto · Dispensa · Risparmio Casa' }],
   }),
   component: NewGroupPage,
 });

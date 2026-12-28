@@ -78,7 +78,7 @@ function GroupTitle({ row, needed }: { row: GroupRow; needed: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-2">
       <Link
-        to="/dispensa/voce/$id"
+        to="/dispensa/prodotto/$id"
         params={{ id: group.id }}
         state={FROM_DISPENSA}
         data-group-link={group.id}
@@ -98,15 +98,15 @@ function GroupTitle({ row, needed }: { row: GroupRow; needed: boolean }) {
 function NoVariants({ group }: { group: DispensaGroup }) {
   return (
     <p className="text-muted-foreground text-sm">
-      Nessuna variante.{' '}
+      Nessuna marca.{' '}
       <Link
-        to="/dispensa/nuovo"
-        search={{ voce: group.id }}
+        to="/dispensa/marca/nuova"
+        search={{ prodotto: group.id }}
         state={FROM_DISPENSA}
-        aria-label={`Aggiungi una variante a ${group.name}`}
+        aria-label={`Aggiungi una marca a ${group.name}`}
         className={`text-foreground font-medium underline ${LINK}`}
       >
-        Aggiungi una variante
+        Aggiungi una marca
       </Link>
     </p>
   );
@@ -119,7 +119,7 @@ function NoVariants({ group }: { group: DispensaGroup }) {
 function VariantTitle({ product }: { product: DispensaProduct }) {
   return (
     <Link
-      to="/dispensa/prodotto/$id"
+      to="/dispensa/marca/$id"
       params={{ id: product.id }}
       state={FROM_DISPENSA}
       data-product-link={product.id}
@@ -315,11 +315,13 @@ function SectionCard({
         <h2 id={headingId} className="text-lg leading-tight font-semibold">
           {section.title}
         </h2>
-        <p className="text-muted-foreground text-sm">{count === 1 ? '1 voce' : `${count} voci`}</p>
+        <p className="text-muted-foreground text-sm">
+          {count === 1 ? '1 prodotto' : `${count} prodotti`}
+        </p>
       </CardHeader>
       <CardContent>
         {count === 0 ? (
-          <p className="text-muted-foreground text-sm">Nessuna voce in questa sezione.</p>
+          <p className="text-muted-foreground text-sm">Nessun prodotto in questa categoria.</p>
         ) : wide ? (
           // Larghezze fisse: le colonne di tutte le sezioni stanno una sotto l'altra, come
           // in un foglio solo. Il prodotto prende quello che resta.
@@ -368,13 +370,13 @@ const deleteTitle = (d: Deleting | null) => {
   if (!d) return '';
   return d.kind === 'product'
     ? `Eliminare «${productLabel(d.product)}»?`
-    : `Eliminare la voce «${d.group.name}»?`;
+    : `Eliminare il prodotto «${d.group.name}»?`;
 };
 
 const deleteText = (d: Deleting | null) => {
   if (d?.kind !== 'group') return 'Spariscono anche la scorta e la foto.';
-  if (d.variants === 0) return 'Non ha varianti.';
-  const what = d.variants === 1 ? 'la sua variante' : `le sue ${d.variants} varianti`;
+  if (d.variants === 0) return 'Non ha marche.';
+  const what = d.variants === 1 ? 'la sua marca' : `le sue ${d.variants} marche`;
   return `Spariscono anche ${what}, con la scorta e le foto.`;
 };
 
@@ -413,7 +415,7 @@ export function ProductTable({
     opener.current = from;
     if (action === 'edit')
       void navigate({
-        to: '/dispensa/prodotto/$id',
+        to: '/dispensa/marca/$id',
         params: { id: product.id },
         state: FROM_DISPENSA,
       });
@@ -424,9 +426,17 @@ export function ProductTable({
   const onGroupAction = (action: GroupAction, group: DispensaGroup, from: HTMLElement | null) => {
     opener.current = from;
     if (action === 'add')
-      void navigate({ to: '/dispensa/nuovo', search: { voce: group.id }, state: FROM_DISPENSA });
+      void navigate({
+        to: '/dispensa/marca/nuova',
+        search: { prodotto: group.id },
+        state: FROM_DISPENSA,
+      });
     else if (action === 'edit')
-      void navigate({ to: '/dispensa/voce/$id', params: { id: group.id }, state: FROM_DISPENSA });
+      void navigate({
+        to: '/dispensa/prodotto/$id',
+        params: { id: group.id },
+        state: FROM_DISPENSA,
+      });
     else
       askDelete({
         kind: 'group',

@@ -168,7 +168,7 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     await expect(due.getByRole('button', { name: 'Va bene così: Sale' })).toBeVisible();
   });
 
-  test('«Carico…» apre il carico della voce', async ({ page }) => {
+  test('«Carico…» apre il carico della marca', async ({ page }) => {
     const mock = await mockDispensaApi(page, [{ name: 'Latte', currentStock: 1 }]);
     await page.goto('/dispensa');
     await card(page, 'Latte').getByRole('button', { name: 'Azioni per Latte' }).click();
@@ -189,11 +189,11 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     await expect(latte.locator('[aria-live="polite"]')).toHaveText('1 pezzo');
   });
 
-  test('la pagina della voce sceglie a pezzi o a occhio', async ({ page }) => {
+  test('la pagina del prodotto sceglie a pezzi o a occhio', async ({ page }) => {
     const mock = await mockDispensaApi(page);
     await page.goto('/dispensa');
-    await page.getByRole('link', { name: 'Nuova voce' }).click();
-    const dialog = page.getByRole('region', { name: 'Nuova voce' });
+    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
+    const dialog = page.getByRole('region', { name: 'Nuovo prodotto' });
     await dialog.getByLabel('Nome').fill('Caffè');
     const tracking = dialog.getByRole('group', { name: 'Come la conti' });
     await expect(tracking.getByRole('button', { name: 'A pezzi' })).toHaveAttribute(

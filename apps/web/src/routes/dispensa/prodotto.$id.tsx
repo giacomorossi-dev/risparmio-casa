@@ -2,30 +2,30 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useRef } from 'react';
 
 import { BackLink } from '../../components/BackLink.tsx';
-import { ProductForm } from '../../features/dispensa/components/ProductForm.tsx';
-import type { DispensaProduct } from '../../features/dispensa/lib/stock.ts';
+import { GroupForm } from '../../features/dispensa/components/GroupForm.tsx';
+import type { DispensaGroup } from '../../features/dispensa/lib/stock.ts';
 import { useDispensa } from '../../features/dispensa/lib/useDispensa.tsx';
-import { useLeaveProductPage } from '../../features/dispensa/lib/useLeavePage.ts';
+import { useLeaveGroupPage } from '../../features/dispensa/lib/useLeavePage.ts';
 
 export const Route = createFileRoute('/dispensa/prodotto/$id')({
   head: () => ({
     meta: [{ title: 'Modifica prodotto · Dispensa · Risparmio Casa' }],
   }),
-  component: ProductPage,
+  component: GroupPage,
 });
 
-function ProductPage() {
+function GroupPage() {
   const { id } = Route.useParams();
-  const { products, loading, loaded } = useDispensa();
-  const current = products.find((p) => p.id === id);
+  const { groups, loading, loaded } = useDispensa();
+  const current = groups.find((g) => g.id === id);
   // Il prodotto visto la prima volta: se una rilettura lo perde (eliminato altrove), il
   // modulo resta coi dati scritti e «Salva» dirà che non si è salvato.
-  const seen = useRef<DispensaProduct | undefined>(undefined);
+  const seen = useRef<DispensaGroup | undefined>(undefined);
   if (current || seen.current?.id !== id) seen.current = current;
-  const product = current ?? seen.current;
-  const leave = useLeaveProductPage(product);
+  const group = current ?? seen.current;
+  const leave = useLeaveGroupPage(group);
 
-  if (product) return <ProductForm key={id} product={product} onDone={leave} />;
+  if (group) return <GroupForm key={id} group={group} onDone={leave} />;
   if (loading) return <p className="text-muted-foreground">Caricamento…</p>;
   return (
     <div className="grid justify-items-start gap-4">

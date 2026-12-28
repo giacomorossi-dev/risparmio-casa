@@ -58,11 +58,11 @@ function DispensaIndex() {
       <div className="flex flex-wrap items-center gap-2">
         <Link
           ref={newButton}
-          to="/dispensa/voce/nuova"
+          to="/dispensa/prodotto/nuovo"
           state={FROM_DISPENSA}
           className={buttonVariants()}
         >
-          <Plus className="size-4" /> Nuova voce
+          <Plus className="size-4" /> Nuovo prodotto
         </Link>
         <Button variant="outline" onClick={() => setStoresOpen(true)}>
           <Store className="size-4" /> Negozi
@@ -88,7 +88,7 @@ function DispensaIndex() {
         </p>
       ) : groups.length === 0 && sections.length === 0 ? (
         <p className="text-muted-foreground">
-          Nessuna voce ancora. Aggiungi la prima con “Nuova voce”.
+          Nessun prodotto ancora. Aggiungi il primo con “Nuovo prodotto”.
         </p>
       ) : (
         <ProductTable newButton={newButton} />

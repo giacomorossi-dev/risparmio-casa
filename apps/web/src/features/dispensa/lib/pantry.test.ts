@@ -75,7 +75,7 @@ describe('le Offerte e la dispensa', () => {
     const liters = (currentStock: number, packageQty = 1) =>
       item({ currentStock, packageQty, unit: 'Litro' });
     expect(pantryText({ group: piatti, variants: [liters(3), liters(1), liters(1, 0.5)] })).toBe(
-      'In dispensa: 5 pezzi · 4,5 litri · medio (3 prodotti)',
+      'In dispensa: 5 pezzi · 4,5 litri · medio (3 marche)',
     );
   });
 });

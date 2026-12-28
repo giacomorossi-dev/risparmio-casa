@@ -14,6 +14,9 @@ import {
 } from '@rc/ui/components/select';
 import { useId, useState } from 'react';
 
+import { CATEGORY_ICON } from '../../../components/category/categoryIcons.ts';
+import { categoryStyle } from '../../../components/category/categoryStyle.ts';
+
 import { COUNT_UNITS, type CountUnit, type DispensaGroup } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 import {
@@ -94,7 +97,8 @@ export function GroupForm({
 
   const unit = countUnit === NONE ? null : (countUnit as CountUnit);
   const unitWord = unit ? COUNT_UNITS[unit] : 'pezzi';
-  const sortedSections = [...sections].sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  // Nell'ordine scelto, come la pagina.
+  const sortedSections = [...sections].sort((a, b) => a.position - b.position);
   const sectionItems: Record<string, string> = {
     [NONE]: 'Nessuna',
     ...Object.fromEntries(sections.map((s) => [s.id, s.name])),
@@ -125,13 +129,13 @@ export function GroupForm({
 
   return (
     <section aria-labelledby={titleId} className="grid gap-8">
-      <FormHeader titleId={titleId} title={group ? group.name : 'Nuova voce'}>
+      <FormHeader titleId={titleId} title={group ? group.name : 'Nuovo prodotto'}>
         Quello che ti serve in casa, come «Detergente piatti»: le marche e le confezioni che compri
-        sono le sue varianti, e si sommano.
+        stanno sotto, e si sommano.
       </FormHeader>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <FormSection title="La voce">
+        <FormSection title="Il prodotto">
           <div className="grid gap-2">
             <Label htmlFor={nameId}>Nome</Label>
             <Input
@@ -143,7 +147,7 @@ export function GroupForm({
             />
           </div>
           <div className="grid gap-2">
-            <Label id={sectionLabelId}>Sezione</Label>
+            <Label id={sectionLabelId}>Categoria</Label>
             <Select
               items={sectionItems}
               value={sectionId}
@@ -154,11 +158,21 @@ export function GroupForm({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NONE}>Nessuna</SelectItem>
-                {sortedSections.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
+                {sortedSections.map((s) => {
+                  const { Icon } = CATEGORY_ICON[s.icon];
+                  return (
+                    <SelectItem key={s.id} value={s.id}>
+                      <span
+                        aria-hidden
+                        className="inline-grid size-5 shrink-0 place-items-center rounded-full"
+                        style={categoryStyle(s.color)}
+                      >
+                        <Icon className="size-3" />
+                      </span>
+                      {s.name}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
@@ -184,8 +198,8 @@ export function GroupForm({
             </ButtonGroup>
             <p className="text-muted-foreground text-xs">
               {tracking === 'pieces'
-                ? 'Conti le confezioni di ogni variante: −1 e +1 nella riga, e la voce le somma.'
-                : 'Basta dire se è finito, poco, medio o tanto: lo scegli nella riga della voce.'}
+                ? 'Conti le confezioni di ogni marca: −1 e +1 nella riga, e il prodotto le somma.'
+                : 'Basta dire se è finito, poco, medio o tanto: lo scegli nella riga del prodotto.'}
             </p>
           </div>
 
@@ -210,7 +224,7 @@ export function GroupForm({
                 </SelectContent>
               </Select>
               <p className="text-muted-foreground text-xs">
-                Le varianti si sommano in questa unità: 3 confezioni da 500 ml fanno 1,5 litri.
+                Le marche si sommano in questa unità: 3 confezioni da 500 ml fanno 1,5 litri.
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -239,13 +253,13 @@ export function GroupForm({
       </div>
 
       <SaveBar
-        failed={failed ? 'Voce non salvata: controlla che l’app sia avviata e riprova.' : null}
+        failed={failed ? 'Prodotto non salvato: controlla che l’app sia avviata e riprova.' : null}
         busy={busy}
         valid={valid}
         onCancel={() => onDone({ saved: null, label: null })}
         onSave={submit}
       />
-      <LeaveGuard dirty={changed(fields, start)} what="questa voce" />
+      <LeaveGuard dirty={changed(fields, start)} what="questo prodotto" />
     </section>
   );
 }

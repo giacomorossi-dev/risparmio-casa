@@ -26,10 +26,10 @@ const row = (page: Page, title: string) =>
 const groupLink = (page: Page, name: string) =>
   groupRow(page, name).getByRole('link', { name, exact: true });
 const groupMenu = (page: Page, name: string) =>
-  groupRow(page, name).getByRole('button', { name: `Azioni per la voce ${name}` });
+  groupRow(page, name).getByRole('button', { name: `Azioni per il prodotto ${name}` });
 
-test.describe('Dispensa: voci e varianti', () => {
-  test('la voce somma le sue varianti, in pezzi e in litri, e le mostra sotto', async ({
+test.describe('Dispensa: prodotti e marche', () => {
+  test('il prodotto somma le sue marche, in pezzi e in litri, e le mostra sotto', async ({
     page,
   }) => {
     await mockDispensaApi(page, PRODUCTS, [], { sections: SECTIONS, groups: THRESHOLDS });
@@ -39,10 +39,10 @@ test.describe('Dispensa: voci e varianti', () => {
     await expect(group).not.toContainText('ti serve');
     const cucina = page.getByRole('region', { name: 'Cucina' });
     await expect(cucina.getByTestId('product-row')).toHaveCount(3);
-    await expect(cucina).toContainText('1 voce');
+    await expect(cucina).toContainText('1 prodotto');
   });
 
-  test('sotto «poco sotto» la voce ti serve', async ({ page }) => {
+  test('sotto «poco sotto» il prodotto ti serve', async ({ page }) => {
     await mockDispensaApi(page, PRODUCTS, [], { sections: SECTIONS, groups: THRESHOLDS });
     await page.goto('/dispensa');
     const remove = row(page, 'Svelto Detergente piatti')
@@ -53,14 +53,14 @@ test.describe('Dispensa: voci e varianti', () => {
     await expect(groupRow(page, 'Detergente piatti')).toContainText('ti serve!');
   });
 
-  test('Nuova voce: nome, sezione e soglie; poi la sua prima variante', async ({ page }) => {
+  test('Nuovo prodotto: nome, categoria e soglie; poi la sua prima marca', async ({ page }) => {
     const mock = await mockDispensaApi(page, [], [], { sections: SECTIONS });
     await page.goto('/dispensa');
-    await page.getByRole('link', { name: 'Nuova voce' }).click();
-    await expect(page).toHaveTitle('Nuova voce · Dispensa · Risparmio Casa');
-    const form = page.getByRole('region', { name: 'Nuova voce' });
+    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
+    await expect(page).toHaveTitle('Nuovo prodotto · Dispensa · Risparmio Casa');
+    const form = page.getByRole('region', { name: 'Nuovo prodotto' });
     await form.getByLabel('Nome').fill('Sale');
-    await form.getByRole('combobox', { name: 'Sezione' }).click();
+    await form.getByRole('combobox', { name: 'Categoria' }).click();
     await page.getByRole('option', { name: 'Cucina' }).click();
     await form.getByRole('combobox', { name: 'Conta in' }).click();
     await page.getByRole('option', { name: 'kg' }).click();
@@ -68,7 +68,7 @@ test.describe('Dispensa: voci e varianti', () => {
     await form.getByRole('button', { name: 'Salva' }).click();
 
     await expect(page).toHaveURL(/\/dispensa$/);
-    await expect(page.getByText('Aggiunta «Sale».')).toBeVisible();
+    await expect(page.getByText('Aggiunto «Sale».')).toBeVisible();
     expect(mock.groupWrites).toEqual([
       {
         method: 'POST',
@@ -83,11 +83,11 @@ test.describe('Dispensa: voci e varianti', () => {
     ]);
     await expect(groupLink(page, 'Sale')).toBeFocused();
     const group = groupRow(page, 'Sale');
-    await expect(page.getByRole('region', { name: 'Cucina' })).toContainText('Nessuna variante.');
+    await expect(page.getByRole('region', { name: 'Cucina' })).toContainText('Nessuna marca.');
 
-    await page.getByRole('link', { name: 'Aggiungi una variante a Sale' }).click();
-    const variant = page.getByRole('region', { name: 'Nuova variante' });
-    await expect(variant.getByRole('combobox', { name: 'Voce' })).toContainText('Sale');
+    await page.getByRole('link', { name: 'Aggiungi una marca a Sale' }).click();
+    const variant = page.getByRole('region', { name: 'Nuova marca' });
+    await expect(variant.getByRole('combobox', { name: 'Prodotto' })).toContainText('Sale');
     await variant.getByLabel('Marca').fill('Finish');
     await variant.getByLabel('Quantità per confezione').fill('1');
     await variant.getByLabel('Unità').fill('Kilo');
@@ -101,7 +101,7 @@ test.describe('Dispensa: voci e varianti', () => {
     await expect(group).toContainText('0 pezzi · 0 kg · finito');
   });
 
-  test('a occhio il livello sta sulla riga della voce', async ({ page }) => {
+  test('a occhio il livello sta sulla riga del prodotto', async ({ page }) => {
     const mock = await mockDispensaApi(
       page,
       [
@@ -138,7 +138,7 @@ test.describe('Dispensa: voci e varianti', () => {
     });
     await page.goto('/dispensa');
     await groupMenu(page, 'Detergente piatti').click();
-    await page.getByRole('menuitem', { name: 'Modifica voce' }).click();
+    await page.getByRole('menuitem', { name: 'Modifica prodotto' }).click();
     const form = page.getByRole('region', { name: 'Detergente piatti' });
     const low = form.getByLabel('Poco sotto (litri)');
     const full = form.getByLabel('Tanto da (litri)');
@@ -170,20 +170,20 @@ test.describe('Dispensa: voci e varianti', () => {
     });
   });
 
-  test('Modifica voce cambia nome e sezione per tutte le varianti', async ({ page }) => {
+  test('Modifica prodotto cambia nome e categoria per tutte le marche', async ({ page }) => {
     const mock = await mockDispensaApi(page, PRODUCTS.slice(0, 2), [], { sections: SECTIONS });
     await page.goto('/dispensa');
     await groupMenu(page, 'Detergente piatti').click();
-    await page.getByRole('menuitem', { name: 'Modifica voce' }).click();
-    await expect(page).toHaveTitle('Modifica voce · Dispensa · Risparmio Casa');
+    await page.getByRole('menuitem', { name: 'Modifica prodotto' }).click();
+    await expect(page).toHaveTitle('Modifica prodotto · Dispensa · Risparmio Casa');
     const form = page.getByRole('region', { name: 'Detergente piatti' });
     await form.getByLabel('Nome').fill('Piatti');
-    await form.getByRole('combobox', { name: 'Sezione' }).click();
+    await form.getByRole('combobox', { name: 'Categoria' }).click();
     await page.getByRole('option', { name: 'Lavatrice' }).click();
     await form.getByRole('button', { name: 'Salva' }).click();
 
     await expect(page).toHaveURL(/\/dispensa$/);
-    await expect(page.getByText('Salvata «Piatti».')).toBeVisible();
+    await expect(page.getByText('Salvato «Piatti».')).toBeVisible();
     expect(mock.groupWrites[0]?.body).toMatchObject({ name: 'Piatti', sectionId: LAVATRICE });
     const lavatrice = page.getByRole('region', { name: 'Lavatrice' });
     await expect(lavatrice.getByTestId('product-row')).toHaveCount(2);
@@ -191,23 +191,23 @@ test.describe('Dispensa: voci e varianti', () => {
     await expect(groupLink(page, 'Piatti')).toBeFocused();
   });
 
-  test('Elimina voce chiede conferma e toglie anche le varianti', async ({ page }) => {
+  test('Elimina prodotto chiede conferma e toglie anche le marche', async ({ page }) => {
     const mock = await mockDispensaApi(page, PRODUCTS.slice(0, 2), [], { sections: SECTIONS });
     await page.goto('/dispensa');
     await groupMenu(page, 'Detergente piatti').click();
-    await page.getByRole('menuitem', { name: 'Elimina voce' }).click();
+    await page.getByRole('menuitem', { name: 'Elimina prodotto' }).click();
     const dialog = page.getByRole('alertdialog', {
-      name: 'Eliminare la voce «Detergente piatti»?',
+      name: 'Eliminare il prodotto «Detergente piatti»?',
     });
-    await expect(dialog).toContainText('2 varianti');
+    await expect(dialog).toContainText('2 marche');
     await dialog.getByRole('button', { name: 'Sì, elimina' }).click();
     await expect(groupRow(page, 'Detergente piatti')).toHaveCount(0);
     await expect(page.getByTestId('product-row')).toHaveCount(0);
     expect(mock.groupWrites.map((w) => w.method)).toEqual(['DELETE']);
-    await expect(page.getByRole('link', { name: 'Nuova voce' })).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Nuovo prodotto' })).toBeFocused();
   });
 
-  test('una variante passa a un’altra voce dal menu Voce', async ({ page }) => {
+  test('una marca passa a un altro prodotto dal menu Prodotto', async ({ page }) => {
     const mock = await mockDispensaApi(
       page,
       [
@@ -219,7 +219,7 @@ test.describe('Dispensa: voci e varianti', () => {
     await page.goto('/dispensa');
     await row(page, 'Fructis Balsamo 200ml').getByRole('link').click();
     const form = page.getByRole('region', { name: 'Fructis Balsamo 200ml' });
-    await form.getByRole('combobox', { name: 'Voce' }).click();
+    await form.getByRole('combobox', { name: 'Prodotto' }).click();
     await page.getByRole('option', { name: 'Balsamo', exact: true }).click();
     await form.getByRole('button', { name: 'Salva' }).click();
     await expect(page).toHaveURL(/\/dispensa$/);
