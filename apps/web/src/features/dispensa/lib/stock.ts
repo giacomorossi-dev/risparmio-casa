@@ -117,6 +117,41 @@ const byVariant = (a: DispensaProduct, b: DispensaProduct) =>
 
 const byName = (a: DispensaGroup, b: DispensaGroup) => collator.compare(a.name, b.name);
 
+/** Per cercare: senza maiuscole, accenti e spazi ai lati. */
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+/** La ricerca della pagina: nel nome del prodotto o nelle sue marche. Vuota trova tutto. */
+export function matchesSearch(row: GroupRow, query: string): boolean {
+  const q = fold(query);
+  if (!q) return true;
+  return [row.group.name, ...row.variants.map((v) => v.brand ?? '')].some((t) =>
+    fold(t).includes(q),
+  );
+}
+
+/**
+ * Sotto il nome del prodotto: «Nessuna marca», la marca con la confezione («Svelto · 3
+ * Litro») o quante e quali («2 marche: Svelto, Dexal»; la stessa marca due volte con la
+ * confezione).
+ */
+export function marcheText(
+  variants: readonly Pick<DispensaProduct, 'brand' | 'packageQty' | 'unit'>[],
+): string {
+  if (variants.length === 0) return 'Nessuna marca';
+  if (variants.length === 1) {
+    const [v] = variants as [Pick<DispensaProduct, 'brand' | 'packageQty' | 'unit'>];
+    return [v.brand, sizeText(v)].filter(Boolean).join(' · ') || 'Una marca';
+  }
+  const names = variants.map((v) => v.brand ?? 'senza marca');
+  const twice = (name: string) => names.filter((n) => n === name).length > 1;
+  const shown = variants.map((v, i) => {
+    const name = names[i] ?? '';
+    const size = sizeText(v);
+    return twice(name) && size ? `${name} ${size}` : name;
+  });
+  return `${variants.length} marche: ${shown.join(', ')}`;
+}
+
 /** Le varianti di una voce, in ordine. */
 export const variantsOf = (groupId: string, products: readonly DispensaProduct[]) =>
   products.filter((p) => p.groupId === groupId).sort(byVariant);
@@ -188,6 +223,8 @@ export interface GroupSummary {
   needed: boolean;
   /** «5 pezzi · 4,5 litri · medio», «tanto» */
   text: string;
+  /** il totale senza il livello, «5 pezzi · 4,5 litri»; a occhio vuoto */
+  total: string;
 }
 
 const quantityText = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: 2 });
@@ -245,6 +282,7 @@ export function groupSummary(group: GroupLike, variants: readonly VariantLike[])
       amount: null,
       needed: level !== null && level <= 1,
       text: level === null ? 'livello da scegliere' : LEVELS[level].toLowerCase(),
+      total: '',
     };
   }
   const pieces = variants.reduce((n, v) => n + Math.max(0, v.currentStock), 0);
@@ -252,17 +290,16 @@ export function groupSummary(group: GroupLike, variants: readonly VariantLike[])
   // Senza unità le soglie sono in pezzi; con un'unità valgono solo su una quantità intera.
   const measured = measure ? (measure.complete ? measure.amount : null) : pieces;
   const level = piecesLevel(group, pieces, measured);
-  const parts = [
-    piecesText(pieces),
-    amountText(group.countUnit, measure),
-    level === null ? null : LEVELS[level].toLowerCase(),
-  ];
+  const total = [piecesText(pieces), amountText(group.countUnit, measure)]
+    .filter(Boolean)
+    .join(' · ');
   return {
     level,
     pieces,
     amount: measure?.amount ?? null,
     needed: level !== null && level <= 1,
-    text: parts.filter(Boolean).join(' · '),
+    text: level === null ? total : `${total} · ${LEVELS[level].toLowerCase()}`,
+    total,
   };
 }
 

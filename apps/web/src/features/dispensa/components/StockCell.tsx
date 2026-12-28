@@ -1,6 +1,6 @@
-// La scorta nella tabella: nella riga di una variante a pezzi −1, il numero e +1; nella riga
-// di una voce a occhio un menu col livello (Finito, Poco, Medio, Tanto), che sta più stretto
-// dei pulsanti.
+// La scorta nella pagina: −1, il numero e +1 per una marca a pezzi; nella riga di un prodotto
+// a occhio un menu col livello (Finito, Poco, Medio, Tanto), che sta più stretto dei pulsanti;
+// a pezzi la pillola del livello.
 import { Button } from '@rc/ui/components/button';
 import {
   Select,
@@ -16,6 +16,7 @@ import {
   type DispensaGroup,
   type DispensaProduct,
   LEVELS,
+  type Level,
   levelOf,
   productLabel,
 } from '../lib/stock.ts';
@@ -25,6 +26,16 @@ import { useDispensa } from '../lib/useDispensa.tsx';
 const LEVEL_DOT = ['bg-level-0', 'bg-level-1', 'bg-level-2', 'bg-level-3'] as const;
 
 const LEVEL_ITEMS = Object.fromEntries(LEVELS.map((label, i) => [String(i), label]));
+
+/** Il livello di un prodotto a pezzi, nella sua riga: il pallino colorato e la parola. */
+export function LevelPill({ level }: { level: Level }) {
+  return (
+    <span className="bg-muted inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs leading-none font-medium">
+      <span className={`size-2 rounded-full ${LEVEL_DOT[level]}`} aria-hidden />
+      {LEVELS[level]}
+    </span>
+  );
+}
 
 /** Il livello di una voce a occhio: lo si sceglie, e segna la data del controllo. */
 export function LevelSelect({ group }: { group: DispensaGroup }) {

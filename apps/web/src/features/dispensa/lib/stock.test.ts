@@ -10,6 +10,8 @@ import {
   groupSections,
   groupSummary,
   levelOf,
+  marcheText,
+  matchesSearch,
   neededGroupIds,
   needsCheck,
   productLabel,
@@ -275,6 +277,7 @@ describe('quanto ce n’è in una voce', () => {
       amount: 4.5,
       needed: false,
       text: '5 pezzi · 4,5 litri · medio',
+      total: '5 pezzi · 4,5 litri',
     });
   });
 
@@ -432,5 +435,52 @@ describe('levelOf', () => {
     expect(levelOf(-1)).toBe(0);
     expect(levelOf(1.6)).toBe(2);
     expect(levelOf(null)).toBeNull();
+  });
+});
+
+describe('la riga del prodotto', () => {
+  test('matchesSearch: nel nome del prodotto o nelle marche, senza maiuscole né accenti', () => {
+    const g = group({ name: 'Detergente piatti' });
+    const row = {
+      group: g,
+      variants: [product({ brand: 'Svelto' }), product({ brand: 'Dexal' })],
+    };
+    expect(matchesSearch(row, 'svelto')).toBe(true);
+    expect(matchesSearch(row, '  DETERGENTE ')).toBe(true);
+    expect(matchesSearch(row, 'piatti dex')).toBe(false);
+    expect(matchesSearch(row, 'lavatrice')).toBe(false);
+    expect(matchesSearch(row, '')).toBe(true);
+    const caffe = { group: group({ name: 'Caffè' }), variants: [] };
+    expect(matchesSearch(caffe, 'caffe')).toBe(true);
+    expect(matchesSearch(caffe, 'CAFFÈ')).toBe(true);
+  });
+
+  test('marcheText: nessuna, la marca con la confezione, o quante e quali', () => {
+    expect(marcheText([])).toBe('Nessuna marca');
+    expect(marcheText([product({ brand: 'Svelto', packageQty: 3, unit: 'Litro' })])).toBe(
+      'Svelto · 3 Litro',
+    );
+    expect(marcheText([product({ packageQty: 1, unit: 'Kilo' })])).toBe('1 Kilo');
+    expect(marcheText([product({})])).toBe('Una marca');
+    expect(marcheText([product({ brand: 'Svelto' }), product({ brand: 'Dexal' })])).toBe(
+      '2 marche: Svelto, Dexal',
+    );
+    // La stessa marca in due confezioni: le si distingue con la confezione.
+    expect(
+      marcheText([
+        product({ brand: 'Granarolo', packageQty: 500, unit: 'ml' }),
+        product({ brand: 'Granarolo', packageQty: 1, unit: 'Litro' }),
+        product({}),
+      ]),
+    ).toBe('3 marche: Granarolo 500 ml, Granarolo 1 Litro, senza marca');
+  });
+
+  test('groupSummary.total: il totale senza il livello', () => {
+    const g = group({ name: 'Latte', countUnit: 'l', lowBelow: 2, fullFrom: 4 });
+    const summary = groupSummary(g, [product({ packageQty: 1, unit: 'Litro', currentStock: 3 })]);
+    expect(summary.text).toBe('3 pezzi · 3 litri · medio');
+    expect(summary.total).toBe('3 pezzi · 3 litri');
+    const occhio = groupSummary(group({ name: 'Sale', tracking: 'level', level: 2 }), []);
+    expect(occhio.total).toBe('');
   });
 });

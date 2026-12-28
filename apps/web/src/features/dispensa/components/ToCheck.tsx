@@ -1,6 +1,6 @@
-// «Da controllare»: le voci a occhio mai controllate o non controllate da più di 3
+// «Da controllare»: i prodotti a occhio mai controllati o non controllati da più di 3
 // settimane, coi livelli a portata di clic e «Va bene così», che conferma il livello.
-// Il riquadro c'è sempre: vuoto, dice che è tutto a posto.
+// Lo si sceglie in «Mostra», al posto delle categorie: vuoto, dice che è tutto a posto.
 import { Button } from '@rc/ui/components/button';
 import { useEffect, useId, useRef } from 'react';
 
@@ -12,10 +12,13 @@ import { LevelButtons } from './LevelButtons.tsx';
 export function ToCheck({
   groups,
   unread = false,
+  searching = false,
 }: {
   groups: readonly DispensaGroup[];
   /** La dispensa non si è mai letta: un elenco vuoto non vuol dire tutto a posto. */
   unread?: boolean;
+  /** I prodotti sono quelli di una ricerca: vuoto non vuol dire tutto a posto. */
+  searching?: boolean;
 }) {
   const { updateGroup } = useDispensa();
   const headingId = useId();
@@ -73,7 +76,11 @@ export function ToCheck({
       {unread ? (
         <p className="text-sm">Da rileggere: la dispensa non ha risposto.</p>
       ) : due.length === 0 ? (
-        <p className="text-sm">Tutto a posto: niente da controllare.</p>
+        <p className="text-sm">
+          {searching
+            ? 'Niente da controllare, con questa ricerca.'
+            : 'Tutto a posto: niente da controllare.'}
+        </p>
       ) : (
         <ul className="grid gap-3">
           {due.map((p, i) => (

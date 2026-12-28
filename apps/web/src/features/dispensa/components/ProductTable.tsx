@@ -1,6 +1,7 @@
-// La dispensa come il foglio «Prodotti casa»: una scheda per sezione e, dentro, le voci,
-// ognuna con il suo totale e le sue varianti sotto. Da `lg` una tabella (un `tbody` per
-// voce); più stretto, righe compatte con le stesse cose.
+// La dispensa in una colonna: una scheda per categoria, nell'ordine scelto e col suo colore;
+// dentro una riga per prodotto (foto, nome, quanto ce n'è) e, a richiesta, le sue marche
+// coi prezzi. La ricerca e «Ti servono» lasciano i prodotti che passano; le categorie
+// restano, e dicono se non ne hanno.
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,21 +11,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@rc/ui/components/alert-dialog';
-import { Button } from '@rc/ui/components/button';
-import { Card, CardContent, CardHeader } from '@rc/ui/components/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@rc/ui/components/table';
+import { Button, buttonVariants } from '@rc/ui/components/button';
+import { Card } from '@rc/ui/components/card';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { type RefObject, useRef, useState } from 'react';
+import { ChevronDown, Plus } from 'lucide-react';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
 
+import { CATEGORY_ICON } from '../../../components/category/categoryIcons.ts';
+import { categoryStyle } from '../../../components/category/categoryStyle.ts';
 import { TiServe } from '../../../components/TiServe.tsx';
-import { useWide } from '../../volantini/lib/useWide.ts';
 import { productPhotoSrc } from '../lib/photo.ts';
 import {
   cheapestIds,
@@ -35,6 +30,8 @@ import {
   type GroupSection,
   groupSections,
   groupSummary,
+  marcheText,
+  matchesSearch,
   neededGroupIds,
   productLabel,
   productTitle,
@@ -43,10 +40,11 @@ import {
 } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 import { FROM_DISPENSA } from '../lib/useLeavePage.ts';
+import type { DispensaShow } from './DispensaFilters.tsx';
 import { type GroupAction, GroupActions } from './GroupActions.tsx';
 import { ProductPhoto } from './ProductPhoto.tsx';
 import { type RowAction, RowActions } from './RowActions.tsx';
-import { LevelSelect, PiecesStock } from './StockCell.tsx';
+import { LevelPill, LevelSelect, PiecesStock } from './StockCell.tsx';
 import { StockMovementDialog } from './StockMovementDialog.tsx';
 
 /** ⭐ o 💸, a parole per i lettori di schermo. */
@@ -70,51 +68,8 @@ const LINK =
   'focus-visible:ring-ring/50 rounded-md underline-offset-4 outline-none hover:underline focus-visible:ring-3';
 
 /**
- * Il nome della voce, col link alla sua pagina; «ti serve!» quando è finita o ne resta poco;
- * a pezzi quanto ce n'è in tutto («5 pezzi · 4,5 litri · medio»).
- */
-function GroupTitle({ row, needed }: { row: GroupRow; needed: boolean }) {
-  const { group, variants } = row;
-  return (
-    <span className="flex flex-wrap items-center gap-2">
-      <Link
-        to="/dispensa/prodotto/$id"
-        params={{ id: group.id }}
-        state={FROM_DISPENSA}
-        data-group-link={group.id}
-        className={`font-semibold ${LINK}`}
-      >
-        {group.name}
-      </Link>
-      {needed && <TiServe />}
-      {group.tracking === 'pieces' && (
-        <span className="text-muted-foreground text-sm">{groupSummary(group, variants).text}</span>
-      )}
-    </span>
-  );
-}
-
-/** Una voce ancora senza marche né confezioni. */
-function NoVariants({ group }: { group: DispensaGroup }) {
-  return (
-    <p className="text-muted-foreground text-sm">
-      Nessuna marca.{' '}
-      <Link
-        to="/dispensa/marca/nuova"
-        search={{ prodotto: group.id }}
-        state={FROM_DISPENSA}
-        aria-label={`Aggiungi una marca a ${group.name}`}
-        className={`text-foreground font-medium underline ${LINK}`}
-      >
-        Aggiungi una marca
-      </Link>
-    </p>
-  );
-}
-
-/**
- * La marca (o, senza, il nome) col link alla pagina della variante: il nome della voce sta
- * già nella riga sopra. A parole il nome intero con la confezione.
+ * La marca (o, senza, il nome) col link alla sua pagina: il nome del prodotto sta già nella
+ * riga sopra. A parole il nome intero con la confezione.
  */
 function VariantTitle({ product }: { product: DispensaProduct }) {
   return (
@@ -139,229 +94,236 @@ function Cheapest() {
   );
 }
 
-interface RowProps {
+/** La griglia di una riga: foto, testo, azioni; da `sm` la scorta ha una colonna sua. */
+const ROW_GRID = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3';
+
+interface MarcaProps {
   product: DispensaProduct;
   store: string | null;
   cheapest: boolean;
+  /** −1 e +1 qui solo con più marche: con una sola stanno nella riga del prodotto. */
+  stock: boolean;
   onAction: (action: RowAction, product: DispensaProduct, from: HTMLElement | null) => void;
 }
 
-/** −1 e +1 solo a pezzi: a occhio il livello sta nella riga della voce. */
-const Stock = ({ product }: { product: DispensaProduct }) =>
-  product.tracking === 'pieces' ? <PiecesStock product={product} /> : null;
-
-function TableRowOf({ product, store, cheapest, onAction }: RowProps) {
-  const unit = unitPriceText(product);
-  return (
-    <TableRow data-testid="product-row" data-product-name={productTitle(product)}>
-      <TableCell>
-        <ProductPhoto src={productPhotoSrc(product.imageUrl)} small />
-      </TableCell>
-      <TableCell className="break-words whitespace-normal">
-        <div className="grid gap-1">
-          <span>
-            <VariantTitle product={product} />
-          </span>
-          {product.note && <p className="text-muted-foreground text-xs">{product.note}</p>}
-        </div>
-      </TableCell>
-      <TableCell className="text-center">
-        <QualityMark choice={product.choice} />
-      </TableCell>
-      <TableCell className="break-words whitespace-normal">{sizeText(product)}</TableCell>
-      <TableCell className="text-right whitespace-normal">
-        <div className="grid justify-items-end gap-1">
-          <span className="tabular-nums">
-            {product.packagePrice === null ? '—' : euro(product.packagePrice)}
-          </span>
-          {unit && <span className="text-muted-foreground text-xs tabular-nums">{unit}</span>}
-          {cheapest && <Cheapest />}
-        </div>
-      </TableCell>
-      <TableCell className="break-words whitespace-normal">{store}</TableCell>
-      <TableCell>
-        <Stock product={product} />
-      </TableCell>
-      <TableCell>
-        <RowActions product={product} onAction={onAction} />
-      </TableCell>
-    </TableRow>
-  );
-}
-
-function CompactRow({ product, store, cheapest, onAction }: RowProps) {
-  const where = [sizeText(product), store].filter(Boolean).join(' · ');
-  const price = [
-    product.packagePrice === null ? null : euro(product.packagePrice),
-    unitPriceText(product),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+/**
+ * Una marca, aperta sotto il suo prodotto: foto, ⭐/💸, il titolo che porta alla sua pagina,
+ * «più conveniente», prezzo, confezione, prezzo per unità, negozio ed Extra. Sul telefono
+ * −1/+1 vanno sotto, per lasciare posto al nome.
+ */
+function MarcaRow({ product, store, cheapest, stock, onAction }: MarcaProps) {
+  const price = product.packagePrice === null ? null : euro(product.packagePrice);
+  const details = [sizeText(product), unitPriceText(product), store].filter(Boolean);
   return (
     <li
       data-testid="product-row"
       data-product-name={productTitle(product)}
-      className="flex gap-3 py-3"
+      className={`${ROW_GRID} sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]`}
     >
-      <ProductPhoto src={productPhotoSrc(product.imageUrl)} small />
-      <div className="grid min-w-0 flex-1 content-start gap-1">
-        <span className="flex items-start gap-2">
+      <div className={stock ? 'row-span-2 self-start sm:row-span-1 sm:self-center' : ''}>
+        <ProductPhoto src={productPhotoSrc(product.imageUrl)} small />
+      </div>
+      <div className="grid min-w-0 gap-1">
+        <span className="flex flex-wrap items-center gap-2">
           <QualityMark choice={product.choice} />
           <VariantTitle product={product} />
+          {cheapest && <Cheapest />}
         </span>
-        {where && <p className="text-muted-foreground text-xs">{where}</p>}
-        {(price || cheapest) && (
-          <p className="flex flex-wrap items-center gap-2 text-sm tabular-nums">
-            {price}
-            {cheapest && <Cheapest />}
+        {(price || details.length > 0) && (
+          <p className="text-sm break-words">
+            {price && <span className="font-medium tabular-nums">{price}</span>}
+            {details.length > 0 && (
+              <span className="text-muted-foreground">
+                {price ? ' · ' : ''}
+                {details.join(' · ')}
+              </span>
+            )}
           </p>
         )}
         {product.note && <p className="text-muted-foreground text-xs">{product.note}</p>}
-        {product.tracking === 'pieces' && (
-          <div className="pt-1">
-            <PiecesStock product={product} />
-          </div>
-        )}
       </div>
-      <div className="shrink-0">
+      {stock && (
+        <div className="col-start-2 row-start-2 sm:col-start-auto sm:row-start-auto">
+          <PiecesStock product={product} />
+        </div>
+      )}
+      <div className="col-start-3 row-start-1 sm:col-start-auto sm:row-start-auto">
         <RowActions product={product} onAction={onAction} />
       </div>
     </li>
   );
 }
 
-interface GroupProps {
+interface ProductRowProps {
   row: GroupRow;
   needed: boolean;
-  /** Il negozio e se è la variante più conveniente: si calcolano sull'elenco intero. */
-  variantRow: (product: DispensaProduct) => Omit<RowProps, 'product' | 'onAction'>;
-  onAction: RowProps['onAction'];
+  open: boolean;
+  onToggle: () => void;
+  /** Il negozio e se è la marca più conveniente: si calcolano sull'elenco intero. */
+  marca: (product: DispensaProduct) => Pick<MarcaProps, 'store' | 'cheapest'>;
+  onAction: MarcaProps['onAction'];
   onGroupAction: (action: GroupAction, group: DispensaGroup, from: HTMLElement | null) => void;
 }
 
-/** Da `lg`: la riga della voce, poi le sue varianti, in un `tbody` per voce. */
-function WideGroup({ row, needed, variantRow, onAction, onGroupAction }: GroupProps) {
+/**
+ * Un prodotto: foto (della prima marca che ne ha una), nome col link alla sua pagina,
+ * «ti serve!», sotto le marche; a destra il livello e il totale (a occhio il menu del
+ * livello), −1/+1 con una marca sola, il menu ⋯ e la freccia che apre marche e prezzi.
+ * Sul telefono livello e scorta vanno sotto il nome.
+ */
+function ProductRow({
+  row,
+  needed,
+  open,
+  onToggle,
+  marca,
+  onAction,
+  onGroupAction,
+}: ProductRowProps) {
   const { group, variants } = row;
+  const listId = `dispensa-marche-${group.id}`;
+  const summary = groupSummary(group, variants);
+  const photo = variants.find((v) => v.imageUrl)?.imageUrl ?? null;
+  const single = variants.length === 1 ? variants[0] : undefined;
   return (
-    <TableBody className="border-b-2">
-      <TableRow
+    <li>
+      <div
         data-testid="group-row"
         data-group-name={group.name}
-        className="bg-muted/50 hover:bg-muted/50"
+        className={`${ROW_GRID} sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]`}
       >
-        <TableCell colSpan={6} className="whitespace-normal">
-          <GroupTitle row={row} needed={needed} />
-        </TableCell>
-        <TableCell>{group.tracking === 'level' && <LevelSelect group={group} />}</TableCell>
-        <TableCell>
-          <GroupActions group={group} onAction={onGroupAction} />
-        </TableCell>
-      </TableRow>
-      {variants.length === 0 ? (
-        <TableRow>
-          <TableCell colSpan={8} className="whitespace-normal">
-            <NoVariants group={group} />
-          </TableCell>
-        </TableRow>
-      ) : (
-        variants.map((p) => (
-          <TableRowOf key={p.id} product={p} onAction={onAction} {...variantRow(p)} />
-        ))
-      )}
-    </TableBody>
-  );
-}
-
-/** Sotto `lg`: la voce e, rientrate, le sue varianti. */
-function CompactGroup({ row, needed, variantRow, onAction, onGroupAction }: GroupProps) {
-  const { group, variants } = row;
-  return (
-    <li className="grid gap-2 py-3">
-      <div data-testid="group-row" data-group-name={group.name} className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <GroupTitle row={row} needed={needed} />
+        <div className="row-span-2 self-start sm:row-span-1 sm:self-center">
+          <ProductPhoto src={productPhotoSrc(photo)} small />
         </div>
-        {group.tracking === 'level' && <LevelSelect group={group} />}
-        <GroupActions group={group} onAction={onGroupAction} />
+        <div className="grid min-w-0 gap-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/dispensa/prodotto/$id"
+              params={{ id: group.id }}
+              state={FROM_DISPENSA}
+              data-group-link={group.id}
+              className={`font-semibold ${LINK}`}
+            >
+              {group.name}
+            </Link>
+            {needed && <TiServe />}
+          </span>
+          <p className="text-muted-foreground text-xs break-words">{marcheText(variants)}</p>
+        </div>
+        <div className="col-span-2 col-start-2 row-start-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:col-start-auto sm:row-start-auto sm:justify-end">
+          {group.tracking === 'level' ? (
+            <LevelSelect group={group} />
+          ) : (
+            <>
+              {summary.level !== null && <LevelPill level={summary.level} />}
+              <span className="text-muted-foreground text-sm tabular-nums">{summary.total}</span>
+              {single && <PiecesStock product={single} />}
+            </>
+          )}
+        </div>
+        <div className="col-start-3 row-start-1 flex items-center gap-1 sm:col-start-auto sm:row-start-auto">
+          <GroupActions group={group} onAction={onGroupAction} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-expanded={open}
+            aria-controls={open ? listId : undefined}
+            aria-label={`Mostra marche e prezzi di ${group.name}`}
+            onClick={onToggle}
+          >
+            <ChevronDown className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+          </Button>
+        </div>
       </div>
-      {variants.length === 0 ? (
-        <NoVariants group={group} />
-      ) : (
-        <ul className="divide-y border-l pl-3">
-          {variants.map((p) => (
-            <CompactRow key={p.id} product={p} onAction={onAction} {...variantRow(p)} />
-          ))}
-        </ul>
+      {open && (
+        <div id={listId} className="mb-3 ml-3 grid gap-2 border-l pl-3 sm:ml-15">
+          {variants.length > 0 && (
+            <ul className="divide-y">
+              {variants.map((p) => (
+                <MarcaRow
+                  key={p.id}
+                  product={p}
+                  stock={p.tracking === 'pieces' && variants.length > 1}
+                  onAction={onAction}
+                  {...marca(p)}
+                />
+              ))}
+            </ul>
+          )}
+          <Link
+            to="/dispensa/marca/nuova"
+            search={{ prodotto: group.id }}
+            state={FROM_DISPENSA}
+            aria-label={`Aggiungi una marca a ${group.name}`}
+            className={`${buttonVariants({ variant: 'ghost', size: 'sm' })} justify-self-start`}
+          >
+            <Plus /> Aggiungi una marca
+          </Link>
+        </div>
       )}
     </li>
   );
 }
 
-function SectionCard({
+/** Le categorie senza: il pacco e il grigio. */
+const NO_CATEGORY = { icon: 'package', color: 'grigio' } as const;
+
+const countText = (n: number) => (n === 1 ? '1 prodotto' : `${n} prodotti`);
+const neededText = (n: number) => (n === 1 ? '1 ti serve' : `${n} ti servono`);
+
+/**
+ * Una categoria: la testata nel suo colore con l'icona, il nome e quanti prodotti (e quanti
+ * ti servono) ha in tutto; sotto i prodotti che passano ricerca e filtro. Senza, lo dice.
+ */
+function CategoryCard({
   section,
-  wide,
-  needed,
-  ...rest
+  rows,
+  neededCount,
+  emptyText,
+  children,
 }: {
   section: GroupSection;
-  wide: boolean;
-  needed: Set<string>;
-} & Omit<GroupProps, 'row' | 'needed'>) {
+  rows: number;
+  neededCount: number;
+  emptyText: string;
+  children: ReactNode;
+}) {
   const headingId = `dispensa-section-${section.key}`;
-  const count = section.rows.length;
+  const look = section.section ?? NO_CATEGORY;
+  const { Icon } = CATEGORY_ICON[look.icon];
+  const total = section.rows.length;
   return (
-    <Card data-testid="dispensa-section" role="region" aria-labelledby={headingId}>
-      <CardHeader className="flex flex-wrap items-baseline justify-between gap-2">
+    <Card
+      data-testid="dispensa-section"
+      role="region"
+      aria-labelledby={headingId}
+      className="gap-0 py-0"
+    >
+      <div
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3"
+        style={categoryStyle(look.color)}
+      >
+        <Icon className="size-5 shrink-0" aria-hidden />
         <h2 id={headingId} className="text-lg leading-tight font-semibold">
           {section.title}
         </h2>
-        <p className="text-muted-foreground text-sm">
-          {count === 1 ? '1 prodotto' : `${count} prodotti`}
+        <p className="ml-auto text-sm font-medium">
+          {countText(total)}
+          {neededCount > 0 && ` · ${neededText(neededCount)}`}
         </p>
-      </CardHeader>
-      <CardContent>
-        {count === 0 ? (
-          <p className="text-muted-foreground text-sm">Nessun prodotto in questa categoria.</p>
-        ) : wide ? (
-          // Larghezze fisse: le colonne di tutte le sezioni stanno una sotto l'altra, come
-          // in un foglio solo. Il prodotto prende quello che resta.
-          <Table className="table-fixed">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-16">Foto</TableHead>
-                <TableHead>Prodotto</TableHead>
-                <TableHead className="w-16 text-center">Qualità</TableHead>
-                <TableHead className="w-28">Confezione</TableHead>
-                <TableHead className="w-32 text-right">Prezzo</TableHead>
-                <TableHead className="w-28">Negozio</TableHead>
-                <TableHead className="w-32">Scorta</TableHead>
-                <TableHead className="w-12">
-                  <span className="sr-only">Azioni</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            {section.rows.map((row) => (
-              <WideGroup key={row.group.id} row={row} needed={needed.has(row.group.id)} {...rest} />
-            ))}
-          </Table>
-        ) : (
-          <ul className="divide-y">
-            {section.rows.map((row) => (
-              <CompactGroup
-                key={row.group.id}
-                row={row}
-                needed={needed.has(row.group.id)}
-                {...rest}
-              />
-            ))}
-          </ul>
-        )}
-      </CardContent>
+      </div>
+      {rows === 0 ? (
+        <p className="text-muted-foreground px-4 py-4 text-sm">
+          {total === 0 ? 'Nessun prodotto in questa categoria.' : emptyText}
+        </p>
+      ) : (
+        <ul className="divide-y px-4">{children}</ul>
+      )}
     </Card>
   );
 }
 
-/** Cosa si sta eliminando: una variante o una voce (con quante varianti ha). */
+/** Cosa si sta eliminando: una marca o un prodotto (con quante marche ha). */
 type Deleting =
   | { kind: 'product'; product: DispensaProduct }
   | { kind: 'group'; group: DispensaGroup; variants: number };
@@ -380,21 +342,53 @@ const deleteText = (d: Deleting | null) => {
   return `Spariscono anche ${what}, con la scorta e le foto.`;
 };
 
+/** Cosa dice una categoria con prodotti, ma nessuno che passa ricerca e filtro. */
+const emptyText = (query: string, show: DispensaShow) => {
+  const searching = query.trim() !== '';
+  if (show === 'needed')
+    return searching ? 'Niente che ti serve qui, con questa ricerca.' : 'Niente che ti serve qui.';
+  return 'Nessun prodotto trovato qui.';
+};
+
 export function ProductTable({
   newButton,
+  query,
+  show,
 }: {
-  /** «Nuova voce»: dopo un'eliminazione il fuoco va lì, la riga non c'è più. */
+  /** «Nuovo prodotto»: dopo un'eliminazione il fuoco va lì, la riga non c'è più. */
   newButton: RefObject<HTMLAnchorElement | null>;
+  query: string;
+  /** `all` o `needed`: «Da controllare» sta al posto della tabella. */
+  show: DispensaShow;
 }) {
-  const { groups, products, sections, stores, deleteProduct, deleteGroup } = useDispensa();
-  const wide = useWide('lg');
+  const { groups, products, sections, stores, deleteProduct, deleteGroup, returnFocus } =
+    useDispensa();
   const cheapest = cheapestIds(products);
   const storeName = (id: string | null) => stores.find((s) => s.id === id)?.name ?? null;
-  const variantRow = (p: DispensaProduct) => ({
+  const marca = (p: DispensaProduct) => ({
     store: storeName(p.storeId),
     cheapest: cheapest.has(p.id),
   });
   const needed = neededGroupIds(groups, products);
+  const passes = (row: GroupRow) =>
+    matchesSearch(row, query) && (show !== 'needed' || needed.has(row.group.id));
+
+  // I prodotti con le marche aperte. Tornando dalla pagina di una marca, la sua riga è
+  // aperta: il fuoco va sul suo link.
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => {
+    const target = returnFocus.current;
+    const back =
+      target && target !== 'new' && 'productId' in target
+        ? products.find((p) => p.id === target.productId)?.groupId
+        : undefined;
+    return new Set(back ? [back] : []);
+  });
+  const toggle = (id: string) =>
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   const [loading, setLoading] = useState<DispensaProduct | null>(null);
   const [deleting, setDeleting] = useState<Deleting | null>(null);
@@ -454,17 +448,31 @@ export function ProductTable({
 
   return (
     <div className="grid gap-6">
-      {groupSections(groups, products, sections).map((section) => (
-        <SectionCard
-          key={section.key}
-          section={section}
-          wide={wide}
-          needed={needed}
-          variantRow={variantRow}
-          onAction={onAction}
-          onGroupAction={onGroupAction}
-        />
-      ))}
+      {groupSections(groups, products, sections).map((section) => {
+        const rows = section.rows.filter(passes);
+        return (
+          <CategoryCard
+            key={section.key}
+            section={section}
+            rows={rows.length}
+            neededCount={section.rows.filter((r) => needed.has(r.group.id)).length}
+            emptyText={emptyText(query, show)}
+          >
+            {rows.map((row) => (
+              <ProductRow
+                key={row.group.id}
+                row={row}
+                needed={needed.has(row.group.id)}
+                open={openIds.has(row.group.id)}
+                onToggle={() => toggle(row.group.id)}
+                marca={marca}
+                onAction={onAction}
+                onGroupAction={onGroupAction}
+              />
+            ))}
+          </CategoryCard>
+        );
+      })}
 
       {loading && (
         <StockMovementDialog
