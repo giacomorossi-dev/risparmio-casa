@@ -28,10 +28,14 @@ export function useLeaveProductPage(
   const navigate = useNavigate();
   const { returnFocus } = useDispensa();
   const fromDispensa = useLocation({ select: (l) => l.state.fromDispensa === true });
+  // La voce della cronologia di questa pagina: un salvataggio lento può finire quando si è
+  // già andati altrove (indietro, un link), e allora non si sposta più niente.
+  const entry = useLocation({ select: (l) => l.state.__TSR_key });
   return ({ saved, label }) => {
+    if (saved) toast(product ? `Salvato «${label}».` : `Aggiunto «${label}».`);
+    if (router.history.location.state.__TSR_key !== entry) return;
     const id = saved ?? product?.id;
     returnFocus.current = id ? { productId: id } : 'new';
-    if (saved) toast(product ? `Salvato «${label}».` : `Aggiunto «${label}».`);
     // Le uscite di «Salva» e «Annulla»: niente conferma per le modifiche non salvate.
     if (fromDispensa) router.history.back({ ignoreBlocker: true });
     else void navigate({ to: '/dispensa', replace: true, ignoreBlocker: true });

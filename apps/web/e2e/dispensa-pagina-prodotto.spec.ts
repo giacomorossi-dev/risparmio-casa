@@ -263,3 +263,59 @@ test.describe('Dispensa: uscire dalla pagina del prodotto senza salvare', () => 
     await dialog.dismiss();
   });
 });
+
+test.describe('Dispensa: lasciare la pagina mentre si salva', () => {
+  /** Il salvataggio di un prodotto risponde dopo 800 ms. */
+  const slowPatch = (page: Page) =>
+    page.route('**/api/dispensa/products/*', async (route) => {
+      if (route.request().method() === 'PATCH') await new Promise((r) => setTimeout(r, 800));
+      await route.fallback();
+    });
+
+  test('tornare indietro mentre si salva non fa uscire dall’app', async ({ page }) => {
+    const mock = await open(page);
+    await slowPatch(page);
+    await page.goto('/dispensa');
+    await row(page, 'Svelto Detergente piatti')
+      .getByRole('link', { name: 'Svelto Detergente piatti' })
+      .click();
+    await page
+      .getByRole('region', { name: 'Svelto Detergente piatti' })
+      .getByRole('button', { name: 'Salva' })
+      .click();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    await expect.poll(() => mock.patches.length).toBe(1);
+    await page.waitForTimeout(1000);
+    await expect(page).toHaveURL(/\/dispensa$/);
+  });
+
+  test('un link dell’intestazione mentre si salva: si resta dove si è andati', async ({ page }) => {
+    const mock = await open(page);
+    await slowPatch(page);
+    await page.goto('/dispensa');
+    await row(page, 'Svelto Detergente piatti')
+      .getByRole('link', { name: 'Svelto Detergente piatti' })
+      .click();
+    await page
+      .getByRole('region', { name: 'Svelto Detergente piatti' })
+      .getByRole('button', { name: 'Salva' })
+      .click();
+    await page.locator('header a[href="/impostazioni"]').click();
+    await expect(page).toHaveURL(/\/impostazioni$/);
+    await expect.poll(() => mock.patches.length).toBe(1);
+    await page.waitForTimeout(1000);
+    await expect(page).toHaveURL(/\/impostazioni$/);
+  });
+});
+
+test('due prodotti con lo stesso titolo hanno link diversi anche a parole', async ({ page }) => {
+  await mockDispensaApi(page, [
+    { name: 'Latte', brand: 'Granarolo', packageQty: 1, unit: 'Litro' },
+    { name: 'Latte', brand: 'Granarolo', packageQty: 0.5, unit: 'Litro' },
+  ]);
+  await page.goto('/dispensa');
+  for (const name of ['Granarolo Latte · 1 Litro', 'Granarolo Latte · 0,5 Litro']) {
+    await expect(page.getByRole('link', { name, exact: true })).toHaveCount(1);
+  }
+});

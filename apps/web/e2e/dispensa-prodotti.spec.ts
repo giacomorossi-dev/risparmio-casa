@@ -363,11 +363,18 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
 
     await page.getByRole('button', { name: `Azioni per ${small}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Carico…' }).click();
-    await expect(page.getByRole('dialog', { name: `Carico di ${small}` })).toBeVisible();
+    const load = page.getByRole('dialog', { name: `Carico di ${small}` });
+    await expect(load).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(load).toBeHidden();
 
+    // Il menu di prima può essere ancora nella sua animazione d'uscita: «Elimina» va
+    // cercato nel menu di questa voce.
     await page.getByRole('button', { name: `Azioni per ${big}`, exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Elimina' }).click();
+    await page
+      .getByRole('menu', { name: `Azioni per ${big}` })
+      .getByRole('menuitem', { name: 'Elimina' })
+      .click();
     const confirm = page.getByRole('alertdialog', { name: `Eliminare «${big}»?` });
     await confirm.getByRole('button', { name: 'Sì, elimina' }).click();
     await expect.poll(() => mock.deleted.length).toBe(1);
