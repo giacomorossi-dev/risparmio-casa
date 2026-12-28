@@ -2355,7 +2355,6 @@ export interface components {
         };
         VolantiniState: {
             presets: components["schemas"]["VolantiniPreset"][];
-            activePresetId: string | null;
             place: components["schemas"]["VolantiniPlace"] | null;
             shoppingList: components["schemas"]["VolantiniShoppingItem"][];
             categories: components["schemas"]["VolantiniProductCategories"];
@@ -2404,7 +2403,6 @@ export interface components {
             color: "rosa" | "pesca" | "albicocca" | "limone" | "menta" | "salvia" | "acqua" | "cielo" | "pervinca" | "lavanda" | "sabbia" | "grigio";
         };
         VolantiniSettings: {
-            activePresetId: string | null;
             place: components["schemas"]["VolantiniPlace"] | null;
         };
         VolantiniPurchases: {
@@ -2456,7 +2454,6 @@ export interface components {
                 retailers: number;
                 products: number;
             }[];
-            activePreset: string | null;
             shoppingItems: number;
             place: string | null;
             unresolved: {

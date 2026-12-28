@@ -8,7 +8,6 @@ import {
   isNameTaken,
   keepKnown,
   migratePreset,
-  mostRecent,
   type Preset,
   parsePresets,
   randomId,
@@ -210,18 +209,6 @@ describe('names', () => {
       preset({ id: '3', name: 'alfa' }),
     ];
     expect(byName(list).map((p) => p.name)).toEqual(['alfa', 'Èlite', 'spesa']);
-  });
-});
-
-describe('mostRecent', () => {
-  test('the most recently updated preset, or none', () => {
-    const list = [
-      preset({ id: 'a', updatedAt: 5 }),
-      preset({ id: 'b', updatedAt: 9 }),
-      preset({ id: 'c', updatedAt: 7 }),
-    ];
-    expect(mostRecent(list)?.id).toBe('b');
-    expect(mostRecent([])).toBeNull();
   });
 });
 

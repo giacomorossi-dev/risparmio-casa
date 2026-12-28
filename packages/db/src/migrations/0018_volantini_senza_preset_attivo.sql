@@ -1,0 +1,1 @@
+ALTER TABLE "volantini_settings" DROP COLUMN "active_preset_id";

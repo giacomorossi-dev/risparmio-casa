@@ -150,7 +150,7 @@ describeWithTestDb('volantini: ricerca automatica', () => {
   });
 
   it('mette in coda i nuovi e quelli in errore, non gli annullati a mano', async () => {
-    await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
+    await saveSettings(db(), user, { place: RIMINI });
     await savePresets(db(), user, [preset('p', ['lidl'])]);
     await auto.check();
     expect(enqueue).toHaveBeenLastCalledWith(await Promise.all([1, 2, 3, 4].map((n) => idOf(n))));
@@ -172,7 +172,7 @@ describeWithTestDb('volantini: ricerca automatica', () => {
   });
 
   it("un errore si riprova dopo un'ora, al più 4 volte al giorno, e di nuovo la notte dopo", async () => {
-    await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
+    await saveSettings(db(), user, { place: RIMINI });
     await savePresets(db(), user, [preset('p', ['lidl'])]);
     nearby.mockRejectedValue(new Error('dc giù'));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -198,7 +198,7 @@ describeWithTestDb('volantini: ricerca automatica', () => {
   });
 
   it("un'insegna tolta dai preset durante la ricerca non entra in coda", async () => {
-    await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
+    await saveSettings(db(), user, { place: RIMINI });
     await savePresets(db(), user, [preset('p', ['lidl'])]);
     nearby.mockImplementation(async () => {
       // Mentre dc risponde, l'utente toglie Lidl dal preset.
@@ -210,7 +210,7 @@ describeWithTestDb('volantini: ricerca automatica', () => {
   });
 
   it('retailersAdded cerca solo le insegne nuove e non registra', async () => {
-    await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
+    await saveSettings(db(), user, { place: RIMINI });
     await savePresets(db(), user, [preset('p', ['lidl', 'coop'])]);
     const stop = auto.start();
     const startedAt = now.toISOString();
@@ -229,7 +229,7 @@ describeWithTestDb('volantini: ricerca automatica', () => {
   });
 
   it('searching è vero mentre una ricerca è in corso o aspetta il suo turno', async () => {
-    await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
+    await saveSettings(db(), user, { place: RIMINI });
     await savePresets(db(), user, [preset('p', ['lidl', 'coop'])]);
     let release = () => {};
     nearby.mockImplementation(
@@ -254,7 +254,7 @@ describeWithTestDb('volantini: ricerca automatica', () => {
   });
 
   it('prima di start retailersAdded non fa niente', async () => {
-    await saveSettings(db(), user, { activePresetId: 'p', place: RIMINI });
+    await saveSettings(db(), user, { place: RIMINI });
     await savePresets(db(), user, [preset('p', ['lidl'])]);
     await auto.retailersAdded(['lidl']);
     expect(nearby).not.toHaveBeenCalled();

@@ -114,12 +114,8 @@ export type Volantini = {
   reload(): Promise<void>;
 };
 
-/**
- * Impostazioni come si salvano: località null finché non se ne sceglie una. Il preset
- * attivo non lo usa più nessuno: resta com'era.
- */
+/** Impostazioni come si salvano: località null finché non se ne sceglie una. */
 interface Settings {
-  activePresetId: string | null;
   place: Place | null;
 }
 
@@ -341,7 +337,7 @@ function useVolantiniState(client: ApiClient): Volantini {
     savers.presets,
   );
   const [settings, saveSettings, loadSettings, disarmSettings] = useSavedState<Settings>(
-    { activePresetId: null, place: null },
+    { place: null },
     savers.settings,
   );
   const [items, saveItems, loadItems, disarmItems] = useSavedState<ShoppingItem[]>(
@@ -377,10 +373,7 @@ function useVolantiniState(client: ApiClient): Volantini {
   /** Mette lo stato letto senza rimandarlo ai saver. */
   const applyState = (data: NonNullable<Awaited<ReturnType<typeof fetchState>>>) => {
     loadPresets(data.presets);
-    loadSettings({
-      activePresetId: data.activePresetId,
-      place: data.place,
-    });
+    loadSettings({ place: data.place });
     loadItems(data.shoppingList);
     loadCategories(data.categories);
   };

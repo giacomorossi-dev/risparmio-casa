@@ -16,7 +16,6 @@ import { count, eq, sql } from 'drizzle-orm';
 
 export interface VolantiniState {
   presets: Preset[];
-  activePresetId: string | null;
   place: Place | null;
   shoppingList: ShoppingItem[];
   categories: ProductCategories;
@@ -100,7 +99,6 @@ export async function loadState(db: Database, userId: string): Promise<Volantini
   const s = settings[0];
   return {
     presets,
-    activePresetId: s?.activePresetId ?? null,
     place: s?.place ?? null,
     shoppingList,
     // Icona e colore li ha controllati lo schema dell'API al salvataggio.
@@ -164,15 +162,12 @@ async function replacePresets(tx: Tx, userId: string, presets: Preset[]): Promis
 export async function saveSettings(
   db: Executor,
   userId: string,
-  s: { activePresetId: string | null; place: Place | null },
+  s: { place: Place | null },
 ): Promise<void> {
   await db
     .insert(volantiniSettings)
-    .values({ userId, activePresetId: s.activePresetId, place: s.place })
-    .onConflictDoUpdate({
-      target: volantiniSettings.userId,
-      set: { activePresetId: s.activePresetId, place: s.place },
-    });
+    .values({ userId, place: s.place })
+    .onConflictDoUpdate({ target: volantiniSettings.userId, set: { place: s.place } });
 }
 
 /** Sostituisce categorie e assegnazioni: un solo INSERT … ON CONFLICT, atomico. */
@@ -270,7 +265,7 @@ export async function importData(
     await lockUserData(tx, userId);
     if (!(await isEmpty(tx, userId))) throw new NotEmptyError();
     await replacePresets(tx, userId, data.presets);
-    await saveSettings(tx, userId, { activePresetId: data.activePresetId, place: data.place });
+    await saveSettings(tx, userId, { place: data.place });
     await replaceShoppingList(tx, userId, data.shoppingList);
   });
 }

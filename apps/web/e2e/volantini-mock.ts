@@ -148,7 +148,6 @@ const STATE: VolantiniState = {
       updatedAt: NOW,
     },
   ],
-  activePresetId: 'spesa',
   place: RIMINI,
   shoppingList: [],
   categories: { list: [], byProduct: {} },
@@ -186,7 +185,6 @@ export const SEARCH: SearchResult = {
 
 const IMPORT_SUMMARY: ImportSummary = {
   presets: [],
-  activePreset: null,
   shoppingItems: 0,
   place: null,
   unresolved: [],
@@ -300,7 +298,6 @@ export async function mockVolantiniApi(
     if (path === '/api/volantini/shopping-list' && b.items) state.shoppingList = b.items;
     if (path === '/api/volantini/presets' && b.presets) state.presets = b.presets;
     if (path === '/api/volantini/settings') {
-      if (b.activePresetId !== undefined) state.activePresetId = b.activePresetId;
       if (b.place !== undefined) state.place = b.place;
     }
   };

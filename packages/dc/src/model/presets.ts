@@ -186,13 +186,6 @@ export function copyName(presets: readonly Preset[], source: string): string {
   }
 }
 
-/** The most recently updated preset: the next active one after a delete. */
-export const mostRecent = (presets: readonly Preset[]): Preset | null =>
-  presets.reduce<Preset | null>(
-    (best, p) => (!best || p.updatedAt > best.updatedAt ? p : best),
-    null,
-  );
-
 /** Presets by name, as the page and the select list them. */
 export const byName = (presets: readonly Preset[]): Preset[] =>
   [...presets].sort((a, b) => a.name.localeCompare(b.name, 'it'));

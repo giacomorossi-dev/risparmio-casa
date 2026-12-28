@@ -127,6 +127,13 @@
       "when": 1798453095049,
       "tag": "0017_dispensa_prodotti_pulizia",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798467312316,
+      "tag": "0018_volantini_senza_preset_attivo",
+      "breakpoints": true
     }
   ]
 }

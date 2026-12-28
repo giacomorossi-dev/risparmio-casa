@@ -83,7 +83,7 @@ describeWithTestDb('volantini: schema', () => {
       flyerName: 'Coop',
       flyerUrl: 'https://x.test',
     });
-    await db.insert(schema.volantiniSettings).values({ userId, activePresetId: 'p1' });
+    await db.insert(schema.volantiniSettings).values({ userId, place: null });
 
     await db.delete(schema.users).where(eq(schema.users.id, userId));
 

@@ -66,7 +66,6 @@ function Summary({ summary }: { summary: ImportSummary }) {
                 {' '}
                 · {count(p.retailers, 'insegna', 'insegne')} ·{' '}
                 {count(p.products, 'prodotto', 'prodotti')}
-                {p.name === summary.activePreset ? ' · attivo' : ''}
               </span>
             </li>
           ))}

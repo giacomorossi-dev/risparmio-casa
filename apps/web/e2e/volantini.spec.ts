@@ -1542,7 +1542,7 @@ test.describe('volantini', () => {
   });
 
   test('senza preset propone di crearne uno o di importare', async ({ page }) => {
-    await mockVolantiniApi(page, { state: { presets: [], activePresetId: null } });
+    await mockVolantiniApi(page, { state: { presets: [] } });
     await page.goto('/volantini');
     await expect(page.getByRole('link', { name: 'Crea il primo preset' })).toHaveAttribute(
       'href',
@@ -2433,13 +2433,12 @@ test.describe('volantini', () => {
 
   test('importa i dati di dove-conviene', async ({ page }) => {
     const mock = await mockVolantiniApi(page, {
-      state: { presets: [], activePresetId: null, place: null },
+      state: { presets: [], place: null },
       importSummary: {
         presets: [
           { name: 'Spesa', retailers: 2, products: 4 },
           { name: 'Frutta', retailers: 1, products: 2 },
         ],
-        activePreset: 'Spesa',
         shoppingItems: 3,
         place: 'Rimini - 47921',
         unresolved: [{ preset: 'Frutta', names: ['Vecchia Insegna'] }],
@@ -2472,10 +2471,9 @@ test.describe('volantini', () => {
     page,
   }) => {
     const mock = await mockVolantiniApi(page, {
-      state: { presets: [], activePresetId: null, place: null },
+      state: { presets: [], place: null },
       importSummary: {
         presets: [{ name: 'Spesa', retailers: 2, products: 4 }],
-        activePreset: 'Spesa',
         shoppingItems: 0,
         place: 'Rimini - 47921',
         unresolved: [],
@@ -2534,7 +2532,6 @@ test.describe('volantini', () => {
     await mockVolantiniApi(page, {
       importSummary: {
         presets: [{ name: 'Spesa', retailers: 2, products: 4 }],
-        activePreset: 'Spesa',
         shoppingItems: 0,
         place: null,
         unresolved: [],
@@ -3835,7 +3832,7 @@ test.describe('volantini: categorie', () => {
   });
 
   test('senza prodotti nei preset la pagina lo dice', async ({ page }) => {
-    await mockVolantiniApi(page, { state: { presets: [], activePresetId: null } });
+    await mockVolantiniApi(page, { state: { presets: [] } });
     await page.goto('/volantini/categorie');
     await expect(
       page.getByText('Nessun prodotto nei preset: aggiungili dalle Offerte.'),
@@ -4666,7 +4663,7 @@ test.describe('Volantini: pagina Preset', () => {
   });
 
   test('senza preset la pagina invita a crearne uno', async ({ page }) => {
-    await mockVolantiniApi(page, { state: { presets: [], activePresetId: null } });
+    await mockVolantiniApi(page, { state: { presets: [] } });
     await page.goto('/volantini/preset');
     await expect(page.getByRole('heading', { name: 'Preset', exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/volantini\/preset$/);
