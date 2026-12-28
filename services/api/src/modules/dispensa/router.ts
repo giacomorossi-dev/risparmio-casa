@@ -25,6 +25,8 @@ import {
   ProductInput,
   Section,
   SectionInput,
+  SectionOrder,
+  SectionPatch,
   Store,
   StoreInput,
   toGroup,
@@ -197,22 +199,27 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
 export const dispensaRouter = () => {
   const router = new OpenAPIHono<UserContext>();
 
-  // ─── Sezioni ───────────────────────────────────────────────────────────────
+  // ─── Categorie (nel codice «sezioni») ───────────────────────────────────────
+  const sectionsOf = (db: Database | Tx, userId: string) =>
+    db
+      .select()
+      .from(dispensaSections)
+      .where(eq(dispensaSections.userId, userId))
+      .orderBy(
+        asc(dispensaSections.position),
+        asc(dispensaSections.name),
+        asc(dispensaSections.id),
+      );
+
   router.openapi(
     createRoute({
       method: 'get',
       path: '/sections',
-      summary: 'Lista sezioni',
-      responses: { 200: json(z.array(Section), 'Sezioni'), ...ErrorResponses },
+      summary: 'Lista categorie, nell’ordine scelto',
+      responses: { 200: json(z.array(Section), 'Categorie'), ...ErrorResponses },
     }),
     async (c) => {
-      const db = getDb();
-      const userId = c.get('userId');
-      const rows = await db
-        .select()
-        .from(dispensaSections)
-        .where(eq(dispensaSections.userId, userId))
-        .orderBy(asc(dispensaSections.name), asc(dispensaSections.id));
+      const rows = await sectionsOf(getDb(), c.get('userId'));
       return c.json(rows.map(toSection));
     },
   );
@@ -221,19 +228,67 @@ export const dispensaRouter = () => {
     createRoute({
       method: 'post',
       path: '/sections',
-      summary: 'Crea sezione',
+      summary: 'Crea categoria (va in fondo)',
       request: body(SectionInput),
-      responses: { 201: json(Section, 'Sezione creata'), ...ErrorResponses },
+      responses: { 201: json(Section, 'Categoria creata'), ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
       const userId = c.get('userId');
+      const input = c.req.valid('json');
       const [row] = await db
         .insert(dispensaSections)
-        .values({ userId, name: c.req.valid('json').name })
+        .values({
+          userId,
+          name: input.name,
+          ...(input.icon && { icon: input.icon }),
+          ...(input.color && { color: input.color }),
+          position: sql`(select coalesce(max(${dispensaSections.position}) + 1, 0) from ${dispensaSections} where ${dispensaSections.userId} = ${userId})`,
+        })
         .returning();
-      if (!row) throw new HTTPException(500, { message: 'Creazione sezione non riuscita' });
+      if (!row) throw new HTTPException(500, { message: 'Creazione categoria non riuscita' });
       return c.json(toSection(row), 201);
+    },
+  );
+
+  // Prima di /sections/{id}: «order» non è un id.
+  router.openapi(
+    createRoute({
+      method: 'put',
+      path: '/sections/order',
+      summary: 'Riordina le categorie (tutte, nel nuovo ordine)',
+      request: body(SectionOrder),
+      responses: {
+        200: json(z.array(Section), 'Categorie nel nuovo ordine'),
+        409: { description: 'L’elenco non è quello delle categorie dell’utente' },
+        ...ErrorResponses,
+      },
+    }),
+    async (c) => {
+      const db = getDb();
+      const userId = c.get('userId');
+      const { ids } = c.req.valid('json');
+      const rows = await db.transaction(async (tx) => {
+        const current = await tx
+          .select({ id: dispensaSections.id })
+          .from(dispensaSections)
+          .where(eq(dispensaSections.userId, userId))
+          .for('update');
+        const known = new Set(current.map((r) => r.id));
+        const same =
+          ids.length === known.size &&
+          new Set(ids).size === ids.length &&
+          ids.every((id) => known.has(id));
+        if (!same)
+          throw new HTTPException(409, { message: 'Le categorie sono cambiate: rileggi l’elenco' });
+        for (const [position, id] of ids.entries())
+          await tx
+            .update(dispensaSections)
+            .set({ position })
+            .where(and(eq(dispensaSections.id, id), eq(dispensaSections.userId, userId)));
+        return sectionsOf(tx, userId);
+      });
+      return c.json(rows.map(toSection), 200);
     },
   );
 
@@ -241,20 +296,25 @@ export const dispensaRouter = () => {
     createRoute({
       method: 'patch',
       path: '/sections/{id}',
-      summary: 'Rinomina sezione',
-      request: { params: IdParam, ...body(SectionInput) },
-      responses: { 200: json(Section, 'Sezione rinominata'), ...ErrorResponses },
+      summary: 'Cambia nome, icona o colore di una categoria',
+      request: { params: IdParam, ...body(SectionPatch) },
+      responses: { 200: json(Section, 'Categoria cambiata'), ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
       const userId = c.get('userId');
       const { id } = c.req.valid('param');
+      const { name, icon, color } = c.req.valid('json');
       const [row] = await db
         .update(dispensaSections)
-        .set({ name: c.req.valid('json').name })
+        .set({
+          ...(name !== undefined && { name }),
+          ...(icon !== undefined && { icon }),
+          ...(color !== undefined && { color }),
+        })
         .where(and(eq(dispensaSections.id, id), eq(dispensaSections.userId, userId)))
         .returning();
-      if (!row) throw new HTTPException(404, { message: 'Sezione non trovata' });
+      if (!row) throw new HTTPException(404, { message: 'Categoria non trovata' });
       return c.json(toSection(row));
     },
   );
@@ -263,7 +323,7 @@ export const dispensaRouter = () => {
     createRoute({
       method: 'delete',
       path: '/sections/{id}',
-      summary: 'Elimina sezione (i suoi prodotti restano, senza sezione)',
+      summary: 'Elimina categoria (i suoi prodotti restano, senza categoria)',
       request: { params: IdParam },
       responses: { 204: { description: 'Eliminata' }, ...ErrorResponses },
     }),

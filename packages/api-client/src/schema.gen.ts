@@ -47,7 +47,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lista sezioni */
+        /** Lista categorie, nell’ordine scelto */
         get: {
             parameters: {
                 query?: never;
@@ -57,7 +57,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Sezioni */
+                /** @description Categorie */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -83,7 +83,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Crea sezione */
+        /** Crea categoria (va in fondo) */
         post: {
             parameters: {
                 query?: never;
@@ -97,7 +97,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Sezione creata */
+                /** @description Categoria creata */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -128,6 +128,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dispensa/sections/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Riordina le categorie (tutte, nel nuovo ordine) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DispensaSectionOrder"];
+                };
+            };
+            responses: {
+                /** @description Categorie nel nuovo ordine */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DispensaSection"][];
+                    };
+                };
+                /** @description Non autenticato */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Risorsa non trovata */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description L’elenco non è quello delle categorie dell’utente */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dispensa/sections/{id}": {
         parameters: {
             query?: never;
@@ -138,7 +199,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Elimina sezione (i suoi prodotti restano, senza sezione) */
+        /** Elimina categoria (i suoi prodotti restano, senza categoria) */
         delete: {
             parameters: {
                 query?: never;
@@ -175,7 +236,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Rinomina sezione */
+        /** Cambia nome, icona o colore di una categoria */
         patch: {
             parameters: {
                 query?: never;
@@ -187,11 +248,11 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": components["schemas"]["DispensaSectionInput"];
+                    "application/json": components["schemas"]["DispensaSectionPatch"];
                 };
             };
             responses: {
-                /** @description Sezione rinominata */
+                /** @description Categoria cambiata */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2400,10 +2461,29 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @enum {string} */
+            icon: "tag" | "shopping-basket" | "carrot" | "apple" | "banana" | "cherry" | "grape" | "citrus" | "salad" | "beef" | "drumstick" | "ham" | "fish" | "egg" | "milk" | "croissant" | "wheat" | "sandwich" | "pizza" | "soup" | "cooking-pot" | "utensils" | "cookie" | "candy" | "cake-slice" | "ice-cream-cone" | "popcorn" | "snowflake" | "coffee" | "cup-soda" | "glass-water" | "beer" | "wine" | "baby" | "dog" | "cat" | "paw-print" | "spray-can" | "washing-machine" | "brush-cleaning" | "sparkles" | "droplets" | "bath" | "shower-head" | "toilet" | "pill" | "heart-pulse" | "shirt" | "house" | "lightbulb" | "battery" | "package" | "gift" | "leaf" | "flower";
+            /** @enum {string} */
+            color: "rosa" | "pesca" | "albicocca" | "limone" | "menta" | "salvia" | "acqua" | "cielo" | "pervinca" | "lavanda" | "sabbia" | "grigio";
+            position: number;
             createdAt: string;
         };
         DispensaSectionInput: {
             name: string;
+            /** @enum {string} */
+            icon?: "tag" | "shopping-basket" | "carrot" | "apple" | "banana" | "cherry" | "grape" | "citrus" | "salad" | "beef" | "drumstick" | "ham" | "fish" | "egg" | "milk" | "croissant" | "wheat" | "sandwich" | "pizza" | "soup" | "cooking-pot" | "utensils" | "cookie" | "candy" | "cake-slice" | "ice-cream-cone" | "popcorn" | "snowflake" | "coffee" | "cup-soda" | "glass-water" | "beer" | "wine" | "baby" | "dog" | "cat" | "paw-print" | "spray-can" | "washing-machine" | "brush-cleaning" | "sparkles" | "droplets" | "bath" | "shower-head" | "toilet" | "pill" | "heart-pulse" | "shirt" | "house" | "lightbulb" | "battery" | "package" | "gift" | "leaf" | "flower";
+            /** @enum {string} */
+            color?: "rosa" | "pesca" | "albicocca" | "limone" | "menta" | "salvia" | "acqua" | "cielo" | "pervinca" | "lavanda" | "sabbia" | "grigio";
+        };
+        DispensaSectionOrder: {
+            ids: string[];
+        };
+        DispensaSectionPatch: {
+            name?: string;
+            /** @enum {string} */
+            icon?: "tag" | "shopping-basket" | "carrot" | "apple" | "banana" | "cherry" | "grape" | "citrus" | "salad" | "beef" | "drumstick" | "ham" | "fish" | "egg" | "milk" | "croissant" | "wheat" | "sandwich" | "pizza" | "soup" | "cooking-pot" | "utensils" | "cookie" | "candy" | "cake-slice" | "ice-cream-cone" | "popcorn" | "snowflake" | "coffee" | "cup-soda" | "glass-water" | "beer" | "wine" | "baby" | "dog" | "cat" | "paw-print" | "spray-can" | "washing-machine" | "brush-cleaning" | "sparkles" | "droplets" | "bath" | "shower-head" | "toilet" | "pill" | "heart-pulse" | "shirt" | "house" | "lightbulb" | "battery" | "package" | "gift" | "leaf" | "flower";
+            /** @enum {string} */
+            color?: "rosa" | "pesca" | "albicocca" | "limone" | "menta" | "salvia" | "acqua" | "cielo" | "pervinca" | "lavanda" | "sabbia" | "grigio";
         };
         DispensaStore: {
             /** Format: uuid */

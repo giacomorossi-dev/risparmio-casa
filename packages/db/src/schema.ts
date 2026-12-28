@@ -44,13 +44,20 @@ export const dispensaTracking = pgEnum('dispensa_tracking', ['pieces', 'level'])
 /** La marca buona (⭐ Qualità) o quella che costa meno (💸 Risparmio), come nel foglio. */
 export const dispensaChoice = pgEnum('dispensa_choice', ['quality', 'saving']);
 
-/** Le sezioni della dispensa, come i blocchi del foglio: Cucina, Lavatrice… */
+/**
+ * Le categorie della dispensa (nell'interfaccia «Categoria»): Cucina, Lavatrice… Con l'icona e
+ * il pastello delle categorie dei Volantini (`CATEGORY_ICONS`, `CATEGORY_COLORS` di
+ * `@rc/dc/model`, controllati dall'API) e un ordine scelto dall'utente.
+ */
 export const dispensaSections = pgTable('dispensa_sections', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid('user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
+  icon: text('icon').notNull().default('package'),
+  color: text('color').notNull().default('grigio'),
+  position: integer('position').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 export const dispensaStores = pgTable('dispensa_stores', {

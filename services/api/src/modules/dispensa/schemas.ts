@@ -7,24 +7,64 @@ import {
   type DispensaStockMovement,
   type DispensaStore,
 } from '@rc/db';
+import {
+  CATEGORY_COLORS,
+  CATEGORY_ICONS,
+  type CategoryColor,
+  type CategoryIcon,
+} from '@rc/dc/model';
 
-// ─── Sezione ─────────────────────────────────────────────────────────────────
+// ─── Categoria (nel codice «sezione») ────────────────────────────────────────
+
+const CategoryIconSchema = z.enum(CATEGORY_ICONS);
+const CategoryColorSchema = z.enum(CATEGORY_COLORS);
+const SectionName = z.string().trim().min(1).max(60);
 
 export const SectionInput = z
-  .object({ name: z.string().trim().min(1).max(60) })
+  .object({
+    name: SectionName,
+    icon: CategoryIconSchema.optional(),
+    color: CategoryColorSchema.optional(),
+  })
   .openapi('DispensaSectionInput');
+
+export const SectionPatch = z
+  .object({
+    name: SectionName.optional(),
+    icon: CategoryIconSchema.optional(),
+    color: CategoryColorSchema.optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: 'Niente da cambiare',
+  })
+  .openapi('DispensaSectionPatch');
+
+export const SectionOrder = z
+  .object({ ids: z.array(z.string().uuid()).max(500) })
+  .openapi('DispensaSectionOrder');
 
 export const Section = z
   .object({
     id: z.string().uuid(),
     name: z.string(),
+    icon: CategoryIconSchema,
+    color: CategoryColorSchema,
+    position: z.number().int(),
     createdAt: z.string(),
   })
   .openapi('DispensaSection');
 
+const iconOf = (v: string): CategoryIcon =>
+  (CATEGORY_ICONS as readonly string[]).includes(v) ? (v as CategoryIcon) : 'package';
+const colorOf = (v: string): CategoryColor =>
+  (CATEGORY_COLORS as readonly string[]).includes(v) ? (v as CategoryColor) : 'grigio';
+
 export const toSection = (row: DispensaSection): z.infer<typeof Section> => ({
   id: row.id,
   name: row.name,
+  icon: iconOf(row.icon),
+  color: colorOf(row.color),
+  position: row.position,
   createdAt: row.createdAt.toISOString(),
 });
 

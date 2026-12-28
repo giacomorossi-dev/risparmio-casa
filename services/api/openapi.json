@@ -33,6 +33,86 @@
           "name": {
             "type": "string"
           },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "tag",
+              "shopping-basket",
+              "carrot",
+              "apple",
+              "banana",
+              "cherry",
+              "grape",
+              "citrus",
+              "salad",
+              "beef",
+              "drumstick",
+              "ham",
+              "fish",
+              "egg",
+              "milk",
+              "croissant",
+              "wheat",
+              "sandwich",
+              "pizza",
+              "soup",
+              "cooking-pot",
+              "utensils",
+              "cookie",
+              "candy",
+              "cake-slice",
+              "ice-cream-cone",
+              "popcorn",
+              "snowflake",
+              "coffee",
+              "cup-soda",
+              "glass-water",
+              "beer",
+              "wine",
+              "baby",
+              "dog",
+              "cat",
+              "paw-print",
+              "spray-can",
+              "washing-machine",
+              "brush-cleaning",
+              "sparkles",
+              "droplets",
+              "bath",
+              "shower-head",
+              "toilet",
+              "pill",
+              "heart-pulse",
+              "shirt",
+              "house",
+              "lightbulb",
+              "battery",
+              "package",
+              "gift",
+              "leaf",
+              "flower"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "rosa",
+              "pesca",
+              "albicocca",
+              "limone",
+              "menta",
+              "salvia",
+              "acqua",
+              "cielo",
+              "pervinca",
+              "lavanda",
+              "sabbia",
+              "grigio"
+            ]
+          },
+          "position": {
+            "type": "integer"
+          },
           "createdAt": {
             "type": "string"
           }
@@ -40,6 +120,9 @@
         "required": [
           "id",
           "name",
+          "icon",
+          "color",
+          "position",
           "createdAt"
         ]
       },
@@ -50,11 +133,191 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "tag",
+              "shopping-basket",
+              "carrot",
+              "apple",
+              "banana",
+              "cherry",
+              "grape",
+              "citrus",
+              "salad",
+              "beef",
+              "drumstick",
+              "ham",
+              "fish",
+              "egg",
+              "milk",
+              "croissant",
+              "wheat",
+              "sandwich",
+              "pizza",
+              "soup",
+              "cooking-pot",
+              "utensils",
+              "cookie",
+              "candy",
+              "cake-slice",
+              "ice-cream-cone",
+              "popcorn",
+              "snowflake",
+              "coffee",
+              "cup-soda",
+              "glass-water",
+              "beer",
+              "wine",
+              "baby",
+              "dog",
+              "cat",
+              "paw-print",
+              "spray-can",
+              "washing-machine",
+              "brush-cleaning",
+              "sparkles",
+              "droplets",
+              "bath",
+              "shower-head",
+              "toilet",
+              "pill",
+              "heart-pulse",
+              "shirt",
+              "house",
+              "lightbulb",
+              "battery",
+              "package",
+              "gift",
+              "leaf",
+              "flower"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "rosa",
+              "pesca",
+              "albicocca",
+              "limone",
+              "menta",
+              "salvia",
+              "acqua",
+              "cielo",
+              "pervinca",
+              "lavanda",
+              "sabbia",
+              "grigio"
+            ]
           }
         },
         "required": [
           "name"
         ]
+      },
+      "DispensaSectionOrder": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "DispensaSectionPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "tag",
+              "shopping-basket",
+              "carrot",
+              "apple",
+              "banana",
+              "cherry",
+              "grape",
+              "citrus",
+              "salad",
+              "beef",
+              "drumstick",
+              "ham",
+              "fish",
+              "egg",
+              "milk",
+              "croissant",
+              "wheat",
+              "sandwich",
+              "pizza",
+              "soup",
+              "cooking-pot",
+              "utensils",
+              "cookie",
+              "candy",
+              "cake-slice",
+              "ice-cream-cone",
+              "popcorn",
+              "snowflake",
+              "coffee",
+              "cup-soda",
+              "glass-water",
+              "beer",
+              "wine",
+              "baby",
+              "dog",
+              "cat",
+              "paw-print",
+              "spray-can",
+              "washing-machine",
+              "brush-cleaning",
+              "sparkles",
+              "droplets",
+              "bath",
+              "shower-head",
+              "toilet",
+              "pill",
+              "heart-pulse",
+              "shirt",
+              "house",
+              "lightbulb",
+              "battery",
+              "package",
+              "gift",
+              "leaf",
+              "flower"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "rosa",
+              "pesca",
+              "albicocca",
+              "limone",
+              "menta",
+              "salvia",
+              "acqua",
+              "cielo",
+              "pervinca",
+              "lavanda",
+              "sabbia",
+              "grigio"
+            ]
+          }
+        }
       },
       "DispensaStore": {
         "type": "object",
@@ -1866,10 +2129,10 @@
     },
     "/api/dispensa/sections": {
       "get": {
-        "summary": "Lista sezioni",
+        "summary": "Lista categorie, nell’ordine scelto",
         "responses": {
           "200": {
-            "description": "Sezioni",
+            "description": "Categorie",
             "content": {
               "application/json": {
                 "schema": {
@@ -1890,7 +2153,7 @@
         }
       },
       "post": {
-        "summary": "Crea sezione",
+        "summary": "Crea categoria (va in fondo)",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1902,7 +2165,7 @@
         },
         "responses": {
           "201": {
-            "description": "Sezione creata",
+            "description": "Categoria creata",
             "content": {
               "application/json": {
                 "schema": {
@@ -1920,9 +2183,47 @@
         }
       }
     },
+    "/api/dispensa/sections/order": {
+      "put": {
+        "summary": "Riordina le categorie (tutte, nel nuovo ordine)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispensaSectionOrder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Categorie nel nuovo ordine",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispensaSection"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          },
+          "409": {
+            "description": "L’elenco non è quello delle categorie dell’utente"
+          }
+        }
+      }
+    },
     "/api/dispensa/sections/{id}": {
       "patch": {
-        "summary": "Rinomina sezione",
+        "summary": "Cambia nome, icona o colore di una categoria",
         "parameters": [
           {
             "schema": {
@@ -1938,14 +2239,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DispensaSectionInput"
+                "$ref": "#/components/schemas/DispensaSectionPatch"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Sezione rinominata",
+            "description": "Categoria cambiata",
             "content": {
               "application/json": {
                 "schema": {
@@ -1963,7 +2264,7 @@
         }
       },
       "delete": {
-        "summary": "Elimina sezione (i suoi prodotti restano, senza sezione)",
+        "summary": "Elimina categoria (i suoi prodotti restano, senza categoria)",
         "parameters": [
           {
             "schema": {

@@ -148,6 +148,13 @@
       "when": 1798496213286,
       "tag": "0020_dispensa_voci_pulizia",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798499526689,
+      "tag": "0021_dispensa_categorie",
+      "breakpoints": true
     }
   ]
 }
