@@ -170,6 +170,13 @@ describe('measureOf (quanto c’è in una confezione)', () => {
     [30, 'capsule', { per: 'capsula', amount: 30 }],
     [1, 'Unità', { per: 'pz', amount: 1 }],
     [6, ' pezzi ', { per: 'pz', amount: 6 }],
+    // Le unità scritte per intero, come le suggerisce la pagina della variante.
+    [500, 'Grammo', { per: 'kg', amount: 0.5 }],
+    [250, 'grammi', { per: 'kg', amount: 0.25 }],
+    [1, 'Chilogrammo', { per: 'kg', amount: 1 }],
+    [2, 'kilogrammi', { per: 'kg', amount: 2 }],
+    [750, 'Millilitri', { per: 'l', amount: 0.75 }],
+    [33, 'centilitro', { per: 'l', amount: 0.33 }],
   ])('%s %s', (qty, unit, measure) => {
     expect(measureOf(qty, unit)).toEqual(measure);
   });

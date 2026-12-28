@@ -189,22 +189,43 @@ export interface GroupSummary {
 const quantityText = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: 2 });
 const piecesText = (n: number) => (n === 1 ? '1 pezzo' : `${n} pezzi`);
 
-/** La quantità di tutte le varianti nell'unità della voce; chi non si converte non conta. */
-function amountOf(unit: CountUnit, variants: readonly VariantLike[]): number {
-  const total = variants.reduce((sum, v) => {
+/**
+ * La quantità di tutte le varianti nell'unità della voce, e se è intera: una variante con
+ * dei pezzi ma senza una misura che si converte non conta, e la quantità diventa «almeno».
+ */
+function amountOf(
+  unit: CountUnit,
+  variants: readonly VariantLike[],
+): { amount: number; complete: boolean } {
+  let total = 0;
+  let complete = true;
+  for (const v of variants) {
+    const pieces = Math.max(0, v.currentStock);
     const measure = measureOf(v.packageQty, v.unit);
-    return measure?.per === unit ? sum + Math.max(0, v.currentStock) * measure.amount : sum;
-  }, 0);
-  return Math.round(total * 10_000) / 10_000;
+    if (measure?.per === unit) total += pieces * measure.amount;
+    else if (pieces > 0) complete = false;
+  }
+  return { amount: Math.round(total * 10_000) / 10_000, complete };
 }
 
-/** A pezzi: finito con niente; poco sotto la prima soglia (senza: 1 pezzo o meno); poi medio e tanto. */
-function piecesLevel(group: GroupLike, pieces: number, amount: number | null): Level | null {
+/**
+ * A pezzi: finito con niente; poco sotto la prima soglia (senza: 1 pezzo o meno); poi medio
+ * e tanto. Le soglie stanno nell'unità della voce: senza una quantità intera (`measured`
+ * null) valgono i pezzi, come senza soglie.
+ */
+function piecesLevel(group: GroupLike, pieces: number, measured: number | null): Level | null {
   if (pieces <= 0) return 0;
-  const measured = amount ?? pieces;
-  if (group.lowBelow === null ? pieces <= 1 : measured < group.lowBelow) return 1;
-  if (group.fullFrom === null) return null;
+  if (measured === null || group.lowBelow === null ? pieces <= 1 : measured < group.lowBelow)
+    return 1;
+  if (measured === null || group.fullFrom === null) return null;
   return measured < group.fullFrom ? 2 : 3;
+}
+
+/** «4,5 litri», «almeno 2 litri»; niente se non c'è un'unità o se manca tutta la misura. */
+function amountText(unit: CountUnit | null, measure: { amount: number; complete: boolean } | null) {
+  if (!unit || !measure) return null;
+  if (measure.complete) return `${quantityText(measure.amount)} ${COUNT_UNITS[unit]}`;
+  return measure.amount > 0 ? `almeno ${quantityText(measure.amount)} ${COUNT_UNITS[unit]}` : null;
 }
 
 /**
@@ -223,19 +244,19 @@ export function groupSummary(group: GroupLike, variants: readonly VariantLike[])
     };
   }
   const pieces = variants.reduce((n, v) => n + Math.max(0, v.currentStock), 0);
-  const amount = group.countUnit ? amountOf(group.countUnit, variants) : null;
-  const level = piecesLevel(group, pieces, amount);
+  const measure = group.countUnit ? amountOf(group.countUnit, variants) : null;
+  // Senza unità le soglie sono in pezzi; con un'unità valgono solo su una quantità intera.
+  const measured = measure ? (measure.complete ? measure.amount : null) : pieces;
+  const level = piecesLevel(group, pieces, measured);
   const parts = [
     piecesText(pieces),
-    group.countUnit && amount !== null
-      ? `${quantityText(amount)} ${COUNT_UNITS[group.countUnit]}`
-      : null,
+    amountText(group.countUnit, measure),
     level === null ? null : LEVELS[level].toLowerCase(),
   ];
   return {
     level,
     pieces,
-    amount,
+    amount: measure?.amount ?? null,
     needed: level !== null && level <= 1,
     text: parts.filter(Boolean).join(' · '),
   };

@@ -310,7 +310,62 @@ describe('quanto ce n’è in una voce', () => {
       variant(guanti, { packageQty: 0.5, unit: 'Litro', currentStock: 3 }),
       variant(guanti, { packageQty: null, unit: 'Litro', currentStock: 1 }),
     ]);
-    expect(summary).toMatchObject({ pieces: 6, amount: 1.5, level: null });
+    expect(summary).toMatchObject({
+      pieces: 6,
+      amount: 1.5,
+      level: null,
+      text: '6 pezzi · almeno 1,5 litri',
+    });
+  });
+
+  test('pezzi senza misura: il livello si legge dai pezzi, non da una quantità che manca', () => {
+    // Nessuna variante si converte: niente «0 rotoli · poco» con 6 pacchi in casa.
+    const carta = group({ name: 'Carta igienica', countUnit: 'rotolo', lowBelow: 4 });
+    const pacchi = variant(carta, {
+      packageQty: 1,
+      unit: 'Confezione da 12 500 strappi 2 veli',
+      currentStock: 6,
+    });
+    expect(groupSummary(carta, [pacchi])).toMatchObject({
+      pieces: 6,
+      level: null,
+      needed: false,
+      text: '6 pezzi',
+    });
+    // Solo «Tanto da»: non resta fermo a medio.
+    const vuota = group({ name: 'Detersivo', countUnit: 'l', fullFrom: 5 });
+    expect(
+      groupSummary(vuota, [variant(vuota, { packageQty: null, unit: null, currentStock: 8 })]),
+    ).toMatchObject({ level: null, text: '8 pezzi' });
+    // Un pezzo solo, senza misura: poco, come senza soglie.
+    expect(
+      groupSummary(carta, [variant(carta, { packageQty: null, unit: null, currentStock: 1 })]),
+    ).toMatchObject({ level: 1, needed: true, text: '1 pezzo · poco' });
+  });
+
+  test('in parte senza misura: la quantità è «almeno», e il livello viene dai pezzi', () => {
+    const piatti = group({ name: 'Detergente piatti', countUnit: 'l', lowBelow: 3 });
+    const summary = groupSummary(piatti, [
+      variant(piatti, { packageQty: 1, unit: 'Litro', currentStock: 2 }),
+      // Una variante nata da «Metti in dispensa»: senza confezione.
+      variant(piatti, { packageQty: null, unit: null, currentStock: 5 }),
+    ]);
+    expect(summary).toMatchObject({
+      pieces: 7,
+      amount: 2,
+      level: null,
+      needed: false,
+      text: '7 pezzi · almeno 2 litri',
+    });
+  });
+
+  test('una variante senza misura ma senza pezzi non cambia il conto', () => {
+    const piatti = group({ name: 'Detergente piatti', countUnit: 'l', lowBelow: 2, fullFrom: 5 });
+    const summary = groupSummary(piatti, [
+      variant(piatti, { packageQty: 1, unit: 'Litro', currentStock: 3 }),
+      variant(piatti, { packageQty: null, unit: null, currentStock: 0 }),
+    ]);
+    expect(summary).toMatchObject({ amount: 3, level: 2, text: '3 pezzi · 3 litri · medio' });
   });
 
   test('i chili si sommano in chili, le confezioni in grammi comprese', () => {

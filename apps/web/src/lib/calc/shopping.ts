@@ -100,10 +100,10 @@ export function unitPriceDecimals(value: number): 2 | 3 | 4 {
 }
 
 const UNIT_WORDS: [RegExp, PriceUnit][] = [
-  [/^(?:g|gr|grammi)$/, 'g'],
-  [/^(?:kg|chilo|chili|kilo)$/, 'kg'],
-  [/^ml$/, 'ml'],
-  [/^cl$/, 'cl'],
+  [/^(?:g|gr|gramm[oi])$/, 'g'],
+  [/^(?:kg|chilo|chili|kilo|(?:chilo|kilo)gramm[oi])$/, 'kg'],
+  [/^(?:ml|millilitr[oi])$/, 'ml'],
+  [/^(?:cl|centilitr[oi])$/, 'cl'],
   [/^(?:l|lt|litro|litri)$/, 'l'],
   [/^(?:pz|pezzo|pezzi|unit[àa])$/, 'pz'],
   [/^lavaggi[oi]?$/, 'lavaggi'],

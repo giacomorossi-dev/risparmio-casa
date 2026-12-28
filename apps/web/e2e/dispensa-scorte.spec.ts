@@ -203,7 +203,7 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     await tracking.getByRole('button', { name: 'A occhio' }).click();
     await expect(dialog.getByText('Basta dire se è finito, poco, medio o tanto')).toBeVisible();
     // A occhio non ci sono soglie: si dice il livello.
-    await expect(dialog.getByLabel(/^Poco sotto/)).toHaveCount(0);
+    await expect(dialog.getByLabel(/^Poco sotto/)).toBeHidden();
     await dialog.getByRole('button', { name: 'Salva' }).click();
     await expect(page).toHaveURL(/\/dispensa$/);
     expect(mock.groupWrites[0]?.body).toMatchObject({ name: 'Caffè', tracking: 'level' });

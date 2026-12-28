@@ -131,6 +131,45 @@ test.describe('Dispensa: voci e varianti', () => {
     ).toHaveCount(0);
   });
 
+  test('soglie sbagliate lo dicono sempre, e a occhio non bloccano Salva', async ({ page }) => {
+    const mock = await mockDispensaApi(page, PRODUCTS, [], {
+      sections: SECTIONS,
+      groups: [{ ...piatti, lowBelow: 2, fullFrom: 5, countUnit: 'l' }],
+    });
+    await page.goto('/dispensa');
+    await groupMenu(page, 'Detergente piatti').click();
+    await page.getByRole('menuitem', { name: 'Modifica voce' }).click();
+    const form = page.getByRole('region', { name: 'Detergente piatti' });
+    const low = form.getByLabel('Poco sotto (litri)');
+    const full = form.getByLabel('Tanto da (litri)');
+    const save = form.getByRole('button', { name: 'Salva' });
+    // «Tanto da» non toccato: l'errore dell'ordine si vede lo stesso, accanto a lui.
+    await low.fill('6');
+    await expect(full).toHaveAttribute('aria-invalid', 'true');
+    await expect(full).toHaveAccessibleDescription(
+      'Scrivi un numero non più piccolo di «Poco sotto»',
+    );
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+    await low.fill('0');
+    await low.blur();
+    await expect(low).toHaveAttribute('aria-invalid', 'true');
+    // A occhio le soglie non contano: Salva va, e quelle salvate restano.
+    const tracking = form.getByRole('group', { name: 'Come la conti' });
+    await tracking.getByRole('button', { name: 'A occhio' }).click();
+    await expect(save).not.toHaveAttribute('aria-disabled', 'true');
+    // Tornando a pezzi l'errore è ancora lì.
+    await tracking.getByRole('button', { name: 'A pezzi' }).click();
+    await expect(low).toHaveAttribute('aria-invalid', 'true');
+    await tracking.getByRole('button', { name: 'A occhio' }).click();
+    await save.click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    expect(mock.groupWrites[0]?.body).toMatchObject({
+      tracking: 'level',
+      lowBelow: 2,
+      fullFrom: 5,
+    });
+  });
+
   test('Modifica voce cambia nome e sezione per tutte le varianti', async ({ page }) => {
     const mock = await mockDispensaApi(page, PRODUCTS.slice(0, 2), [], { sections: SECTIONS });
     await page.goto('/dispensa');

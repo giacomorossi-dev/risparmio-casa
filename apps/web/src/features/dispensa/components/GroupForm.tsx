@@ -42,6 +42,10 @@ const ORDER_ERROR = 'Scrivi un numero non più piccolo di «Poco sotto»';
 const groupBody = (fields: Record<string, unknown>, editing: boolean) =>
   editing ? fields : Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null));
 
+/** Una soglia scritta male (si vede solo a pezzi) lascia quella salvata. */
+const kept = (n: number | null, stored: number | null | undefined) =>
+  Number.isNaN(n) ? (stored ?? null) : n;
+
 /** Le due soglie come scritte: i numeri, e cosa c'è di sbagliato (anche «tanto» sotto «poco»). */
 function readThresholds(lowText: string, fullText: string) {
   const lowBelow = readNumber(lowText, (n) => n > 0);
@@ -84,7 +88,9 @@ export function GroupForm({
   const [start] = useState(fields);
 
   const { lowBelow, fullFrom, lowWrong, fullWrong, outOfOrder } = readThresholds(lowText, fullText);
-  const valid = !!name.trim() && !lowWrong && !fullWrong;
+  // A occhio le soglie non contano: restano quelle salvate, e non fermano Salva.
+  const pieces = tracking === 'pieces';
+  const valid = !!name.trim() && (!pieces || (!lowWrong && !fullWrong));
 
   const unit = countUnit === NONE ? null : (countUnit as CountUnit);
   const unitWord = unit ? COUNT_UNITS[unit] : 'pezzi';
@@ -103,8 +109,8 @@ export function GroupForm({
       {
         sectionId: sectionId === NONE ? null : sectionId,
         countUnit: unit,
-        lowBelow,
-        fullFrom,
+        lowBelow: kept(lowBelow, group?.lowBelow),
+        fullFrom: kept(fullFrom, group?.fullFrom),
       },
       !!group,
     );
@@ -183,52 +189,52 @@ export function GroupForm({
             </p>
           </div>
 
-          {tracking === 'pieces' && (
-            <>
-              <div className="grid gap-2">
-                <Label id={unitLabelId}>Conta in</Label>
-                <Select
-                  items={unitItems}
-                  value={countUnit}
-                  onValueChange={(v) => setCountUnit(v ?? NONE)}
-                >
-                  <SelectTrigger className="w-full" aria-labelledby={unitLabelId}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(unitItems).map(([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-muted-foreground text-xs">
-                  Le varianti si sommano in questa unità: 3 confezioni da 500 ml fanno 1,5 litri.
-                </p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <NumberField
-                  label={`Poco sotto (${unitWord})`}
-                  placeholder="es. 2"
-                  value={lowText}
-                  onChange={setLowText}
-                  invalid={lowWrong}
-                  error={THRESHOLD_ERROR}
-                  hint="Sotto, ti serve. Vuoto: con 1 pezzo o meno."
-                />
-                <NumberField
-                  label={`Tanto da (${unitWord})`}
-                  placeholder="es. 5"
-                  value={fullText}
-                  onChange={setFullText}
-                  invalid={fullWrong}
-                  error={outOfOrder ? ORDER_ERROR : THRESHOLD_ERROR}
-                  hint="Da qui è tanto, sotto è medio. Vuoto: né medio né tanto."
-                />
-              </div>
-            </>
-          )}
+          {/* Nascoste, non tolte: tornando a pezzi i campi ricordano cosa dicevano. */}
+          <div hidden={!pieces} className="grid gap-4">
+            <div className="grid gap-2">
+              <Label id={unitLabelId}>Conta in</Label>
+              <Select
+                items={unitItems}
+                value={countUnit}
+                onValueChange={(v) => setCountUnit(v ?? NONE)}
+              >
+                <SelectTrigger className="w-full" aria-labelledby={unitLabelId}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(unitItems).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-muted-foreground text-xs">
+                Le varianti si sommano in questa unità: 3 confezioni da 500 ml fanno 1,5 litri.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <NumberField
+                label={`Poco sotto (${unitWord})`}
+                placeholder="es. 2"
+                value={lowText}
+                onChange={setLowText}
+                invalid={lowWrong}
+                error={THRESHOLD_ERROR}
+                hint="Sotto, ti serve. Vuoto: con 1 pezzo o meno."
+              />
+              <NumberField
+                label={`Tanto da (${unitWord})`}
+                placeholder="es. 5"
+                value={fullText}
+                onChange={setFullText}
+                invalid={fullWrong}
+                forceError={outOfOrder}
+                error={outOfOrder ? ORDER_ERROR : THRESHOLD_ERROR}
+                hint="Da qui è tanto, sotto è medio. Vuoto: né medio né tanto."
+              />
+            </div>
+          </div>
         </FormSection>
       </div>
 

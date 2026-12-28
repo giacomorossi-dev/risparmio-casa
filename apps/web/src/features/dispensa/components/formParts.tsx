@@ -48,6 +48,7 @@ export function NumberField({
   error,
   placeholder,
   hint,
+  forceError = false,
 }: {
   label: string;
   value: string;
@@ -57,12 +58,14 @@ export function NumberField({
   placeholder: string;
   /** Una riga sotto il campo, quando non c'è l'errore. */
   hint?: string | undefined;
+  /** L'errore si vede anche senza essere usciti dal campo (dipende da un altro campo). */
+  forceError?: boolean | undefined;
 }) {
   const id = useId();
   const noteId = useId();
   // Mentre si scrive «0,» non è ancora un numero: l'errore aspetta che si esca dal campo.
   const [touched, setTouched] = useState(false);
-  const show = touched && invalid;
+  const show = (touched || forceError) && invalid;
   const note = show ? error : hint;
   return (
     <div className="grid content-start gap-2">
