@@ -7,6 +7,19 @@ const EMPTY = 'Ancora nessuno: i calcoli che fai restano qui.';
 const history = (page: Page, name = 'Calcoli fatti') =>
   page.getByRole('main').getByRole('list', { name });
 
+/** Una voce già nello storico di un'utilità, scritta prima di aprire la pagina. */
+async function seed(page: Page, slug: string, values: Record<string, unknown>, result: string) {
+  await page.addInitScript(
+    ([s, v, r]) => {
+      if (sessionStorage.getItem('seeded')) return;
+      sessionStorage.setItem('seeded', '1');
+      const entry = { id: 'seme', at: Date.now() - 60_000, values: v, result: r, detail: '' };
+      localStorage.setItem('utilita:storico', JSON.stringify({ [s as string]: [entry] }));
+    },
+    [slug, values, result] as const,
+  );
+}
+
 async function openTool(page: Page, slug: string) {
   await page.goto('/utilita');
   await page.locator(`a[href="/utilita/${slug}"]`).click();
@@ -41,7 +54,7 @@ test.describe('storico delle utilità', () => {
     await page.getByRole('button', { name: 'Ricomincia' }).click();
     await expect(page.getByLabel('Prezzo ora (€)')).toHaveValue('');
     await expect(history(page).getByRole('listitem')).toHaveCount(1);
-    const reopen = history(page).getByRole('button', { name: /^Sconto/ });
+    const reopen = history(page).getByRole('button', { name: /^Rimetti i numeri: Sconto/ });
     await reopen.click();
     await expect(page.getByLabel('Prezzo prima (€)')).toHaveValue('2,49');
     await expect(page.getByLabel('Prezzo ora (€)')).toHaveValue('1,69');
@@ -123,10 +136,98 @@ test.describe('storico delle utilità', () => {
     });
     await openTool(page, 'convertitore-unita');
     await history(page)
-      .getByRole('button', { name: /^3 x = 3 y/ })
+      .getByRole('button', { name: /^Rimetti i numeri: 3 x = 3 y/ })
       .click();
     await expect(page.getByLabel('Valore')).toHaveValue('1');
     await expect(page.getByRole('heading', { level: 1, name: 'Convertitore unità' })).toBeVisible();
+  });
+
+  test('una voce riaperta non torna dopo aver cambiato utilità (pagina)', async ({ page }) => {
+    await seed(page, 'sconto', { price: '10', pct: '20' }, 'Prezzo finale: 8,00 €');
+    await openTool(page, 'sconto');
+    await history(page)
+      .getByRole('button', { name: /^Rimetti i numeri: Prezzo finale/ })
+      .click();
+    await expect(page.getByRole('main').getByLabel('Prezzo (€)')).toHaveValue('10');
+    await page.getByRole('button', { name: 'Utilità', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Utilità' });
+    await panel.getByRole('searchbox').fill('iva');
+    await panel.getByRole('button', { name: 'IVA', exact: true }).click();
+    await panel.getByRole('link', { name: 'Apri come pagina' }).click();
+    await expect(page).toHaveURL(/\/utilita\/iva$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/utilita\/sconto$/);
+    await expect(page.getByRole('main').getByLabel('Prezzo (€)')).toHaveValue('');
+  });
+
+  test('una voce riaperta non torna riaprendo l’utilità chiusa (finestra)', async ({ page }) => {
+    await seed(page, 'sconto', { price: '10', pct: '20' }, 'Prezzo finale: 8,00 €');
+    await page.goto('/depuratore');
+    await page.getByRole('button', { name: 'Utilità', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Utilità' });
+    const open = async (search: string, name: string) => {
+      await panel.getByRole('searchbox').fill(search);
+      await panel.getByRole('button', { name, exact: true }).click();
+      await expect(panel.getByRole('heading', { name })).toBeVisible();
+    };
+    await open('sconto', 'Sconto');
+    await panel.getByRole('button', { name: /^Rimetti i numeri: Prezzo finale/ }).click();
+    await expect(panel.getByLabel('Prezzo (€)')).toHaveValue('10');
+    // Altre 6 utilità: la finestra ne tiene aperte 6, Sconto si chiude.
+    for (const [search, name] of [
+      ['iva', 'IVA'],
+      ['forno', 'Forno'],
+      ['lievito', 'Lievito'],
+      ['gas', 'Gas m³ → kWh'],
+      ['vernice', 'Vernice per m²'],
+      ['buono', 'Buono spesa'],
+    ] as const) {
+      await panel.getByRole('button', { name: 'Tutte le utilità' }).click();
+      await open(search, name);
+    }
+    await panel.getByRole('button', { name: 'Tutte le utilità' }).click();
+    await open('sconto', 'Sconto');
+    await expect(panel.getByLabel('Prezzo (€)')).toHaveValue('');
+  });
+
+  test('in una voce riaperta, svuotare i campi comincia una voce nuova', async ({ page }) => {
+    await seed(page, 'che-sconto', { before: '2,49', now: '1,79' }, 'Sconto: 28,1%');
+    await openTool(page, 'che-sconto');
+    await history(page)
+      .getByRole('button', { name: /^Rimetti i numeri: Sconto: 28,1%/ })
+      .click();
+    const items = history(page).getByRole('listitem');
+    await page.getByLabel('Prezzo ora (€)').fill('1,69');
+    await expect(items).toHaveCount(2);
+    await page.getByLabel('Prezzo prima (€)').fill('');
+    await page.getByLabel('Prezzo ora (€)').fill('');
+    await page.waitForTimeout(1200);
+    await page.getByLabel('Prezzo prima (€)').fill('3,99');
+    await page.getByLabel('Prezzo ora (€)').fill('2,99');
+    await expect(items).toHaveCount(3);
+    await expect(items.first()).toContainText('25,1%');
+    await expect(items.nth(1)).toContainText('32,1%');
+  });
+
+  test('ricaricando subito il conto resta', async ({ page }) => {
+    await openTool(page, 'che-sconto');
+    await page.getByLabel('Prezzo prima (€)').fill('2,49');
+    await page.getByLabel('Prezzo ora (€)').fill('1,79');
+    await page.waitForTimeout(200);
+    await page.reload();
+    await expect(history(page).getByRole('listitem')).toHaveCount(1);
+    await expect(history(page)).toContainText('28,1%');
+  });
+
+  test('lo storico è un titolo di secondo livello nella pagina, le voci dicono cosa fanno', async ({
+    page,
+  }) => {
+    await seed(page, 'che-sconto', { before: '2,49', now: '1,79' }, 'Sconto: 28,1%');
+    await openTool(page, 'che-sconto');
+    await expect(page.getByRole('heading', { level: 2, name: 'Calcoli fatti' })).toBeVisible();
+    await expect(
+      history(page).getByRole('button', { name: /^Rimetti i numeri: Sconto: 28,1%/ }),
+    ).toBeVisible();
   });
 
   test('uno storico rovinato non rompe l’utilità', async ({ page }) => {
