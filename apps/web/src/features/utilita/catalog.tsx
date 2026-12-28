@@ -163,11 +163,17 @@ export const TOOLS: Tool[] = [
   // --- Risparmio ---
   {
     slug: 'confronta-prezzi',
-    name: 'Confronta prezzi',
+    name: 'Quale conviene?',
     description:
-      'Quale formato conviene: prezzo al kg, al litro o al pezzo di più prodotti, anche a confezioni (4x125 g).',
+      'Quale formato conviene davvero: prezzo al kg, al litro, al pezzo o per uso (al lavaggio, alla capsula, al rotolo), anche a confezioni (4x125 g).',
     keywords: [
+      'quale conviene',
       'confronta',
+      'lavaggio',
+      'capsula',
+      'rotolo',
+      'strappo',
+      'detersivo',
       'prezzo al kg',
       'prezzo al litro',
       'al pezzo',

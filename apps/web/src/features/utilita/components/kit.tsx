@@ -34,17 +34,20 @@ export function NumberField({
   onChange,
   placeholder,
   inputRef,
+  srOnlyLabel,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   inputRef?: Ref<HTMLInputElement>;
+  /** L'etichetta solo per i lettori di schermo (quando una testata la mostra già). */
+  srOnlyLabel?: boolean;
 }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <label htmlFor={id} className="text-muted-foreground">
+      <label htmlFor={id} className={srOnlyLabel ? 'sr-only' : 'text-muted-foreground'}>
         {label}
       </label>
       {/* text + inputMode=decimal: la tastiera resta numerica ma si può digitare
@@ -68,11 +71,14 @@ export function SelectField({
   value,
   onChange,
   options,
+  srOnlyLabel,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: { value: string; label: string }[];
+  /** L'etichetta solo per i lettori di schermo (quando una testata la mostra già). */
+  srOnlyLabel?: boolean;
 }) {
   const id = useId();
   // `items` (valore→etichetta) fa sì che il trigger mostri l'etichetta italiana
@@ -80,7 +86,7 @@ export function SelectField({
   const items = Object.fromEntries(options.map((o) => [o.value, o.label]));
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <label htmlFor={id} className="text-muted-foreground">
+      <label htmlFor={id} className={srOnlyLabel ? 'sr-only' : 'text-muted-foreground'}>
         {label}
       </label>
       <Select

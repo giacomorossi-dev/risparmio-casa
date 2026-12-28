@@ -60,9 +60,11 @@ export const ABOUT: Record<string, string[]> = {
 
   // --- Risparmio ---
   'confronta-prezzi': [
-    'Per capire quale formato conviene davvero: scrivi prezzo, quantità e unità di ogni prodotto e vedi il prezzo al kg, al litro o al pezzo.',
+    'Per capire quale formato conviene davvero: scrivi prezzo e quantità di ogni prodotto, anche con l’unità («500 ml», «4x125 g», «30 lavaggi»), e vedi il prezzo al kg, al litro, al pezzo o per uso.',
     'Esempio: latte da 1 l a 1,29 € e da 500 ml a 0,75 €. Il primo costa 1,29 € al litro, il secondo 1,50 €, cioè il 16% in più.',
-    'La quantità si può scrivere a confezioni, come «4x125». Puoi confrontare fino a 6 prodotti, ma con unità dello stesso tipo: chili con chili, litri con litri, pezzi con pezzi.',
+    'I detersivi si confrontano al lavaggio, anche quelli in capsule: un concentrato da 750 ml per 44 lavaggi batte spesso un flacone da 1,5 l per 24. Il caffè in capsule si confronta alla capsula.',
+    'La carta igienica conviene confrontarla allo strappo: rotoli per strappi a rotolo, perché 12 rotoli possono essere 1.800 strappi o 3.000.',
+    'Il formato grande conviene quasi sempre, ma non sempre: guarda il prezzo per unità, non la confezione. Puoi confrontare fino a 6 prodotti, con unità dello stesso tipo.',
   ],
   'che-sconto': [
     'Sui volantini c’è spesso il prezzo di prima, barrato, e quello di ora: scrivili e vedi lo sconto vero in percentuale e quanto risparmi.',
