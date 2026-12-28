@@ -144,7 +144,9 @@ describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
     });
 
     it('prezzo zero va bene, quantità zero no', async () => {
-      const gift = await created(call(bob, 'POST', '/products', { name: 'Omaggio', packagePrice: 0 }));
+      const gift = await created(
+        call(bob, 'POST', '/products', { name: 'Omaggio', packagePrice: 0 }),
+      );
       expect(gift.packagePrice).toBe(0);
       const res = await call(bob, 'POST', '/products', { name: 'Vuoto', packageQty: 0 });
       expect(res.status).toBe(400);
@@ -186,7 +188,7 @@ describeWithTestDb('dispensa: prodotti, sezioni e negozi', () => {
       expect(after?.sectionId).toBeNull();
     });
 
-    it("le sezioni di un altro utente non si vedono e non si cambiano", async () => {
+    it('le sezioni di un altro utente non si vedono e non si cambiano', async () => {
       const sections = (await (await call(bob, 'GET', '/sections')).json()) as { id: string }[];
       expect(sections.map((s) => s.id)).not.toContain(ids.aliceSection);
       const res = await call(bob, 'PATCH', `/sections/${ids.aliceSection}`, { name: 'Mia' });

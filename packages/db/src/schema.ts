@@ -44,7 +44,6 @@ export const dispensaTracking = pgEnum('dispensa_tracking', ['pieces', 'level'])
 /** La marca buona (⭐ Qualità) o quella che costa meno (💸 Risparmio), come nel foglio. */
 export const dispensaChoice = pgEnum('dispensa_choice', ['quality', 'saving']);
 
-
 /** Le sezioni della dispensa, come i blocchi del foglio: Cucina, Lavatrice… */
 export const dispensaSections = pgTable('dispensa_sections', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
@@ -115,7 +114,6 @@ export const dispensaProductImages = pgTable('dispensa_product_images', {
   data: bytea('data').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
-
 
 export const dispensaStockMovements = pgTable('dispensa_stock_movements', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),

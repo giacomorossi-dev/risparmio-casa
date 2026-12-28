@@ -66,6 +66,18 @@ function readNumber(text: string, inRange: (n: number) => boolean): number | nul
   return Number.isFinite(n) && inRange(n) && n <= MAX_NUMBER ? n : Number.NaN;
 }
 
+/** In modifica un campo vuoto si svuota (null); un prodotto nuovo lo omette. */
+function productBody<F extends Record<string, unknown>, R extends Record<string, unknown>>(
+  fields: F,
+  required: R,
+  editing: boolean,
+) {
+  const kept = editing
+    ? fields
+    : Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null));
+  return { ...required, ...kept };
+}
+
 const numberText = (n: number | null) =>
   n === null ? '' : n.toLocaleString('it-IT', { maximumFractionDigits: 4, useGrouping: false });
 
@@ -143,6 +155,7 @@ export function ProductDialog({
   const [tracking, setTracking] = useState<'pieces' | 'level'>(product?.tracking ?? 'pieces');
   const [note, setNote] = useState(product?.note ?? '');
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [photo, setPhotoState] = useState<PhotoDraft>(() =>
     initialDraft(productPhotoSrc(product?.imageUrl ?? null)),
   );
@@ -175,24 +188,21 @@ export function ProductDialog({
   const submit = async () => {
     if (!valid || busy) return;
     setBusy(true);
-    const fields = {
-      brand: brand.trim() || null,
-      packageQty,
-      unit: unit.trim() || null,
-      packagePrice,
-      storeId: storeId === NONE ? null : storeId,
-      choice,
-      sectionId: sectionId === NONE ? null : sectionId,
-      note: note.trim() || null,
-    };
-    // In modifica un campo vuoto si svuota (null); un prodotto nuovo lo omette.
-    const body = {
-      name: name.trim(),
-      ...(product
-        ? fields
-        : Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null))),
-      tracking,
-    };
+    setFailed(false);
+    const body = productBody(
+      {
+        brand: brand.trim() || null,
+        packageQty,
+        unit: unit.trim() || null,
+        packagePrice,
+        storeId: storeId === NONE ? null : storeId,
+        choice,
+        sectionId: sectionId === NONE ? null : sectionId,
+        note: note.trim() || null,
+      },
+      { name: name.trim(), tracking },
+      !!product,
+    );
     try {
       await reading.current;
       const result = await saveProduct(
@@ -200,6 +210,11 @@ export function ProductDialog({
         body,
         photoChange(photoRef.current, !!product?.imageUrl),
       );
+      // Non salvato: la finestra resta aperta coi dati scritti, e lo dice.
+      if (result === 'failed') {
+        setFailed(true);
+        return;
+      }
       if (result === 'photo-failed') {
         toast.error('Prodotto salvato, ma la foto non è stata caricata.');
       }
@@ -383,6 +398,12 @@ export function ProductDialog({
             />
           </div>
         </div>
+
+        {failed && (
+          <p role="alert" className="text-destructive text-sm">
+            Prodotto non salvato: controlla che l’app sia avviata e riprova.
+          </p>
+        )}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>

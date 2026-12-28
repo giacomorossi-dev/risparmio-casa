@@ -29,6 +29,7 @@ import {
   type DispensaProduct,
   euro,
   needsBuying,
+  productLabel,
   productTitle,
   type SectionGroup,
   sectionGroups,
@@ -291,7 +292,7 @@ export function ProductTable({
         >
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Eliminare «{deleting ? productTitle(deleting) : ''}»?
+              Eliminare «{deleting ? productLabel(deleting) : ''}»?
             </AlertDialogTitle>
             <AlertDialogDescription>Spariscono anche la scorta e la foto.</AlertDialogDescription>
           </AlertDialogHeader>

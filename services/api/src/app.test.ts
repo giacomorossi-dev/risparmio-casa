@@ -21,7 +21,7 @@ describeWithTestDb('utente locale unico', () => {
   });
 
   it('dà i dati della Dispensa senza token', async () => {
-    const res = await app.request('/api/dispensa/tags');
+    const res = await app.request('/api/dispensa/sections');
     expect(res.status).toBe(200);
   });
 });

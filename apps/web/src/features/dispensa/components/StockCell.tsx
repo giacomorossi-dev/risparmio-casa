@@ -11,7 +11,7 @@ import {
 import { Minus, Plus } from 'lucide-react';
 import { useRef } from 'react';
 
-import { type DispensaProduct, LEVELS, levelOf, productTitle } from '../lib/stock.ts';
+import { type DispensaProduct, LEVELS, levelOf, productLabel } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 
 /** Il pallino del livello, col colore del suo significato (come i pulsanti di «Da controllare»). */
@@ -21,7 +21,8 @@ const LEVEL_ITEMS = Object.fromEntries(LEVELS.map((label, i) => [String(i), labe
 
 export function StockCell({ product }: { product: DispensaProduct }) {
   const { addMovement, updateProduct } = useDispensa();
-  const title = productTitle(product);
+  // Con la confezione: latte da 1 l e da 0,5 l sono due prodotti, anche a parole.
+  const title = productLabel(product);
 
   // −1 e +1 uno alla volta: finché la scorta non è riletta, un secondo clic (o Invio
   // tenuto premuto) partirebbe dal numero vecchio.

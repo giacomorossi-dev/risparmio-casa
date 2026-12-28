@@ -10,7 +10,7 @@ import {
 import { Ellipsis, PackagePlus, Pencil, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 
-import { type DispensaProduct, productTitle } from '../lib/stock.ts';
+import { type DispensaProduct, productLabel } from '../lib/stock.ts';
 
 export type RowAction = 'load' | 'edit' | 'delete';
 
@@ -32,7 +32,7 @@ export function RowActions({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Azioni per ${productTitle(product)}`}
+            aria-label={`Azioni per ${productLabel(product)}`}
           />
         }
       >

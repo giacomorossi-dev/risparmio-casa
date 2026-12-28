@@ -142,8 +142,21 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await bagno.press('Enter');
     await expect(dialog.getByRole('textbox', { name: 'Nome di «Bagno e sanitari»' })).toBeVisible();
 
+    // Eliminare una sezione chiede conferma e dice che fine fanno i suoi prodotti.
+    const dropCucina = dialog.getByRole('button', { name: 'Elimina «Cucina»' });
+    await dropCucina.click();
+    const confirm = page.getByRole('alertdialog', { name: 'Eliminare «Cucina»?' });
+    await expect(confirm).toContainText('I suoi 3 prodotti restano, senza sezione.');
+    await confirm.getByRole('button', { name: 'No' }).click();
+    await expect(confirm).toBeHidden();
+    await expect(dropCucina).toBeFocused();
+
     await dialog.getByRole('button', { name: 'Elimina «Lavatrice»' }).click();
+    const confirmLavatrice = page.getByRole('alertdialog', { name: 'Eliminare «Lavatrice»?' });
+    await expect(confirmLavatrice).toContainText('Non ci sono prodotti in questa sezione.');
+    await confirmLavatrice.getByRole('button', { name: 'Sì, elimina' }).click();
     await expect(dialog.getByRole('textbox', { name: 'Nome di «Lavatrice»' })).toHaveCount(0);
+    await expect(dialog.getByRole('textbox', { name: 'Nuova sezione' })).toBeFocused();
     expect(mock.sectionWrites).toEqual([
       { method: 'POST', body: { name: 'Igiene corpo' } },
       { method: 'PATCH', id: BAGNO, body: { name: 'Bagno e sanitari' } },
@@ -290,5 +303,54 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await dialog.getByRole('button', { name: 'Registra il carico' }).click();
     await expect(dialog).toBeHidden();
     expect(mock.movements[0]?.body).toMatchObject({ type: 'add', quantity: 1, storeId: EUROSPIN });
+  });
+
+  test('se il salvataggio non va, la finestra resta aperta coi dati', async ({ page }) => {
+    const mock = await open(page);
+    await page.route('**/api/dispensa/products', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 500, json: { error: 'Database non raggiungibile' } })
+        : route.fallback(),
+    );
+    await page.goto('/dispensa');
+    await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await dialog.getByLabel('Nome').fill('Sale grosso');
+    await dialog.getByLabel('Marca').fill('Gemma di Mare');
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Prodotto non salvato');
+    await expect(dialog.getByLabel('Nome')).toHaveValue('Sale grosso');
+    await expect(dialog.getByLabel('Marca')).toHaveValue('Gemma di Mare');
+    expect(mock.created).toEqual([]);
+  });
+
+  test('due prodotti uguali di misura diversa si distinguono anche a parole', async ({ page }) => {
+    const mock = await mockDispensaApi(page, [
+      { name: 'Latte', brand: 'Granarolo', packageQty: 1, unit: 'Litro', currentStock: 2 },
+      { name: 'Latte', brand: 'Granarolo', packageQty: 0.5, unit: 'Litro', currentStock: 1 },
+    ]);
+    await page.goto('/dispensa');
+    const big = 'Granarolo Latte · 1 Litro';
+    const small = 'Granarolo Latte · 0,5 Litro';
+    await expect(page.getByRole('button', { name: `Azioni per ${big}`, exact: true })).toHaveCount(
+      1,
+    );
+    await expect(
+      page.getByRole('button', { name: `Azioni per ${small}`, exact: true }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole('button', { name: `Togli un pezzo di ${small}`, exact: true }),
+    ).toHaveCount(1);
+
+    await page.getByRole('button', { name: `Azioni per ${small}`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Carico…' }).click();
+    await expect(page.getByRole('dialog', { name: `Carico di ${small}` })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: `Azioni per ${big}`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Elimina' }).click();
+    const confirm = page.getByRole('alertdialog', { name: `Eliminare «${big}»?` });
+    await confirm.getByRole('button', { name: 'Sì, elimina' }).click();
+    await expect.poll(() => mock.deleted.length).toBe(1);
   });
 });

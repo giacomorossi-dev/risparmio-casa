@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from '@rc/ui/components/select';
 import { useId, useState } from 'react';
-import { type DispensaProduct, productTitle } from '../lib/stock.ts';
+import { type DispensaProduct, productLabel } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -72,7 +72,7 @@ export function StockMovementDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Carico di {productTitle(product)}</DialogTitle>
+          <DialogTitle>Carico di {productLabel(product)}</DialogTitle>
           <DialogDescription>Quanti pezzi, quando e dove li hai comprati.</DialogDescription>
         </DialogHeader>
 
