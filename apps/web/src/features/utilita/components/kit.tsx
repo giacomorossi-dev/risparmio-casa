@@ -9,6 +9,7 @@ import {
 import { type ReactNode, type Ref, useId } from 'react';
 
 import { parseNumber } from '../../../lib/calc/parse.ts';
+import { useToolField } from '../history/ToolSession.tsx';
 
 // Mattoncini condivisi per le card-utility: shell, campi e formattazione.
 
@@ -45,6 +46,7 @@ export function NumberField({
   srOnlyLabel?: boolean;
 }) {
   const id = useId();
+  useToolField({ kind: 'input', label, text: value.trim() || null });
   return (
     <div className="flex flex-col gap-2 text-sm">
       <label htmlFor={id} className={srOnlyLabel ? 'sr-only' : 'text-muted-foreground'}>
@@ -84,6 +86,7 @@ export function SelectField({
   // `items` (valore→etichetta) fa sì che il trigger mostri l'etichetta italiana
   // invece del valore grezzo (id).
   const items = Object.fromEntries(options.map((o) => [o.value, o.label]));
+  useToolField({ kind: 'input', label, text: items[value] ?? null });
   return (
     <div className="flex flex-col gap-2 text-sm">
       <label htmlFor={id} className={srOnlyLabel ? 'sr-only' : 'text-muted-foreground'}>
@@ -121,6 +124,8 @@ export function Result({
   value: ReactNode;
   muted?: boolean;
 }) {
+  const text = typeof value === 'string' || typeof value === 'number' ? String(value) : null;
+  useToolField({ kind: 'result', label: label ?? '', text, muted });
   return (
     <div role="status" aria-live="polite" className="bg-muted/50 rounded-lg px-3 py-2 text-sm">
       {label && <span className="text-muted-foreground">{label}: </span>}

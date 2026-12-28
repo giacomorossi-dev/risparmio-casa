@@ -11,6 +11,8 @@ import {
   ResetButton,
   ToolAbout,
 } from '../../features/utilita/components/ToolActions.tsx';
+import { ToolHistory } from '../../features/utilita/history/ToolHistory.tsx';
+import { ToolSession } from '../../features/utilita/history/ToolSession.tsx';
 import { TOOL_COMPONENTS } from '../../features/utilita/lazy.tsx';
 import { usePinned } from '../../features/utilita/usePinned.ts';
 
@@ -32,7 +34,16 @@ export const Route = createFileRoute('/utilita/$slug')({
 function ToolPage() {
   const { slug } = Route.useParams();
   const { isPinned, toggle } = usePinned();
-  const [run, setRun] = useState(0);
+  // Una sessione nuova a ogni «Ricomincia» e a ogni voce dello storico riaperta (coi suoi
+  // numeri); cambiando utilità si riparte da capo.
+  const [session, setSession] = useState<{
+    slug: string;
+    run: number;
+    restore: Record<string, unknown> | null;
+  }>({ slug, run: 0, restore: null });
+  const restore = session.slug === slug ? session.restore : null;
+  const restart = (values: Record<string, unknown> | null) =>
+    setSession((s) => ({ slug, run: s.run + 1, restore: values }));
   const tool = getTool(slug);
   const Body = TOOL_COMPONENTS[slug];
   if (!tool || !Body) return null;
@@ -76,13 +87,19 @@ function ToolPage() {
 
       <div className="bg-card max-w-md rounded-xl border p-4">
         <Suspense fallback={<div className="bg-muted/40 h-40 animate-pulse rounded-lg" />}>
-          <Body key={run} />
+          <ToolSession key={`${slug}-${session.run}`} slug={slug} restore={restore}>
+            <Body />
+          </ToolSession>
         </Suspense>
       </div>
 
       <div className="flex max-w-md flex-col items-start gap-4">
-        <ResetButton onReset={() => setRun((n) => n + 1)} />
+        <ResetButton onReset={() => restart(null)} />
         {tool.estimate && <EstimateNote />}
+      </div>
+
+      <div className="max-w-md">
+        <ToolHistory slug={tool.slug} onRestore={(entry) => restart(entry.values)} />
       </div>
 
       <div className="border-t pt-6">

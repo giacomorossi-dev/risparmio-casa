@@ -1,7 +1,6 @@
-import { useState } from 'react';
-
 import { percentageOf, percentChange, ruleOfThree, whatPercent } from '../../../lib/calc/math.ts';
 import { convert, type UnitCategory, unitsOf } from '../../../lib/calc/units.ts';
+import { useToolState } from '../history/ToolSession.tsx';
 import { NumberField, nf, nfPrecise, Result, SelectField, ToolBody, toNum } from './kit.tsx';
 
 const CATS = [
@@ -14,10 +13,10 @@ const CATS = [
 ];
 
 export function UnitConverter() {
-  const [cat, setCat] = useState('volume');
-  const [from, setFrom] = useState('l');
-  const [to, setTo] = useState('ml');
-  const [val, setVal] = useState('1');
+  const [cat, setCat] = useToolState('cat', 'volume');
+  const [from, setFrom] = useToolState('from', 'l');
+  const [to, setTo] = useToolState('to', 'ml');
+  const [val, setVal] = useToolState('val', '1');
   const opts = unitsOf(cat as UnitCategory).map((u) => ({ value: u.id, label: u.label }));
 
   const onCat = (c: string) => {
@@ -55,9 +54,9 @@ const PCT_MODES = [
 ];
 
 export function Percentuali() {
-  const [mode, setMode] = useState('of');
-  const [a, setA] = useState('');
-  const [b, setB] = useState('');
+  const [mode, setMode] = useToolState('mode', 'of');
+  const [a, setA] = useToolState('a', '');
+  const [b, setB] = useToolState('b', '');
   const na = toNum(a);
   const nb = toNum(b);
   const labelA = mode === 'of' ? 'Percentuale (%)' : mode === 'what' ? 'Parte' : 'Da';
@@ -87,9 +86,9 @@ export function Percentuali() {
 }
 
 export function RegolaDelTre() {
-  const [a, setA] = useState('');
-  const [b, setB] = useState('');
-  const [c, setC] = useState('');
+  const [a, setA] = useToolState('a', '');
+  const [b, setB] = useToolState('b', '');
+  const [c, setC] = useToolState('c', '');
   const [na, nb, nc] = [toNum(a), toNum(b), toNum(c)];
   let out = '—';
   try {

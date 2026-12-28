@@ -12,12 +12,20 @@ import {
   priceChange,
   voucherDeal,
 } from '../../../lib/calc/shopping.ts';
+import {
+  useManualHistory,
+  useRestored,
+  useToolState,
+  useToolSummary,
+} from '../history/ToolSession.tsx';
 import { eur, NumberField, Result, SelectField, ToolBody, toNum } from './kit.tsx';
 import {
   chooseUnit,
   emptyRow,
+  entrySummary,
   type PriceRowInput,
   priceRowOf,
+  rowsFrom,
   typeQuantity,
   UNIT_OPTIONS,
   unitPriceText,
@@ -47,6 +55,7 @@ const MAX_ROWS = 6;
 const ROW_GRID =
   'grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_6.25rem_2rem] items-center gap-2';
 const SELECT_OPTIONS = UNIT_OPTIONS.map(({ value, label }) => ({ value, label }));
+const INITIAL_ROWS: PriceRowInput[] = [emptyRow(1, 'g'), emptyRow(2, 'g')];
 
 function RowNote({
   result,
@@ -92,7 +101,8 @@ function PriceRowFields({
   onRemove: () => void;
 }) {
   return (
-    <div role="group" aria-label={`Prodotto ${index + 1}`} className="flex flex-col gap-1">
+    <fieldset className="flex min-w-0 flex-col gap-1">
+      <legend className="sr-only">Prodotto {index + 1}</legend>
       <div className={ROW_GRID}>
         <span aria-hidden="true" className="text-muted-foreground text-sm font-medium tabular-nums">
           {index + 1}°
@@ -132,13 +142,13 @@ function PriceRowFields({
         </Button>
       </div>
       <p className="flex flex-wrap items-center gap-2 pl-8 text-sm">{children}</p>
-    </div>
+    </fieldset>
   );
 }
 
 export function ConfrontaPrezzi() {
-  const nextId = useRef(MIN_ROWS + 1);
-  const [rows, setRows] = useState<PriceRowInput[]>(() => [emptyRow(1, 'g'), emptyRow(2, 'g')]);
+  const [rows, setRows] = useToolState('rows', INITIAL_ROWS, rowsFrom);
+  const nextId = useRef(Math.max(...rows.map((r) => r.id)) + 1);
   const [added, setAdded] = useState<number | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const priceInputs = useRef(new Map<number, HTMLInputElement>());
@@ -150,6 +160,7 @@ export function ConfrontaPrezzi() {
   }, [added]);
   const cmp = comparePrices(rows.map(priceRowOf));
   const verdict = verdictText(cmp);
+  useToolSummary(entrySummary(rows, cmp));
   return (
     <ToolBody>
       <Result
@@ -213,19 +224,17 @@ export function ConfrontaPrezzi() {
   );
 }
 
-interface Done {
-  id: number;
-  expression: string;
-  value: number;
-}
-
 export function Calcolatrice() {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const nextId = useRef(1);
-  const [expression, setExpression] = useState('');
-  const [done, setDone] = useState<Done[]>([]);
+  const [expression, setExpression] = useToolState('expression', '');
+  const record = useManualHistory();
+  const restored = useRestored();
   const value = evaluate(expression);
+  // Riaperto un conto dallo storico, si continua da lì.
+  useEffect(() => {
+    if (restored) input.current?.focus();
+  }, [restored]);
   return (
     <ToolBody>
       <div className="flex flex-col gap-2 text-sm">
@@ -243,8 +252,11 @@ export function Calcolatrice() {
           onKeyDown={(e) => {
             if (e.key !== 'Enter' || value === null) return;
             e.preventDefault();
-            const entry = { id: nextId.current++, expression: expression.trim(), value };
-            setDone((current) => [entry, ...current].slice(0, 10));
+            record({
+              values: { expression: plain.format(value) },
+              result: precise.format(value),
+              detail: expression.trim(),
+            });
             setExpression(plain.format(value));
           }}
         />
@@ -257,40 +269,13 @@ export function Calcolatrice() {
         value={value === null ? '—' : precise.format(value)}
         muted={value === null}
       />
-      <div className="flex flex-col gap-2">
-        <h3 id={`${id}-done`} className="text-sm font-medium">
-          Conti fatti
-        </h3>
-        {done.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            Ancora nessuno: premi Invio per tenere un conto.
-          </p>
-        ) : (
-          <ul aria-labelledby={`${id}-done`} className="flex flex-col gap-1">
-            {done.map((d) => (
-              <li key={d.id}>
-                <button
-                  type="button"
-                  className="hover:bg-muted focus-visible:ring-ring/50 w-full rounded-md px-2 py-1 text-left text-sm tabular-nums outline-none focus-visible:ring-3"
-                  onClick={() => {
-                    setExpression(plain.format(d.value));
-                    input.current?.focus();
-                  }}
-                >
-                  {d.expression} = <strong>{precise.format(d.value)}</strong>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
     </ToolBody>
   );
 }
 
 export function CheSconto() {
-  const [before, setBefore] = useState('');
-  const [now, setNow] = useState('');
+  const [before, setBefore] = useToolState('before', '');
+  const [now, setNow] = useToolState('now', '');
   const [nb, nn] = [toNum(before), toNum(now)];
   const r = Number.isNaN(nb) || Number.isNaN(nn) ? null : priceChange(nb, nn);
   const up = r !== null && r.discountPct < 0;
@@ -315,9 +300,9 @@ export function CheSconto() {
 }
 
 export function BuonoSpesa() {
-  const [threshold, setThreshold] = useState('');
-  const [voucher, setVoucher] = useState('');
-  const [spent, setSpent] = useState('');
+  const [threshold, setThreshold] = useToolState('threshold', '');
+  const [voucher, setVoucher] = useToolState('voucher', '');
+  const [spent, setSpent] = useToolState('spent', '');
   const [nt, nv, ns] = [toNum(threshold), toNum(voucher), toNum(spent)];
   const r =
     Number.isNaN(nt) || Number.isNaN(nv) ? null : voucherDeal(nt, nv, Number.isNaN(ns) ? 0 : ns);

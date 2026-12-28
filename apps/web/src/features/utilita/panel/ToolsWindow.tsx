@@ -30,6 +30,8 @@ import {
   ResetButton,
   ToolAboutToggle,
 } from '../components/ToolActions.tsx';
+import { ToolHistory } from '../history/ToolHistory.tsx';
+import { ToolSession } from '../history/ToolSession.tsx';
 import { TOOL_COMPONENTS } from '../lazy.tsx';
 import { usePinned } from '../usePinned.ts';
 import { PANEL_ID, useToolsPanel } from './ToolsPanel.tsx';
@@ -374,7 +376,12 @@ export default function ToolsWindow() {
   const [query, setQuery] = useState('');
   const [view, setView] = useState<string | null>(null);
   const [opened, setOpened] = useState<string[]>([]);
-  const [runs, setRuns] = useState<Record<string, number>>({});
+  // Per utilità: una sessione nuova a ogni «Ricomincia» e a ogni voce riaperta.
+  const [sessions, setSessions] = useState<
+    Record<string, { run: number; restore: Record<string, unknown> | null }>
+  >({});
+  const restart = (slug: string, restore: Record<string, unknown> | null) =>
+    setSessions((all) => ({ ...all, [slug]: { run: (all[slug]?.run ?? 0) + 1, restore } }));
   const [minimized, setMinimized] = useState(false);
   const focusNext = useFocusRequests(section, open, () => {
     if (minimized) return ['[data-expand]'];
@@ -429,18 +436,28 @@ export default function ToolsWindow() {
           <ToolHeader
             tool={tool}
             onBack={back}
-            onReset={() => setRuns((r) => ({ ...r, [tool.slug]: (r[tool.slug] ?? 0) + 1 }))}
+            onReset={() => restart(tool.slug, null)}
             onLeave={leave}
           />
         )}
         {opened.map((slug) => {
           const Body = TOOL_COMPONENTS[slug];
           if (!Body) return null;
+          const session = sessions[slug];
           return (
             <div key={slug} hidden={slug !== view} className="px-4 pb-4">
-              <Suspense fallback={<div className="bg-muted/40 h-40 animate-pulse rounded-lg" />}>
-                <Body key={runs[slug] ?? 0} />
-              </Suspense>
+              <div className="flex flex-col gap-6">
+                <Suspense fallback={<div className="bg-muted/40 h-40 animate-pulse rounded-lg" />}>
+                  <ToolSession
+                    key={session?.run ?? 0}
+                    slug={slug}
+                    restore={session?.restore ?? null}
+                  >
+                    <Body />
+                  </ToolSession>
+                </Suspense>
+                <ToolHistory slug={slug} onRestore={(entry) => restart(slug, entry.values)} />
+              </div>
             </div>
           );
         })}

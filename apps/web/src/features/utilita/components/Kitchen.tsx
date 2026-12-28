@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { INGREDIENT_DENSITY, SERVING_GRAMS } from '../../../lib/calc/data.ts';
 import {
   bakersPercentage,
@@ -12,6 +10,7 @@ import {
   volumeToWeight,
   weightToVolume,
 } from '../../../lib/calc/kitchen.ts';
+import { useToolState } from '../history/ToolSession.tsx';
 import { NumberField, nf, Result, SelectField, ToolBody, toNum } from './kit.tsx';
 
 const INGREDIENTS = Object.entries(INGREDIENT_DENSITY).map(([value, d]) => ({
@@ -24,9 +23,9 @@ const VP_DIR = [
 ];
 
 export function VolumePeso() {
-  const [ing, setIng] = useState('farina');
-  const [dir, setDir] = useState('v2w');
-  const [val, setVal] = useState('');
+  const [ing, setIng] = useToolState('ing', 'farina');
+  const [dir, setDir] = useToolState('dir', 'v2w');
+  const [val, setVal] = useToolState('val', '');
   const n = toNum(val);
   let out = '—';
   if (!Number.isNaN(n)) {
@@ -51,8 +50,8 @@ const OVEN_DIR = [
 ];
 
 export function Forno() {
-  const [dir, setDir] = useState('s2f');
-  const [val, setVal] = useState('180');
+  const [dir, setDir] = useToolState('dir', 's2f');
+  const [val, setVal] = useToolState('val', '180');
   const n = toNum(val);
   const out = Number.isNaN(n)
     ? '—'
@@ -74,8 +73,8 @@ const YEAST_DIR = [
 ];
 
 export function Lievito() {
-  const [dir, setDir] = useState('f2d');
-  const [val, setVal] = useState('');
+  const [dir, setDir] = useToolState('dir', 'f2d');
+  const [val, setVal] = useToolState('val', '');
   const n = toNum(val);
   const out = Number.isNaN(n)
     ? '—'
@@ -90,9 +89,9 @@ export function Lievito() {
 }
 
 export function RiscalaRicetta() {
-  const [from, setFrom] = useState('4');
-  const [to, setTo] = useState('6');
-  const [qty, setQty] = useState('');
+  const [from, setFrom] = useToolState('from', '4');
+  const [to, setTo] = useToolState('to', '6');
+  const [qty, setQty] = useToolState('qty', '');
   const nf2 = toNum(from);
   const nt = toNum(to);
   const nq = toNum(qty);
@@ -123,8 +122,8 @@ export function RiscalaRicetta() {
 const FOODS = Object.entries(SERVING_GRAMS).map(([value, s]) => ({ value, label: s.label }));
 
 export function PerPersona() {
-  const [food, setFood] = useState('pasta');
-  const [people, setPeople] = useState('4');
+  const [food, setFood] = useToolState('food', 'pasta');
+  const [people, setPeople] = useToolState('people', '4');
   const n = toNum(people);
   const out = Number.isNaN(n) ? '—' : `${nf.format(servingAmount(food, n))} g`;
   return (
@@ -137,9 +136,9 @@ export function PerPersona() {
 }
 
 export function AdattaStampo() {
-  const [from, setFrom] = useState('20');
-  const [to, setTo] = useState('24');
-  const [qty, setQty] = useState('');
+  const [from, setFrom] = useToolState('from', '20');
+  const [to, setTo] = useToolState('to', '24');
+  const [qty, setQty] = useToolState('qty', '');
   const [nf2, nt, nq] = [toNum(from), toNum(to), toNum(qty)];
   let factor = '—';
   let scaled = '—';
@@ -166,10 +165,10 @@ export function AdattaStampo() {
 }
 
 export function Impasto() {
-  const [flour, setFlour] = useState('500');
-  const [hyd, setHyd] = useState('65');
-  const [salt, setSalt] = useState('2');
-  const [yeast, setYeast] = useState('1');
+  const [flour, setFlour] = useToolState('flour', '500');
+  const [hyd, setHyd] = useToolState('hyd', '65');
+  const [salt, setSalt] = useToolState('salt', '2');
+  const [yeast, setYeast] = useToolState('yeast', '1');
   const vals = [flour, hyd, salt, yeast].map(toNum);
   let r: ReturnType<typeof bakersPercentage> | null = null;
   if (!vals.some(Number.isNaN)) {

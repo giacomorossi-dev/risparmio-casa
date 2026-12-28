@@ -1,12 +1,11 @@
-import { useState } from 'react';
-
 import { paintLiters, roomVolume, tilesNeeded } from '../../../lib/calc/home.ts';
+import { useToolState } from '../history/ToolSession.tsx';
 import { NumberField, nf, Result, ToolBody, toNum } from './kit.tsx';
 
 export function Vernice() {
-  const [area, setArea] = useState('');
-  const [coats, setCoats] = useState('2');
-  const [ded, setDed] = useState('0');
+  const [area, setArea] = useToolState('area', '');
+  const [coats, setCoats] = useToolState('coats', '2');
+  const [ded, setDed] = useToolState('ded', '0');
   const vals = [area, coats, ded].map(toNum);
   const valid = !Number.isNaN(vals[0] as number);
   const out = valid
@@ -25,10 +24,10 @@ export function Vernice() {
 }
 
 export function Piastrelle() {
-  const [area, setArea] = useState('');
-  const [tile, setTile] = useState('');
-  const [waste, setWaste] = useState('10');
-  const [perBox, setPerBox] = useState('');
+  const [area, setArea] = useToolState('area', '');
+  const [tile, setTile] = useToolState('tile', '');
+  const [waste, setWaste] = useToolState('waste', '10');
+  const [perBox, setPerBox] = useToolState('perBox', '');
   const [na, nt, nw, npb] = [toNum(area), toNum(tile), toNum(waste), toNum(perBox)];
   let r: ReturnType<typeof tilesNeeded> | null = null;
   try {
@@ -64,9 +63,9 @@ export function Piastrelle() {
 }
 
 export function StanzaAreaVolume() {
-  const [w, setW] = useState('');
-  const [l, setL] = useState('');
-  const [h, setH] = useState('2,7');
+  const [w, setW] = useToolState('w', '');
+  const [l, setL] = useToolState('l', '');
+  const [h, setH] = useToolState('h', '2,7');
   const [nw, nl, nh] = [toNum(w), toNum(l), toNum(h)];
   const areaOk = !Number.isNaN(nw) && !Number.isNaN(nl);
   const volOk = areaOk && !Number.isNaN(nh);
