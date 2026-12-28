@@ -32,7 +32,7 @@ export type NewUser = typeof users.$inferInsert;
 // ─────────────────────────────────────────────────────────────────────────────
 // Dispensa (sotto-app): tutto user-scoped (FK a users.id, cascade).
 // Modello: un PRODOTTO raggruppa più OPZIONI d'acquisto (marca/negozio/confezione/
-// prezzo) — riuso del concetto €/unità di quale-conviene. La scorta è un registro
+// prezzo) — riuso del concetto €/unità di «Quale conviene?». La scorta è un registro
 // di MOVIMENTI datati (carico/scarico in pezzi); la scorta corrente è calcolata.
 // ─────────────────────────────────────────────────────────────────────────────
 

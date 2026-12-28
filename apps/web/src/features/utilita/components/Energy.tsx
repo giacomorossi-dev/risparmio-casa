@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import {
   applianceCost,
   drippingTap,
@@ -8,12 +6,13 @@ import {
   recommendedBtu,
   tripFuelCost,
 } from '../../../lib/calc/energy.ts';
+import { useToolState } from '../history/ToolSession.tsx';
 import { eur, NumberField, nf, Result, ToolBody, toNum } from './kit.tsx';
 
 export function CostoElettrodomestico() {
-  const [watts, setWatts] = useState('');
-  const [hours, setHours] = useState('');
-  const [price, setPrice] = useState('0,25');
+  const [watts, setWatts] = useToolState('watts', '');
+  const [hours, setHours] = useToolState('hours', '');
+  const [price, setPrice] = useToolState('price', '0,25');
   const vals = [watts, hours, price].map(toNum);
   const valid = !vals.some(Number.isNaN);
   const r = valid
@@ -37,8 +36,8 @@ export function CostoElettrodomestico() {
 }
 
 export function Gas() {
-  const [m3, setM3] = useState('');
-  const [price, setPrice] = useState('');
+  const [m3, setM3] = useToolState('m3', '');
+  const [price, setPrice] = useToolState('price', '');
   const [nm, np] = [toNum(m3), toNum(price)];
   const valid = !Number.isNaN(nm);
   return (
@@ -60,8 +59,8 @@ export function Gas() {
 }
 
 export function RubinettoCheGocciola() {
-  const [drops, setDrops] = useState('10');
-  const [price, setPrice] = useState('1,5');
+  const [drops, setDrops] = useToolState('drops', '10');
+  const [price, setPrice] = useToolState('price', '1,5');
   const [nd, np] = [toNum(drops), toNum(price)];
   const r = !Number.isNaN(nd) && !Number.isNaN(np) ? drippingTap(nd, np) : null;
   return (
@@ -77,7 +76,7 @@ export function RubinettoCheGocciola() {
 }
 
 export function Condizionatore() {
-  const [mq, setMq] = useState('');
+  const [mq, setMq] = useToolState('mq', '');
   const n = toNum(mq);
   const out = Number.isNaN(n) ? '—' : `${nf.format(recommendedBtu(n))} BTU`;
   return (
@@ -89,9 +88,9 @@ export function Condizionatore() {
 }
 
 export function Carburante() {
-  const [km, setKm] = useState('');
-  const [cons, setCons] = useState('6');
-  const [price, setPrice] = useState('1,8');
+  const [km, setKm] = useToolState('km', '');
+  const [cons, setCons] = useToolState('cons', '6');
+  const [price, setPrice] = useToolState('price', '1,8');
   const vals = [km, cons, price].map(toNum);
   const valid = !vals.some(Number.isNaN);
   const out = valid

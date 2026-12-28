@@ -45,7 +45,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'node .output/server/index.mjs',
-      url: `${BASE_URL}/quale-conviene`,
+      url: `${BASE_URL}/`,
       reuseExistingServer: true,
       timeout: 120_000,
       env: { PORT: String(PORT) },

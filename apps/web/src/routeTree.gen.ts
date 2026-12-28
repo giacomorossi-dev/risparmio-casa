@@ -13,13 +13,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as DispensaRouteRouteImport } from './routes/dispensa/route'
 import { Route as ImpostazioniRouteImport } from './routes/impostazioni'
-import { Route as QualeConvieneRouteRouteImport } from './routes/quale-conviene/route'
 import { Route as VolantiniRouteRouteImport } from './routes/volantini/route'
 import { Route as DepuratoreIndexRouteImport } from './routes/depuratore/index'
 import { Route as DispensaIndexRouteImport } from './routes/dispensa/index'
 import { Route as QualeConvieneIndexRouteImport } from './routes/quale-conviene/index'
-import { Route as QualeConvieneCategoryRouteImport } from './routes/quale-conviene/$category'
-import { Route as QualeConvieneConfrontaRouteImport } from './routes/quale-conviene/confronta'
+import { Route as QualeConvieneSplatRouteImport } from './routes/quale-conviene/$'
 import { Route as UtilitaIndexRouteImport } from './routes/utilita/index'
 import { Route as UtilitaSlugRouteImport } from './routes/utilita/$slug'
 import { Route as VolantiniIndexRouteImport } from './routes/volantini/index'
@@ -48,11 +46,6 @@ const ImpostazioniRoute = ImpostazioniRouteImport.update({
   path: '/impostazioni',
   getParentRoute: () => rootRouteImport,
 } as any)
-const QualeConvieneRouteRoute = QualeConvieneRouteRouteImport.update({
-  id: '/quale-conviene',
-  path: '/quale-conviene',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const VolantiniRouteRoute = VolantiniRouteRouteImport.update({
   id: '/volantini',
   path: '/volantini',
@@ -69,19 +62,14 @@ const DispensaIndexRoute = DispensaIndexRouteImport.update({
   getParentRoute: () => DispensaRouteRoute,
 } as any)
 const QualeConvieneIndexRoute = QualeConvieneIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => QualeConvieneRouteRoute,
+  id: '/quale-conviene/',
+  path: '/quale-conviene/',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const QualeConvieneCategoryRoute = QualeConvieneCategoryRouteImport.update({
-  id: '/$category',
-  path: '/$category',
-  getParentRoute: () => QualeConvieneRouteRoute,
-} as any)
-const QualeConvieneConfrontaRoute = QualeConvieneConfrontaRouteImport.update({
-  id: '/confronta',
-  path: '/confronta',
-  getParentRoute: () => QualeConvieneRouteRoute,
+const QualeConvieneSplatRoute = QualeConvieneSplatRouteImport.update({
+  id: '/quale-conviene/$',
+  path: '/quale-conviene/$',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const UtilitaIndexRoute = UtilitaIndexRouteImport.update({
   id: '/utilita/',
@@ -122,12 +110,10 @@ const VolantiniPresetRoute = VolantiniPresetRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dispensa': typeof DispensaRouteRouteWithChildren
-  '/quale-conviene': typeof QualeConvieneRouteRouteWithChildren
   '/volantini': typeof VolantiniRouteRouteWithChildren
   '/design': typeof DesignRoute
   '/impostazioni': typeof ImpostazioniRoute
-  '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
-  '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
+  '/quale-conviene/$': typeof QualeConvieneSplatRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
   '/volantini/categorie': typeof VolantiniCategorieRoute
   '/volantini/importa': typeof VolantiniImportaRoute
@@ -143,8 +129,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/design': typeof DesignRoute
   '/impostazioni': typeof ImpostazioniRoute
-  '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
-  '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
+  '/quale-conviene/$': typeof QualeConvieneSplatRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
   '/volantini/categorie': typeof VolantiniCategorieRoute
   '/volantini/importa': typeof VolantiniImportaRoute
@@ -160,12 +145,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/dispensa': typeof DispensaRouteRouteWithChildren
-  '/quale-conviene': typeof QualeConvieneRouteRouteWithChildren
   '/volantini': typeof VolantiniRouteRouteWithChildren
   '/design': typeof DesignRoute
   '/impostazioni': typeof ImpostazioniRoute
-  '/quale-conviene/$category': typeof QualeConvieneCategoryRoute
-  '/quale-conviene/confronta': typeof QualeConvieneConfrontaRoute
+  '/quale-conviene/$': typeof QualeConvieneSplatRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
   '/volantini/categorie': typeof VolantiniCategorieRoute
   '/volantini/importa': typeof VolantiniImportaRoute
@@ -182,12 +165,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/dispensa'
-    | '/quale-conviene'
     | '/volantini'
     | '/design'
     | '/impostazioni'
-    | '/quale-conviene/$category'
-    | '/quale-conviene/confronta'
+    | '/quale-conviene/$'
     | '/utilita/$slug'
     | '/volantini/categorie'
     | '/volantini/importa'
@@ -203,8 +184,7 @@ export interface FileRouteTypes {
     | '/'
     | '/design'
     | '/impostazioni'
-    | '/quale-conviene/$category'
-    | '/quale-conviene/confronta'
+    | '/quale-conviene/$'
     | '/utilita/$slug'
     | '/volantini/categorie'
     | '/volantini/importa'
@@ -219,12 +199,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/dispensa'
-    | '/quale-conviene'
     | '/volantini'
     | '/design'
     | '/impostazioni'
-    | '/quale-conviene/$category'
-    | '/quale-conviene/confronta'
+    | '/quale-conviene/$'
     | '/utilita/$slug'
     | '/volantini/categorie'
     | '/volantini/importa'
@@ -240,12 +218,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DispensaRouteRoute: typeof DispensaRouteRouteWithChildren
-  QualeConvieneRouteRoute: typeof QualeConvieneRouteRouteWithChildren
   VolantiniRouteRoute: typeof VolantiniRouteRouteWithChildren
   DesignRoute: typeof DesignRoute
   ImpostazioniRoute: typeof ImpostazioniRoute
+  QualeConvieneSplatRoute: typeof QualeConvieneSplatRoute
   UtilitaSlugRoute: typeof UtilitaSlugRoute
   DepuratoreIndexRoute: typeof DepuratoreIndexRoute
+  QualeConvieneIndexRoute: typeof QualeConvieneIndexRoute
   UtilitaIndexRoute: typeof UtilitaIndexRoute
 }
 
@@ -279,13 +258,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImpostazioniRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/quale-conviene': {
-      id: '/quale-conviene'
-      path: '/quale-conviene'
-      fullPath: '/quale-conviene'
-      preLoaderRoute: typeof QualeConvieneRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/volantini': {
       id: '/volantini'
       path: '/volantini'
@@ -309,24 +281,17 @@ declare module '@tanstack/react-router' {
     }
     '/quale-conviene/': {
       id: '/quale-conviene/'
-      path: '/'
+      path: '/quale-conviene'
       fullPath: '/quale-conviene/'
       preLoaderRoute: typeof QualeConvieneIndexRouteImport
-      parentRoute: typeof QualeConvieneRouteRoute
+      parentRoute: typeof rootRouteImport
     }
-    '/quale-conviene/$category': {
-      id: '/quale-conviene/$category'
-      path: '/$category'
-      fullPath: '/quale-conviene/$category'
-      preLoaderRoute: typeof QualeConvieneCategoryRouteImport
-      parentRoute: typeof QualeConvieneRouteRoute
-    }
-    '/quale-conviene/confronta': {
-      id: '/quale-conviene/confronta'
-      path: '/confronta'
-      fullPath: '/quale-conviene/confronta'
-      preLoaderRoute: typeof QualeConvieneConfrontaRouteImport
-      parentRoute: typeof QualeConvieneRouteRoute
+    '/quale-conviene/$': {
+      id: '/quale-conviene/$'
+      path: '/quale-conviene/$'
+      fullPath: '/quale-conviene/$'
+      preLoaderRoute: typeof QualeConvieneSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/utilita/': {
       id: '/utilita/'
@@ -392,21 +357,6 @@ const DispensaRouteRouteWithChildren = DispensaRouteRoute._addFileChildren(
   DispensaRouteRouteChildren,
 )
 
-interface QualeConvieneRouteRouteChildren {
-  QualeConvieneCategoryRoute: typeof QualeConvieneCategoryRoute
-  QualeConvieneConfrontaRoute: typeof QualeConvieneConfrontaRoute
-  QualeConvieneIndexRoute: typeof QualeConvieneIndexRoute
-}
-
-const QualeConvieneRouteRouteChildren: QualeConvieneRouteRouteChildren = {
-  QualeConvieneCategoryRoute: QualeConvieneCategoryRoute,
-  QualeConvieneConfrontaRoute: QualeConvieneConfrontaRoute,
-  QualeConvieneIndexRoute: QualeConvieneIndexRoute,
-}
-
-const QualeConvieneRouteRouteWithChildren =
-  QualeConvieneRouteRoute._addFileChildren(QualeConvieneRouteRouteChildren)
-
 interface VolantiniRouteRouteChildren {
   VolantiniCategorieRoute: typeof VolantiniCategorieRoute
   VolantiniImportaRoute: typeof VolantiniImportaRoute
@@ -430,12 +380,13 @@ const VolantiniRouteRouteWithChildren = VolantiniRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DispensaRouteRoute: DispensaRouteRouteWithChildren,
-  QualeConvieneRouteRoute: QualeConvieneRouteRouteWithChildren,
   VolantiniRouteRoute: VolantiniRouteRouteWithChildren,
   DesignRoute: DesignRoute,
   ImpostazioniRoute: ImpostazioniRoute,
+  QualeConvieneSplatRoute: QualeConvieneSplatRoute,
   UtilitaSlugRoute: UtilitaSlugRoute,
   DepuratoreIndexRoute: DepuratoreIndexRoute,
+  QualeConvieneIndexRoute: QualeConvieneIndexRoute,
   UtilitaIndexRoute: UtilitaIndexRoute,
 }
 export const routeTree = rootRouteImport

@@ -122,23 +122,6 @@
       }
     },
     {
-      "includes": [
-        "apps/web/src/features/quale-conviene/**",
-        "apps/web/src/routes/quale-conviene/**"
-      ],
-      "linter": {
-        "rules": {
-          "style": { "noNonNullAssertion": "off" },
-          "complexity": {
-            "noExcessiveCognitiveComplexity": "off",
-            "noUselessFragments": "off"
-          },
-          "a11y": { "useSemanticElements": "off" },
-          "nursery": { "useTailwindSortedClasses": "off" }
-        }
-      }
-    },
-    {
       "includes": ["packages/ui/src/components/ui/**"],
       "linter": { "enabled": false },
       "assist": {

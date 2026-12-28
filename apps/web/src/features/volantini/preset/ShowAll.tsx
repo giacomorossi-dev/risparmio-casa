@@ -3,18 +3,13 @@
 
 import { Button } from '@rc/ui/components/button';
 
+import { theNumber } from '../../../lib/words.ts';
+
 /** Quante voci si vedono prima di «Mostra tutti». */
 export const SHOWN = 10;
 
 /** L'elenco di `Item` di negozi e prodotti: una colonna sul telefono, due dal tablet. */
 export const ITEM_GRID = 'grid gap-2 has-data-[size=sm]:gap-2 md:grid-cols-2';
-
-/** «i 10», ma «gli 11», «gli 8», «gli 80». */
-export function theNumber(n: number): string {
-  const digits = String(n);
-  const head = Number(digits.slice(0, ((digits.length - 1) % 3) + 1));
-  return `${digits.startsWith('8') || head === 11 ? 'gli' : 'i'} ${n}`;
-}
 
 /**
  * Le voci che si vedono: tutte, o le prime 10. «Tolto «X». Rimettilo» (al posto `at`) non

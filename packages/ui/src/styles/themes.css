@@ -15,19 +15,6 @@
 
 /* site = il lilla di :root / .dark: nessuna regola. */
 
-/* ---- quale-conviene: verde acqua ---- */
-.theme-quale-conviene {
-  --app: #2dd4bf;
-  --app-soft: #d9f4ee;
-  --app-soft-foreground: #1b1e3d;
-  --accent: var(--app-soft);
-  --accent-foreground: var(--app-soft-foreground);
-}
-.dark .theme-quale-conviene {
-  --app-soft: #0f3b3a;
-  --app-soft-foreground: #d5fbf4;
-}
-
 /* ---- dispensa: ambra ---- */
 .theme-dispensa {
   --app: #fbbf24;

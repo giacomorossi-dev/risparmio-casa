@@ -120,35 +120,78 @@ test.describe('utilità', () => {
     await expect(page.getByLabel('Prezzo (€)')).toHaveValue('');
   });
 
-  test('Confronta prezzi: al litro, al kg o al pezzo, e il più conveniente', async ({ page }) => {
+  test('Quale conviene?: l’unità segue, si scrive nella quantità, il verdetto è in cima', async ({
+    page,
+  }) => {
     await openTool(page, 'confronta-prezzi');
+    await expect(page.getByRole('heading', { level: 1, name: 'Quale conviene?' })).toBeVisible();
+    const verdict = page
+      .getByRole('status')
+      .filter({ hasText: /Conviene|Convengono|Costano|confrontano|Scrivi prezzo/ });
+    await expect(verdict).toContainText('Scrivi prezzo e quantità di almeno due prodotti.');
     const first = page.getByRole('group', { name: 'Prodotto 1' });
     const second = page.getByRole('group', { name: 'Prodotto 2' });
     await first.getByLabel('Prezzo (€)').fill('1,29');
     await first.getByLabel('Quantità').fill('1');
     await chooseUnit(page, first, 'l');
+    // Il secondo prende l’unità del primo senza toccarla.
+    await expect(second.getByRole('combobox', { name: 'Unità' })).toHaveText(/^\s*l(?![a-z])/);
     await second.getByLabel('Prezzo (€)').fill('0,75');
-    await second.getByLabel('Quantità').fill('500');
-    await chooseUnit(page, second, 'ml');
-    await expect(first).toContainText('1,29 € al litro');
-    await expect(first).toContainText('Il più conveniente');
-    await expect(second).toContainText('1,50 € al litro');
-    await expect(second).toContainText('16,3% in più');
-    await expect(page.getByRole('status').filter({ hasText: 'Conviene' })).toContainText(
-      'Prodotto 1',
+    // L’unità scritta nella quantità va nel menu.
+    await second.getByLabel('Quantità').fill('500 ml');
+    await expect(second.getByRole('combobox', { name: 'Unità' })).toHaveText(/^\s*ml(?![a-z])/);
+    await expect(verdict).toHaveText(
+      /^Conviene il 1°: 1,29\s*€ al litro\. Il 2° costa il 16,3% in più\.$/,
     );
-    // Un terzo prodotto, a confezioni.
+    await expect(first).toContainText('Il più conveniente');
+    await expect(second).toContainText(/1,50\s*€ al litro/);
+    await expect(second).toContainText('16,3% in più');
+    // Un terzo prodotto, a confezioni e in grammi: non si confronta coi litri.
+    await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
+    const third = page.getByRole('group', { name: 'Prodotto 3' });
+    await expect(third.getByLabel('Prezzo (€)')).toBeFocused();
+    await third.getByLabel('Prezzo (€)').fill('2');
+    await third.getByLabel('Quantità').fill('4x125 g');
+    await expect(third).toContainText(/4,00\s*€ al kg/);
+    await expect(verdict).toContainText('Non si confrontano');
+    await third.getByRole('button', { name: 'Togli il prodotto 3' }).click();
+    await expect(page.getByRole('group', { name: 'Prodotto 3' })).toHaveCount(0);
+    // Per uso: al lavaggio.
+    await first.getByLabel('Prezzo (€)').fill('9,99');
+    await first.getByLabel('Quantità').fill('44 lavaggi');
+    await second.getByLabel('Prezzo (€)').fill('6');
+    await second.getByLabel('Quantità').fill('24 lavaggi');
+    await expect(verdict).toContainText('Conviene il 1°');
+    await expect(verdict).toContainText('al lavaggio');
+  });
+
+  test('Quale conviene?: a pari prezzo e tutti uguali', async ({ page }) => {
+    await openTool(page, 'confronta-prezzi');
+    const verdict = page
+      .getByRole('status')
+      .filter({ hasText: /Conviene|Convengono|Costano|confrontano|Scrivi prezzo/ });
+    const first = page.getByRole('group', { name: 'Prodotto 1' });
+    const second = page.getByRole('group', { name: 'Prodotto 2' });
+    await first.getByLabel('Prezzo (€)').fill('1,29');
+    await first.getByLabel('Quantità').fill('1 l');
+    await second.getByLabel('Prezzo (€)').fill('1,29');
+    await second.getByLabel('Quantità').fill('1000 ml');
+    await expect(verdict).toHaveText(/^Costano uguale: 1,29\s*€ al litro\.$/);
+    await expect(page.getByText('Il più conveniente')).toHaveCount(0);
     await page.getByRole('button', { name: 'Aggiungi un prodotto' }).click();
     const third = page.getByRole('group', { name: 'Prodotto 3' });
     await third.getByLabel('Prezzo (€)').fill('2');
-    await third.getByLabel('Quantità').fill('4x125');
-    await chooseUnit(page, third, 'g');
-    await expect(third).toContainText('4,00 € al kg');
-    await expect(page.getByRole('status').filter({ hasText: 'Conviene' })).toContainText(
-      'Non si confrontano',
-    );
-    await third.getByRole('button', { name: 'Togli il prodotto 3' }).click();
-    await expect(page.getByRole('group', { name: 'Prodotto 3' })).toHaveCount(0);
+    await third.getByLabel('Quantità').fill('1');
+    await expect(verdict).toHaveText(/^Convengono il 1° e il 2°: 1,29\s*€ al litro\.$/);
+    await expect(page.getByText('Il più conveniente')).toHaveCount(2);
+  });
+
+  test('il vecchio indirizzo di Quale conviene porta all’utilità', async ({ page }) => {
+    for (const path of ['/quale-conviene', '/quale-conviene/detersivo-lavatrice']) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/utilita\/confronta-prezzi$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Quale conviene?' })).toBeVisible();
+    }
   });
 
   test('Calcolatrice: conti con la virgola, percentuali da cassa, conti fatti', async ({
@@ -161,10 +204,12 @@ test.describe('utilità', () => {
     await input.press('Enter');
     await expect(input).toHaveValue('6,08');
     const done = page.getByRole('list', { name: 'Conti fatti' });
-    await expect(done).toContainText('2x1,29 + 3,50 = 6,08');
+    await expect(done.getByRole('listitem')).toHaveCount(1);
+    await expect(done).toContainText('6,08');
+    await expect(done).toContainText('2x1,29 + 3,50');
     await input.fill('50 - 20%');
     await expect(page.getByRole('status')).toContainText('40');
-    await done.getByRole('button', { name: /6,08/ }).click();
+    await done.getByRole('button', { name: /^6,08/ }).click();
     await expect(input).toHaveValue('6,08');
     await expect(input).toBeFocused();
   });

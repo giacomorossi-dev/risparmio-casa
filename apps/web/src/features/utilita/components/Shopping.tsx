@@ -2,22 +2,37 @@ import { Badge } from '@rc/ui/components/badge';
 import { Button } from '@rc/ui/components/button';
 import { Input } from '@rc/ui/components/input';
 import { Plus, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { evaluate } from '../../../lib/calc/expression.ts';
-import { parseQuantity } from '../../../lib/calc/parse.ts';
 import {
   type ComparedRow,
   comparePrices,
-  type PriceComparison,
-  type PricePer,
   type PriceUnit,
   priceChange,
   voucherDeal,
 } from '../../../lib/calc/shopping.ts';
+import {
+  useManualHistory,
+  useRestored,
+  useToolState,
+  useToolSummary,
+} from '../history/ToolSession.tsx';
 import { eur, NumberField, Result, SelectField, ToolBody, toNum } from './kit.tsx';
+import {
+  chooseUnit,
+  emptyRow,
+  entrySummary,
+  type PriceRowInput,
+  priceRowOf,
+  rowsFrom,
+  typeQuantity,
+  UNIT_OPTIONS,
+  unitPriceText,
+  verdictText,
+} from './qualeConviene.ts';
 
-// Utilità della spesa: confronta prezzi, calcolatrice, che sconto è, buono spesa.
+// Utilità della spesa: quale conviene, calcolatrice, che sconto è, buono spesa.
 
 const pct = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
 /** Il risultato a vista; «negative»: un numero piccolissimo sotto zero non diventa «-0». */
@@ -34,58 +49,31 @@ const plain = new Intl.NumberFormat('it-IT', {
   useGrouping: false,
 });
 
-const UNIT_OPTIONS: { value: PriceUnit; label: string }[] = [
-  { value: 'g', label: 'g' },
-  { value: 'kg', label: 'kg' },
-  { value: 'ml', label: 'ml' },
-  { value: 'cl', label: 'cl' },
-  { value: 'l', label: 'l' },
-  { value: 'pz', label: 'pezzi' },
-];
-const PER_TEXT: Record<PricePer, string> = { kg: 'al kg', l: 'al litro', pz: 'al pezzo' };
-const PER_NAME: Record<PricePer, string> = { kg: 'chili', l: 'litri', pz: 'pezzi' };
 const MIN_ROWS = 2;
 const MAX_ROWS = 6;
+/** Numero, prezzo, quantità, unità, ×: la testata e le righe dei prodotti si allineano. */
+const ROW_GRID =
+  'grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_6.25rem_2rem] items-center gap-2';
+const SELECT_OPTIONS = UNIT_OPTIONS.map(({ value, label }) => ({ value, label }));
+const INITIAL_ROWS: PriceRowInput[] = [emptyRow(1, 'g'), emptyRow(2, 'g')];
 
-interface Row {
-  id: number;
-  price: string;
-  quantity: string;
-  unit: PriceUnit;
-}
-
-const emptyRow = (id: number): Row => ({ id, price: '', quantity: '', unit: 'g' });
-
-function rowOf(row: Row) {
-  const price = toNum(row.price);
-  const quantity = parseQuantity(row.quantity);
-  return Number.isNaN(price) || Number.isNaN(quantity) ? null : { price, quantity, unit: row.unit };
-}
-
-function summary(cmp: PriceComparison): string {
-  if (cmp.mixed) {
-    const pers = [...new Set(cmp.rows.flatMap((r) => (r ? [PER_NAME[r.per]] : [])))];
-    const names = `${pers.slice(0, -1).join(', ')} e ${pers.at(-1)}`;
-    return `Non si confrontano ${names}: scegli unità dello stesso tipo.`;
-  }
-  const best = cmp.best === null ? null : cmp.rows[cmp.best];
-  if (cmp.best === null || !best) return '—';
-  return `Prodotto ${cmp.best + 1}, a ${eur.format(best.value)} ${PER_TEXT[best.per]}`;
-}
-
-function RowNote({ result, best }: { result: ComparedRow | null; best: boolean }) {
+function RowNote({
+  result,
+  winner,
+  allEqual,
+}: {
+  result: ComparedRow | null;
+  winner: boolean;
+  allEqual: boolean;
+}) {
   if (!result) return <span className="text-muted-foreground">—</span>;
   let note = null;
-  if (best) note = <Badge>Il più conveniente</Badge>;
-  else if (result.extraPct === 0)
-    note = <span className="text-muted-foreground">come il più conveniente</span>;
-  else if (result.extraPct !== null)
+  if (winner && !allEqual) note = <Badge>Il più conveniente</Badge>;
+  else if (!winner && result.extraPct !== null)
     note = <span className="text-muted-foreground">{pct.format(result.extraPct)}% in più</span>;
   return (
     <>
-      <strong className="tabular-nums">
-        {eur.format(result.value)} {PER_TEXT[result.per]}
-      </strong>
+      <strong className="tabular-nums">{unitPriceText(result.value, result.per)}</strong>
       {note}
     </>
   );
@@ -94,67 +82,73 @@ function RowNote({ result, best }: { result: ComparedRow | null; best: boolean }
 function PriceRowFields({
   index,
   row,
-  result,
-  best,
+  children,
   canRemove,
   priceRef,
-  onChange,
+  onPrice,
+  onQuantity,
+  onUnit,
   onRemove,
 }: {
   index: number;
-  row: Row;
-  result: ComparedRow | null;
-  best: boolean;
+  row: PriceRowInput;
+  children: ReactNode;
   canRemove: boolean;
   priceRef: (el: HTMLInputElement | null) => void;
-  onChange: (patch: Partial<Row>) => void;
+  onPrice: (price: string) => void;
+  onQuantity: (quantity: string) => void;
+  onUnit: (unit: PriceUnit) => void;
   onRemove: () => void;
 }) {
   return (
-    <fieldset className="relative flex flex-col gap-2 rounded-lg border p-3">
-      <legend className="float-left text-sm font-medium">Prodotto {index + 1}</legend>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="absolute top-2 right-2 aria-disabled:opacity-50"
-        aria-label={`Togli il prodotto ${index + 1}`}
-        disabled={!canRemove}
-        focusableWhenDisabled
-        onClick={onRemove}
-      >
-        <X />
-      </Button>
-      <div className="clear-left grid grid-cols-[1fr_1fr_5.5rem] gap-2">
+    <fieldset className="flex min-w-0 flex-col gap-1">
+      <legend className="sr-only">Prodotto {index + 1}</legend>
+      <div className={ROW_GRID}>
+        <span aria-hidden="true" className="text-muted-foreground text-sm font-medium tabular-nums">
+          {index + 1}°
+        </span>
         <NumberField
           label="Prezzo (€)"
+          srOnlyLabel
           value={row.price}
-          onChange={(price) => onChange({ price })}
+          onChange={onPrice}
           inputRef={priceRef}
         />
         <NumberField
           label="Quantità"
+          srOnlyLabel
           value={row.quantity}
-          placeholder="4x125"
-          onChange={(quantity) => onChange({ quantity })}
+          placeholder="4x125 g"
+          onChange={onQuantity}
         />
         <SelectField
           label="Unità"
+          srOnlyLabel
           value={row.unit}
-          options={UNIT_OPTIONS}
-          onChange={(unit) => onChange({ unit: unit as PriceUnit })}
+          options={SELECT_OPTIONS}
+          onChange={(unit) => onUnit(unit as PriceUnit)}
         />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="aria-disabled:opacity-50"
+          aria-label={`Togli il prodotto ${index + 1}`}
+          disabled={!canRemove}
+          focusableWhenDisabled
+          onClick={onRemove}
+        >
+          <X />
+        </Button>
       </div>
-      <p className="flex flex-wrap items-center gap-2 text-sm">
-        <RowNote result={result} best={best} />
-      </p>
+      <p className="flex flex-wrap items-center gap-2 pl-8 text-sm">{children}</p>
     </fieldset>
   );
 }
 
 export function ConfrontaPrezzi() {
-  const nextId = useRef(MIN_ROWS + 1);
-  const [rows, setRows] = useState<Row[]>(() => [emptyRow(1), emptyRow(2)]);
+  const [rows, setRows] = useToolState('rows', INITIAL_ROWS, rowsFrom);
+  const nextId = useRef(Math.max(...rows.map((r) => r.id)) + 1);
   const [added, setAdded] = useState<number | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const priceInputs = useRef(new Map<number, HTMLInputElement>());
@@ -164,30 +158,51 @@ export function ConfrontaPrezzi() {
     priceInputs.current.get(added)?.focus();
     setAdded(null);
   }, [added]);
-  const cmp = comparePrices(rows.map(rowOf));
-  const change = (id: number, patch: Partial<Row>) =>
-    setRows((current) => current.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const cmp = comparePrices(rows.map(priceRowOf));
+  const verdict = verdictText(cmp);
+  useToolSummary(entrySummary(rows, cmp));
   return (
     <ToolBody>
-      {rows.map((row, i) => (
-        <PriceRowFields
-          key={row.id}
-          index={i}
-          row={row}
-          result={cmp.rows[i] ?? null}
-          best={cmp.best === i}
-          canRemove={rows.length > MIN_ROWS}
-          priceRef={(el) => {
-            if (el) priceInputs.current.set(row.id, el);
-            else priceInputs.current.delete(row.id);
-          }}
-          onChange={(patch) => change(row.id, patch)}
-          onRemove={() => {
-            setRows((current) => current.filter((r) => r.id !== row.id));
-            addButton.current?.focus();
-          }}
-        />
-      ))}
+      <Result
+        value={verdict ?? 'Scrivi prezzo e quantità di almeno due prodotti.'}
+        muted={verdict === null}
+      />
+      <div className="flex flex-col gap-3">
+        <div aria-hidden="true" className={`${ROW_GRID} text-muted-foreground text-xs`}>
+          <span />
+          <span>Prezzo (€)</span>
+          <span>Quantità</span>
+          <span>Unità</span>
+          <span />
+        </div>
+        {rows.map((row, i) => (
+          <PriceRowFields
+            key={row.id}
+            index={i}
+            row={row}
+            canRemove={rows.length > MIN_ROWS}
+            priceRef={(el) => {
+              if (el) priceInputs.current.set(row.id, el);
+              else priceInputs.current.delete(row.id);
+            }}
+            onPrice={(price) =>
+              setRows((current) => current.map((r) => (r.id === row.id ? { ...r, price } : r)))
+            }
+            onQuantity={(quantity) => setRows((current) => typeQuantity(current, row.id, quantity))}
+            onUnit={(unit) => setRows((current) => chooseUnit(current, row.id, unit))}
+            onRemove={() => {
+              setRows((current) => current.filter((r) => r.id !== row.id));
+              addButton.current?.focus();
+            }}
+          >
+            <RowNote
+              result={cmp.rows[i] ?? null}
+              winner={cmp.winners.includes(i)}
+              allEqual={cmp.allEqual}
+            />
+          </PriceRowFields>
+        ))}
+      </div>
       <Button
         ref={addButton}
         type="button"
@@ -198,31 +213,28 @@ export function ConfrontaPrezzi() {
         focusableWhenDisabled
         onClick={() => {
           const id = nextId.current++;
-          setRows((current) => [...current, emptyRow(id)]);
+          setRows((current) => [...current, emptyRow(id, current[0]?.unit ?? 'g')]);
           setAdded(id);
         }}
       >
         <Plus />
         Aggiungi un prodotto
       </Button>
-      <Result label="Conviene" value={summary(cmp)} muted={cmp.best === null && !cmp.mixed} />
     </ToolBody>
   );
-}
-
-interface Done {
-  id: number;
-  expression: string;
-  value: number;
 }
 
 export function Calcolatrice() {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const nextId = useRef(1);
-  const [expression, setExpression] = useState('');
-  const [done, setDone] = useState<Done[]>([]);
+  const [expression, setExpression] = useToolState('expression', '');
+  const record = useManualHistory();
+  const restored = useRestored();
   const value = evaluate(expression);
+  // Riaperto un conto dallo storico, si continua da lì.
+  useEffect(() => {
+    if (restored) input.current?.focus();
+  }, [restored]);
   return (
     <ToolBody>
       <div className="flex flex-col gap-2 text-sm">
@@ -240,8 +252,11 @@ export function Calcolatrice() {
           onKeyDown={(e) => {
             if (e.key !== 'Enter' || value === null) return;
             e.preventDefault();
-            const entry = { id: nextId.current++, expression: expression.trim(), value };
-            setDone((current) => [entry, ...current].slice(0, 10));
+            record({
+              values: { expression: plain.format(value) },
+              result: precise.format(value),
+              detail: expression.trim(),
+            });
             setExpression(plain.format(value));
           }}
         />
@@ -254,40 +269,13 @@ export function Calcolatrice() {
         value={value === null ? '—' : precise.format(value)}
         muted={value === null}
       />
-      <div className="flex flex-col gap-2">
-        <h3 id={`${id}-done`} className="text-sm font-medium">
-          Conti fatti
-        </h3>
-        {done.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            Ancora nessuno: premi Invio per tenere un conto.
-          </p>
-        ) : (
-          <ul aria-labelledby={`${id}-done`} className="flex flex-col gap-1">
-            {done.map((d) => (
-              <li key={d.id}>
-                <button
-                  type="button"
-                  className="hover:bg-muted focus-visible:ring-ring/50 w-full rounded-md px-2 py-1 text-left text-sm tabular-nums outline-none focus-visible:ring-3"
-                  onClick={() => {
-                    setExpression(plain.format(d.value));
-                    input.current?.focus();
-                  }}
-                >
-                  {d.expression} = <strong>{precise.format(d.value)}</strong>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
     </ToolBody>
   );
 }
 
 export function CheSconto() {
-  const [before, setBefore] = useState('');
-  const [now, setNow] = useState('');
+  const [before, setBefore] = useToolState('before', '');
+  const [now, setNow] = useToolState('now', '');
   const [nb, nn] = [toNum(before), toNum(now)];
   const r = Number.isNaN(nb) || Number.isNaN(nn) ? null : priceChange(nb, nn);
   const up = r !== null && r.discountPct < 0;
@@ -312,9 +300,9 @@ export function CheSconto() {
 }
 
 export function BuonoSpesa() {
-  const [threshold, setThreshold] = useState('');
-  const [voucher, setVoucher] = useState('');
-  const [spent, setSpent] = useState('');
+  const [threshold, setThreshold] = useToolState('threshold', '');
+  const [voucher, setVoucher] = useToolState('voucher', '');
+  const [spent, setSpent] = useToolState('spent', '');
   const [nt, nv, ns] = [toNum(threshold), toNum(voucher), toNum(spent)];
   const r =
     Number.isNaN(nt) || Number.isNaN(nv) ? null : voucherDeal(nt, nv, Number.isNaN(ns) ? 0 : ns);

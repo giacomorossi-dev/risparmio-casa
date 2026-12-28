@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import {
   addVat,
   applyDiscount,
@@ -11,11 +9,12 @@ import {
   removeVat,
   splitEven,
 } from '../../../lib/calc/money.ts';
+import { useToolState } from '../history/ToolSession.tsx';
 import { eur, NumberField, Result, SelectField, ToolBody, toNum } from './kit.tsx';
 
 export function Sconto() {
-  const [price, setPrice] = useState('');
-  const [pct, setPct] = useState('');
+  const [price, setPrice] = useToolState('price', '');
+  const [pct, setPct] = useToolState('pct', '');
   const np = toNum(price);
   const npct = toNum(pct);
   const valid = !Number.isNaN(np) && !Number.isNaN(npct);
@@ -42,9 +41,9 @@ export function Sconto() {
 }
 
 export function OffertaMultipla() {
-  const [price, setPrice] = useState('');
-  const [buy, setBuy] = useState('3');
-  const [pay, setPay] = useState('2');
+  const [price, setPrice] = useToolState('price', '');
+  const [buy, setBuy] = useToolState('buy', '3');
+  const [pay, setPay] = useToolState('pay', '2');
   const [np, nb, npay] = [toNum(price), toNum(buy), toNum(pay)];
   let out = '—';
   try {
@@ -76,9 +75,9 @@ const VAT_DIR = [
 ];
 
 export function Iva() {
-  const [dir, setDir] = useState('add');
-  const [rate, setRate] = useState('22');
-  const [amount, setAmount] = useState('');
+  const [dir, setDir] = useToolState('dir', 'add');
+  const [rate, setRate] = useToolState('rate', '22');
+  const [amount, setAmount] = useToolState('amount', '');
   const n = toNum(amount);
   const r = Number(rate);
   const valid = !Number.isNaN(n);
@@ -122,8 +121,8 @@ const PERIODS = [
 ];
 
 export function CostoNelTempo() {
-  const [amount, setAmount] = useState('');
-  const [period, setPeriod] = useState('day');
+  const [amount, setAmount] = useToolState('amount', '');
+  const [period, setPeriod] = useToolState('period', 'day');
   const n = toNum(amount);
   const proj = Number.isNaN(n) ? null : costOverTime(n, period as Period);
   return (
@@ -139,9 +138,9 @@ export function CostoNelTempo() {
 }
 
 export function FattoInCasa() {
-  const [ing, setIng] = useState('');
-  const [servings, setServings] = useState('');
-  const [bought, setBought] = useState('');
+  const [ing, setIng] = useToolState('ing', '');
+  const [servings, setServings] = useToolState('servings', '');
+  const [bought, setBought] = useToolState('bought', '');
   const [ni, ns, nb] = [toNum(ing), toNum(servings), toNum(bought)];
   let res: ReturnType<typeof homemadeVsBought> | null = null;
   try {
@@ -171,8 +170,8 @@ export function FattoInCasa() {
 }
 
 export function DividiConto() {
-  const [total, setTotal] = useState('');
-  const [people, setPeople] = useState('2');
+  const [total, setTotal] = useToolState('total', '');
+  const [people, setPeople] = useToolState('people', '2');
   const [nt, npl] = [toNum(total), toNum(people)];
   let out = '—';
   try {
@@ -192,11 +191,11 @@ export function DividiConto() {
 }
 
 export function Ammortamento() {
-  const [oldKwh, setOldKwh] = useState('');
-  const [newPrice, setNewPrice] = useState('');
-  const [newKwh, setNewKwh] = useState('');
-  const [price, setPrice] = useState('0,25');
-  const [years, setYears] = useState('10');
+  const [oldKwh, setOldKwh] = useToolState('oldKwh', '');
+  const [newPrice, setNewPrice] = useToolState('newPrice', '');
+  const [newKwh, setNewKwh] = useToolState('newKwh', '');
+  const [price, setPrice] = useToolState('price', '0,25');
+  const [years, setYears] = useToolState('years', '10');
   const vals = [oldKwh, newPrice, newKwh, price, years].map(toNum);
   let res: ReturnType<typeof compareAppliances> | null = null;
   if (!vals.some(Number.isNaN)) {

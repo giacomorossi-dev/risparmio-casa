@@ -1,5 +1,5 @@
 // Tabelle dati statiche per i calcolatori. Valori indicativi ma realistici;
-// inline (come data/categories.ts di quale-conviene) per restare 100% client-side.
+// inline per restare 100% client-side.
 
 /** Densità ingredienti in g/ml (per volume↔peso). Valori medi da cucina. */
 export const INGREDIENT_DENSITY: Record<string, { label: string; gPerMl: number }> = {

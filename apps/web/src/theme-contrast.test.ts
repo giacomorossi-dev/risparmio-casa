@@ -70,7 +70,7 @@ const halfOver = (fg: string | undefined, bg: string | undefined) => {
   return ratio(f.map((v, i) => (v + (b[i] ?? 0)) / 2) as [number, number, number], b);
 };
 
-const THEMES = ['site', 'quale-conviene', 'dispensa', 'utilita', 'volantini', 'depuratore'];
+const THEMES = ['site', 'dispensa', 'utilita', 'volantini', 'depuratore'];
 
 describe('contrasti dello stile Morbido', () => {
   for (const theme of THEMES) {

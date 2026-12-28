@@ -1,17 +1,11 @@
 import type { LucideIcon } from 'lucide-react';
-import { Droplets, Newspaper, PackageOpen, Scale, Wrench } from 'lucide-react';
+import { Droplets, Newspaper, PackageOpen, Wrench } from 'lucide-react';
 
-export type ThemeKey =
-  | 'site'
-  | 'quale-conviene'
-  | 'dispensa'
-  | 'utilita'
-  | 'volantini'
-  | 'depuratore';
+export type ThemeKey = 'site' | 'dispensa' | 'utilita' | 'volantini' | 'depuratore';
 
 export type AppDef = {
   /** route segment + i18n key under `subapps.*` */
-  slug: 'quale-conviene' | 'dispensa' | 'utilita' | 'volantini' | 'depuratore';
+  slug: 'dispensa' | 'utilita' | 'volantini' | 'depuratore';
   /** absolute route path */
   path: string;
   theme: ThemeKey;
@@ -21,7 +15,6 @@ export type AppDef = {
 
 /** Fonte unica delle sotto-app: home cards, footer e theme-resolver leggono da qui. */
 export const APPS: readonly AppDef[] = [
-  { slug: 'quale-conviene', path: '/quale-conviene', theme: 'quale-conviene', mascot: Scale },
   { slug: 'dispensa', path: '/dispensa', theme: 'dispensa', mascot: PackageOpen },
   { slug: 'utilita', path: '/utilita', theme: 'utilita', mascot: Wrench },
   { slug: 'volantini', path: '/volantini', theme: 'volantini', mascot: Newspaper },
@@ -31,7 +24,6 @@ export const APPS: readonly AppDef[] = [
 /** Tutte le ThemeKey, utile per la route /design. */
 export const THEME_KEYS: readonly ThemeKey[] = [
   'site',
-  'quale-conviene',
   'dispensa',
   'utilita',
   'volantini',

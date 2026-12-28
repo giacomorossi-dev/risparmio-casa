@@ -8,8 +8,8 @@ export type DispensaSection = Schemas['DispensaSection'];
 
 /**
  * Prezzo per unità di misura = prezzo confezione / quantità per confezione. È lo
- * stesso calcolo della colonna "Prezzo Unitario" del foglio e del motore di
- * quale-conviene. `null` se il prezzo manca o la quantità non è valida.
+ * stesso calcolo della colonna "Prezzo Unitario" del foglio e di «Quale conviene?»
+ * in Utilità. `null` se il prezzo manca o la quantità non è valida.
  */
 export const unitPrice = (
   p: Pick<DispensaProduct, 'packagePrice' | 'packageQty'>,
