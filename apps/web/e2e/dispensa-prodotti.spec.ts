@@ -143,7 +143,7 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Sì, elimina' }).click();
     await expect(row(page, 'Scottex')).toHaveCount(0);
     expect(mock.deleted).toHaveLength(1);
-    await expect(page.getByRole('button', { name: 'Nuovo prodotto' })).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Nuovo prodotto' })).toBeFocused();
   });
 
   test('Sezioni: aggiungi, rinomina, elimina', async ({ page }) => {
@@ -210,8 +210,8 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
   test('nuovo prodotto con tutti i campi', async ({ page }) => {
     const mock = await open(page);
     await page.goto('/dispensa');
-    await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
+    const dialog = page.getByRole('region', { name: 'Nuovo prodotto' });
     await dialog.getByLabel('Nome').fill('Detersivo');
     await dialog.getByLabel('Marca').fill('Finish');
     await dialog.getByLabel('Quantità per confezione').fill('0,94');
@@ -229,7 +229,7 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await page.getByRole('option', { name: 'Cucina' }).click();
     await dialog.getByLabel('Extra').fill('42 lavaggi');
     await dialog.getByRole('button', { name: 'Salva' }).click();
-    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/dispensa$/);
     expect(mock.created).toEqual([
       {
         name: 'Detersivo',
@@ -256,7 +256,7 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
       .getByRole('button', { name: 'Azioni per Svelto Detergente piatti' })
       .click();
     await page.getByRole('menuitem', { name: 'Modifica' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Modifica prodotto' });
+    const dialog = page.getByRole('region', { name: 'Svelto Detergente piatti' });
     await expect(dialog.getByLabel('Quantità per confezione')).toHaveValue('3');
     await expect(dialog.getByLabel('Prezzo (€)')).toHaveValue('2,97');
     await expect(dialog.getByRole('combobox', { name: 'Negozio' })).toContainText('Risparmio Casa');
@@ -268,7 +268,7 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     await dialog.getByLabel('Marca').fill('');
     await dialog.getByRole('button', { name: 'Salva' }).click();
-    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/dispensa$/);
     expect(mock.patches[0]?.body).toMatchObject({
       name: 'Detergente piatti',
       brand: null,
@@ -284,8 +284,8 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
   test('quantità o prezzo sbagliati lo dicono e Salva resta spento', async ({ page }) => {
     const mock = await open(page);
     await page.goto('/dispensa');
-    await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
+    const dialog = page.getByRole('region', { name: 'Nuovo prodotto' });
     await dialog.getByLabel('Nome').fill('Sale');
     const qty = dialog.getByLabel('Quantità per confezione');
     await qty.fill('abc');
@@ -305,7 +305,7 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await save.focus();
     await expect(save).toBeFocused();
     await save.click({ force: true });
-    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/\/dispensa\/nuovo$/);
     expect(mock.created).toEqual([]);
   });
 
@@ -323,7 +323,7 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     expect(mock.movements[0]?.body).toMatchObject({ type: 'add', quantity: 1, storeId: EUROSPIN });
   });
 
-  test('se il salvataggio non va, la finestra resta aperta coi dati', async ({ page }) => {
+  test('se il salvataggio non va, la pagina resta coi dati', async ({ page }) => {
     const mock = await open(page);
     await page.route('**/api/dispensa/products', (route) =>
       route.request().method() === 'POST'
@@ -331,12 +331,13 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
         : route.fallback(),
     );
     await page.goto('/dispensa');
-    await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
+    const dialog = page.getByRole('region', { name: 'Nuovo prodotto' });
     await dialog.getByLabel('Nome').fill('Sale grosso');
     await dialog.getByLabel('Marca').fill('Gemma di Mare');
     await dialog.getByRole('button', { name: 'Salva' }).click();
     await expect(dialog.getByRole('alert')).toContainText('Prodotto non salvato');
+    await expect(page).toHaveURL(/\/dispensa\/nuovo$/);
     await expect(dialog.getByLabel('Nome')).toHaveValue('Sale grosso');
     await expect(dialog.getByLabel('Marca')).toHaveValue('Gemma di Mare');
     expect(mock.created).toEqual([]);
@@ -362,11 +363,18 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
 
     await page.getByRole('button', { name: `Azioni per ${small}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Carico…' }).click();
-    await expect(page.getByRole('dialog', { name: `Carico di ${small}` })).toBeVisible();
+    const load = page.getByRole('dialog', { name: `Carico di ${small}` });
+    await expect(load).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(load).toBeHidden();
 
+    // Il menu di prima può essere ancora nella sua animazione d'uscita: «Elimina» va
+    // cercato nel menu di questa voce.
     await page.getByRole('button', { name: `Azioni per ${big}`, exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Elimina' }).click();
+    await page
+      .getByRole('menu', { name: `Azioni per ${big}` })
+      .getByRole('menuitem', { name: 'Elimina' })
+      .click();
     const confirm = page.getByRole('alertdialog', { name: `Eliminare «${big}»?` });
     await confirm.getByRole('button', { name: 'Sì, elimina' }).click();
     await expect.poll(() => mock.deleted.length).toBe(1);

@@ -20,6 +20,9 @@ type SectionInput = Schemas['DispensaSectionInput'];
 
 /** Com'è andato il salvataggio di un prodotto con la sua foto. */
 export type SaveResult = 'saved' | 'photo-failed' | 'failed';
+export type SavedProduct = { result: SaveResult; id: string | null };
+/** Dove va il fuoco tornando alla tabella: su un prodotto o su «Nuovo prodotto». */
+export type ReturnFocus = { productId: string } | 'new' | null;
 
 type DispensaState = {
   products: DispensaProduct[];
@@ -30,16 +33,22 @@ type DispensaState = {
   loaded: boolean;
   error: string | null;
   reload: () => Promise<void>;
+  /**
+   * Lo scrive la pagina del prodotto prima di tornare alla tabella; la tabella lo legge,
+   * mette lì il fuoco e lo azzera.
+   */
+  returnFocus: { current: ReturnFocus };
   // prodotti
   /**
    * Crea (`id` assente) o modifica il prodotto, poi la foto: `Blob` la mette, `null` la
-   * toglie, `undefined` la lascia. Una sola rilettura alla fine.
+   * toglie, `undefined` la lascia. Una sola rilettura alla fine. Restituisce anche l'id
+   * del prodotto creato o modificato (`null` se non si è salvato).
    */
   saveProduct: (
     id: string | undefined,
     input: ProductInput,
     photo: Blob | null | undefined,
-  ) => Promise<SaveResult>;
+  ) => Promise<SavedProduct>;
   updateProduct: (id: string, input: Partial<ProductInput>) => Promise<boolean>;
   deleteProduct: (id: string) => Promise<boolean>;
   // movimenti
@@ -72,6 +81,7 @@ function useDispensaState(client: ApiClient): DispensaState {
   const [error, setError] = useState<string | null>(null);
   // Le riletture possono tornare in disordine: vale solo l'ultima chiesta.
   const latest = useRef(0);
+  const returnFocus = useRef<ReturnFocus>(null);
 
   // `loading` vale solo per il primo caricamento: le riletture dopo una modifica lasciano
   // le schede al loro posto, col fuoco dov'era.
@@ -130,7 +140,7 @@ function useDispensaState(client: ApiClient): DispensaState {
       id: string | undefined,
       input: ProductInput,
       photo: Blob | null | undefined,
-    ): Promise<SaveResult> => {
+    ): Promise<SavedProduct> => {
       let productId: string;
       try {
         const res = id
@@ -141,12 +151,12 @@ function useDispensaState(client: ApiClient): DispensaState {
           : await client.POST('/api/dispensa/products', { body: input });
         if (res.error || !res.data) {
           setError(unwrap(res.error));
-          return 'failed';
+          return { result: 'failed', id: null };
         }
         productId = res.data.id;
       } catch (e) {
         setError(unwrap(e));
-        return 'failed';
+        return { result: 'failed', id: null };
       }
       let result: SaveResult = 'saved';
       if (photo !== undefined) {
@@ -163,7 +173,7 @@ function useDispensaState(client: ApiClient): DispensaState {
         if (!sent) result = 'photo-failed';
       }
       await reload();
-      return result;
+      return { result, id: productId };
     },
     [client, reload],
   );
@@ -177,6 +187,7 @@ function useDispensaState(client: ApiClient): DispensaState {
       loaded,
       error,
       reload,
+      returnFocus,
       saveProduct,
       updateProduct: (id, body) =>
         run(() => client.PATCH('/api/dispensa/products/{id}', { params: { path: { id } }, body })),
