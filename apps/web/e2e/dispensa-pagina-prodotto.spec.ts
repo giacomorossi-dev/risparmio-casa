@@ -107,3 +107,67 @@ test.describe('Dispensa: la pagina del prodotto', () => {
     );
   });
 });
+
+test.describe('Dispensa: tornando dalla pagina del prodotto', () => {
+  /** Abbastanza prodotti da far scorrere la tabella: l'ultimo sta in fondo. */
+  const MANY = Array.from({ length: 30 }, (_, i) => ({
+    name: `Prodotto ${String(i + 1).padStart(2, '0')}`,
+  }));
+  const LAST = '00000000-0000-4000-8000-000000000030';
+  const link = (page: Page, id: string) => page.locator(`[data-product-link="${id}"]`);
+
+  test('dopo Salva il fuoco torna sul prodotto, in vista, con l’avviso', async ({ page }) => {
+    await mockDispensaApi(page, MANY);
+    await page.goto('/dispensa');
+    await link(page, LAST).click();
+    const form = page.getByRole('region', { name: 'Prodotto 30' });
+    await form.getByLabel('Marca').fill('Nuova');
+    await form.getByRole('button', { name: 'Salva' }).click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    await expect(page.getByText('Salvato «Nuova Prodotto 30».')).toBeVisible();
+    await expect(link(page, LAST)).toBeFocused();
+    await expect(link(page, LAST)).toBeInViewport();
+  });
+
+  test('un prodotto nuovo: Aggiunto e fuoco sulla sua riga', async ({ page }) => {
+    await open(page);
+    await page.goto('/dispensa');
+    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
+    const form = page.getByRole('region', { name: 'Nuovo prodotto' });
+    await form.getByLabel('Nome').fill('Sale grosso');
+    await form.getByRole('button', { name: 'Salva' }).click();
+    await expect(page.getByText('Aggiunto «Sale grosso».')).toBeVisible();
+    // Il mock dà ai prodotti nuovi gli id da 101 in su, dopo quelli di partenza.
+    await expect(link(page, '00000000-0000-4000-8000-000000000103')).toBeFocused();
+  });
+
+  test('Annulla torna col fuoco sul prodotto, o su Nuovo prodotto', async ({ page }) => {
+    await open(page);
+    await page.goto('/dispensa');
+    await link(page, SVELTO).click();
+    await page
+      .getByRole('region', { name: 'Svelto Detergente piatti' })
+      .getByRole('button', { name: 'Annulla' })
+      .click();
+    await expect(link(page, SVELTO)).toBeFocused();
+    await expect(page.getByText(/^Salvato/)).toHaveCount(0);
+    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
+    await page
+      .getByRole('region', { name: 'Nuovo prodotto' })
+      .getByRole('button', { name: 'Annulla' })
+      .click();
+    await expect(page.getByRole('link', { name: 'Nuovo prodotto' })).toBeFocused();
+  });
+
+  test('aperta direttamente, dopo Salva il fuoco va sul prodotto', async ({ page }) => {
+    await mockDispensaApi(page, MANY);
+    await page.goto(`/dispensa/prodotto/${LAST}`);
+    await page
+      .getByRole('region', { name: 'Prodotto 30' })
+      .getByRole('button', { name: 'Salva' })
+      .click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    await expect(link(page, LAST)).toBeFocused();
+    await expect(link(page, LAST)).toBeInViewport();
+  });
+});

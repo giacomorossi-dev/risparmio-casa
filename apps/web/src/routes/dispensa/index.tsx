@@ -1,7 +1,7 @@
 import { Button, buttonVariants } from '@rc/ui/components/button';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { LayoutList, Plus, Store } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { appBySlug } from '../../apps.ts';
 import { Hero } from '../../components/Hero.tsx';
@@ -20,10 +20,28 @@ export const Route = createFileRoute('/dispensa/')({
 });
 
 function DispensaIndex() {
-  const { products, sections, loading, loaded, error } = useDispensa();
+  const { products, sections, loading, loaded, error, returnFocus } = useDispensa();
   const [storesOpen, setStoresOpen] = useState(false);
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const newButton = useRef<HTMLAnchorElement>(null);
+
+  // Tornando dalla pagina di un prodotto, il fuoco va su quel prodotto (o su «Nuovo
+  // prodotto»), portato in vista. Al frame dopo: prima il router sistema lo scorrimento.
+  useEffect(() => {
+    if (loading || !loaded || !returnFocus.current) return;
+    const frame = requestAnimationFrame(() => {
+      const target = returnFocus.current;
+      returnFocus.current = null;
+      const el =
+        target === 'new'
+          ? newButton.current
+          : target &&
+            document.querySelector<HTMLElement>(`[data-product-link="${target.productId}"]`);
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading, loaded, returnFocus]);
 
   return (
     <div className="space-y-8">
