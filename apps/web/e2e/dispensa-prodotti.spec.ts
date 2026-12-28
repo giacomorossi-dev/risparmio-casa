@@ -73,14 +73,14 @@ const groupIdOf = (mock: { groups: { id: string; name: string }[] }, name: strin
   mock.groups.find((g) => g.name === name)?.id;
 
 test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
-  test('la tabella divide le voci per sezione, come il foglio', async ({ page }) => {
+  test('la tabella divide i prodotti per categoria, nell’ordine scelto', async ({ page }) => {
     await open(page);
     await page.goto('/dispensa');
     await expect(page.locator('[data-testid="dispensa-section"] h2')).toHaveText([
-      'Bagno',
-      'Cucina',
       'Lavatrice',
-      'Senza sezione',
+      'Cucina',
+      'Bagno',
+      'Senza categoria',
     ]);
     await expect(section(page, 'Bagno')).toContainText('Nessuna voce in questa sezione.');
     await expect(section(page, 'Cucina')).toContainText('2 voci');
@@ -95,7 +95,7 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
       await cucina.evaluateAll((rows) => rows.map((r) => r.getAttribute('data-product-name'))),
     ).toEqual(['Svelto Detergente piatti', 'Dexal Detergente piatti', 'Scottex']);
     await expect(
-      section(page, 'Senza sezione').locator('[data-product-name="Felce Azzurra Sapone mani"]'),
+      section(page, 'Senza categoria').locator('[data-product-name="Felce Azzurra Sapone mani"]'),
     ).toHaveCount(1);
   });
 
@@ -169,50 +169,6 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await expect(page.getByRole('link', { name: 'Nuova voce' })).toBeFocused();
     // La voce resta, senza varianti.
     await expect(page.getByRole('link', { name: 'Aggiungi una variante a Scottex' })).toBeVisible();
-  });
-
-  test('Sezioni: aggiungi, rinomina, elimina', async ({ page }) => {
-    const mock = await open(page);
-    await page.goto('/dispensa');
-    await page.getByRole('button', { name: 'Sezioni' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Sezioni' });
-    await dialog.getByRole('textbox', { name: 'Nuova sezione' }).fill('Igiene corpo');
-    await dialog.getByRole('button', { name: 'Aggiungi' }).click();
-    await expect(dialog.getByRole('textbox', { name: 'Nome di «Igiene corpo»' })).toBeVisible();
-
-    const bagno = dialog.getByRole('textbox', { name: 'Nome di «Bagno»' });
-    await bagno.fill('Bagno e sanitari');
-    await bagno.press('Enter');
-    await expect(dialog.getByRole('textbox', { name: 'Nome di «Bagno e sanitari»' })).toBeVisible();
-
-    // Eliminare una sezione chiede conferma e dice che fine fanno i suoi prodotti.
-    const dropCucina = dialog.getByRole('button', { name: 'Elimina «Cucina»' });
-    await dropCucina.click();
-    const confirm = page.getByRole('alertdialog', { name: 'Eliminare «Cucina»?' });
-    await expect(confirm).toContainText('Le sue 2 voci restano, senza sezione.');
-    await confirm.getByRole('button', { name: 'No' }).click();
-    await expect(confirm).toBeHidden();
-    await expect(dropCucina).toBeFocused();
-
-    await dialog.getByRole('button', { name: 'Elimina «Lavatrice»' }).click();
-    const confirmLavatrice = page.getByRole('alertdialog', { name: 'Eliminare «Lavatrice»?' });
-    await expect(confirmLavatrice).toContainText('Non ci sono voci in questa sezione.');
-    await confirmLavatrice.getByRole('button', { name: 'Sì, elimina' }).click();
-    await expect(dialog.getByRole('textbox', { name: 'Nome di «Lavatrice»' })).toHaveCount(0);
-    await expect(dialog.getByRole('textbox', { name: 'Nuova sezione' })).toBeFocused();
-    expect(mock.sectionWrites).toEqual([
-      { method: 'POST', body: { name: 'Igiene corpo' } },
-      { method: 'PATCH', id: BAGNO, body: { name: 'Bagno e sanitari' } },
-      { method: 'DELETE', id: LAVATRICE },
-    ]);
-
-    await page.keyboard.press('Escape');
-    await expect(page.locator('[data-testid="dispensa-section"] h2')).toHaveText([
-      'Bagno e sanitari',
-      'Cucina',
-      'Igiene corpo',
-      'Senza sezione',
-    ]);
   });
 
   test('a occhio: il livello si sceglie dal menu della voce', async ({ page }) => {

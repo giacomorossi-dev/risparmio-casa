@@ -97,9 +97,11 @@ export interface GroupRow {
 }
 
 export interface GroupSection {
-  /** l'id della sezione, o `none` per le voci senza */
+  /** l'id della categoria, o `none` per i prodotti senza */
   key: string;
   title: string;
+  /** la categoria (icona, colore), null per «Senza categoria» */
+  section: DispensaSection | null;
   rows: GroupRow[];
 }
 
@@ -120,9 +122,9 @@ export const variantsOf = (groupId: string, products: readonly DispensaProduct[]
   products.filter((p) => p.groupId === groupId).sort(byVariant);
 
 /**
- * Le voci divise per sezione, in ordine alfabetico, ognuna con le sue varianti; le sezioni
- * vuote ci sono (sono dell'utente). «Senza sezione» in fondo, solo se ha voci: anche quelle
- * la cui sezione non c'è più.
+ * I prodotti divisi per categoria, nell'ordine scelto dall'utente (`position`, poi il nome),
+ * ognuno con le sue marche; le categorie vuote ci sono (sono dell'utente). «Senza categoria»
+ * in fondo, solo se ha prodotti: anche quelli la cui categoria non c'è più.
  */
 export function groupSections(
   groups: readonly DispensaGroup[],
@@ -133,14 +135,16 @@ export function groupSections(
   const rowsOf = (list: DispensaGroup[]) =>
     list.sort(byName).map((group) => ({ group, variants: variantsOf(group.id, products) }));
   const result: GroupSection[] = [...sections]
-    .sort((a, b) => collator.compare(a.name, b.name))
+    .sort((a, b) => a.position - b.position || collator.compare(a.name, b.name))
     .map((s) => ({
       key: s.id,
       title: s.name,
+      section: s,
       rows: rowsOf(groups.filter((g) => g.sectionId === s.id)),
     }));
   const loose = groups.filter((g) => !g.sectionId || !known.has(g.sectionId));
-  if (loose.length > 0) result.push({ key: 'none', title: 'Senza sezione', rows: rowsOf(loose) });
+  if (loose.length > 0)
+    result.push({ key: 'none', title: 'Senza categoria', section: null, rows: rowsOf(loose) });
   return result;
 }
 

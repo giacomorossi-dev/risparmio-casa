@@ -1,12 +1,12 @@
 import { Button, buttonVariants } from '@rc/ui/components/button';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { LayoutList, Plus, Store } from 'lucide-react';
+import { Plus, Store, Tags } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { appBySlug } from '../../apps.ts';
 import { Hero } from '../../components/Hero.tsx';
+import { CategoriesDialog } from '../../features/dispensa/components/CategoriesDialog.tsx';
 import { ProductTable } from '../../features/dispensa/components/ProductTable.tsx';
-import { SectionsDialog } from '../../features/dispensa/components/SectionsDialog.tsx';
 import { StoresDialog } from '../../features/dispensa/components/StoresDialog.tsx';
 import { ToCheck } from '../../features/dispensa/components/ToCheck.tsx';
 import { useDispensa } from '../../features/dispensa/lib/useDispensa.tsx';
@@ -68,7 +68,7 @@ function DispensaIndex() {
           <Store className="size-4" /> Negozi
         </Button>
         <Button variant="outline" onClick={() => setSectionsOpen(true)}>
-          <LayoutList className="size-4" /> Sezioni
+          <Tags className="size-4" /> Categorie
         </Button>
       </div>
 
@@ -95,7 +95,7 @@ function DispensaIndex() {
       )}
 
       {storesOpen && <StoresDialog open onOpenChange={(o) => !o && setStoresOpen(false)} />}
-      {sectionsOpen && <SectionsDialog open onOpenChange={(o) => !o && setSectionsOpen(false)} />}
+      {sectionsOpen && <CategoriesDialog open onOpenChange={(o) => !o && setSectionsOpen(false)} />}
     </div>
   );
 }

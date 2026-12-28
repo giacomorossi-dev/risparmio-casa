@@ -18,6 +18,7 @@ type ProductInput = Schemas['DispensaProductInput'];
 type MovementInput = Schemas['DispensaMovementInput'];
 type StoreInput = Schemas['DispensaStoreInput'];
 type SectionInput = Schemas['DispensaSectionInput'];
+type SectionPatch = Schemas['DispensaSectionPatch'];
 
 /** Com'è andato il salvataggio di un prodotto con la sua foto. */
 export type SaveResult = 'saved' | 'photo-failed' | 'failed';
@@ -64,10 +65,12 @@ type DispensaState = {
   createStore: (input: StoreInput) => Promise<boolean>;
   updateStore: (id: string, input: Partial<StoreInput>) => Promise<boolean>;
   deleteStore: (id: string) => Promise<boolean>;
-  // sezioni
+  // categorie (nel codice «sezioni»)
   createSection: (input: SectionInput) => Promise<boolean>;
-  updateSection: (id: string, input: SectionInput) => Promise<boolean>;
+  updateSection: (id: string, input: SectionPatch) => Promise<boolean>;
   deleteSection: (id: string) => Promise<boolean>;
+  /** Tutte le categorie nel nuovo ordine: subito in pagina, poi salvato. Un rifiuto rilegge. */
+  reorderSections: (ids: string[]) => Promise<boolean>;
 };
 
 const DispensaContext = createContext<DispensaState | null>(null);
@@ -194,6 +197,33 @@ function useDispensaState(client: ApiClient): DispensaState {
     [client, reload],
   );
 
+  // Le frecce rispondono subito; vale la risposta dell'ultimo riordino chiesto. Se il server
+  // rifiuta (un'altra scheda ha cambiato le categorie) si rilegge l'elenco vero.
+  const lastReorder = useRef(0);
+  const reorderSections = useCallback(
+    async (ids: string[]) => {
+      const mine = ++lastReorder.current;
+      setSections((list) =>
+        ids.flatMap((id, position) => {
+          const found = list.find((s) => s.id === id);
+          return found ? [{ ...found, position }] : [];
+        }),
+      );
+      try {
+        const res = await client.PUT('/api/dispensa/sections/order', { body: { ids } });
+        if (res.data && !res.error) {
+          if (mine === lastReorder.current) setSections(res.data);
+          return true;
+        }
+      } catch {
+        // si rilegge sotto
+      }
+      await reload();
+      return false;
+    },
+    [client, reload],
+  );
+
   const saveGroup = useCallback(
     async (id: string | undefined, input: GroupInput): Promise<string | null> => {
       try {
@@ -255,6 +285,7 @@ function useDispensaState(client: ApiClient): DispensaState {
         run(() => client.PATCH('/api/dispensa/sections/{id}', { params: { path: { id } }, body })),
       deleteSection: (id) =>
         run(() => client.DELETE('/api/dispensa/sections/{id}', { params: { path: { id } } })),
+      reorderSections,
     }),
     [
       groups,
@@ -269,6 +300,7 @@ function useDispensaState(client: ApiClient): DispensaState {
       client,
       saveGroup,
       saveProduct,
+      reorderSections,
     ],
   );
 }

@@ -69,9 +69,12 @@ const group = (over: Partial<DispensaGroup> & { name: string }): DispensaGroup =
 const variant = (g: DispensaGroup, over: Partial<DispensaProduct> = {}): DispensaProduct =>
   product({ groupId: g.id, name: g.name, sectionId: g.sectionId, ...over });
 
-const section = (id: string, name: string): DispensaSection => ({
+const section = (id: string, name: string, position = 0): DispensaSection => ({
   id,
   name,
+  icon: 'package',
+  color: 'grigio',
+  position,
   createdAt: '2026-01-01T00:00:00.000Z',
 });
 
@@ -197,26 +200,32 @@ describe('prezzi', () => {
 });
 
 describe('groupSections', () => {
-  const cucina = section('00000000-0000-4000-8000-0000000000c1', 'Cucina');
-  const lavatrice = section('00000000-0000-4000-8000-0000000000c2', 'Lavatrice');
-  const bagno = section('00000000-0000-4000-8000-0000000000c3', 'Bagno');
+  const cucina = section('00000000-0000-4000-8000-0000000000c1', 'Cucina', 1);
+  const lavatrice = section('00000000-0000-4000-8000-0000000000c2', 'Lavatrice', 0);
+  const bagno = section('00000000-0000-4000-8000-0000000000c3', 'Bagno', 2);
 
-  test('sezioni in ordine alfabetico, anche vuote; «Senza sezione» in fondo e solo se serve', () => {
+  test('categorie nell’ordine scelto, anche vuote; «Senza categoria» in fondo e solo se serve', () => {
     const latte = group({ name: 'Latte', sectionId: cucina.id });
     const sapone = group({ name: 'Sapone' });
-    const sections = groupSections([latte, sapone], [], [lavatrice, cucina, bagno]);
+    const sections = groupSections([latte, sapone], [], [cucina, bagno, lavatrice]);
     expect(sections.map((s) => [s.title, s.rows.map((r) => r.group.name)])).toEqual([
-      ['Bagno', []],
-      ['Cucina', ['Latte']],
       ['Lavatrice', []],
-      ['Senza sezione', ['Sapone']],
+      ['Cucina', ['Latte']],
+      ['Bagno', []],
+      ['Senza categoria', ['Sapone']],
+    ]);
+    expect(sections.map((s) => s.section?.id ?? null)).toEqual([
+      lavatrice.id,
+      cucina.id,
+      bagno.id,
+      null,
     ]);
     expect(groupSections([latte], [], [cucina]).map((s) => s.title)).toEqual(['Cucina']);
   });
 
-  test('una voce con una sezione che non c’è più va in «Senza sezione»', () => {
+  test('un prodotto con una categoria che non c’è più va in «Senza categoria»', () => {
     const perso = group({ name: 'Riso', sectionId: '00000000-0000-4000-8000-0000000000ff' });
-    expect(groupSections([perso], [], []).map((s) => s.title)).toEqual(['Senza sezione']);
+    expect(groupSections([perso], [], []).map((s) => s.title)).toEqual(['Senza categoria']);
   });
 
   test('voci per nome; dentro le varianti ⭐ prima di 💸 prima di nessuna, poi marca, poi quantità', () => {

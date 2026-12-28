@@ -83,6 +83,13 @@ export interface MockNamed {
   name: string;
 }
 
+/** Una categoria (nel codice «sezione»): icona, colore e posizione si possono omettere. */
+export interface MockSection extends MockNamed {
+  icon?: string;
+  color?: string;
+  position?: number;
+}
+
 export interface MockOptions {
   /** Quanto aspetta la risposta di un movimento (lo stato cambia subito). */
   slowMovesMs?: number;
@@ -96,8 +103,10 @@ export interface MockOptions {
   failPhotos?: boolean;
   /** I file delle foto non si scaricano (404): la scheda deve mostrare il segnaposto. */
   brokenPhotoFiles?: boolean;
-  /** Le sezioni e i negozi di partenza. */
-  sections?: MockNamed[];
+  /** Le categorie e i negozi di partenza (le categorie in quest'ordine, se non dicono la posizione). */
+  sections?: MockSection[];
+  /** Il riordino delle categorie risponde 409, come se un'altra scheda le avesse cambiate. */
+  failOrder?: boolean;
   stores?: MockNamed[];
   /** Soglie e altro per le voci (per nome), o voci senza varianti. */
   groups?: (Partial<MockGroup> & { name: string })[];
@@ -183,7 +192,9 @@ export async function mockDispensaApi(
     created: [] as Record<string, unknown>[],
     patches: [] as { id: string; body: Record<string, unknown> }[],
     movements: [] as { id: string; body: { type: 'add' | 'remove'; quantity: number } }[],
-    sections: [...(opts.sections ?? [])],
+    sections: (opts.sections ?? []).map(
+      (s, i): Required<MockSection> => ({ icon: 'package', color: 'grigio', position: i, ...s }),
+    ),
     stores: [...(opts.stores ?? [])],
     /** Le sezioni create, rinominate e cancellate, nell'ordine. */
     sectionWrites: [] as { method: string; id?: string; body?: Record<string, unknown> }[],
@@ -231,7 +242,10 @@ export async function mockDispensaApi(
     '/groups': () => [...state.groups].sort(byName),
     '/links': () => state.links,
     '/stores': () => state.stores.map((s) => ({ address: null, createdAt: STAMP, ...s })),
-    '/sections': () => state.sections.map((s) => ({ createdAt: STAMP, ...s })),
+    '/sections': () =>
+      [...state.sections]
+        .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
+        .map((s) => ({ createdAt: STAMP, ...s })),
   };
   const writes: Record<string, (body: Body) => ReturnType<typeof json>> = {
     '/stock-in': (body) => {
@@ -251,9 +265,12 @@ export async function mockDispensaApi(
     },
     '/sections': (body) => {
       state.sectionWrites.push({ method: 'POST', body });
-      const made = {
+      const made: Required<MockSection> = {
         id: `00000000-0000-4000-8000-0000000005${String(state.sections.length).padStart(2, '0')}`,
         name: String(body.name),
+        icon: typeof body.icon === 'string' ? body.icon : 'package',
+        color: typeof body.color === 'string' ? body.color : 'grigio',
+        position: Math.max(-1, ...state.sections.map((x) => x.position)) + 1,
       };
       state.sections.push(made);
       return json({ ...made, createdAt: STAMP }, 201);
@@ -295,22 +312,35 @@ export async function mockDispensaApi(
     }
     return null;
   };
-  /** Una sezione: rinominarla o cancellarla (i suoi prodotti restano, senza sezione). */
+  /** Il riordino: tutte le categorie, nel nuovo ordine (un elenco diverso: 409). */
+  const reorder = (body: Body) => {
+    state.sectionWrites.push({ method: 'PUT', id: 'order', body });
+    const ids = body.ids as string[];
+    const same =
+      ids.length === state.sections.length && state.sections.every((s) => ids.includes(s.id));
+    if (opts.failOrder || !same) return json({ message: 'Le categorie sono cambiate' }, 409);
+    for (const s of state.sections) s.position = ids.indexOf(s.id);
+    return json(reads['/sections']?.());
+  };
+  const patchSection = (found: Required<MockSection>, body: Body) => {
+    state.sectionWrites.push({ method: 'PATCH', id: found.id, body });
+    for (const key of ['name', 'icon', 'color'] as const)
+      if (typeof body[key] === 'string') found[key] = body[key];
+    return json({ ...found, createdAt: STAMP });
+  };
+  const dropSection = (found: Required<MockSection>) => {
+    state.sectionWrites.push({ method: 'DELETE', id: found.id });
+    state.sections = state.sections.filter((s) => s !== found);
+    for (const g of state.groups) if (g.sectionId === found.id) g.sectionId = null;
+    return { status: 204 };
+  };
+  /** Una categoria: riordinare, cambiarla o cancellarla (i suoi prodotti restano, senza). */
   const onSection = (method: string, id: string | undefined, body: Body) => {
+    if (method === 'PUT' && id === 'order') return reorder(body);
     const found = state.sections.find((s) => s.id === id);
     if (!found) return null;
-    if (method === 'PATCH') {
-      state.sectionWrites.push({ method, id: found.id, body });
-      found.name = String(body.name);
-      return json({ ...found, createdAt: STAMP });
-    }
-    if (method === 'DELETE') {
-      state.sectionWrites.push({ method, id: found.id });
-      state.sections = state.sections.filter((s) => s !== found);
-      for (const g of state.groups) if (g.sectionId === found.id) g.sectionId = null;
-      return { status: 204 };
-    }
-    return null;
+    if (method === 'PATCH') return patchSection(found, body);
+    return method === 'DELETE' ? dropSection(found) : null;
   };
   /** Una voce: cambiarla (il livello segna la data) o cancellarla con le sue varianti. */
   const onGroup = (method: string, id: string | undefined, body: Body) => {
