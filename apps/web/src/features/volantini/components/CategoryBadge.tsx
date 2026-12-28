@@ -1,18 +1,13 @@
 // Il segno di una categoria: la sua icona in un cerchio del suo colore, e il
 // nome dove c'è posto. Senza categoria: un'etichetta grigia.
 
-import type { CategoryColor, ProductCategory } from '@rc/dc/model';
+import type { ProductCategory } from '@rc/dc/model';
 import { cn } from '@rc/ui/lib/utils';
-import type { CSSProperties } from 'react';
 
-import { CATEGORY_ICON } from './categoryIcons.ts';
+import { CATEGORY_ICON } from '../../../components/category/categoryIcons.ts';
+import { categoryStyle } from '../../../components/category/categoryStyle.ts';
 
 export const NO_CATEGORY = 'Senza categoria';
-
-export const categoryStyle = (color: CategoryColor): CSSProperties => ({
-  backgroundColor: `var(--vl-cat-${color}-bg)`,
-  color: `var(--vl-cat-${color}-fg)`,
-});
 
 export function CategoryBadge({
   category,

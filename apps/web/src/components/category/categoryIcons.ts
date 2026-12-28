@@ -1,4 +1,5 @@
-// Le icone delle categorie: il componente Lucide e un nome per chi non le vede.
+// Le icone delle categorie (Volantini e Dispensa): il componente Lucide e un nome per chi
+// non le vede.
 // I nomi salvati sono quelli di CATEGORY_ICONS in @rc/dc/model.
 
 import type { CategoryIcon } from '@rc/dc/model';

@@ -1,1 +1,56 @@
 @import "@rc/ui/globals.css";
+
+/* I pastelli delle categorie (Volantini e Dispensa): sfondo e segno, chiaro e scuro.
+   Su :root e non sul tema, perché finestre e menu stanno in un portale. */
+:root {
+  --cat-rosa-bg: oklch(0.92 0.06 355);
+  --cat-rosa-fg: oklch(0.38 0.096 355);
+  --cat-pesca-bg: oklch(0.92 0.06 35);
+  --cat-pesca-fg: oklch(0.38 0.096 35);
+  --cat-albicocca-bg: oklch(0.92 0.07 65);
+  --cat-albicocca-fg: oklch(0.38 0.112 65);
+  --cat-limone-bg: oklch(0.92 0.08 100);
+  --cat-limone-fg: oklch(0.38 0.128 100);
+  --cat-menta-bg: oklch(0.92 0.06 165);
+  --cat-menta-fg: oklch(0.38 0.096 165);
+  --cat-salvia-bg: oklch(0.92 0.045 135);
+  --cat-salvia-fg: oklch(0.38 0.072 135);
+  --cat-acqua-bg: oklch(0.92 0.05 195);
+  --cat-acqua-fg: oklch(0.38 0.08 195);
+  --cat-cielo-bg: oklch(0.92 0.055 235);
+  --cat-cielo-fg: oklch(0.38 0.088 235);
+  --cat-pervinca-bg: oklch(0.92 0.06 270);
+  --cat-pervinca-fg: oklch(0.38 0.096 270);
+  --cat-lavanda-bg: oklch(0.92 0.06 305);
+  --cat-lavanda-fg: oklch(0.38 0.096 305);
+  --cat-sabbia-bg: oklch(0.92 0.035 80);
+  --cat-sabbia-fg: oklch(0.38 0.056 80);
+  --cat-grigio-bg: oklch(0.92 0.01 260);
+  --cat-grigio-fg: oklch(0.38 0.016 260);
+}
+.dark {
+  --cat-rosa-bg: oklch(0.37 0.066 355);
+  --cat-rosa-fg: oklch(0.93 0.06 355);
+  --cat-pesca-bg: oklch(0.37 0.066 35);
+  --cat-pesca-fg: oklch(0.93 0.06 35);
+  --cat-albicocca-bg: oklch(0.37 0.077 65);
+  --cat-albicocca-fg: oklch(0.93 0.07 65);
+  --cat-limone-bg: oklch(0.37 0.088 100);
+  --cat-limone-fg: oklch(0.93 0.08 100);
+  --cat-menta-bg: oklch(0.37 0.066 165);
+  --cat-menta-fg: oklch(0.93 0.06 165);
+  --cat-salvia-bg: oklch(0.37 0.05 135);
+  --cat-salvia-fg: oklch(0.93 0.045 135);
+  --cat-acqua-bg: oklch(0.37 0.055 195);
+  --cat-acqua-fg: oklch(0.93 0.05 195);
+  --cat-cielo-bg: oklch(0.37 0.061 235);
+  --cat-cielo-fg: oklch(0.93 0.055 235);
+  --cat-pervinca-bg: oklch(0.37 0.066 270);
+  --cat-pervinca-fg: oklch(0.93 0.06 270);
+  --cat-lavanda-bg: oklch(0.37 0.066 305);
+  --cat-lavanda-fg: oklch(0.93 0.06 305);
+  --cat-sabbia-bg: oklch(0.37 0.039 80);
+  --cat-sabbia-fg: oklch(0.93 0.035 80);
+  --cat-grigio-bg: oklch(0.37 0.011 260);
+  --cat-grigio-fg: oklch(0.93 0.01 260);
+}
