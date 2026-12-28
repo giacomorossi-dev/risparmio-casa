@@ -4,7 +4,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { mockDispensaApi } from './dispensa-mock.ts';
 
 const card = (page: Page, name: string) =>
-  page.locator(`[data-testid="product-card"][data-product-name="${name}"]`);
+  page.locator(`[data-testid="product-row"][data-product-name="${name}"]`);
 
 /** L'id della prima voce del mock. */
 const FIRST_ID = '00000000-0000-4000-8000-000000000001';
@@ -61,7 +61,10 @@ const openNew = async (page: Page) => {
 };
 
 const openEdit = async (page: Page, name: string) => {
-  await card(page, name).getByRole('button', { name: 'Modifica prodotto' }).click();
+  await card(page, name)
+    .getByRole('button', { name: `Azioni per ${name}` })
+    .click();
+  await page.getByRole('menuitem', { name: 'Modifica' }).click();
   return page.getByRole('dialog', { name: 'Modifica prodotto' });
 };
 

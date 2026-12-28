@@ -1,14 +1,14 @@
 import { Button } from '@rc/ui/components/button';
 import { createFileRoute } from '@tanstack/react-router';
-import { Plus, Store, Tags } from 'lucide-react';
-import { useState } from 'react';
+import { LayoutList, Plus, Store } from 'lucide-react';
+import { useRef, useState } from 'react';
 
 import { appBySlug } from '../../apps.ts';
 import { Hero } from '../../components/Hero.tsx';
-import { ProductCard } from '../../features/dispensa/components/ProductCard.tsx';
 import { ProductDialog } from '../../features/dispensa/components/ProductDialog.tsx';
+import { ProductTable } from '../../features/dispensa/components/ProductTable.tsx';
+import { SectionsDialog } from '../../features/dispensa/components/SectionsDialog.tsx';
 import { StoresDialog } from '../../features/dispensa/components/StoresDialog.tsx';
-import { TagsDialog } from '../../features/dispensa/components/TagsDialog.tsx';
 import { ToCheck } from '../../features/dispensa/components/ToCheck.tsx';
 import { useDispensa } from '../../features/dispensa/lib/useDispensa.tsx';
 
@@ -20,12 +20,11 @@ export const Route = createFileRoute('/dispensa/')({
 });
 
 function DispensaIndex() {
-  const { products, loading, loaded, error } = useDispensa();
+  const { products, sections, loading, loaded, error } = useDispensa();
   const [newProduct, setNewProduct] = useState(false);
   const [storesOpen, setStoresOpen] = useState(false);
-  const [tagsOpen, setTagsOpen] = useState(false);
-  // Memoria di sessione: l'ultimo negozio usato precompila i movimenti.
-  const [lastStoreId, setLastStoreId] = useState<string | undefined>(undefined);
+  const [sectionsOpen, setSectionsOpen] = useState(false);
+  const newButton = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="space-y-8">
@@ -36,14 +35,14 @@ function DispensaIndex() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => setNewProduct(true)}>
+        <Button ref={newButton} onClick={() => setNewProduct(true)}>
           <Plus className="size-4" /> Nuovo prodotto
         </Button>
         <Button variant="outline" onClick={() => setStoresOpen(true)}>
           <Store className="size-4" /> Negozi
         </Button>
-        <Button variant="outline" onClick={() => setTagsOpen(true)}>
-          <Tags className="size-4" /> Tag
+        <Button variant="outline" onClick={() => setSectionsOpen(true)}>
+          <LayoutList className="size-4" /> Sezioni
         </Button>
       </div>
 
@@ -57,28 +56,21 @@ function DispensaIndex() {
 
       {loading ? (
         <p className="text-muted-foreground">Caricamento…</p>
-      ) : products.length === 0 ? (
+      ) : !loaded ? (
         <p className="text-muted-foreground">
-          {loaded
-            ? 'Nessun prodotto ancora. Aggiungi il primo con “Nuovo prodotto”.'
-            : 'I prodotti non si sono letti: ricarica la pagina per riprovare.'}
+          I prodotti non si sono letti: ricarica la pagina per riprovare.
+        </p>
+      ) : products.length === 0 && sections.length === 0 ? (
+        <p className="text-muted-foreground">
+          Nessun prodotto ancora. Aggiungi il primo con “Nuovo prodotto”.
         </p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              lastStoreId={lastStoreId}
-              onStoreUsed={setLastStoreId}
-            />
-          ))}
-        </div>
+        <ProductTable newButton={newButton} />
       )}
 
       {newProduct && <ProductDialog open onOpenChange={(o) => !o && setNewProduct(false)} />}
       {storesOpen && <StoresDialog open onOpenChange={(o) => !o && setStoresOpen(false)} />}
-      {tagsOpen && <TagsDialog open onOpenChange={(o) => !o && setTagsOpen(false)} />}
+      {sectionsOpen && <SectionsDialog open onOpenChange={(o) => !o && setSectionsOpen(false)} />}
     </div>
   );
 }

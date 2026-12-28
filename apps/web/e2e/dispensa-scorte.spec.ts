@@ -4,13 +4,18 @@ import { daysAgo, mockDispensaApi } from './dispensa-mock.ts';
 
 // Le voci della Dispensa a pezzi o a occhio, con l'API finta nel browser.
 const card = (page: Page, name: string) =>
-  page.locator(`[data-testid="product-card"][data-product-name="${name}"]`);
+  page.locator(`[data-testid="product-row"][data-product-name="${name}"]`);
 
 test.describe('Dispensa: a pezzi o a occhio', () => {
-  test('le schede hanno il bordo sottile e, sotto, l’ombra morbida', async ({ page }) => {
+  test('le schede delle sezioni hanno il bordo sottile e, sotto, l’ombra morbida', async ({
+    page,
+  }) => {
     await mockDispensaApi(page, [{ name: 'Latte', currentStock: 2 }]);
     await page.goto('/dispensa');
-    const shadow = await card(page, 'Latte').evaluate((el) => getComputedStyle(el).boxShadow);
+    const shadow = await page
+      .getByTestId('dispensa-section')
+      .first()
+      .evaluate((el) => getComputedStyle(el).boxShadow);
     // Il bordo è un ring di 1 px (primitivo Card), l'ombra morbida viene dal wrapper.
     expect(shadow).toContain('0px 0px 0px 1px');
     expect(shadow).toContain('18px 36px -26px');
@@ -37,26 +42,6 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
       { type: 'remove', quantity: 1 },
       { type: 'add', quantity: 1 },
     ]);
-  });
-
-  test('a occhio: il livello si sceglie sulla scheda', async ({ page }) => {
-    const mock = await mockDispensaApi(page, [
-      { name: 'Detersivo', tracking: 'level', level: 2, levelCheckedAt: daysAgo(1) },
-    ]);
-    await page.goto('/dispensa');
-    const levels = card(page, 'Detersivo').getByRole('group', { name: 'Quanto Detersivo c’è' });
-    await expect(levels.getByRole('button', { name: 'Medio' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(card(page, 'Detersivo').getByTestId('current-stock')).toHaveCount(0);
-    await levels.getByRole('button', { name: 'Poco' }).click();
-    await expect(levels.getByRole('button', { name: 'Poco' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(card(page, 'Detersivo').getByText('ti serve')).toBeVisible();
-    expect(mock.patches.map((p) => p.body)).toEqual([{ level: 1 }]);
   });
 
   test('da controllare: le voci a occhio non guardate da 3 settimane', async ({ page }) => {
@@ -144,13 +129,12 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     const due = page.getByRole('region', { name: 'Da controllare' });
     await due.getByRole('button', { name: 'Va bene così: Aceto' }).click();
     await expect(page.getByRole('alert')).toContainText('Modifica non salvata.');
-    // Poi il burro si controlla dalla sua scheda: il fuoco resta lì.
-    const poco = card(page, 'Burro')
-      .getByRole('group', { name: 'Quanto Burro c’è' })
-      .getByRole('button', { name: 'Poco' });
-    await poco.click();
+    // Poi il burro si controlla dalla sua riga: il fuoco resta lì.
+    const level = card(page, 'Burro').getByRole('combobox', { name: 'Quanto Burro c’è' });
+    await level.click();
+    await page.getByRole('option', { name: 'Poco' }).click();
     await expect(due.getByText('Burro')).toHaveCount(0);
-    await expect(poco).toBeFocused();
+    await expect(level).toBeFocused();
   });
 
   test('se la dispensa non risponde, «Da controllare» non dice che è tutto a posto', async ({
@@ -180,7 +164,8 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
   test('«Carico…» apre il carico della voce', async ({ page }) => {
     const mock = await mockDispensaApi(page, [{ name: 'Latte', currentStock: 1 }]);
     await page.goto('/dispensa');
-    await card(page, 'Latte').getByRole('button', { name: 'Carico…' }).click();
+    await card(page, 'Latte').getByRole('button', { name: 'Azioni per Latte' }).click();
+    await page.getByRole('menuitem', { name: 'Carico…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Carico di Latte' });
     await dialog.getByLabel('Quantità (pezzi)').fill('3');
     await dialog.getByRole('button', { name: 'Registra il carico' }).click();
@@ -203,7 +188,6 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
     const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
     await dialog.getByLabel('Nome').fill('Caffè');
-    await dialog.getByLabel('Unità di misura').fill('Pezzo');
     const tracking = dialog.getByRole('group', { name: 'Come la conti' });
     await expect(tracking.getByRole('button', { name: 'A pezzi' })).toHaveAttribute(
       'aria-pressed',

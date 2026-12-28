@@ -17,14 +17,14 @@ import {
   SelectValue,
 } from '@rc/ui/components/select';
 import { useId, useState } from 'react';
-import { cheapestOption, type DispensaProduct } from '../lib/stock.ts';
+import { type DispensaProduct, productTitle } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 const NONE = '__none__';
 
-/** Il carico di una voce a pezzi: quanti, quando, dove e quale opzione d'acquisto. */
+/** Il carico di una voce a pezzi: quanti, quando e dove. */
 export function StockMovementDialog({
   product,
   open,
@@ -45,7 +45,6 @@ export function StockMovementDialog({
   const [quantity, setQuantity] = useState(1);
   const [date, setDate] = useState(todayIso);
   const [storeId, setStoreId] = useState(lastStoreId ?? NONE);
-  const [optionId, setOptionId] = useState(() => cheapestOption(product.options)?.id ?? NONE);
   const [busy, setBusy] = useState(false);
 
   // Base UI Select: `items` (valore→etichetta) fa mostrare l'etichetta nel trigger.
@@ -53,18 +52,6 @@ export function StockMovementDialog({
     [NONE]: 'Nessuno',
     ...Object.fromEntries(stores.map((s) => [s.id, s.name])),
   };
-  const optionItems: Record<string, string> = {
-    [NONE]: 'Nessuna',
-    ...Object.fromEntries(
-      product.options.map((o) => [
-        o.id,
-        [o.brand, o.packagePrice != null ? `${o.packagePrice.toFixed(2)} €` : null]
-          .filter(Boolean)
-          .join(' · ') || 'Opzione',
-      ]),
-    ),
-  };
-
   const submit = async () => {
     if (quantity <= 0) return;
     setBusy(true);
@@ -73,7 +60,6 @@ export function StockMovementDialog({
       quantity,
       occurredAt: new Date(date).toISOString(),
       ...(storeId !== NONE && { storeId }),
-      ...(optionId !== NONE && { optionId }),
     });
     if (storeId !== NONE) onStoreUsed?.(storeId);
     setBusy(false);
@@ -84,7 +70,7 @@ export function StockMovementDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Carico di {product.name}</DialogTitle>
+          <DialogTitle>Carico di {productTitle(product)}</DialogTitle>
           <DialogDescription>Quanti pezzi, quando e dove li hai comprati.</DialogDescription>
         </DialogHeader>
 
@@ -128,31 +114,6 @@ export function StockMovementDialog({
               </SelectContent>
             </Select>
           </div>
-
-          {product.options.length > 0 && (
-            <div className="grid gap-2">
-              <Label>Opzione acquistata (opzionale)</Label>
-              <Select
-                items={optionItems}
-                value={optionId}
-                onValueChange={(v) => setOptionId(v ?? NONE)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Nessuna" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Nessuna</SelectItem>
-                  {product.options.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>
-                      {[o.brand, o.packagePrice != null ? `${o.packagePrice.toFixed(2)} €` : null]
-                        .filter(Boolean)
-                        .join(' · ') || 'Opzione'}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
         </div>
 
         <DialogFooter>

@@ -1,40 +1,119 @@
 import type { Schemas } from '@rc/api-client';
+import { productKey } from '@rc/dc/model';
 
 export type DispensaProduct = Schemas['DispensaProduct'];
-export type DispensaOption = Schemas['DispensaOption'];
 export type DispensaMovement = Schemas['DispensaMovement'];
 export type DispensaStore = Schemas['DispensaStore'];
-export type DispensaTag = Schemas['DispensaTag'];
+export type DispensaSection = Schemas['DispensaSection'];
 
 /**
- * Prezzo per unità di misura del prodotto = prezzo confezione / quantità per
- * confezione. È lo stesso calcolo della colonna "Prezzo Unitario" del CSV e del
- * motore di quale-conviene. `null` se il prezzo manca o la quantità non è valida.
+ * Prezzo per unità di misura = prezzo confezione / quantità per confezione. È lo
+ * stesso calcolo della colonna "Prezzo Unitario" del foglio e del motore di
+ * quale-conviene. `null` se il prezzo manca o la quantità non è valida.
  */
 export const unitPrice = (
-  option: Pick<DispensaOption, 'packagePrice' | 'packageQty'>,
+  p: Pick<DispensaProduct, 'packagePrice' | 'packageQty'>,
 ): number | null => {
-  if (option.packagePrice === null || option.packagePrice === undefined) return null;
-  if (!option.packageQty || option.packageQty <= 0) return null;
-  return option.packagePrice / option.packageQty;
+  if (p.packagePrice === null) return null;
+  if (!p.packageQty || p.packageQty <= 0) return null;
+  return p.packagePrice / p.packageQty;
+};
+
+// ─── Come si chiama un prodotto ──────────────────────────────────────────────
+
+/** «Svelto Detergente piatti»: marca e nome, come si dice al negozio. */
+export const productTitle = (p: Pick<DispensaProduct, 'brand' | 'name'>): string =>
+  p.brand ? `${p.brand} ${p.name}` : p.name;
+
+const quantity = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: 4 });
+
+/** La confezione: «3 Litro», «0,94 Litro»; solo quello che c'è, o niente. */
+export const sizeText = (p: Pick<DispensaProduct, 'packageQty' | 'unit'>): string =>
+  [p.packageQty === null ? null : quantity(p.packageQty), p.unit].filter(Boolean).join(' ');
+
+/** Nei menu, dove i nomi si ripetono: «Svelto Detergente piatti · 3 Litro». */
+export const productLabel = (
+  p: Pick<DispensaProduct, 'brand' | 'name' | 'packageQty' | 'unit'>,
+): string => [productTitle(p), sizeText(p)].filter(Boolean).join(' · ');
+
+// ─── Prezzi ──────────────────────────────────────────────────────────────────
+
+/** «2,97 €»; sotto i 10 centesimi tre decimali («0,041 €»), se no sembrano tutti uguali. */
+export const euro = (n: number): string => {
+  const digits = n < 0.1 ? 3 : 2;
+  return `${n.toLocaleString('it-IT', { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`;
+};
+
+/** «0,99 €/Litro»; null se manca l'unità o non c'è un prezzo unitario. */
+export const unitPriceText = (
+  p: Pick<DispensaProduct, 'packagePrice' | 'packageQty' | 'unit'>,
+): string | null => {
+  const price = unitPrice(p);
+  return price === null || !p.unit ? null : `${euro(price)}/${p.unit}`;
 };
 
 /**
- * L'opzione d'acquisto più conveniente (minor €/unità). Le opzioni senza prezzo
- * sono ignorate. `null` se nessuna opzione ha un prezzo confrontabile.
+ * I più convenienti: in ogni gruppo di almeno due prodotti con un prezzo unitario, lo
+ * stesso nome e la stessa unità (senza maiuscole né accenti), quello che costa meno.
  */
-export const cheapestOption = (options: readonly DispensaOption[]): DispensaOption | null => {
-  let best: DispensaOption | null = null;
-  let bestPrice = Number.POSITIVE_INFINITY;
-  for (const opt of options) {
-    const price = unitPrice(opt);
-    if (price !== null && price < bestPrice) {
-      bestPrice = price;
-      best = opt;
-    }
+export function cheapestIds(products: readonly DispensaProduct[]): Set<string> {
+  const groups = new Map<string, { id: string; price: number }[]>();
+  for (const p of products) {
+    const price = unitPrice(p);
+    if (price === null || !p.unit) continue;
+    const key = `${productKey(p.name)}|${productKey(p.unit)}`;
+    groups.set(key, [...(groups.get(key) ?? []), { id: p.id, price }]);
   }
-  return best;
-};
+  const ids = new Set<string>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const best = group.reduce((a, b) => (b.price < a.price ? b : a));
+    ids.add(best.id);
+  }
+  return ids;
+}
+
+// ─── Le sezioni ──────────────────────────────────────────────────────────────
+
+export interface SectionGroup {
+  /** l'id della sezione, o `none` per i prodotti senza */
+  key: string;
+  title: string;
+  products: DispensaProduct[];
+}
+
+const collator = new Intl.Collator('it', { sensitivity: 'base', numeric: true });
+const CHOICE_ORDER = { quality: 0, saving: 1 } as const;
+const choiceRank = (p: DispensaProduct) => (p.choice ? CHOICE_ORDER[p.choice] : 2);
+
+/** Come nel foglio: per nome, poi ⭐ prima di 💸 prima di nessuna, poi marca, poi quantità. */
+const byRow = (a: DispensaProduct, b: DispensaProduct) =>
+  collator.compare(a.name, b.name) ||
+  choiceRank(a) - choiceRank(b) ||
+  collator.compare(a.brand ?? '', b.brand ?? '') ||
+  (a.packageQty ?? 0) - (b.packageQty ?? 0);
+
+/**
+ * I prodotti divisi per sezione, in ordine alfabetico; le sezioni vuote ci sono (sono
+ * dell'utente). «Senza sezione» in fondo, solo se ha prodotti: anche quelli la cui
+ * sezione non c'è più.
+ */
+export function sectionGroups(
+  products: readonly DispensaProduct[],
+  sections: readonly DispensaSection[],
+): SectionGroup[] {
+  const known = new Set(sections.map((s) => s.id));
+  const groups: SectionGroup[] = [...sections]
+    .sort((a, b) => collator.compare(a.name, b.name))
+    .map((s) => ({
+      key: s.id,
+      title: s.name,
+      products: products.filter((p) => p.sectionId === s.id).sort(byRow),
+    }));
+  const loose = products.filter((p) => !p.sectionId || !known.has(p.sectionId)).sort(byRow);
+  if (loose.length > 0) groups.push({ key: 'none', title: 'Senza sezione', products: loose });
+  return groups;
+}
 
 /** Scorta corrente da un elenco di movimenti: Σ carichi − Σ scarichi. */
 export const stockFromMovements = (movements: readonly DispensaMovement[]): number =>
