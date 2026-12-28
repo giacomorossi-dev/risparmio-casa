@@ -42,8 +42,24 @@ const UNIT_OPTIONS: { value: PriceUnit; label: string }[] = [
   { value: 'l', label: 'l' },
   { value: 'pz', label: 'pezzi' },
 ];
-const PER_TEXT: Record<PricePer, string> = { kg: 'al kg', l: 'al litro', pz: 'al pezzo' };
-const PER_NAME: Record<PricePer, string> = { kg: 'chili', l: 'litri', pz: 'pezzi' };
+const PER_TEXT: Record<PricePer, string> = {
+  kg: 'al kg',
+  l: 'al litro',
+  pz: 'al pezzo',
+  lavaggio: 'al lavaggio',
+  capsula: 'alla capsula',
+  rotolo: 'al rotolo',
+  strappo: 'allo strappo',
+};
+const PER_NAME: Record<PricePer, string> = {
+  kg: 'chili',
+  l: 'litri',
+  pz: 'pezzi',
+  lavaggio: 'lavaggi',
+  capsula: 'capsule',
+  rotolo: 'rotoli',
+  strappo: 'strappi',
+};
 const MIN_ROWS = 2;
 const MAX_ROWS = 6;
 
@@ -68,9 +84,10 @@ function summary(cmp: PriceComparison): string {
     const names = `${pers.slice(0, -1).join(', ')} e ${pers.at(-1)}`;
     return `Non si confrontano ${names}: scegli unità dello stesso tipo.`;
   }
-  const best = cmp.best === null ? null : cmp.rows[cmp.best];
-  if (cmp.best === null || !best) return '—';
-  return `Prodotto ${cmp.best + 1}, a ${eur.format(best.value)} ${PER_TEXT[best.per]}`;
+  const first = cmp.winners[0] ?? null;
+  const best = first === null ? null : cmp.rows[first];
+  if (first === null || !best) return '—';
+  return `Prodotto ${first + 1}, a ${eur.format(best.value)} ${PER_TEXT[best.per]}`;
 }
 
 function RowNote({ result, best }: { result: ComparedRow | null; best: boolean }) {
@@ -175,7 +192,7 @@ export function ConfrontaPrezzi() {
           index={i}
           row={row}
           result={cmp.rows[i] ?? null}
-          best={cmp.best === i}
+          best={cmp.winners.includes(i)}
           canRemove={rows.length > MIN_ROWS}
           priceRef={(el) => {
             if (el) priceInputs.current.set(row.id, el);
@@ -205,7 +222,11 @@ export function ConfrontaPrezzi() {
         <Plus />
         Aggiungi un prodotto
       </Button>
-      <Result label="Conviene" value={summary(cmp)} muted={cmp.best === null && !cmp.mixed} />
+      <Result
+        label="Conviene"
+        value={summary(cmp)}
+        muted={cmp.winners.length === 0 && !cmp.mixed}
+      />
     </ToolBody>
   );
 }
