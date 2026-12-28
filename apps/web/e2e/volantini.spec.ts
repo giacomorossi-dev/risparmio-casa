@@ -725,6 +725,25 @@ test.describe('volantini', () => {
     await expect(groupButton(page, /^latte/)).not.toContainText('ti serve');
   });
 
+  test('in dispensa somma le varianti nell’unità della voce, con le sue soglie', async ({
+    page,
+  }) => {
+    await mockVolantiniApi(page);
+    await mockDispensaApi(
+      page,
+      [
+        { name: 'Latte', brand: 'Granarolo', packageQty: 1, unit: 'Litro', currentStock: 3 },
+        { name: 'Latte', brand: 'Parmalat', packageQty: 0.5, unit: 'Litro', currentStock: 1 },
+      ],
+      [{ productKey: 'latte', productId: DISPENSA_FIRST }],
+      { groups: [{ name: 'Latte', countUnit: 'l', lowBelow: 2, fullFrom: 5 }] },
+    );
+    await page.goto('/volantini');
+    const latte = page.getByRole('region', { name: 'latte', exact: true });
+    await expect(latte).toContainText('In dispensa: 4 pezzi · 3,5 litri · medio (2 prodotti)');
+    await expect(latte).not.toContainText('ti serve');
+  });
+
   test('un prodotto a occhio dice il livello', async ({ page }) => {
     await mockVolantiniApi(page);
     await mockDispensaApi(

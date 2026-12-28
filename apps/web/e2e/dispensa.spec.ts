@@ -6,40 +6,46 @@ import { expect, test } from '@playwright/test';
 test.describe('dispensa', () => {
   test.skip(process.env.DISPENSA_E2E !== '1', 'Richiede API + DB (DISPENSA_E2E=1)');
 
-  test('crea un prodotto con confezione e prezzo, carica e scarica la scorta', async ({ page }) => {
+  test('crea una voce e una variante, carica e scarica la scorta', async ({ page }) => {
     const name = `E2E Caffè ${Date.now()}`;
     await page.goto('/dispensa');
     await expect(page.getByRole('heading', { name: 'La tua dispensa' })).toBeVisible();
 
-    // Nuovo prodotto: 0,25 Kilo a 3,00 € → 12,00 €/Kilo
-    await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
-    await dialog.getByLabel('Nome').fill(name);
-    await dialog.getByLabel('Quantità per confezione').fill('0,25');
-    await dialog.getByLabel('Unità', { exact: true }).fill('Kilo');
-    await dialog.getByLabel('Prezzo (€)').fill('3');
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    // La voce, poi una variante: 0,25 Kilo a 3,00 € → 12,00 €/Kilo
+    await page.getByRole('link', { name: 'Nuova voce' }).click();
+    const voce = page.getByRole('region', { name: 'Nuova voce' });
+    await voce.getByLabel('Nome').fill(name);
+    await voce.getByRole('button', { name: 'Salva' }).click();
+    await page.getByRole('link', { name: `Aggiungi una variante a ${name}` }).click();
+    const form = page.getByRole('region', { name: 'Nuova variante' });
+    await form.getByLabel('Quantità per confezione').fill('0,25');
+    await form.getByLabel('Unità', { exact: true }).fill('Kilo');
+    await form.getByLabel('Prezzo (€)').fill('3');
+    await form.getByRole('button', { name: 'Salva' }).click();
 
     const row = page.locator(`[data-testid="product-row"][data-product-name="${name}"]`);
+    const label = `${name} · 0,25 Kilo`;
     await expect(row).toBeVisible();
     await expect(row).toContainText('12,00 €/Kilo');
     await expect(row.getByTestId('current-stock')).toHaveText('0');
 
     // Carico +3
-    await row.getByRole('button', { name: `Azioni per ${name}` }).click();
+    await row.getByRole('button', { name: `Azioni per ${label}` }).click();
     await page.getByRole('menuitem', { name: 'Carico…' }).click();
     await page.getByLabel('Quantità (pezzi)').fill('3');
     await page.getByRole('button', { name: 'Registra il carico' }).click();
     await expect(row.getByTestId('current-stock')).toHaveText('3');
 
     // Scarico -1 → 2
-    await row.getByRole('button', { name: `Togli un pezzo di ${name}` }).click();
+    await row.getByRole('button', { name: `Togli un pezzo di ${label}` }).click();
     await expect(row.getByTestId('current-stock')).toHaveText('2');
 
-    // Pulizia: elimina il prodotto creato
-    await row.getByRole('button', { name: `Azioni per ${name}` }).click();
-    await page.getByRole('menuitem', { name: 'Elimina' }).click();
+    // Pulizia: elimina la voce creata, e con lei la variante
+    await page.getByRole('button', { name: `Azioni per la voce ${name}` }).click();
+    await page.getByRole('menuitem', { name: 'Elimina voce' }).click();
     await page.getByRole('button', { name: 'Sì, elimina' }).click();
-    await expect(row).toHaveCount(0);
+    await expect(page.locator(`[data-testid="group-row"][data-group-name="${name}"]`)).toHaveCount(
+      0,
+    );
   });
 });
