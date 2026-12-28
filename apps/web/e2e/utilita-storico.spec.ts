@@ -109,6 +109,26 @@ test.describe('storico delle utilità', () => {
     await expect(item).toContainText(/1 l a 1,29\s*€ · 500 ml a 0,75\s*€/);
   });
 
+  test('una voce di una versione vecchia riparte dai numeri di partenza', async ({ page }) => {
+    // Un'unità che non c'è più (rinominata o tolta): riaprirla non deve rompere l'utilità.
+    await page.addInitScript(() => {
+      const old = {
+        id: 'vecchia',
+        at: Date.now() - 60_000,
+        values: { cat: 'sparita', from: 'x', to: 'y', val: '3' },
+        result: '3 x = 3 y',
+        detail: '',
+      };
+      localStorage.setItem('utilita:storico', JSON.stringify({ 'convertitore-unita': [old] }));
+    });
+    await openTool(page, 'convertitore-unita');
+    await history(page)
+      .getByRole('button', { name: /^3 x = 3 y/ })
+      .click();
+    await expect(page.getByLabel('Valore')).toHaveValue('1');
+    await expect(page.getByRole('heading', { level: 1, name: 'Convertitore unità' })).toBeVisible();
+  });
+
   test('uno storico rovinato non rompe l’utilità', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('utilita:storico', '{rotto'));
     await openTool(page, 'sconto');

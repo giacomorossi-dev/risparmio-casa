@@ -1,4 +1,5 @@
 import {
+  Component,
   createContext,
   type Dispatch,
   type ReactNode,
@@ -91,7 +92,50 @@ class Session {
 
 const SessionContext = createContext<Session | null>(null);
 
+/**
+ * Se i numeri di una voce riaperta rompono l'utilità (una voce di una versione vecchia, con
+ * un'unità o un ingrediente che non c'è più), si riparte dai numeri di partenza. Senza numeri
+ * riaperti l'errore sale com'è.
+ */
+class RestoreBoundary extends Component<
+  { onError: (() => void) | null; children: ReactNode },
+  { error: unknown }
+> {
+  override state: { error: unknown } = { error: null };
+  static getDerivedStateFromError(error: unknown) {
+    return { error };
+  }
+  override componentDidCatch() {
+    this.props.onError?.();
+  }
+  override render() {
+    if (this.state.error === null) return this.props.children;
+    if (!this.props.onError) throw this.state.error;
+    return null;
+  }
+}
+
 export function ToolSession({
+  slug,
+  restore,
+  children,
+}: {
+  slug: string;
+  restore: Record<string, unknown> | null;
+  children: ReactNode;
+}) {
+  const [fallback, setFallback] = useState(false);
+  const from = fallback ? null : restore;
+  return (
+    <RestoreBoundary key={String(fallback)} onError={from ? () => setFallback(true) : null}>
+      <SessionProvider slug={slug} restore={from}>
+        {children}
+      </SessionProvider>
+    </RestoreBoundary>
+  );
+}
+
+function SessionProvider({
   slug,
   restore,
   children,
