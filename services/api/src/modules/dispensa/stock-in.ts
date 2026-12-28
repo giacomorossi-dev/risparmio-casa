@@ -81,7 +81,7 @@ async function createProducts(
     }
     const [row] = await tx
       .insert(dispensaProducts)
-      .values({ userId, name, unit: 'Pezzo', tracking: 'pieces' })
+      .values({ userId, name, tracking: 'pieces' })
       .returning({ id: dispensaProducts.id });
     if (!row) throw new HTTPException(500, { message: 'Voce non creata' });
     created.set(productKey(name), row.id);

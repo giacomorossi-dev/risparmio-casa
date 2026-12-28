@@ -113,6 +113,20 @@
       "when": 1798392697801,
       "tag": "0015_dispensa_foto",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798453075028,
+      "tag": "0016_dispensa_prodotti",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798453095049,
+      "tag": "0017_dispensa_prodotti_pulizia",
+      "breakpoints": true
     }
   ]
 }

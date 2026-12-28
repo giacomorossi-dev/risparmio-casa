@@ -1884,6 +1884,26 @@ test.describe('volantini', () => {
     await expect(page.getByRole('option')).toHaveText(['Non metterlo', 'Pane']);
   });
 
+  test('«Metti in dispensa» chiama le voci con marca e confezione', async ({ page }) => {
+    await mockVolantiniApi(page, { state: { shoppingList: [{ ...PANE, query: 'pane' }] } });
+    await mockDispensaApi(page, [
+      { name: 'Detergente piatti', brand: 'Svelto', packageQty: 3, unit: 'Litro' },
+      { name: 'Detergente piatti', brand: 'Dexal', packageQty: 1, unit: 'Litro' },
+    ]);
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    await page.getByRole('button', { name: 'Registra la spesa' }).click();
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    await stock.getByRole('combobox', { name: 'Dove va «Pane»' }).click();
+    // Due voci con lo stesso nome si distinguono da marca e confezione, in ordine.
+    await expect(page.getByRole('option')).toHaveText([
+      'Non metterlo',
+      'Dexal Detergente piatti · 1 Litro',
+      'Svelto Detergente piatti · 3 Litro',
+      'Nuova voce «pane»',
+    ]);
+  });
+
   test('«Metti in dispensa»: una voce cancellata altrove si sceglie di nuovo', async ({ page }) => {
     await mockVolantiniApi(page, { state: { shoppingList: [{ ...LATTE, query: 'latte' }] } });
     const dispensa = await mockDispensaApi(

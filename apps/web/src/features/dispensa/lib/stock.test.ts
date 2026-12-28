@@ -1,29 +1,56 @@
 import { describe, expect, it, test } from 'vitest';
 
 import {
-  cheapestOption,
+  cheapestIds,
   type DispensaMovement,
-  type DispensaOption,
+  type DispensaProduct,
+  type DispensaSection,
+  euro,
   levelOf,
   needsBuying,
   needsCheck,
+  productLabel,
+  productTitle,
+  sectionGroups,
+  sizeText,
   stockFromMovements,
   stockLevel,
   stockText,
   unitPrice,
+  unitPriceText,
 } from './stock.ts';
 
-const option = (over: Partial<DispensaOption>): DispensaOption => ({
-  id: '00000000-0000-0000-0000-000000000000',
-  productId: '00000000-0000-0000-0000-000000000001',
-  brand: null,
-  storeId: null,
-  packageQty: 1,
-  packagePrice: null,
-  unitPrice: null,
-  quality: null,
-  note: null,
-  ...over,
+let nextId = 0;
+const product = (over: Partial<DispensaProduct> & { name: string }): DispensaProduct => {
+  nextId += 1;
+  const packageQty = over.packageQty ?? null;
+  const packagePrice = over.packagePrice ?? null;
+  return {
+    id: `00000000-0000-4000-8000-${String(nextId).padStart(12, '0')}`,
+    brand: null,
+    packageQty,
+    unit: null,
+    packagePrice,
+    unitPrice: packagePrice !== null && packageQty ? packagePrice / packageQty : null,
+    storeId: null,
+    choice: null,
+    note: null,
+    sectionId: null,
+    imageUrl: null,
+    currentStock: 0,
+    tracking: 'pieces',
+    level: null,
+    levelCheckedAt: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...over,
+  };
+};
+
+const section = (id: string, name: string): DispensaSection => ({
+  id,
+  name,
+  createdAt: '2026-01-01T00:00:00.000Z',
 });
 
 const movement = (type: 'add' | 'remove', quantity: number): DispensaMovement => ({
@@ -33,33 +60,150 @@ const movement = (type: 'add' | 'remove', quantity: number): DispensaMovement =>
   quantity,
   occurredAt: '2026-01-01T00:00:00.000Z',
   storeId: null,
-  optionId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
 });
 
 describe('unitPrice', () => {
-  it('divide il prezzo confezione per la quantità (come la colonna CSV)', () => {
+  it('divide il prezzo confezione per la quantità (come la colonna del foglio)', () => {
     expect(unitPrice({ packagePrice: 2.97, packageQty: 3 })).toBeCloseTo(0.99, 5);
     expect(unitPrice({ packagePrice: 1.79, packageQty: 3 })).toBeCloseTo(0.5966667, 5);
   });
 
-  it('torna null senza prezzo o con quantità non valida', () => {
+  it('torna null senza prezzo o con quantità mancante o zero', () => {
     expect(unitPrice({ packagePrice: null, packageQty: 3 })).toBeNull();
+    expect(unitPrice({ packagePrice: 5, packageQty: null })).toBeNull();
     expect(unitPrice({ packagePrice: 5, packageQty: 0 })).toBeNull();
   });
 });
 
-describe('cheapestOption', () => {
-  it('sceglie il minor €/unità ignorando le opzioni senza prezzo', () => {
-    const svelto = option({ brand: 'Svelto', packageQty: 3, packagePrice: 2.97 });
-    const dexal = option({ brand: 'Dexal', packageQty: 3, packagePrice: 1.79 });
-    const senzaPrezzo = option({ brand: 'X', packageQty: 1, packagePrice: null });
-    expect(cheapestOption([svelto, dexal, senzaPrezzo])?.brand).toBe('Dexal');
+describe('come si chiama un prodotto', () => {
+  test('productTitle: marca e nome; senza marca il nome', () => {
+    expect(productTitle({ brand: 'Svelto', name: 'Detergente piatti' })).toBe(
+      'Svelto Detergente piatti',
+    );
+    expect(productTitle({ brand: null, name: 'Scottex' })).toBe('Scottex');
   });
 
-  it('torna null se nessuna opzione ha prezzo', () => {
-    expect(cheapestOption([option({}), option({})])).toBeNull();
-    expect(cheapestOption([])).toBeNull();
+  test('sizeText: quantità e unità, quello che c’è', () => {
+    expect(sizeText({ packageQty: 3, unit: 'Litro' })).toBe('3 Litro');
+    expect(sizeText({ packageQty: 0.94, unit: 'Litro' })).toBe('0,94 Litro');
+    expect(sizeText({ packageQty: null, unit: 'Litro' })).toBe('Litro');
+    expect(sizeText({ packageQty: 3, unit: null })).toBe('3');
+    expect(sizeText({ packageQty: null, unit: null })).toBe('');
+  });
+
+  test('productLabel: titolo · confezione, senza confezione il solo titolo', () => {
+    expect(
+      productLabel({ brand: 'Svelto', name: 'Detergente piatti', packageQty: 3, unit: 'Litro' }),
+    ).toBe('Svelto Detergente piatti · 3 Litro');
+    expect(productLabel({ brand: null, name: 'Scottex', packageQty: null, unit: null })).toBe(
+      'Scottex',
+    );
+  });
+});
+
+describe('prezzi', () => {
+  test('euro: due decimali, tre sotto 0,10 €', () => {
+    expect(euro(2.97)).toBe('2,97 €');
+    expect(euro(0.04125)).toBe('0,041 €');
+  });
+
+  test('unitPriceText: «0,99 €/Litro», null senza unità o senza prezzo unitario', () => {
+    expect(unitPriceText({ packagePrice: 2.97, packageQty: 3, unit: 'Litro' })).toBe(
+      '0,99 €/Litro',
+    );
+    expect(unitPriceText({ packagePrice: 2.97, packageQty: 3, unit: null })).toBeNull();
+    expect(unitPriceText({ packagePrice: null, packageQty: 3, unit: 'Litro' })).toBeNull();
+  });
+
+  test('cheapestIds: il prezzo unitario più basso tra prodotti con lo stesso nome e unità', () => {
+    const svelto = product({
+      name: 'Detergente piatti',
+      brand: 'Svelto',
+      packageQty: 3,
+      unit: 'Litro',
+      packagePrice: 2.97,
+    });
+    const dexal = product({
+      name: 'detergente PIATTI',
+      brand: 'Dexal',
+      packageQty: 3,
+      unit: 'litro',
+      packagePrice: 1.79,
+    });
+    const senzaPrezzo = product({ name: 'Detergente piatti', packageQty: 1, unit: 'Litro' });
+    expect([...cheapestIds([svelto, dexal, senzaPrezzo])]).toEqual([dexal.id]);
+  });
+
+  test('cheapestIds: un prodotto solo, o unità diverse, non si confrontano', () => {
+    const solo = product({ name: 'Sale', packageQty: 1, unit: 'Kilo', packagePrice: 1.05 });
+    expect(cheapestIds([solo]).size).toBe(0);
+    const litro = product({ name: 'Detersivo', packageQty: 1, unit: 'Litro', packagePrice: 4 });
+    const lavaggi = product({
+      name: 'Detersivo',
+      packageQty: 40,
+      unit: 'Lavaggio',
+      packagePrice: 4,
+    });
+    expect(cheapestIds([litro, lavaggi]).size).toBe(0);
+  });
+});
+
+describe('sectionGroups', () => {
+  const cucina = section('00000000-0000-4000-8000-0000000000c1', 'Cucina');
+  const lavatrice = section('00000000-0000-4000-8000-0000000000c2', 'Lavatrice');
+  const bagno = section('00000000-0000-4000-8000-0000000000c3', 'Bagno');
+
+  test('sezioni in ordine alfabetico, anche vuote; «Senza sezione» in fondo e solo se serve', () => {
+    const latte = product({ name: 'Latte', sectionId: cucina.id });
+    const sciolto = product({ name: 'Sapone' });
+    const groups = sectionGroups([latte, sciolto], [lavatrice, cucina, bagno]);
+    expect(groups.map((g) => [g.title, g.products.map((p) => p.name)])).toEqual([
+      ['Bagno', []],
+      ['Cucina', ['Latte']],
+      ['Lavatrice', []],
+      ['Senza sezione', ['Sapone']],
+    ]);
+    expect(sectionGroups([latte], [cucina]).map((g) => g.title)).toEqual(['Cucina']);
+  });
+
+  test('un prodotto con una sezione che non c’è più va in «Senza sezione»', () => {
+    const perso = product({ name: 'Riso', sectionId: '00000000-0000-4000-8000-0000000000ff' });
+    expect(sectionGroups([perso], []).map((g) => g.title)).toEqual(['Senza sezione']);
+  });
+
+  test('dentro: nome, poi ⭐ prima di 💸 prima di nessuna, poi marca, poi quantità', () => {
+    const rows = [
+      product({ name: 'Detersivo', brand: 'Zeta', sectionId: cucina.id }),
+      product({ name: 'Detersivo', brand: 'Dexal', choice: 'saving', sectionId: cucina.id }),
+      product({ name: 'Brillantante', brand: 'Finish', sectionId: cucina.id }),
+      product({
+        name: 'Detersivo',
+        brand: 'Finish',
+        choice: 'quality',
+        packageQty: 2,
+        sectionId: cucina.id,
+      }),
+      product({
+        name: 'Detersivo',
+        brand: 'Finish',
+        choice: 'quality',
+        packageQty: 1,
+        sectionId: cucina.id,
+      }),
+      product({ name: 'Detersivo', brand: 'Alfa', sectionId: cucina.id }),
+    ];
+    const [group] = sectionGroups(rows, [cucina]);
+    expect(group?.products.map((p) => `${p.name} ${p.brand} ${p.packageQty ?? ''}`.trim())).toEqual(
+      [
+        'Brillantante Finish',
+        'Detersivo Finish 1',
+        'Detersivo Finish 2',
+        'Detersivo Dexal',
+        'Detersivo Alfa',
+        'Detersivo Zeta',
+      ],
+    );
   });
 });
 

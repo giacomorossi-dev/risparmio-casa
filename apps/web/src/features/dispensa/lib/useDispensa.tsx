@@ -11,13 +11,12 @@ import {
 } from 'react';
 
 import { apiBaseUrl, makeApiClient } from '../../../lib/api.ts';
-import type { DispensaOption, DispensaProduct, DispensaStore, DispensaTag } from './stock.ts';
+import type { DispensaProduct, DispensaSection, DispensaStore } from './stock.ts';
 
 type ProductInput = Schemas['DispensaProductInput'];
-type OptionInput = Schemas['DispensaOptionInput'];
 type MovementInput = Schemas['DispensaMovementInput'];
 type StoreInput = Schemas['DispensaStoreInput'];
-type TagInput = Schemas['DispensaTagInput'];
+type SectionInput = Schemas['DispensaSectionInput'];
 
 /** Com'è andato il salvataggio di un prodotto con la sua foto. */
 export type SaveResult = 'saved' | 'photo-failed' | 'failed';
@@ -25,7 +24,7 @@ export type SaveResult = 'saved' | 'photo-failed' | 'failed';
 type DispensaState = {
   products: DispensaProduct[];
   stores: DispensaStore[];
-  tags: DispensaTag[];
+  sections: DispensaSection[];
   loading: boolean;
   /** Almeno una lettura riuscita: senza, un elenco vuoto non vuol dire dispensa vuota. */
   loaded: boolean;
@@ -43,24 +42,16 @@ type DispensaState = {
   ) => Promise<SaveResult>;
   updateProduct: (id: string, input: Partial<ProductInput>) => Promise<boolean>;
   deleteProduct: (id: string) => Promise<boolean>;
-  // opzioni
-  addOption: (productId: string, input: OptionInput) => Promise<boolean>;
-  updateOption: (
-    productId: string,
-    optionId: string,
-    input: Partial<OptionInput>,
-  ) => Promise<boolean>;
-  deleteOption: (productId: string, optionId: string) => Promise<boolean>;
   // movimenti
   addMovement: (productId: string, input: MovementInput) => Promise<boolean>;
   // negozi
   createStore: (input: StoreInput) => Promise<boolean>;
   updateStore: (id: string, input: Partial<StoreInput>) => Promise<boolean>;
   deleteStore: (id: string) => Promise<boolean>;
-  // tag
-  createTag: (input: TagInput) => Promise<boolean>;
-  updateTag: (id: string, input: Partial<TagInput>) => Promise<boolean>;
-  deleteTag: (id: string) => Promise<boolean>;
+  // sezioni
+  createSection: (input: SectionInput) => Promise<boolean>;
+  updateSection: (id: string, input: SectionInput) => Promise<boolean>;
+  deleteSection: (id: string) => Promise<boolean>;
 };
 
 const DispensaContext = createContext<DispensaState | null>(null);
@@ -75,7 +66,7 @@ const unwrap = (error: unknown) => {
 function useDispensaState(client: ApiClient): DispensaState {
   const [products, setProducts] = useState<DispensaProduct[]>([]);
   const [stores, setStores] = useState<DispensaStore[]>([]);
-  const [tags, setTags] = useState<DispensaTag[]>([]);
+  const [sections, setSections] = useState<DispensaSection[]>([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,10 +79,10 @@ function useDispensaState(client: ApiClient): DispensaState {
     const [p, s, t] = await Promise.all([
       client.GET('/api/dispensa/products'),
       client.GET('/api/dispensa/stores'),
-      client.GET('/api/dispensa/tags'),
+      client.GET('/api/dispensa/sections'),
     ]);
     if (p.error || s.error || t.error) return { error: unwrap(p.error ?? s.error ?? t.error) };
-    return { products: p.data ?? [], stores: s.data ?? [], tags: t.data ?? [] };
+    return { products: p.data ?? [], stores: s.data ?? [], sections: t.data ?? [] };
   }, [client]);
 
   const reload = useCallback(async () => {
@@ -106,7 +97,7 @@ function useDispensaState(client: ApiClient): DispensaState {
     }
     setProducts(result.products);
     setStores(result.stores);
-    setTags(result.tags);
+    setSections(result.sections);
     setLoaded(true);
   }, [read]);
 
@@ -181,7 +172,7 @@ function useDispensaState(client: ApiClient): DispensaState {
     () => ({
       products,
       stores,
-      tags,
+      sections,
       loading,
       loaded,
       error,
@@ -191,26 +182,6 @@ function useDispensaState(client: ApiClient): DispensaState {
         run(() => client.PATCH('/api/dispensa/products/{id}', { params: { path: { id } }, body })),
       deleteProduct: (id) =>
         run(() => client.DELETE('/api/dispensa/products/{id}', { params: { path: { id } } })),
-      addOption: (productId, body) =>
-        run(() =>
-          client.POST('/api/dispensa/products/{productId}/options', {
-            params: { path: { productId } },
-            body,
-          }),
-        ),
-      updateOption: (productId, optionId, body) =>
-        run(() =>
-          client.PATCH('/api/dispensa/products/{productId}/options/{optionId}', {
-            params: { path: { productId, optionId } },
-            body,
-          }),
-        ),
-      deleteOption: (productId, optionId) =>
-        run(() =>
-          client.DELETE('/api/dispensa/products/{productId}/options/{optionId}', {
-            params: { path: { productId, optionId } },
-          }),
-        ),
       addMovement: (productId, body) =>
         run(() =>
           client.POST('/api/dispensa/products/{productId}/movements', {
@@ -223,13 +194,13 @@ function useDispensaState(client: ApiClient): DispensaState {
         run(() => client.PATCH('/api/dispensa/stores/{id}', { params: { path: { id } }, body })),
       deleteStore: (id) =>
         run(() => client.DELETE('/api/dispensa/stores/{id}', { params: { path: { id } } })),
-      createTag: (body) => run(() => client.POST('/api/dispensa/tags', { body })),
-      updateTag: (id, body) =>
-        run(() => client.PATCH('/api/dispensa/tags/{id}', { params: { path: { id } }, body })),
-      deleteTag: (id) =>
-        run(() => client.DELETE('/api/dispensa/tags/{id}', { params: { path: { id } } })),
+      createSection: (body) => run(() => client.POST('/api/dispensa/sections', { body })),
+      updateSection: (id, body) =>
+        run(() => client.PATCH('/api/dispensa/sections/{id}', { params: { path: { id } }, body })),
+      deleteSection: (id) =>
+        run(() => client.DELETE('/api/dispensa/sections/{id}', { params: { path: { id } } })),
     }),
-    [products, stores, tags, loading, loaded, error, reload, run, client, saveProduct],
+    [products, stores, sections, loading, loaded, error, reload, run, client, saveProduct],
   );
 }
 
@@ -246,4 +217,4 @@ export function useDispensa(): DispensaState {
   return ctx;
 }
 
-export type { DispensaOption, DispensaProduct, DispensaStore, DispensaTag };
+export type { DispensaProduct, DispensaSection, DispensaStore };

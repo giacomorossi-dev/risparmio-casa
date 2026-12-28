@@ -4,7 +4,7 @@
 import { Button } from '@rc/ui/components/button';
 import { useEffect, useId, useRef } from 'react';
 
-import { type DispensaProduct, needsCheck } from '../lib/stock.ts';
+import { type DispensaProduct, needsCheck, productLabel } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 import { useNow } from '../lib/useNow.ts';
 import { LevelButtons } from './LevelButtons.tsx';
@@ -24,7 +24,7 @@ export function ToCheck({
   const now = useNow();
   const due = products
     .filter((p) => needsCheck(p, now))
-    .sort((a, b) => a.name.localeCompare(b.name, 'it'));
+    .sort((a, b) => productLabel(a).localeCompare(productLabel(b), 'it'));
 
   // Una voce controllata esce dall'elenco: il fuoco va sulla voce che la seguiva (o, se
   // non ce n'è, su quella prima), o sul titolo se non resta niente. Si guarda per id: le
@@ -82,13 +82,17 @@ export function ToCheck({
               data-row={p.id}
               className="flex flex-wrap items-center justify-between gap-2"
             >
-              <span className="font-medium">{p.name}</span>
+              <span className="font-medium">{productLabel(p)}</span>
               <div className="flex flex-wrap items-center gap-2">
-                <LevelButtons name={p.name} level={p.level} onChoose={(l) => check(i, p.id, l)} />
+                <LevelButtons
+                  name={productLabel(p)}
+                  level={p.level}
+                  onChoose={(l) => check(i, p.id, l)}
+                />
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`Va bene così: ${p.name}`}
+                  aria-label={`Va bene così: ${productLabel(p)}`}
                   disabled={p.level === null}
                   focusableWhenDisabled
                   className="aria-disabled:opacity-50"

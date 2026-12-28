@@ -1,36 +1,28 @@
 import { z } from '@hono/zod-openapi';
 import type {
   DispensaProduct,
-  DispensaProductOption,
+  DispensaSection,
   DispensaStockMovement,
   DispensaStore,
-  DispensaTag,
 } from '@rc/db';
 
-// ─── Tag ─────────────────────────────────────────────────────────────────────
+// ─── Sezione ─────────────────────────────────────────────────────────────────
 
-export const TagInput = z
-  .object({
-    label: z.string().min(1).max(60),
-    color: z
-      .string()
-      .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'Colore esadecimale non valido'),
-  })
-  .openapi('DispensaTagInput');
+export const SectionInput = z
+  .object({ name: z.string().trim().min(1).max(60) })
+  .openapi('DispensaSectionInput');
 
-export const Tag = z
+export const Section = z
   .object({
     id: z.string().uuid(),
-    label: z.string(),
-    color: z.string(),
+    name: z.string(),
     createdAt: z.string(),
   })
-  .openapi('DispensaTag');
+  .openapi('DispensaSection');
 
-export const toTag = (row: DispensaTag): z.infer<typeof Tag> => ({
+export const toSection = (row: DispensaSection): z.infer<typeof Section> => ({
   id: row.id,
-  label: row.label,
-  color: row.color,
+  name: row.name,
   createdAt: row.createdAt.toISOString(),
 });
 
@@ -59,59 +51,30 @@ export const toStore = (row: DispensaStore): z.infer<typeof Store> => ({
   createdAt: row.createdAt.toISOString(),
 });
 
-// ─── Opzione d'acquisto ──────────────────────────────────────────────────────
-
-export const OptionInput = z
-  .object({
-    brand: z.string().max(120).optional(),
-    storeId: z.string().uuid().optional(),
-    packageQty: z.number().positive(),
-    packagePrice: z.number().nonnegative().optional(),
-    quality: z.number().int().min(1).max(3).optional(),
-    note: z.string().max(240).optional(),
-  })
-  .openapi('DispensaOptionInput');
-
-export const Option = z
-  .object({
-    id: z.string().uuid(),
-    productId: z.string().uuid(),
-    brand: z.string().nullable(),
-    storeId: z.string().uuid().nullable(),
-    packageQty: z.number(),
-    packagePrice: z.number().nullable(),
-    /** € per unità di misura del prodotto = packagePrice / packageQty */
-    unitPrice: z.number().nullable(),
-    quality: z.number().int().nullable(),
-    note: z.string().nullable(),
-  })
-  .openapi('DispensaOption');
-
-export const toOption = (row: DispensaProductOption): z.infer<typeof Option> => {
-  const packageQty = Number(row.packageQty);
-  const packagePrice = row.packagePrice === null ? null : Number(row.packagePrice);
-  const unitPrice = packagePrice !== null && packageQty > 0 ? packagePrice / packageQty : null;
-  return {
-    id: row.id,
-    productId: row.productId,
-    brand: row.brand,
-    storeId: row.storeId,
-    packageQty,
-    packagePrice,
-    unitPrice,
-    quality: row.quality,
-    note: row.note,
-  };
-};
-
 // ─── Prodotto ────────────────────────────────────────────────────────────────
 
+/** Un testo facoltativo: `null` lo svuota (in modifica), assente lo lascia com'è. */
+const optionalText = (max: number) => z.string().trim().min(1).max(max).nullable().optional();
+/** I numeri stanno in numeric(12,4): oltre il milione non ha senso per una confezione. */
+const MAX_NUMBER = 1_000_000;
+
+/** Un prodotto è una riga del foglio: basta il nome, il resto è facoltativo. */
 export const ProductInput = z
   .object({
-    name: z.string().min(1).max(120),
-    description: z.string().max(2000).optional(),
-    unit: z.string().min(1).max(40),
-    tagIds: z.array(z.string().uuid()).optional(),
+    name: z.string().trim().min(1).max(120),
+    brand: optionalText(120),
+    /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del foglio, es. 0.94) */
+    packageQty: z.number().positive().max(MAX_NUMBER).nullable().optional(),
+    /** unità di misura, es. Litro / Kilo / Lavaggio / Unità */
+    unit: optionalText(40),
+    /** prezzo della confezione in €; 0 va bene (un omaggio) */
+    packagePrice: z.number().nonnegative().max(MAX_NUMBER).nullable().optional(),
+    storeId: z.string().uuid().nullable().optional(),
+    /** ⭐ la marca buona o 💸 quella che costa meno */
+    choice: z.enum(['quality', 'saving']).nullable().optional(),
+    /** note libere (colonna "Extra" del foglio) */
+    note: optionalText(240),
+    sectionId: z.string().uuid().nullable().optional(),
     /** a pezzi (i movimenti) o a occhio (un livello) */
     tracking: z.enum(['pieces', 'level']).optional(),
     /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto. Segna la data del controllo, anche se è lo stesso. */
@@ -123,11 +86,17 @@ export const Product = z
   .object({
     id: z.string().uuid(),
     name: z.string(),
-    description: z.string().nullable(),
-    unit: z.string(),
+    brand: z.string().nullable(),
+    packageQty: z.number().nullable(),
+    unit: z.string().nullable(),
+    packagePrice: z.number().nullable(),
+    /** € per unità di misura = packagePrice / packageQty; null se manca uno dei due */
+    unitPrice: z.number().nullable(),
+    storeId: z.string().uuid().nullable(),
+    choice: z.enum(['quality', 'saving']).nullable(),
+    note: z.string().nullable(),
+    sectionId: z.string().uuid().nullable(),
     imageUrl: z.string().nullable(),
-    tagIds: z.array(z.string().uuid()),
-    options: z.array(Option),
     /** scorta corrente (pezzi) = Σ carichi − Σ scarichi */
     currentStock: z.number(),
     tracking: z.enum(['pieces', 'level']),
@@ -143,30 +112,42 @@ export const Product = z
 export const photoUrl = (productId: string, updatedAt: Date): string =>
   `/api/dispensa/products/${productId}/image?v=${updatedAt.getTime()}`;
 
+const numberOrNull = (value: string | null) => (value === null ? null : Number(value));
+
 export const toProduct = (
   row: DispensaProduct,
   opts: {
-    tagIds: string[];
-    options: z.infer<typeof Option>[];
     currentStock: number;
     /** Quando è stata messa la foto; null senza foto. */
     imageUpdatedAt: Date | null;
   },
-): z.infer<typeof Product> => ({
-  id: row.id,
-  name: row.name,
-  description: row.description,
-  unit: row.unit,
-  imageUrl: opts.imageUpdatedAt ? photoUrl(row.id, opts.imageUpdatedAt) : null,
-  tagIds: opts.tagIds,
-  options: opts.options,
-  currentStock: opts.currentStock,
-  tracking: row.tracking,
-  level: row.level,
-  levelCheckedAt: row.levelCheckedAt?.toISOString() ?? null,
-  createdAt: row.createdAt.toISOString(),
-  updatedAt: row.updatedAt.toISOString(),
-});
+): z.infer<typeof Product> => {
+  const packageQty = numberOrNull(row.packageQty);
+  const packagePrice = numberOrNull(row.packagePrice);
+  return {
+    id: row.id,
+    name: row.name,
+    brand: row.brand,
+    packageQty,
+    unit: row.unit,
+    packagePrice,
+    unitPrice:
+      packagePrice !== null && packageQty !== null && packageQty > 0
+        ? packagePrice / packageQty
+        : null,
+    storeId: row.storeId,
+    choice: row.choice,
+    note: row.note,
+    sectionId: row.sectionId,
+    imageUrl: opts.imageUpdatedAt ? photoUrl(row.id, opts.imageUpdatedAt) : null,
+    currentStock: opts.currentStock,
+    tracking: row.tracking,
+    level: row.level,
+    levelCheckedAt: row.levelCheckedAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+};
 
 // ─── Movimento di scorta ─────────────────────────────────────────────────────
 
@@ -177,7 +158,6 @@ export const MovementInput = z
     /** ISO date; default = oggi */
     occurredAt: z.string().datetime().optional(),
     storeId: z.string().uuid().optional(),
-    optionId: z.string().uuid().optional(),
   })
   .openapi('DispensaMovementInput');
 
@@ -189,7 +169,6 @@ export const Movement = z
     quantity: z.number().int(),
     occurredAt: z.string(),
     storeId: z.string().uuid().nullable(),
-    optionId: z.string().uuid().nullable(),
     createdAt: z.string(),
   })
   .openapi('DispensaMovement');
@@ -201,16 +180,11 @@ export const toMovement = (row: DispensaStockMovement): z.infer<typeof Movement>
   quantity: row.quantity,
   occurredAt: row.occurredAt.toISOString(),
   storeId: row.storeId,
-  optionId: row.optionId,
   createdAt: row.createdAt.toISOString(),
 });
 
 export const IdParam = z.object({ id: z.string().uuid() });
 export const ProductIdParam = z.object({ productId: z.string().uuid() });
-export const ProductOptionParam = z.object({
-  productId: z.string().uuid(),
-  optionId: z.string().uuid(),
-});
 
 // ─── Dalla spesa alla dispensa ───────────────────────────────────────────────
 

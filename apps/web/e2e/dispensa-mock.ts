@@ -1,15 +1,21 @@
 // L'API della Dispensa finta, nel browser: niente database. Le voci stanno in memoria
-// e il test legge cosa la pagina ha mandato (`patches`, `movements`, `created`, `photos`).
+// e il test legge cosa la pagina ha mandato (`patches`, `movements`, `created`, `photos`,
+// `deleted`, `sectionWrites`).
 import type { Page, Route } from '@playwright/test';
 
 export interface MockProduct {
   id: string;
   name: string;
-  description: string | null;
-  unit: string;
+  brand: string | null;
+  packageQty: number | null;
+  unit: string | null;
+  packagePrice: number | null;
+  unitPrice: number | null;
+  storeId: string | null;
+  choice: 'quality' | 'saving' | null;
+  note: string | null;
+  sectionId: string | null;
   imageUrl: string | null;
-  tagIds: string[];
-  options: unknown[];
   currentStock: number;
   tracking: 'pieces' | 'level';
   level: number | null;
@@ -22,21 +28,41 @@ const STAMP = '2026-12-01T10:00:00.000Z';
 
 export const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
-const product = (over: Partial<MockProduct> & { name: string }, i: number): MockProduct => ({
-  id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
-  description: null,
-  unit: 'Unità',
-  imageUrl: null,
-  tagIds: [],
-  options: [],
-  currentStock: 0,
-  tracking: 'pieces',
-  level: null,
-  levelCheckedAt: null,
-  createdAt: STAMP,
-  updatedAt: STAMP,
-  ...over,
-});
+/** Il prezzo unitario come lo calcola l'API: prezzo / quantità, se ci sono tutti e due. */
+const priced = (p: MockProduct): MockProduct => {
+  p.unitPrice =
+    p.packagePrice !== null && p.packageQty !== null && p.packageQty > 0
+      ? p.packagePrice / p.packageQty
+      : null;
+  return p;
+};
+
+const product = (over: Partial<MockProduct> & { name: string }, i: number): MockProduct =>
+  priced({
+    id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    brand: null,
+    packageQty: null,
+    unit: null,
+    packagePrice: null,
+    unitPrice: null,
+    storeId: null,
+    choice: null,
+    note: null,
+    sectionId: null,
+    imageUrl: null,
+    currentStock: 0,
+    tracking: 'pieces',
+    level: null,
+    levelCheckedAt: null,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    ...over,
+  });
+
+export interface MockNamed {
+  id: string;
+  name: string;
+}
 
 export interface MockOptions {
   /** Quanto aspetta la risposta di un movimento (lo stato cambia subito). */
@@ -51,6 +77,9 @@ export interface MockOptions {
   failPhotos?: boolean;
   /** I file delle foto non si scaricano (404): la scheda deve mostrare il segnaposto. */
   brokenPhotoFiles?: boolean;
+  /** Le sezioni e i negozi di partenza. */
+  sections?: MockNamed[];
+  stores?: MockNamed[];
 }
 
 /** Un PNG 1×1: il file di ogni foto finta. */
@@ -76,6 +105,12 @@ export async function mockDispensaApi(
     created: [] as Record<string, unknown>[],
     patches: [] as { id: string; body: Record<string, unknown> }[],
     movements: [] as { id: string; body: { type: 'add' | 'remove'; quantity: number } }[],
+    sections: [...(opts.sections ?? [])],
+    stores: [...(opts.stores ?? [])],
+    /** Le sezioni create, rinominate e cancellate, nell'ordine. */
+    sectionWrites: [] as { method: string; id?: string; body?: Record<string, unknown> }[],
+    /** Gli id dei prodotti cancellati. */
+    deleted: [] as string[],
     /** Le foto messe (PUT, col tipo e i byte) e tolte (DELETE), nell'ordine. */
     photos: [] as { id: string; method: 'PUT' | 'DELETE'; type?: string; size?: number }[],
     photoVersion: 0,
@@ -91,8 +126,8 @@ export async function mockDispensaApi(
   const reads: Record<string, () => unknown> = {
     '/products': () => state.products,
     '/links': () => state.links,
-    '/stores': () => [],
-    '/tags': () => [],
+    '/stores': () => state.stores.map((s) => ({ address: null, createdAt: STAMP, ...s })),
+    '/sections': () => state.sections.map((s) => ({ createdAt: STAMP, ...s })),
   };
   const writes: Record<string, (body: Body) => ReturnType<typeof json>> = {
     '/stock-in': (body) => {
@@ -105,6 +140,15 @@ export async function mockDispensaApi(
       state.stockIns.push(stockIn);
       const targets = new Set(stockIn.items.map((i) => JSON.stringify(i.target)));
       return json({ updated: targets.size });
+    },
+    '/sections': (body) => {
+      state.sectionWrites.push({ method: 'POST', body });
+      const made = {
+        id: `00000000-0000-4000-8000-0000000005${String(state.sections.length).padStart(2, '0')}`,
+        name: String(body.name),
+      };
+      state.sections.push(made);
+      return json({ ...made, createdAt: STAMP }, 201);
     },
     '/products': (body) => {
       state.created.push(body);
@@ -128,7 +172,7 @@ export async function mockDispensaApi(
     if (method === 'PATCH' && !sub) {
       state.patches.push({ id: found.id, body });
       Object.assign(found, body, body.level !== undefined && { levelCheckedAt: now() });
-      return json(found);
+      return json(priced(found));
     }
     if (method === 'POST' && sub === 'movements') {
       const move = body as { type: 'add' | 'remove'; quantity: number };
@@ -137,10 +181,40 @@ export async function mockDispensaApi(
       return json({ id: 'm', productId: found.id, ...move }, 201);
     }
     if (method === 'DELETE' && !sub) {
+      state.deleted.push(found.id);
       state.products = state.products.filter((p) => p !== found);
       return { status: 204 };
     }
     return null;
+  };
+  /** Una sezione: rinominarla o cancellarla (i suoi prodotti restano, senza sezione). */
+  const onSection = (method: string, id: string | undefined, body: Body) => {
+    const found = state.sections.find((s) => s.id === id);
+    if (!found) return null;
+    if (method === 'PATCH') {
+      state.sectionWrites.push({ method, id: found.id, body });
+      found.name = String(body.name);
+      return json({ ...found, createdAt: STAMP });
+    }
+    if (method === 'DELETE') {
+      state.sectionWrites.push({ method, id: found.id });
+      state.sections = state.sections.filter((s) => s !== found);
+      for (const p of state.products) if (p.sectionId === found.id) p.sectionId = null;
+      return { status: 204 };
+    }
+    return null;
+  };
+  /** Le richieste su una voce o su una sezione. */
+  const onItem = (
+    method: string,
+    collection: string | undefined,
+    id: string | undefined,
+    sub: string | undefined,
+    body: Body,
+  ) => {
+    if (collection === 'sections') return onSection(method, id, body);
+    const found = collection === 'products' && state.products.find((p) => p.id === id);
+    return (found && onProduct(method, found, sub, body)) || null;
   };
   const missing = json({ message: 'non c’è' }, 404);
   const wait = (ms: number | undefined) =>
@@ -209,8 +283,7 @@ export async function mockDispensaApi(
     }
     const listed = onList(method, path, body);
     if (listed) return route.fulfill(listed);
-    const found = collection === 'products' && state.products.find((p) => p.id === id);
-    const response = (found && onProduct(method, found, sub, body)) || missing;
+    const response = onItem(method, collection, id, sub, body) ?? missing;
     if (sub === 'movements') await wait(opts.slowMovesMs);
     return route.fulfill(response);
   });
