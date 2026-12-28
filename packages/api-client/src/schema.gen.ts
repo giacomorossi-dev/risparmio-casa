@@ -40,14 +40,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dispensa/tags": {
+    "/api/dispensa/sections": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Lista tag */
+        /** Lista sezioni */
         get: {
             parameters: {
                 query?: never;
@@ -57,13 +57,13 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Tag */
+                /** @description Sezioni */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["DispensaTag"][];
+                        "application/json": components["schemas"]["DispensaSection"][];
                     };
                 };
                 /** @description Non autenticato */
@@ -83,7 +83,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Crea tag */
+        /** Crea sezione */
         post: {
             parameters: {
                 query?: never;
@@ -93,17 +93,17 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": components["schemas"]["DispensaTagInput"];
+                    "application/json": components["schemas"]["DispensaSectionInput"];
                 };
             };
             responses: {
-                /** @description Tag creato */
+                /** @description Sezione creata */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["DispensaTag"];
+                        "application/json": components["schemas"]["DispensaSection"];
                     };
                 };
                 /** @description Non autenticato */
@@ -128,7 +128,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dispensa/tags/{id}": {
+    "/api/dispensa/sections/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -138,7 +138,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Elimina tag */
+        /** Elimina sezione (i suoi prodotti restano, senza sezione) */
         delete: {
             parameters: {
                 query?: never;
@@ -150,7 +150,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Eliminato */
+                /** @description Eliminata */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -175,7 +175,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Aggiorna tag */
+        /** Rinomina sezione */
         patch: {
             parameters: {
                 query?: never;
@@ -187,20 +187,17 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": {
-                        label?: string;
-                        color?: string;
-                    };
+                    "application/json": components["schemas"]["DispensaSectionInput"];
                 };
             };
             responses: {
-                /** @description Tag aggiornato */
+                /** @description Sezione rinominata */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["DispensaTag"];
+                        "application/json": components["schemas"]["DispensaSection"];
                     };
                 };
                 /** @description Non autenticato */
@@ -409,7 +406,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lista prodotti (con opzioni e scorta corrente) */
+        /** Lista prodotti (con scorta corrente e foto) */
         get: {
             parameters: {
                 query?: never;
@@ -551,9 +548,17 @@ export interface paths {
                 content: {
                     "application/json": {
                         name?: string;
-                        description?: string;
-                        unit?: string;
-                        tagIds?: string[];
+                        brand?: string | null;
+                        packageQty?: number | null;
+                        unit?: string | null;
+                        packagePrice?: number | null;
+                        /** Format: uuid */
+                        storeId?: string | null;
+                        /** @enum {string|null} */
+                        choice?: "quality" | "saving" | null;
+                        note?: string | null;
+                        /** Format: uuid */
+                        sectionId?: string | null;
                         /** @enum {string} */
                         tracking?: "pieces" | "level";
                         level?: number;
@@ -568,162 +573,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["DispensaProduct"];
-                    };
-                };
-                /** @description Non autenticato */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Risorsa non trovata */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/api/dispensa/products/{productId}/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Aggiunge un'opzione d'acquisto */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    productId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["DispensaOptionInput"];
-                };
-            };
-            responses: {
-                /** @description Opzione creata */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DispensaOption"];
-                    };
-                };
-                /** @description Non autenticato */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Risorsa non trovata */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dispensa/products/{productId}/options/{optionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Elimina un'opzione d'acquisto */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    productId: string;
-                    optionId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Eliminata */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Non autenticato */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Risorsa non trovata */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        /** Aggiorna un'opzione d'acquisto */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    productId: string;
-                    optionId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        brand?: string;
-                        /** Format: uuid */
-                        storeId?: string;
-                        packageQty?: number;
-                        packagePrice?: number;
-                        quality?: number;
-                        note?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Opzione aggiornata */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DispensaOption"];
                     };
                 };
                 /** @description Non autenticato */
@@ -2362,16 +2211,14 @@ export interface components {
             /** Format: email */
             email: string;
         };
-        DispensaTag: {
+        DispensaSection: {
             /** Format: uuid */
             id: string;
-            label: string;
-            color: string;
+            name: string;
             createdAt: string;
         };
-        DispensaTagInput: {
-            label: string;
-            color: string;
+        DispensaSectionInput: {
+            name: string;
         };
         DispensaStore: {
             /** Format: uuid */
@@ -2388,11 +2235,19 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            description: string | null;
-            unit: string;
+            brand: string | null;
+            packageQty: number | null;
+            unit: string | null;
+            packagePrice: number | null;
+            unitPrice: number | null;
+            /** Format: uuid */
+            storeId: string | null;
+            /** @enum {string|null} */
+            choice: "quality" | "saving" | null;
+            note: string | null;
+            /** Format: uuid */
+            sectionId: string | null;
             imageUrl: string | null;
-            tagIds: string[];
-            options: components["schemas"]["DispensaOption"][];
             currentStock: number;
             /** @enum {string} */
             tracking: "pieces" | "level";
@@ -2401,37 +2256,22 @@ export interface components {
             createdAt: string;
             updatedAt: string;
         };
-        DispensaOption: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            productId: string;
-            brand: string | null;
-            /** Format: uuid */
-            storeId: string | null;
-            packageQty: number;
-            packagePrice: number | null;
-            unitPrice: number | null;
-            quality: number | null;
-            note: string | null;
-        };
         DispensaProductInput: {
             name: string;
-            description?: string;
-            unit: string;
-            tagIds?: string[];
+            brand?: string | null;
+            packageQty?: number | null;
+            unit?: string | null;
+            packagePrice?: number | null;
+            /** Format: uuid */
+            storeId?: string | null;
+            /** @enum {string|null} */
+            choice?: "quality" | "saving" | null;
+            note?: string | null;
+            /** Format: uuid */
+            sectionId?: string | null;
             /** @enum {string} */
             tracking?: "pieces" | "level";
             level?: number;
-        };
-        DispensaOptionInput: {
-            brand?: string;
-            /** Format: uuid */
-            storeId?: string;
-            packageQty: number;
-            packagePrice?: number;
-            quality?: number;
-            note?: string;
         };
         DispensaMovement: {
             /** Format: uuid */
@@ -2444,8 +2284,6 @@ export interface components {
             occurredAt: string;
             /** Format: uuid */
             storeId: string | null;
-            /** Format: uuid */
-            optionId: string | null;
             createdAt: string;
         };
         DispensaMovementInput: {
@@ -2456,8 +2294,6 @@ export interface components {
             occurredAt?: string;
             /** Format: uuid */
             storeId?: string;
-            /** Format: uuid */
-            optionId?: string;
         };
         DispensaLink: {
             productKey: string;

@@ -23,17 +23,14 @@
           "email"
         ]
       },
-      "DispensaTag": {
+      "DispensaSection": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
           },
-          "label": {
-            "type": "string"
-          },
-          "color": {
+          "name": {
             "type": "string"
           },
           "createdAt": {
@@ -42,27 +39,21 @@
         },
         "required": [
           "id",
-          "label",
-          "color",
+          "name",
           "createdAt"
         ]
       },
-      "DispensaTagInput": {
+      "DispensaSectionInput": {
         "type": "object",
         "properties": {
-          "label": {
+          "name": {
             "type": "string",
             "minLength": 1,
             "maxLength": 60
-          },
-          "color": {
-            "type": "string",
-            "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
           }
         },
         "required": [
-          "label",
-          "color"
+          "name"
         ]
       },
       "DispensaStore": {
@@ -119,33 +110,72 @@
           "name": {
             "type": "string"
           },
-          "description": {
+          "brand": {
             "type": [
               "string",
               "null"
             ]
           },
+          "packageQty": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "unit": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "packagePrice": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unitPrice": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "storeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "choice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "quality",
+              "saving",
+              null
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sectionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "imageUrl": {
             "type": [
               "string",
               "null"
             ]
-          },
-          "tagIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "options": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DispensaOption"
-            }
           },
           "currentStock": {
             "type": "number"
@@ -179,81 +209,22 @@
         "required": [
           "id",
           "name",
-          "description",
+          "brand",
+          "packageQty",
           "unit",
+          "packagePrice",
+          "unitPrice",
+          "storeId",
+          "choice",
+          "note",
+          "sectionId",
           "imageUrl",
-          "tagIds",
-          "options",
           "currentStock",
           "tracking",
           "level",
           "levelCheckedAt",
           "createdAt",
           "updatedAt"
-        ]
-      },
-      "DispensaOption": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "productId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "brand": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "storeId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "packageQty": {
-            "type": "number"
-          },
-          "packagePrice": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "unitPrice": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "quality": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "note": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "productId",
-          "brand",
-          "storeId",
-          "packageQty",
-          "packagePrice",
-          "unitPrice",
-          "quality",
-          "note"
         ]
       },
       "DispensaProductInput": {
@@ -264,21 +235,70 @@
             "minLength": 1,
             "maxLength": 120
           },
-          "description": {
-            "type": "string",
-            "maxLength": 2000
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "packageQty": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000
           },
           "unit": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "minLength": 1,
             "maxLength": 40
           },
-          "tagIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
+          "packagePrice": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "storeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "choice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "quality",
+              "saving",
+              null
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "sectionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "tracking": {
             "type": "string",
@@ -294,41 +314,7 @@
           }
         },
         "required": [
-          "name",
-          "unit"
-        ]
-      },
-      "DispensaOptionInput": {
-        "type": "object",
-        "properties": {
-          "brand": {
-            "type": "string",
-            "maxLength": 120
-          },
-          "storeId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "packageQty": {
-            "type": "number",
-            "exclusiveMinimum": 0
-          },
-          "packagePrice": {
-            "type": "number",
-            "minimum": 0
-          },
-          "quality": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 3
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 240
-          }
-        },
-        "required": [
-          "packageQty"
+          "name"
         ]
       },
       "DispensaMovement": {
@@ -362,13 +348,6 @@
             ],
             "format": "uuid"
           },
-          "optionId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
           "createdAt": {
             "type": "string"
           }
@@ -380,7 +359,6 @@
           "quantity",
           "occurredAt",
           "storeId",
-          "optionId",
           "createdAt"
         ]
       },
@@ -403,10 +381,6 @@
             "format": "date-time"
           },
           "storeId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "optionId": {
             "type": "string",
             "format": "uuid"
           }
@@ -1793,18 +1767,18 @@
         }
       }
     },
-    "/api/dispensa/tags": {
+    "/api/dispensa/sections": {
       "get": {
-        "summary": "Lista tag",
+        "summary": "Lista sezioni",
         "responses": {
           "200": {
-            "description": "Tag",
+            "description": "Sezioni",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/DispensaTag"
+                    "$ref": "#/components/schemas/DispensaSection"
                   }
                 }
               }
@@ -1819,23 +1793,23 @@
         }
       },
       "post": {
-        "summary": "Crea tag",
+        "summary": "Crea sezione",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DispensaTagInput"
+                "$ref": "#/components/schemas/DispensaSectionInput"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "Tag creato",
+            "description": "Sezione creata",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DispensaTag"
+                  "$ref": "#/components/schemas/DispensaSection"
                 }
               }
             }
@@ -1849,9 +1823,9 @@
         }
       }
     },
-    "/api/dispensa/tags/{id}": {
+    "/api/dispensa/sections/{id}": {
       "patch": {
-        "summary": "Aggiorna tag",
+        "summary": "Rinomina sezione",
         "parameters": [
           {
             "schema": {
@@ -1867,29 +1841,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "label": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 60
-                  },
-                  "color": {
-                    "type": "string",
-                    "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
-                  }
-                }
+                "$ref": "#/components/schemas/DispensaSectionInput"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Tag aggiornato",
+            "description": "Sezione rinominata",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DispensaTag"
+                  "$ref": "#/components/schemas/DispensaSection"
                 }
               }
             }
@@ -1903,7 +1866,7 @@
         }
       },
       "delete": {
-        "summary": "Elimina tag",
+        "summary": "Elimina sezione (i suoi prodotti restano, senza sezione)",
         "parameters": [
           {
             "schema": {
@@ -1917,7 +1880,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Eliminato"
+            "description": "Eliminata"
           },
           "401": {
             "description": "Non autenticato"
@@ -2065,7 +2028,7 @@
     },
     "/api/dispensa/products": {
       "get": {
-        "summary": "Lista prodotti (con opzioni e scorta corrente)",
+        "summary": "Lista prodotti (con scorta corrente e foto)",
         "responses": {
           "200": {
             "description": "Prodotti",
@@ -2144,21 +2107,70 @@
                     "minLength": 1,
                     "maxLength": 120
                   },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 2000
+                  "brand": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "packageQty": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000000
                   },
                   "unit": {
-                    "type": "string",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "minLength": 1,
                     "maxLength": 40
                   },
-                  "tagIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid"
-                    }
+                  "packagePrice": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "storeId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "choice": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "quality",
+                      "saving",
+                      null
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  "sectionId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
                   },
                   "tracking": {
                     "type": "string",
@@ -2212,162 +2224,6 @@
         "responses": {
           "204": {
             "description": "Eliminato"
-          },
-          "401": {
-            "description": "Non autenticato"
-          },
-          "404": {
-            "description": "Risorsa non trovata"
-          }
-        }
-      }
-    },
-    "/api/dispensa/products/{productId}/options": {
-      "post": {
-        "summary": "Aggiunge un'opzione d'acquisto",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "productId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DispensaOptionInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Opzione creata",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DispensaOption"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Non autenticato"
-          },
-          "404": {
-            "description": "Risorsa non trovata"
-          }
-        }
-      }
-    },
-    "/api/dispensa/products/{productId}/options/{optionId}": {
-      "patch": {
-        "summary": "Aggiorna un'opzione d'acquisto",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "productId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "optionId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "brand": {
-                    "type": "string",
-                    "maxLength": 120
-                  },
-                  "storeId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "packageQty": {
-                    "type": "number",
-                    "exclusiveMinimum": 0
-                  },
-                  "packagePrice": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "quality": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 3
-                  },
-                  "note": {
-                    "type": "string",
-                    "maxLength": 240
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Opzione aggiornata",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DispensaOption"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Non autenticato"
-          },
-          "404": {
-            "description": "Risorsa non trovata"
-          }
-        }
-      },
-      "delete": {
-        "summary": "Elimina un'opzione d'acquisto",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "productId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "optionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Eliminata"
           },
           "401": {
             "description": "Non autenticato"

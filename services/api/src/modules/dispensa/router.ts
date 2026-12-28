@@ -2,12 +2,10 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import {
   type Database,
   dispensaProductImages,
-  dispensaProductOptions,
   dispensaProducts,
-  dispensaProductTags,
+  dispensaSections,
   dispensaStockMovements,
   dispensaStores,
-  dispensaTags,
 } from '@rc/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
@@ -19,21 +17,17 @@ import {
   IdParam,
   Movement,
   MovementInput,
-  Option,
-  OptionInput,
   Product,
   ProductIdParam,
   ProductInput,
-  ProductOptionParam,
+  Section,
+  SectionInput,
   Store,
   StoreInput,
-  Tag,
-  TagInput,
   toMovement,
-  toOption,
   toProduct,
+  toSection,
   toStore,
-  toTag,
 } from './schemas.ts';
 import { stockInRoutes } from './stock-in.ts';
 
@@ -60,19 +54,25 @@ const assertProductOwned = async (db: Database, userId: string, productId: strin
   return row;
 };
 
-/** Verifica che tutti i tag appartengano all'utente, altrimenti 404. */
-const assertTagsOwned = async (db: Database, userId: string, tagIds: readonly string[]) => {
-  const unique = [...new Set(tagIds)];
-  if (unique.length === 0) return;
-  const rows = await db
-    .select({ id: dispensaTags.id })
-    .from(dispensaTags)
-    .where(and(inArray(dispensaTags.id, unique), eq(dispensaTags.userId, userId)));
-  if (rows.length !== unique.length) throw new HTTPException(404, { message: 'Tag non trovato' });
+/** Verifica che la sezione, se indicata, appartenga all'utente, altrimenti 404. */
+const assertSectionOwned = async (
+  db: Database,
+  userId: string,
+  sectionId: string | null | undefined,
+) => {
+  if (!sectionId) return;
+  const row = await db.query.dispensaSections.findFirst({
+    where: and(eq(dispensaSections.id, sectionId), eq(dispensaSections.userId, userId)),
+  });
+  if (!row) throw new HTTPException(404, { message: 'Sezione non trovata' });
 };
 
 /** Verifica che il negozio, se indicato, appartenga all'utente, altrimenti 404. */
-const assertStoreOwned = async (db: Database, userId: string, storeId: string | undefined) => {
+const assertStoreOwned = async (
+  db: Database,
+  userId: string,
+  storeId: string | null | undefined,
+) => {
   if (!storeId) return;
   const row = await db.query.dispensaStores.findFirst({
     where: and(eq(dispensaStores.id, storeId), eq(dispensaStores.userId, userId)),
@@ -80,23 +80,26 @@ const assertStoreOwned = async (db: Database, userId: string, storeId: string | 
   if (!row) throw new HTTPException(404, { message: 'Negozio non trovato' });
 };
 
+/** La modifica: ogni campo è facoltativo (anche il nome). */
+const ProductPatch = ProductInput.partial();
+type ProductFields = z.infer<typeof ProductPatch>;
+
+const numericText = (value: number | null) => (value === null ? null : String(value));
+
 /**
- * Verifica che l'opzione, se indicata, sia di quel prodotto, altrimenti 404.
- * Il prodotto va già verificato come dell'utente (assertProductOwned).
+ * I campi del prodotto come le colonne: i numeri in testo (numeric). `null` svuota,
+ * un campo assente non c'è nemmeno qui, così una modifica lo lascia com'è.
  */
-const assertOptionOfProduct = async (
-  db: Database,
-  productId: string,
-  optionId: string | undefined,
-) => {
-  if (!optionId) return;
-  const row = await db.query.dispensaProductOptions.findFirst({
-    where: and(
-      eq(dispensaProductOptions.id, optionId),
-      eq(dispensaProductOptions.productId, productId),
-    ),
-  });
-  if (!row) throw new HTTPException(404, { message: 'Opzione non trovata' });
+const productColumns = ({ packageQty, packagePrice, ...rest }: ProductFields) => ({
+  ...rest,
+  ...(packageQty !== undefined && { packageQty: numericText(packageQty) }),
+  ...(packagePrice !== undefined && { packagePrice: numericText(packagePrice) }),
+});
+
+/** Negozio e sezione del prodotto devono essere dell'utente. */
+const assertRefsOwned = async (db: Database, userId: string, input: ProductFields) => {
+  await assertStoreOwned(db, userId, input.storeId);
+  await assertSectionOwned(db, userId, input.sectionId);
 };
 
 /** La somma dei movimenti: carichi meno scarichi. */
@@ -113,26 +116,24 @@ const stockOf = async (tx: Tx, productId: string): Promise<number> => {
   return row?.stock ?? 0;
 };
 
-/** Assembla i prodotti (con tag, opzioni, scorta corrente) per un utente. */
+/** Assembla i prodotti (con la scorta corrente e la foto) per un utente. */
 const loadProducts = async (db: Database, userId: string, onlyProductId?: string) => {
   const where = onlyProductId
     ? and(eq(dispensaProducts.userId, userId), eq(dispensaProducts.id, onlyProductId))
     : eq(dispensaProducts.userId, userId);
 
-  // In ordine di nome: senza, una voce appena cambiata finirebbe in fondo (e la sua
-  // scheda, spostata, perderebbe il fuoco).
+  // In ordine di nome e marca: senza, una voce appena cambiata finirebbe in fondo (e la
+  // sua riga, spostata, perderebbe il fuoco).
   const products = await db
     .select()
     .from(dispensaProducts)
     .where(where)
-    .orderBy(asc(dispensaProducts.name), asc(dispensaProducts.id));
+    .orderBy(asc(dispensaProducts.name), asc(dispensaProducts.brand), asc(dispensaProducts.id));
   const ids = products.map((p) => p.id);
   if (ids.length === 0) return [];
 
   // Delle foto solo quando sono cambiate, mai i byte: l'elenco resta leggero.
-  const [options, tagLinks, stockRows, photos] = await Promise.all([
-    db.select().from(dispensaProductOptions).where(inArray(dispensaProductOptions.productId, ids)),
-    db.select().from(dispensaProductTags).where(inArray(dispensaProductTags.productId, ids)),
+  const [stockRows, photos] = await Promise.all([
     db
       .select({
         productId: dispensaStockMovements.productId,
@@ -155,8 +156,6 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
 
   return products.map((p) =>
     toProduct(p, {
-      tagIds: tagLinks.filter((t) => t.productId === p.id).map((t) => t.tagId),
-      options: options.filter((o) => o.productId === p.id).map(toOption),
       currentStock: stockByProduct.get(p.id) ?? 0,
       imageUpdatedAt: photoByProduct.get(p.id) ?? null,
     }),
@@ -166,81 +165,83 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
 export const dispensaRouter = () => {
   const router = new OpenAPIHono<UserContext>();
 
-  // ─── Tag ─────────────────────────────────────────────────────────────────
+  // ─── Sezioni ───────────────────────────────────────────────────────────────
   router.openapi(
     createRoute({
       method: 'get',
-      path: '/tags',
-      summary: 'Lista tag',
-      responses: { 200: json(z.array(Tag), 'Tag'), ...ErrorResponses },
+      path: '/sections',
+      summary: 'Lista sezioni',
+      responses: { 200: json(z.array(Section), 'Sezioni'), ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
       const userId = c.get('userId');
-      const rows = await db.select().from(dispensaTags).where(eq(dispensaTags.userId, userId));
-      return c.json(rows.map(toTag));
+      const rows = await db
+        .select()
+        .from(dispensaSections)
+        .where(eq(dispensaSections.userId, userId))
+        .orderBy(asc(dispensaSections.name), asc(dispensaSections.id));
+      return c.json(rows.map(toSection));
     },
   );
 
   router.openapi(
     createRoute({
       method: 'post',
-      path: '/tags',
-      summary: 'Crea tag',
-      request: body(TagInput),
-      responses: { 201: json(Tag, 'Tag creato'), ...ErrorResponses },
+      path: '/sections',
+      summary: 'Crea sezione',
+      request: body(SectionInput),
+      responses: { 201: json(Section, 'Sezione creata'), ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
       const userId = c.get('userId');
-      const input = c.req.valid('json');
       const [row] = await db
-        .insert(dispensaTags)
-        .values({ userId, label: input.label, color: input.color })
+        .insert(dispensaSections)
+        .values({ userId, name: c.req.valid('json').name })
         .returning();
-      if (!row) throw new HTTPException(500, { message: 'Creazione tag non riuscita' });
-      return c.json(toTag(row), 201);
+      if (!row) throw new HTTPException(500, { message: 'Creazione sezione non riuscita' });
+      return c.json(toSection(row), 201);
     },
   );
 
   router.openapi(
     createRoute({
       method: 'patch',
-      path: '/tags/{id}',
-      summary: 'Aggiorna tag',
-      request: { params: IdParam, ...body(TagInput.partial()) },
-      responses: { 200: json(Tag, 'Tag aggiornato'), ...ErrorResponses },
+      path: '/sections/{id}',
+      summary: 'Rinomina sezione',
+      request: { params: IdParam, ...body(SectionInput) },
+      responses: { 200: json(Section, 'Sezione rinominata'), ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
       const userId = c.get('userId');
       const { id } = c.req.valid('param');
-      const input = c.req.valid('json');
       const [row] = await db
-        .update(dispensaTags)
-        .set(input)
-        .where(and(eq(dispensaTags.id, id), eq(dispensaTags.userId, userId)))
+        .update(dispensaSections)
+        .set({ name: c.req.valid('json').name })
+        .where(and(eq(dispensaSections.id, id), eq(dispensaSections.userId, userId)))
         .returning();
-      if (!row) throw new HTTPException(404, { message: 'Tag non trovato' });
-      return c.json(toTag(row));
+      if (!row) throw new HTTPException(404, { message: 'Sezione non trovata' });
+      return c.json(toSection(row));
     },
   );
 
   router.openapi(
     createRoute({
       method: 'delete',
-      path: '/tags/{id}',
-      summary: 'Elimina tag',
+      path: '/sections/{id}',
+      summary: 'Elimina sezione (i suoi prodotti restano, senza sezione)',
       request: { params: IdParam },
-      responses: { 204: { description: 'Eliminato' }, ...ErrorResponses },
+      responses: { 204: { description: 'Eliminata' }, ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
       const userId = c.get('userId');
       const { id } = c.req.valid('param');
       await db
-        .delete(dispensaTags)
-        .where(and(eq(dispensaTags.id, id), eq(dispensaTags.userId, userId)));
+        .delete(dispensaSections)
+        .where(and(eq(dispensaSections.id, id), eq(dispensaSections.userId, userId)));
       return c.body(null, 204);
     },
   );
@@ -328,7 +329,7 @@ export const dispensaRouter = () => {
     createRoute({
       method: 'get',
       path: '/products',
-      summary: 'Lista prodotti (con opzioni e scorta corrente)',
+      summary: 'Lista prodotti (con scorta corrente e foto)',
       responses: { 200: json(z.array(Product), 'Prodotti'), ...ErrorResponses },
     }),
     async (c) => {
@@ -350,25 +351,17 @@ export const dispensaRouter = () => {
       const db = getDb();
       const userId = c.get('userId');
       const input = c.req.valid('json');
-      if (input.tagIds) await assertTagsOwned(db, userId, input.tagIds);
+      await assertRefsOwned(db, userId, input);
       const [row] = await db
         .insert(dispensaProducts)
         .values({
+          ...productColumns(input),
           userId,
           name: input.name,
-          description: input.description ?? null,
-          unit: input.unit,
-          tracking: input.tracking ?? 'pieces',
-          level: input.level ?? null,
           levelCheckedAt: input.level === undefined ? null : new Date(),
         })
         .returning();
       if (!row) throw new HTTPException(500, { message: 'Creazione prodotto non riuscita' });
-      if (input.tagIds?.length) {
-        await db
-          .insert(dispensaProductTags)
-          .values(input.tagIds.map((tagId) => ({ productId: row.id, tagId })));
-      }
       const [product] = await loadProducts(db, userId, row.id);
       return c.json(product, 201);
     },
@@ -379,7 +372,7 @@ export const dispensaRouter = () => {
       method: 'patch',
       path: '/products/{id}',
       summary: 'Aggiorna prodotto',
-      request: { params: IdParam, ...body(ProductInput.partial()) },
+      request: { params: IdParam, ...body(ProductPatch) },
       responses: { 200: json(Product, 'Prodotto aggiornato'), ...ErrorResponses },
     }),
     async (c) => {
@@ -387,27 +380,19 @@ export const dispensaRouter = () => {
       const userId = c.get('userId');
       const { id } = c.req.valid('param');
       await assertProductOwned(db, userId, id);
-      const { tagIds, ...fields } = c.req.valid('json');
-      if (tagIds) await assertTagsOwned(db, userId, tagIds);
+      const fields = c.req.valid('json');
+      await assertRefsOwned(db, userId, fields);
       if (Object.keys(fields).length > 0) {
         const now = new Date();
         await db
           .update(dispensaProducts)
           // Un livello, anche lo stesso di prima, è un controllo: ne segna la data.
           .set({
-            ...fields,
+            ...productColumns(fields),
             ...(fields.level !== undefined && { levelCheckedAt: now }),
             updatedAt: now,
           })
           .where(and(eq(dispensaProducts.id, id), eq(dispensaProducts.userId, userId)));
-      }
-      if (tagIds) {
-        await db.delete(dispensaProductTags).where(eq(dispensaProductTags.productId, id));
-        if (tagIds.length > 0) {
-          await db
-            .insert(dispensaProductTags)
-            .values(tagIds.map((tagId) => ({ productId: id, tagId })));
-        }
       }
       const [product] = await loadProducts(db, userId, id);
       return c.json(product);
@@ -429,101 +414,6 @@ export const dispensaRouter = () => {
       await db
         .delete(dispensaProducts)
         .where(and(eq(dispensaProducts.id, id), eq(dispensaProducts.userId, userId)));
-      return c.body(null, 204);
-    },
-  );
-
-  // ─── Opzioni d'acquisto (nested sotto il prodotto) ─────────────────────────
-  router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/products/{productId}/options',
-      summary: "Aggiunge un'opzione d'acquisto",
-      request: { params: ProductIdParam, ...body(OptionInput) },
-      responses: { 201: json(Option, 'Opzione creata'), ...ErrorResponses },
-    }),
-    async (c) => {
-      const db = getDb();
-      const userId = c.get('userId');
-      const { productId } = c.req.valid('param');
-      await assertProductOwned(db, userId, productId);
-      const input = c.req.valid('json');
-      await assertStoreOwned(db, userId, input.storeId);
-      const [row] = await db
-        .insert(dispensaProductOptions)
-        .values({
-          productId,
-          brand: input.brand ?? null,
-          storeId: input.storeId ?? null,
-          packageQty: String(input.packageQty),
-          packagePrice: input.packagePrice === undefined ? null : String(input.packagePrice),
-          quality: input.quality ?? null,
-          note: input.note ?? null,
-        })
-        .returning();
-      if (!row) throw new HTTPException(500, { message: 'Creazione opzione non riuscita' });
-      return c.json(toOption(row), 201);
-    },
-  );
-
-  router.openapi(
-    createRoute({
-      method: 'patch',
-      path: '/products/{productId}/options/{optionId}',
-      summary: "Aggiorna un'opzione d'acquisto",
-      request: { params: ProductOptionParam, ...body(OptionInput.partial()) },
-      responses: { 200: json(Option, 'Opzione aggiornata'), ...ErrorResponses },
-    }),
-    async (c) => {
-      const db = getDb();
-      const userId = c.get('userId');
-      const { productId, optionId } = c.req.valid('param');
-      await assertProductOwned(db, userId, productId);
-      const input = c.req.valid('json');
-      await assertStoreOwned(db, userId, input.storeId);
-      const [row] = await db
-        .update(dispensaProductOptions)
-        .set({
-          ...(input.brand !== undefined && { brand: input.brand }),
-          ...(input.storeId !== undefined && { storeId: input.storeId }),
-          ...(input.packageQty !== undefined && { packageQty: String(input.packageQty) }),
-          ...(input.packagePrice !== undefined && { packagePrice: String(input.packagePrice) }),
-          ...(input.quality !== undefined && { quality: input.quality }),
-          ...(input.note !== undefined && { note: input.note }),
-        })
-        .where(
-          and(
-            eq(dispensaProductOptions.id, optionId),
-            eq(dispensaProductOptions.productId, productId),
-          ),
-        )
-        .returning();
-      if (!row) throw new HTTPException(404, { message: 'Opzione non trovata' });
-      return c.json(toOption(row));
-    },
-  );
-
-  router.openapi(
-    createRoute({
-      method: 'delete',
-      path: '/products/{productId}/options/{optionId}',
-      summary: "Elimina un'opzione d'acquisto",
-      request: { params: ProductOptionParam },
-      responses: { 204: { description: 'Eliminata' }, ...ErrorResponses },
-    }),
-    async (c) => {
-      const db = getDb();
-      const userId = c.get('userId');
-      const { productId, optionId } = c.req.valid('param');
-      await assertProductOwned(db, userId, productId);
-      await db
-        .delete(dispensaProductOptions)
-        .where(
-          and(
-            eq(dispensaProductOptions.id, optionId),
-            eq(dispensaProductOptions.productId, productId),
-          ),
-        );
       return c.body(null, 204);
     },
   );
@@ -569,7 +459,6 @@ export const dispensaRouter = () => {
       await assertProductOwned(db, userId, productId);
       const input = c.req.valid('json');
       await assertStoreOwned(db, userId, input.storeId);
-      await assertOptionOfProduct(db, productId, input.optionId);
       const row = await db.transaction(async (tx) => {
         // La voce bloccata: due scarichi insieme non passano tutti e due il controllo.
         await tx
@@ -588,7 +477,6 @@ export const dispensaRouter = () => {
             quantity: input.quantity,
             occurredAt: input.occurredAt ? new Date(input.occurredAt) : new Date(),
             storeId: input.storeId ?? null,
-            optionId: input.optionId ?? null,
           })
           .returning();
         return inserted;

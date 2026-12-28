@@ -41,17 +41,19 @@ export const dispensaMovementType = pgEnum('dispensa_movement_type', ['add', 're
 /** Come si tiene la scorta di una voce: a pezzi (i movimenti) o a occhio (un livello). */
 export const dispensaTracking = pgEnum('dispensa_tracking', ['pieces', 'level']);
 
-export const dispensaTags = pgTable('dispensa_tags', {
+/** La marca buona (⭐ Qualità) o quella che costa meno (💸 Risparmio), come nel foglio. */
+export const dispensaChoice = pgEnum('dispensa_choice', ['quality', 'saving']);
+
+
+/** Le sezioni della dispensa, come i blocchi del foglio: Cucina, Lavatrice… */
+export const dispensaSections = pgTable('dispensa_sections', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid('user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
-  label: text('label').notNull(),
-  /** colore esadecimale, es. #2dd4bf */
-  color: text('color').notNull(),
+  name: text('name').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
-
 export const dispensaStores = pgTable('dispensa_stores', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid('user_id')
@@ -70,9 +72,18 @@ export const dispensaProducts = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
-    description: text('description'),
+    brand: text('brand'),
+    /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del foglio, es. 0.94) */
+    packageQty: numeric('package_qty', { precision: 12, scale: 4 }),
     /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
-    unit: text('unit').notNull(),
+    unit: text('unit'),
+    /** prezzo della confezione in € */
+    packagePrice: numeric('package_price', { precision: 12, scale: 4 }),
+    storeId: uuid('store_id').references(() => dispensaStores.id, { onDelete: 'set null' }),
+    choice: dispensaChoice('choice'),
+    /** note libere (colonna "Extra" del foglio) */
+    note: text('note'),
+    sectionId: uuid('section_id').references(() => dispensaSections.id, { onDelete: 'set null' }),
     tracking: dispensaTracking('tracking').notNull().default('pieces'),
     /** a occhio: 0 finito, 1 poco, 2 medio, 3 tanto; null finché non lo si sceglie */
     level: smallint('level'),
@@ -105,36 +116,6 @@ export const dispensaProductImages = pgTable('dispensa_product_images', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const dispensaProductTags = pgTable(
-  'dispensa_product_tags',
-  {
-    productId: uuid('product_id')
-      .notNull()
-      .references(() => dispensaProducts.id, { onDelete: 'cascade' }),
-    tagId: uuid('tag_id')
-      .notNull()
-      .references(() => dispensaTags.id, { onDelete: 'cascade' }),
-  },
-  (t) => [primaryKey({ columns: [t.productId, t.tagId] })],
-);
-
-export const dispensaProductOptions = pgTable('dispensa_product_options', {
-  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
-  productId: uuid('product_id')
-    .notNull()
-    .references(() => dispensaProducts.id, { onDelete: 'cascade' }),
-  brand: text('brand'),
-  storeId: uuid('store_id').references(() => dispensaStores.id, { onDelete: 'set null' }),
-  /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del CSV, es. 0.94) */
-  packageQty: numeric('package_qty', { precision: 12, scale: 4 }).notNull(),
-  /** prezzo della confezione in € */
-  packagePrice: numeric('package_price', { precision: 12, scale: 4 }),
-  /** qualità 1–3 stelle */
-  quality: smallint('quality'),
-  /** note libere (colonna "Extra" del CSV) */
-  note: text('note'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
 
 export const dispensaStockMovements = pgTable('dispensa_stock_movements', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
@@ -150,8 +131,6 @@ export const dispensaStockMovements = pgTable('dispensa_stock_movements', {
   /** data effettiva del movimento (default oggi) */
   occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
   storeId: uuid('store_id').references(() => dispensaStores.id, { onDelete: 'set null' }),
-  /** opzione acquistata (per i carichi) */
-  optionId: uuid('option_id').references(() => dispensaProductOptions.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -190,14 +169,12 @@ export const dispensaStockIns = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.id] })],
 );
 
-export type DispensaTag = typeof dispensaTags.$inferSelect;
-export type NewDispensaTag = typeof dispensaTags.$inferInsert;
+export type DispensaSection = typeof dispensaSections.$inferSelect;
+export type NewDispensaSection = typeof dispensaSections.$inferInsert;
 export type DispensaStore = typeof dispensaStores.$inferSelect;
 export type NewDispensaStore = typeof dispensaStores.$inferInsert;
 export type DispensaProduct = typeof dispensaProducts.$inferSelect;
 export type NewDispensaProduct = typeof dispensaProducts.$inferInsert;
-export type DispensaProductOption = typeof dispensaProductOptions.$inferSelect;
-export type NewDispensaProductOption = typeof dispensaProductOptions.$inferInsert;
 export type DispensaStockMovement = typeof dispensaStockMovements.$inferSelect;
 export type NewDispensaStockMovement = typeof dispensaStockMovements.$inferInsert;
 
