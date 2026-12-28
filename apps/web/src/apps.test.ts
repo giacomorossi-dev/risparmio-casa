@@ -11,4 +11,9 @@ describe('apps', () => {
   it('Volantini è tra le app', () => {
     expect(appBySlug('volantini').path).toBe('/volantini');
   });
+
+  it('Depuratore è tra le app, col suo tema', () => {
+    expect(appBySlug('depuratore').path).toBe('/depuratore');
+    expect(themeForPath('/depuratore')).toBe('depuratore');
+  });
 });

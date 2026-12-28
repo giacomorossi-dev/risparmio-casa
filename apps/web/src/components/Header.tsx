@@ -22,13 +22,16 @@ export const Header = () => {
   return (
     <header className="border-b">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        {/* Il logo: un pallino per app, nel suo colore. Sul telefono il nome sta su due righe
-            strette, alte quanto i pulsanti accanto. */}
+        {/* Il logo: un pallino per app, nel suo colore, tre per riga e il resto centrato sotto.
+            Sul telefono il nome sta su due righe strette, alte quanto i pulsanti accanto. */}
         <Link
           to="/"
           className="flex items-center gap-2 text-base leading-4 font-semibold sm:text-lg sm:leading-7"
         >
-          <span aria-hidden="true" className="grid shrink-0 grid-cols-2 gap-1">
+          <span
+            aria-hidden="true"
+            className="flex w-[38px] shrink-0 flex-wrap justify-center gap-1"
+          >
             {APPS.map((app) => (
               <span key={app.slug} className={`theme-${app.theme} bg-app size-2.5 rounded-full`} />
             ))}

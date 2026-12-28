@@ -66,3 +66,16 @@
   --app-soft: #40182a;
   --app-soft-foreground: #ffe0e6;
 }
+
+/* ---- depuratore: azzurro acqua ---- */
+.theme-depuratore {
+  --app: #38bdf8;
+  --app-soft: #dbf0fd;
+  --app-soft-foreground: #1b1e3d;
+  --accent: var(--app-soft);
+  --accent-foreground: var(--app-soft-foreground);
+}
+.dark .theme-depuratore {
+  --app-soft: #0c2d44;
+  --app-soft-foreground: #d8efff;
+}

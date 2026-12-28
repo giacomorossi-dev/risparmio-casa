@@ -70,7 +70,7 @@ const halfOver = (fg: string | undefined, bg: string | undefined) => {
   return ratio(f.map((v, i) => (v + (b[i] ?? 0)) / 2) as [number, number, number], b);
 };
 
-const THEMES = ['site', 'quale-conviene', 'dispensa', 'utilita', 'volantini'];
+const THEMES = ['site', 'quale-conviene', 'dispensa', 'utilita', 'volantini', 'depuratore'];
 
 describe('contrasti dello stile Morbido', () => {
   for (const theme of THEMES) {
@@ -94,6 +94,13 @@ describe('contrasti dello stile Morbido', () => {
       });
     }
   }
+
+  it('ogni app ha il suo tema, chiaro e scuro', () => {
+    for (const theme of THEMES.filter((t) => t !== 'site')) {
+      expect(themes).toMatch(new RegExp(`(^|\\n)\\.theme-${theme}\\s*\\{`));
+      expect(themes).toMatch(new RegExp(`\\.dark \\.theme-${theme}\\s*\\{`));
+    }
+  });
 
   it('i temi delle app cambiano solo il colore dell’app, non primary, ring o radius', () => {
     const declared = [...themes.matchAll(/\.theme-[\w-]+\s*\{([^}]*)\}/g)].map((m) => m[1] ?? '');
