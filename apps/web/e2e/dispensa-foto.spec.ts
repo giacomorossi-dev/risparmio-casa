@@ -219,9 +219,7 @@ test.describe('Dispensa: la foto del prodotto', () => {
     await fileInput(form).setInputFiles(await photoFile(page));
     await expect(preview(form)).toBeVisible();
     await form.getByRole('button', { name: 'Salva' }).click();
-    await expect(
-      page.getByText('Marca salvata, ma la foto non è stata caricata.'),
-    ).toBeVisible();
+    await expect(page.getByText('Marca salvata, ma la foto non è stata caricata.')).toBeVisible();
     expect(mock.created).toHaveLength(1);
     await expect(card(page, 'Caffè')).toBeVisible();
   });
