@@ -182,11 +182,11 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     await expect(latte.locator('[aria-live="polite"]')).toHaveText('1 pezzo');
   });
 
-  test('la finestra della voce sceglie a pezzi o a occhio', async ({ page }) => {
+  test('la pagina della voce sceglie a pezzi o a occhio', async ({ page }) => {
     const mock = await mockDispensaApi(page);
     await page.goto('/dispensa');
-    await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
+    const dialog = page.getByRole('region', { name: 'Nuovo prodotto' });
     await dialog.getByLabel('Nome').fill('Caffè');
     const tracking = dialog.getByRole('group', { name: 'Come la conti' });
     await expect(tracking.getByRole('button', { name: 'A pezzi' })).toHaveAttribute(
@@ -196,7 +196,7 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     await tracking.getByRole('button', { name: 'A occhio' }).click();
     await expect(dialog.getByText('Basta dire se è finito, poco, medio o tanto.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Salva' }).click();
-    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/dispensa$/);
     expect(mock.created[0]).toMatchObject({ name: 'Caffè', tracking: 'level' });
     // Mai controllata: sta tra quelle da controllare, col livello da scegliere.
     const due = page.getByRole('region', { name: 'Da controllare' });

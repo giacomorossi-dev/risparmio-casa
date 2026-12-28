@@ -53,10 +53,10 @@ const slowFirstRead = (page: Page) =>
   });
 
 const openNew = async (page: Page) => {
-  await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
-  await dialog.getByLabel('Nome').fill('Caffè');
-  return dialog;
+  await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
+  const form = page.getByRole('region', { name: 'Nuovo prodotto' });
+  await form.getByLabel('Nome').fill('Caffè');
+  return form;
 };
 
 const openEdit = async (page: Page, name: string) => {
@@ -64,11 +64,11 @@ const openEdit = async (page: Page, name: string) => {
     .getByRole('button', { name: `Azioni per ${name}` })
     .click();
   await page.getByRole('menuitem', { name: 'Modifica' }).click();
-  return page.getByRole('dialog', { name: 'Modifica prodotto' });
+  return page.getByRole('region', { name });
 };
 
-const preview = (dialog: Locator) => dialog.getByRole('img', { name: 'Anteprima della foto' });
-const fileInput = (dialog: Locator) => dialog.locator('input[type=file]');
+const preview = (form: Locator) => form.getByRole('img', { name: 'Anteprima della foto' });
+const fileInput = (form: Locator) => form.locator('input[type=file]');
 
 test.describe('Dispensa: la foto del prodotto', () => {
   test('nuovo prodotto con una foto scelta: arriva rimpicciolita e si vede sulla scheda', async ({
@@ -76,15 +76,15 @@ test.describe('Dispensa: la foto del prodotto', () => {
   }) => {
     const mock = await mockDispensaApi(page);
     await page.goto('/dispensa');
-    const dialog = await openNew(page);
-    const group = dialog.getByRole('group', { name: 'Foto' });
+    const form = await openNew(page);
+    const group = form.getByRole('group', { name: 'Foto' });
     await expect(group.getByText('Trascina qui una foto')).toBeVisible();
     const file = await photoFile(page);
     const chooser = page.waitForEvent('filechooser');
     await group.getByRole('button', { name: 'Scegli una foto' }).click();
     await (await chooser).setFiles(file);
-    await expect(preview(dialog)).toBeVisible();
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect(preview(form)).toBeVisible();
+    await form.getByRole('button', { name: 'Salva' }).click();
 
     await expect.poll(() => mock.photos.length).toBe(1);
     expect(mock.photos[0]).toMatchObject({ method: 'PUT', type: 'image/webp' });
@@ -99,7 +99,7 @@ test.describe('Dispensa: la foto del prodotto', () => {
   test('nuovo prodotto con una foto trascinata', async ({ page }) => {
     const mock = await mockDispensaApi(page);
     await page.goto('/dispensa');
-    const dialog = await openNew(page);
+    const form = await openNew(page);
     const base64 = (await png(page, 400, 300)).toString('base64');
     const dataTransfer = await page.evaluateHandle((b64) => {
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -107,21 +107,21 @@ test.describe('Dispensa: la foto del prodotto', () => {
       transfer.items.add(new File([bytes], 'trascinata.png', { type: 'image/png' }));
       return transfer;
     }, base64);
-    const group = dialog.getByRole('group', { name: 'Foto' });
+    const group = form.getByRole('group', { name: 'Foto' });
     await group.dispatchEvent('dragenter', { dataTransfer });
     await group.dispatchEvent('drop', { dataTransfer });
-    await expect(preview(dialog)).toBeVisible();
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect(preview(form)).toBeVisible();
+    await form.getByRole('button', { name: 'Salva' }).click();
     await expect.poll(() => mock.photos.map((p) => p.method)).toEqual(['PUT']);
   });
 
   test('in modifica: aggiungere la foto a un prodotto che non l’aveva', async ({ page }) => {
     const mock = await mockDispensaApi(page, [{ name: 'Latte' }]);
     await page.goto('/dispensa');
-    const dialog = await openEdit(page, 'Latte');
-    await fileInput(dialog).setInputFiles(await photoFile(page));
-    await expect(preview(dialog)).toBeVisible();
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    const form = await openEdit(page, 'Latte');
+    await fileInput(form).setInputFiles(await photoFile(page));
+    await expect(preview(form)).toBeVisible();
+    await form.getByRole('button', { name: 'Salva' }).click();
     await expect
       .poll(() => mock.photos)
       .toEqual([expect.objectContaining({ id: FIRST_ID, method: 'PUT' })]);
@@ -132,34 +132,34 @@ test.describe('Dispensa: la foto del prodotto', () => {
   test('in modifica: la foto salvata è nell’anteprima e si cambia', async ({ page }) => {
     const mock = await mockDispensaApi(page, [{ name: 'Latte', imageUrl: SAVED_PHOTO }]);
     await page.goto('/dispensa');
-    const dialog = await openEdit(page, 'Latte');
-    await expect(preview(dialog)).toHaveAttribute('src', /\/image\?v=1$/);
+    const form = await openEdit(page, 'Latte');
+    await expect(preview(form)).toHaveAttribute('src', /\/image\?v=1$/);
     const chooser = page.waitForEvent('filechooser');
-    await dialog.getByRole('button', { name: 'Cambia foto' }).click();
+    await form.getByRole('button', { name: 'Cambia foto' }).click();
     await (await chooser).setFiles(await photoFile(page));
-    await expect(preview(dialog)).toHaveAttribute('src', /^blob:/);
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect(preview(form)).toHaveAttribute('src', /^blob:/);
+    await form.getByRole('button', { name: 'Salva' }).click();
     await expect.poll(() => mock.photos.map((p) => p.method)).toEqual(['PUT']);
   });
 
   test('in modifica: togliere la foto', async ({ page }) => {
     const mock = await mockDispensaApi(page, [{ name: 'Latte', imageUrl: SAVED_PHOTO }]);
     await page.goto('/dispensa');
-    const dialog = await openEdit(page, 'Latte');
-    await dialog.getByRole('button', { name: 'Togli foto' }).click();
-    await expect(dialog.getByText('Trascina qui una foto')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    const form = await openEdit(page, 'Latte');
+    await form.getByRole('button', { name: 'Togli foto' }).click();
+    await expect(form.getByText('Trascina qui una foto')).toBeVisible();
+    await form.getByRole('button', { name: 'Salva' }).click();
     await expect.poll(() => mock.photos).toEqual([{ id: FIRST_ID, method: 'DELETE' }]);
-    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/dispensa$/);
     await expect(card(page, 'Latte').getByTestId('product-photo').locator('img')).toHaveCount(0);
   });
 
   test('in modifica senza toccare la foto: nessuna richiesta per la foto', async ({ page }) => {
     const mock = await mockDispensaApi(page, [{ name: 'Latte', imageUrl: SAVED_PHOTO }]);
     await page.goto('/dispensa');
-    const dialog = await openEdit(page, 'Latte');
-    await dialog.getByLabel('Nome').fill('Latte intero');
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    const form = await openEdit(page, 'Latte');
+    await form.getByLabel('Nome').fill('Latte intero');
+    await form.getByRole('button', { name: 'Salva' }).click();
     await expect(card(page, 'Latte intero')).toBeVisible();
     expect(mock.patches).toHaveLength(1);
     expect(mock.photos).toEqual([]);
@@ -168,14 +168,14 @@ test.describe('Dispensa: la foto del prodotto', () => {
   test('Annulla e riapri: la foto scelta non c’è più', async ({ page }) => {
     const mock = await mockDispensaApi(page, [{ name: 'Latte' }]);
     await page.goto('/dispensa');
-    let dialog = await openEdit(page, 'Latte');
-    await fileInput(dialog).setInputFiles(await photoFile(page));
-    await expect(preview(dialog)).toBeVisible();
-    await dialog.getByRole('button', { name: 'Annulla' }).click();
-    await expect(dialog).toBeHidden();
-    dialog = await openEdit(page, 'Latte');
-    await expect(dialog.getByText('Trascina qui una foto')).toBeVisible();
-    await expect(preview(dialog)).toHaveCount(0);
+    let form = await openEdit(page, 'Latte');
+    await fileInput(form).setInputFiles(await photoFile(page));
+    await expect(preview(form)).toBeVisible();
+    await form.getByRole('button', { name: 'Annulla' }).click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    form = await openEdit(page, 'Latte');
+    await expect(form.getByText('Trascina qui una foto')).toBeVisible();
+    await expect(preview(form)).toHaveCount(0);
     expect(mock.photos).toEqual([]);
     expect(mock.patches).toEqual([]);
   });
@@ -183,29 +183,29 @@ test.describe('Dispensa: la foto del prodotto', () => {
   test('un file che non è un’immagine o non si legge dice perché', async ({ page }) => {
     await mockDispensaApi(page);
     await page.goto('/dispensa');
-    const dialog = await openNew(page);
-    await fileInput(dialog).setInputFiles({
+    const form = await openNew(page);
+    await fileInput(form).setInputFiles({
       name: 'nota.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from('ciao'),
     });
-    await expect(dialog.getByRole('alert')).toHaveText("Questo file non è un'immagine.");
-    await fileInput(dialog).setInputFiles({
+    await expect(form.getByRole('alert')).toHaveText("Questo file non è un'immagine.");
+    await fileInput(form).setInputFiles({
       name: 'rotta.png',
       mimeType: 'image/png',
       buffer: Buffer.from('non sono un png'),
     });
-    await expect(dialog.getByRole('alert')).toHaveText('Non riesco a leggere questa immagine.');
-    await expect(preview(dialog)).toHaveCount(0);
+    await expect(form.getByRole('alert')).toHaveText('Non riesco a leggere questa immagine.');
+    await expect(preview(form)).toHaveCount(0);
   });
 
   test('Salva aspetta la foto', async ({ page }) => {
     const mock = await mockDispensaApi(page);
     await page.goto('/dispensa');
-    const dialog = await openNew(page);
-    await fileInput(dialog).setInputFiles(await photoFile(page));
+    const form = await openNew(page);
+    await fileInput(form).setInputFiles(await photoFile(page));
     // Subito, senza aspettare l'anteprima: la foto non si perde.
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await form.getByRole('button', { name: 'Salva' }).click();
     await expect
       .poll(() => mock.photos)
       .toEqual([expect.objectContaining({ method: 'PUT', type: 'image/webp' })]);
@@ -214,10 +214,10 @@ test.describe('Dispensa: la foto del prodotto', () => {
   test('se la foto non va, il prodotto resta salvato e un avviso lo dice', async ({ page }) => {
     const mock = await mockDispensaApi(page, [], [], { failPhotos: true });
     await page.goto('/dispensa');
-    const dialog = await openNew(page);
-    await fileInput(dialog).setInputFiles(await photoFile(page));
-    await expect(preview(dialog)).toBeVisible();
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    const form = await openNew(page);
+    await fileInput(form).setInputFiles(await photoFile(page));
+    await expect(preview(form)).toBeVisible();
+    await form.getByRole('button', { name: 'Salva' }).click();
     await expect(
       page.getByText('Prodotto salvato, ma la foto non è stata caricata.'),
     ).toBeVisible();
@@ -265,8 +265,8 @@ test.describe('Dispensa: la foto del prodotto', () => {
     await slowFirstRead(page);
     const mock = await mockDispensaApi(page);
     await page.goto('/dispensa');
-    const dialog = await openNew(page);
-    const input = fileInput(dialog);
+    const form = await openNew(page);
+    const input = fileInput(form);
     await input.setInputFiles({
       name: 'a.png',
       mimeType: 'image/png',
@@ -279,12 +279,12 @@ test.describe('Dispensa: la foto del prodotto', () => {
     });
     await page.waitForTimeout(2000);
     // L'anteprima è la seconda foto (più alta che larga), e Salva manda quella.
-    const size = await preview(dialog).evaluate((img: HTMLImageElement) => [
+    const size = await preview(form).evaluate((img: HTMLImageElement) => [
       img.naturalWidth,
       img.naturalHeight,
     ]);
     expect(size).toEqual([200, 300]);
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await form.getByRole('button', { name: 'Salva' }).click();
     await expect.poll(() => mock.photos.map((p) => p.method)).toEqual(['PUT']);
   });
 
@@ -292,12 +292,12 @@ test.describe('Dispensa: la foto del prodotto', () => {
     await slowFirstRead(page);
     const mock = await mockDispensaApi(page, [{ name: 'Latte', imageUrl: SAVED_PHOTO }]);
     await page.goto('/dispensa');
-    const dialog = await openEdit(page, 'Latte');
-    await fileInput(dialog).setInputFiles(await photoFile(page));
-    await dialog.getByRole('button', { name: 'Togli foto' }).click();
+    const form = await openEdit(page, 'Latte');
+    await fileInput(form).setInputFiles(await photoFile(page));
+    await form.getByRole('button', { name: 'Togli foto' }).click();
     await page.waitForTimeout(2000);
-    await expect(dialog.getByText('Trascina qui una foto')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect(form.getByText('Trascina qui una foto')).toBeVisible();
+    await form.getByRole('button', { name: 'Salva' }).click();
     await expect.poll(() => mock.photos).toEqual([{ id: FIRST_ID, method: 'DELETE' }]);
   });
 
@@ -311,9 +311,9 @@ test.describe('Dispensa: la foto del prodotto', () => {
     });
     const mock = await mockDispensaApi(page);
     await page.goto('/dispensa');
-    const dialog = await openNew(page);
-    await fileInput(dialog).setInputFiles(await photoFile(page));
-    await dialog.getByRole('button', { name: 'Salva' }).click();
+    const form = await openNew(page);
+    await fileInput(form).setInputFiles(await photoFile(page));
+    await form.getByRole('button', { name: 'Salva' }).click();
     await expect
       .poll(() => mock.photos)
       .toEqual([expect.objectContaining({ method: 'PUT', type: 'image/jpeg' })]);
@@ -324,16 +324,16 @@ test.describe('Dispensa: la foto del prodotto', () => {
   }) => {
     await mockDispensaApi(page);
     await page.goto('/dispensa');
-    const dialog = await openNew(page);
+    const form = await openNew(page);
     const chooser = page.waitForEvent('filechooser');
-    await dialog.getByRole('button', { name: 'Scegli una foto' }).click();
+    await form.getByRole('button', { name: 'Scegli una foto' }).click();
     await (await chooser).setFiles(await photoFile(page));
-    await expect(dialog.getByRole('button', { name: 'Cambia foto' })).toBeFocused();
-    await dialog.getByRole('button', { name: 'Togli foto' }).click();
-    await expect(dialog.getByRole('button', { name: 'Scegli una foto' })).toBeFocused();
+    await expect(form.getByRole('button', { name: 'Cambia foto' })).toBeFocused();
+    await form.getByRole('button', { name: 'Togli foto' }).click();
+    await expect(form.getByRole('button', { name: 'Scegli una foto' })).toBeFocused();
   });
 
-  test('una foto che non si riesce a disegnare non blocca la finestra', async ({ page }) => {
+  test('una foto che non si riesce a disegnare non blocca la pagina', async ({ page }) => {
     // Come una foto enorme su un telefono senza memoria: il canvas non si crea.
     await page.addInitScript(() => {
       HTMLCanvasElement.prototype.getContext = () => {
@@ -342,8 +342,8 @@ test.describe('Dispensa: la foto del prodotto', () => {
     });
     const mock = await mockDispensaApi(page);
     await page.goto('/dispensa');
-    const dialog = await openNew(page);
-    await fileInput(dialog).setInputFiles({
+    const form = await openNew(page);
+    await fileInput(form).setInputFiles({
       name: 'enorme.png',
       mimeType: 'image/png',
       buffer: Buffer.from(
@@ -351,9 +351,9 @@ test.describe('Dispensa: la foto del prodotto', () => {
         'base64',
       ),
     });
-    await expect(dialog.getByRole('alert')).toHaveText('Non riesco a leggere questa immagine.');
-    await dialog.getByRole('button', { name: 'Salva' }).click();
-    await expect(dialog).toBeHidden();
+    await expect(form.getByRole('alert')).toHaveText('Non riesco a leggere questa immagine.');
+    await form.getByRole('button', { name: 'Salva' }).click();
+    await expect(page).toHaveURL(/\/dispensa$/);
     expect(mock.created).toHaveLength(1);
     expect(mock.photos).toEqual([]);
   });

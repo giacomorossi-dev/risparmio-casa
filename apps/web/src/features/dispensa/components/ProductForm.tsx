@@ -1,15 +1,9 @@
-// «Nuovo prodotto» / «Modifica prodotto»: una riga del foglio. Obbligatorio solo il nome;
-// quantità e prezzo si leggono come li scrive una persona («0,94», «2,97 €»).
+// La pagina del prodotto («Nuovo prodotto» / «Modifica prodotto»): una riga del foglio, in
+// tre riquadri. Obbligatorio solo il nome; quantità e prezzo si leggono come li scrive una
+// persona («0,94», «2,97 €»). Dove andare dopo «Salva» o «Annulla» lo decide la pagina.
 import { Button } from '@rc/ui/components/button';
 import { ButtonGroup } from '@rc/ui/components/button-group';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@rc/ui/components/dialog';
+import { Card, CardContent, CardHeader } from '@rc/ui/components/card';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
 import {
@@ -20,11 +14,11 @@ import {
   SelectValue,
 } from '@rc/ui/components/select';
 import { toast } from '@rc/ui/components/sonner';
-import { useId, useRef, useState } from 'react';
-
+import { type ReactNode, useId, useRef, useState } from 'react';
+import { BackLink } from '../../../components/BackLink.tsx';
 import { parseNumber } from '../../../lib/calc/parse.ts';
 import { initialDraft, type PhotoDraft, photoChange, productPhotoSrc } from '../lib/photo.ts';
-import type { DispensaProduct } from '../lib/stock.ts';
+import { type DispensaProduct, productLabel, productTitle } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 import { PhotoField } from './PhotoField.tsx';
 
@@ -124,15 +118,44 @@ function NumberField({
   );
 }
 
-export function ProductDialog({
+/** Marca, nome e confezione come scritti: l'avviso dopo «Salva» li ripete. */
+function writtenLabel(name: string, brand: string, packageQty: number | null, unit: string) {
+  return productLabel({
+    name: name.trim(),
+    brand: brand.trim() || null,
+    packageQty: Number.isNaN(packageQty) ? null : packageQty,
+    unit: unit.trim() || null,
+  });
+}
+
+/** Un riquadro della pagina: titolo (h2) e i suoi campi. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card>
+      <CardHeader>
+        <h2 className="text-lg leading-tight font-semibold">{title}</h2>
+      </CardHeader>
+      <CardContent className="grid gap-4">{children}</CardContent>
+    </Card>
+  );
+}
+
+export interface ProductFormDone {
+  /** L'id del prodotto salvato; `null` con «Annulla». */
+  saved: string | null;
+  /** Marca, nome e confezione salvati (per l'avviso); con «Annulla» quelli scritti. */
+  label: string | null;
+}
+
+export function ProductForm({
   product,
-  open,
-  onOpenChange,
+  onDone,
 }: {
-  product?: DispensaProduct;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** Assente: un prodotto nuovo. */
+  product?: DispensaProduct | undefined;
+  onDone: (outcome: ProductFormDone) => void;
 }) {
+  const titleId = useId();
   const { stores, sections, saveProduct } = useDispensa();
   const nameId = useId();
   const brandId = useId();
@@ -185,8 +208,11 @@ export function ProductDialog({
     ...Object.fromEntries(sections.map((s) => [s.id, s.name])),
   };
 
+  const label = writtenLabel(name, brand, packageQty, unit);
+
   const submit = async () => {
     if (!valid || busy) return;
+    let saved: string | null = null;
     setBusy(true);
     setFailed(false);
     const body = productBody(
@@ -205,12 +231,12 @@ export function ProductDialog({
     );
     try {
       await reading.current;
-      const result = await saveProduct(
+      const { result, id } = await saveProduct(
         product?.id,
         body,
         photoChange(photoRef.current, !!product?.imageUrl),
       );
-      // Non salvato: la finestra resta aperta coi dati scritti, e lo dice.
+      // Non salvato: la pagina resta coi dati scritti, e lo dice.
       if (result === 'failed') {
         setFailed(true);
         return;
@@ -218,23 +244,29 @@ export function ProductDialog({
       if (result === 'photo-failed') {
         toast.error('Prodotto salvato, ma la foto non è stata caricata.');
       }
+      saved = id;
     } finally {
       setBusy(false);
     }
-    onOpenChange(false);
+    onDone({ saved, label });
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{product ? 'Modifica prodotto' : 'Nuovo prodotto'}</DialogTitle>
-          <DialogDescription>
+    <section aria-labelledby={titleId} className="grid gap-8">
+      <div className="grid justify-items-start gap-4">
+        <BackLink to="/dispensa">Torna alla Dispensa</BackLink>
+        <div className="grid gap-2">
+          <h1 id={titleId} className="text-3xl leading-tight font-bold tracking-tight">
+            {product ? productTitle(product) : 'Nuovo prodotto'}
+          </h1>
+          <p className="text-muted-foreground max-w-prose">
             Una riga del foglio: serve solo il nome, il resto quando lo sai.
-          </DialogDescription>
-        </DialogHeader>
+          </p>
+        </div>
+      </div>
 
-        <div className="grid gap-4">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Section title="Il prodotto">
           <div className="grid gap-2">
             <Label htmlFor={nameId}>Nome</Label>
             <Input
@@ -264,56 +296,83 @@ export function ProductDialog({
               reading.current = job;
             }}
           />
+        </Section>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <NumberField
-              label="Quantità per confezione"
-              placeholder="es. 3"
-              value={qtyText}
-              onChange={setQtyText}
-              invalid={qtyWrong}
-              error={QTY_ERROR}
-            />
-            <div className="grid content-start gap-2">
-              <Label htmlFor={unitId}>Unità</Label>
-              <Input
-                id={unitId}
-                list={unitsListId}
-                maxLength={40}
-                placeholder="es. Litro, Lavaggio…"
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
+        <div className="grid gap-6">
+          <Section title="Confezione e prezzo">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <NumberField
+                label="Quantità per confezione"
+                placeholder="es. 3"
+                value={qtyText}
+                onChange={setQtyText}
+                invalid={qtyWrong}
+                error={QTY_ERROR}
               />
-              <datalist id={unitsListId}>
-                {UNIT_SUGGESTIONS.map((u) => (
-                  <option key={u} value={u} />
-                ))}
-              </datalist>
+              <div className="grid content-start gap-2">
+                <Label htmlFor={unitId}>Unità</Label>
+                <Input
+                  id={unitId}
+                  list={unitsListId}
+                  maxLength={40}
+                  placeholder="es. Litro, Lavaggio…"
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value)}
+                />
+                <datalist id={unitsListId}>
+                  {UNIT_SUGGESTIONS.map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
+              </div>
             </div>
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <NumberField
-              label="Prezzo (€)"
-              placeholder="es. 2,97"
-              value={priceText}
-              onChange={setPriceText}
-              invalid={priceWrong}
-              error={PRICE_ERROR}
-            />
-            <div className="grid content-start gap-2">
-              <Label id={storeLabelId}>Negozio</Label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <NumberField
+                label="Prezzo (€)"
+                placeholder="es. 2,97"
+                value={priceText}
+                onChange={setPriceText}
+                invalid={priceWrong}
+                error={PRICE_ERROR}
+              />
+              <div className="grid content-start gap-2">
+                <Label id={storeLabelId}>Negozio</Label>
+                <Select
+                  items={storeItems}
+                  value={storeId}
+                  onValueChange={(v) => setStoreId(v ?? NONE)}
+                >
+                  <SelectTrigger className="w-full" aria-labelledby={storeLabelId}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Nessuno</SelectItem>
+                    {stores.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </Section>
+
+          <Section title="In dispensa">
+            <div className="grid gap-2">
+              <Label id={sectionLabelId}>Sezione</Label>
               <Select
-                items={storeItems}
-                value={storeId}
-                onValueChange={(v) => setStoreId(v ?? NONE)}
+                items={sectionItems}
+                value={sectionId}
+                onValueChange={(v) => setSectionId(v ?? NONE)}
               >
-                <SelectTrigger className="w-full" aria-labelledby={storeLabelId}>
+                <SelectTrigger className="w-full" aria-labelledby={sectionLabelId}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>Nessuno</SelectItem>
-                  {stores.map((s) => (
+                  <SelectItem value={NONE}>Nessuna</SelectItem>
+                  {sortedSections.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
                       {s.name}
                     </SelectItem>
@@ -321,92 +380,76 @@ export function ProductDialog({
                 </SelectContent>
               </Select>
             </div>
-          </div>
 
-          <div className="grid gap-2">
-            <p id={choiceId} className="text-sm leading-none font-medium">
-              Qualità o risparmio
-            </p>
-            <ButtonGroup aria-labelledby={choiceId}>
-              {CHOICES.map(([value, label]) => (
-                <Button
-                  key={label}
-                  type="button"
-                  variant={choice === value ? 'default' : 'outline'}
-                  aria-pressed={choice === value}
-                  onClick={() => setChoice(value)}
-                >
-                  {label}
-                </Button>
-              ))}
-            </ButtonGroup>
-          </div>
-
-          <div className="grid gap-2">
-            <Label id={sectionLabelId}>Sezione</Label>
-            <Select
-              items={sectionItems}
-              value={sectionId}
-              onValueChange={(v) => setSectionId(v ?? NONE)}
-            >
-              <SelectTrigger className="w-full" aria-labelledby={sectionLabelId}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>Nessuna</SelectItem>
-                {sortedSections.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
+            <div className="grid gap-2">
+              <p id={choiceId} className="text-sm leading-none font-medium">
+                Qualità o risparmio
+              </p>
+              <ButtonGroup aria-labelledby={choiceId}>
+                {CHOICES.map(([value, label]) => (
+                  <Button
+                    key={label}
+                    type="button"
+                    variant={choice === value ? 'default' : 'outline'}
+                    aria-pressed={choice === value}
+                    onClick={() => setChoice(value)}
+                  >
+                    {label}
+                  </Button>
                 ))}
-              </SelectContent>
-            </Select>
-          </div>
+              </ButtonGroup>
+            </div>
 
-          <div className="grid gap-2">
-            <p id={trackingId} className="text-sm leading-none font-medium">
-              Come la conti
-            </p>
-            <ButtonGroup aria-labelledby={trackingId}>
-              {TRACKING.map(([value, label]) => (
-                <Button
-                  key={value}
-                  type="button"
-                  variant={tracking === value ? 'default' : 'outline'}
-                  aria-pressed={tracking === value}
-                  onClick={() => setTracking(value)}
-                >
-                  {label}
-                </Button>
-              ))}
-            </ButtonGroup>
-            <p className="text-muted-foreground text-xs">
-              {tracking === 'pieces'
-                ? 'Conti le confezioni: −1 e +1 nella riga.'
-                : 'Basta dire se è finito, poco, medio o tanto.'}
-            </p>
-          </div>
+            <div className="grid gap-2">
+              <p id={trackingId} className="text-sm leading-none font-medium">
+                Come la conti
+              </p>
+              <ButtonGroup aria-labelledby={trackingId}>
+                {TRACKING.map(([value, label]) => (
+                  <Button
+                    key={value}
+                    type="button"
+                    variant={tracking === value ? 'default' : 'outline'}
+                    aria-pressed={tracking === value}
+                    onClick={() => setTracking(value)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </ButtonGroup>
+              <p className="text-muted-foreground text-xs">
+                {tracking === 'pieces'
+                  ? 'Conti le confezioni: −1 e +1 nella riga.'
+                  : 'Basta dire se è finito, poco, medio o tanto.'}
+              </p>
+            </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor={noteId}>Extra</Label>
-            <Input
-              id={noteId}
-              maxLength={240}
-              placeholder="es. pacco da 3, in offerta"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
+            <div className="grid gap-2">
+              <Label htmlFor={noteId}>Extra</Label>
+              <Input
+                id={noteId}
+                maxLength={240}
+                placeholder="es. pacco da 3, in offerta"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
+          </Section>
         </div>
+      </div>
 
+      <div className="bg-background sticky bottom-0 z-10 grid gap-2 border-t py-4">
         {failed && (
           <p role="alert" className="text-destructive text-sm">
             Prodotto non salvato: controlla che l’app sia avviata e riprova.
           </p>
         )}
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="outline"
+            onClick={() => onDone({ saved: null, label: null })}
+            disabled={busy}
+          >
             Annulla
           </Button>
           <Button
@@ -417,8 +460,8 @@ export function ProductDialog({
           >
             Salva
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      </div>
+    </section>
   );
 }

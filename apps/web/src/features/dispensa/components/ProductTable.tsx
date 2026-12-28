@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@rc/ui/components/table';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { type RefObject, useRef, useState } from 'react';
 
 import { TiServe } from '../../../components/TiServe.tsx';
@@ -37,7 +38,7 @@ import {
   unitPriceText,
 } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
-import { ProductDialog } from './ProductDialog.tsx';
+import { FROM_DISPENSA } from '../lib/useLeaveProductPage.ts';
 import { ProductPhoto } from './ProductPhoto.tsx';
 import { type RowAction, RowActions } from './RowActions.tsx';
 import { StockCell } from './StockCell.tsx';
@@ -61,16 +62,22 @@ function QualityMark({ choice }: { choice: DispensaProduct['choice'] }) {
 }
 
 /**
- * Marca in grassetto e nome, come si dice al negozio; «ti serve!» quando stanno finendo lui e
- * le sue alternative (stesso nome, stessa sezione).
+ * Marca in grassetto e nome, come si dice al negozio, col link alla pagina del prodotto;
+ * «ti serve!» quando stanno finendo lui e le sue alternative (stesso nome, stessa sezione).
  */
 function Title({ product, needed }: { product: DispensaProduct; needed: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <span>
+      <Link
+        to="/dispensa/prodotto/$id"
+        params={{ id: product.id }}
+        state={FROM_DISPENSA}
+        data-product-link={product.id}
+        className="focus-visible:ring-ring/50 rounded-md underline-offset-4 outline-none hover:underline focus-visible:ring-3"
+      >
         {product.brand && <span className="font-semibold">{product.brand} </span>}
         {product.name}
-      </span>
+      </Link>
       {needed && <TiServe />}
     </span>
   );
@@ -235,7 +242,7 @@ export function ProductTable({
   newButton,
 }: {
   /** «Nuovo prodotto»: dopo un'eliminazione il fuoco va lì, la riga non c'è più. */
-  newButton: RefObject<HTMLButtonElement | null>;
+  newButton: RefObject<HTMLAnchorElement | null>;
 }) {
   const { products, sections, stores, deleteProduct } = useDispensa();
   const wide = useWide('lg');
@@ -248,18 +255,23 @@ export function ProductTable({
     needed: needed.has(p.id),
   });
 
-  const [editing, setEditing] = useState<DispensaProduct | null>(null);
   const [loading, setLoading] = useState<DispensaProduct | null>(null);
   const [deleting, setDeleting] = useState<DispensaProduct | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   // Memoria di sessione: l'ultimo negozio usato precompila i carichi.
   const [lastStoreId, setLastStoreId] = useState<string | undefined>(undefined);
   const opener = useRef<HTMLElement | null>(null);
+  const navigate = useNavigate();
   const deleted = useRef(false);
 
   const onAction = (action: RowAction, product: DispensaProduct, from: HTMLElement | null) => {
     opener.current = from;
-    if (action === 'edit') setEditing(product);
+    if (action === 'edit')
+      void navigate({
+        to: '/dispensa/prodotto/$id',
+        params: { id: product.id },
+        state: FROM_DISPENSA,
+      });
     else if (action === 'load') setLoading(product);
     else {
       deleted.current = false;
@@ -274,14 +286,6 @@ export function ProductTable({
         <SectionCard key={group.key} group={group} wide={wide} row={row} onAction={onAction} />
       ))}
 
-      {editing && (
-        <ProductDialog
-          key={editing.id}
-          product={editing}
-          open
-          onOpenChange={(o) => !o && setEditing(null)}
-        />
-      )}
       {loading && (
         <StockMovementDialog
           key={loading.id}

@@ -20,6 +20,7 @@ type SectionInput = Schemas['DispensaSectionInput'];
 
 /** Com'è andato il salvataggio di un prodotto con la sua foto. */
 export type SaveResult = 'saved' | 'photo-failed' | 'failed';
+export type SavedProduct = { result: SaveResult; id: string | null };
 
 type DispensaState = {
   products: DispensaProduct[];
@@ -33,13 +34,14 @@ type DispensaState = {
   // prodotti
   /**
    * Crea (`id` assente) o modifica il prodotto, poi la foto: `Blob` la mette, `null` la
-   * toglie, `undefined` la lascia. Una sola rilettura alla fine.
+   * toglie, `undefined` la lascia. Una sola rilettura alla fine. Restituisce anche l'id
+   * del prodotto creato o modificato (`null` se non si è salvato).
    */
   saveProduct: (
     id: string | undefined,
     input: ProductInput,
     photo: Blob | null | undefined,
-  ) => Promise<SaveResult>;
+  ) => Promise<SavedProduct>;
   updateProduct: (id: string, input: Partial<ProductInput>) => Promise<boolean>;
   deleteProduct: (id: string) => Promise<boolean>;
   // movimenti
@@ -130,7 +132,7 @@ function useDispensaState(client: ApiClient): DispensaState {
       id: string | undefined,
       input: ProductInput,
       photo: Blob | null | undefined,
-    ): Promise<SaveResult> => {
+    ): Promise<SavedProduct> => {
       let productId: string;
       try {
         const res = id
@@ -141,12 +143,12 @@ function useDispensaState(client: ApiClient): DispensaState {
           : await client.POST('/api/dispensa/products', { body: input });
         if (res.error || !res.data) {
           setError(unwrap(res.error));
-          return 'failed';
+          return { result: 'failed', id: null };
         }
         productId = res.data.id;
       } catch (e) {
         setError(unwrap(e));
-        return 'failed';
+        return { result: 'failed', id: null };
       }
       let result: SaveResult = 'saved';
       if (photo !== undefined) {
@@ -163,7 +165,7 @@ function useDispensaState(client: ApiClient): DispensaState {
         if (!sent) result = 'photo-failed';
       }
       await reload();
-      return result;
+      return { result, id: productId };
     },
     [client, reload],
   );

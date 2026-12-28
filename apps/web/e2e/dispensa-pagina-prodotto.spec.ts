@@ -1,0 +1,109 @@
+// La pagina del prodotto della Dispensa, con l'API finta nel browser (dispensa-mock.ts).
+import { expect, type Page, test } from '@playwright/test';
+
+import { mockDispensaApi } from './dispensa-mock.ts';
+
+const SVELTO = '00000000-0000-4000-8000-000000000001';
+const LATTE = '00000000-0000-4000-8000-000000000002';
+
+const PRODUCTS = [
+  { name: 'Detergente piatti', brand: 'Svelto', packageQty: 3, unit: 'Litro', packagePrice: 2.97 },
+  {
+    name: 'Latte',
+    packageQty: 0.94,
+    unit: 'Litro',
+    imageUrl: `/api/dispensa/products/${LATTE}/image?v=1`,
+  },
+];
+
+const open = (page: Page) => mockDispensaApi(page, PRODUCTS);
+
+const row = (page: Page, title: string) =>
+  page.locator(`[data-testid="product-row"][data-product-name="${title}"]`);
+
+const productUrl = (id: string) => new RegExp(`/dispensa/prodotto/${id}$`);
+
+test.describe('Dispensa: la pagina del prodotto', () => {
+  test('il nome nella riga apre la pagina del prodotto', async ({ page }) => {
+    await open(page);
+    await page.goto('/dispensa');
+    await row(page, 'Svelto Detergente piatti')
+      .getByRole('link', { name: 'Svelto Detergente piatti' })
+      .click();
+    await expect(page).toHaveURL(productUrl(SVELTO));
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Svelto Detergente piatti' }),
+    ).toBeVisible();
+    for (const name of ['Il prodotto', 'Confezione e prezzo', 'In dispensa']) {
+      await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+    }
+    await expect(page).toHaveTitle('Modifica prodotto · Dispensa · Risparmio Casa');
+    await expect(page.getByRole('link', { name: 'Torna alla Dispensa' })).toBeVisible();
+    const form = page.getByRole('region', { name: 'Svelto Detergente piatti' });
+    await expect(form.getByLabel('Prezzo (€)')).toHaveValue('2,97');
+  });
+
+  test('Modifica nel menu apre la stessa pagina', async ({ page }) => {
+    await open(page);
+    await page.goto('/dispensa');
+    await row(page, 'Svelto Detergente piatti')
+      .getByRole('button', { name: 'Azioni per Svelto Detergente piatti · 3 Litro' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Modifica' }).click();
+    await expect(page).toHaveURL(productUrl(SVELTO));
+  });
+
+  test('aperta direttamente, Salva e Annulla portano alla Dispensa', async ({ page }) => {
+    const mock = await open(page);
+    await page.goto(`/dispensa/prodotto/${LATTE}`);
+    const form = page.getByRole('region', { name: 'Latte' });
+    await expect(form.getByLabel('Quantità per confezione')).toHaveValue('0,94');
+    await form.getByRole('button', { name: 'Salva' }).click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    expect(mock.patches).toHaveLength(1);
+    await page.goto(`/dispensa/prodotto/${LATTE}`);
+    await form.getByRole('button', { name: 'Annulla' }).click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    expect(mock.patches).toHaveLength(1);
+  });
+
+  test('dopo Salva la pagina del prodotto non resta dietro nella cronologia', async ({ page }) => {
+    await open(page);
+    await page.goto('/dispensa');
+    await row(page, 'Svelto Detergente piatti')
+      .getByRole('link', { name: 'Svelto Detergente piatti' })
+      .click();
+    const form = page.getByRole('region', { name: 'Svelto Detergente piatti' });
+    await form.getByLabel('Marca').fill('Svelto Gel');
+    await form.getByRole('button', { name: 'Salva' }).click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/dispensa\/prodotto\//);
+  });
+
+  test('un prodotto che non c’è', async ({ page }) => {
+    await open(page);
+    await page.goto('/dispensa/prodotto/00000000-0000-4000-8000-00000000dead');
+    await expect(page.getByText('Questo prodotto non c’è più.')).toBeVisible();
+    await page.getByRole('link', { name: 'Torna alla Dispensa' }).click();
+    await expect(page).toHaveURL(/\/dispensa$/);
+  });
+
+  test('Nuovo prodotto apre la pagina vuota', async ({ page }) => {
+    await open(page);
+    await page.goto('/dispensa');
+    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
+    await expect(page).toHaveURL(/\/dispensa\/nuovo$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Nuovo prodotto' })).toBeVisible();
+    await expect(page).toHaveTitle('Nuovo prodotto · Dispensa · Risparmio Casa');
+    const form = page.getByRole('region', { name: 'Nuovo prodotto' });
+    await expect(
+      form.getByText('Una riga del foglio: serve solo il nome, il resto quando lo sai.'),
+    ).toBeVisible();
+    await expect(form.getByLabel('Nome')).toHaveValue('');
+    await expect(form.getByRole('button', { name: 'Salva' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+});

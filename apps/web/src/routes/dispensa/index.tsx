@@ -1,16 +1,16 @@
-import { Button } from '@rc/ui/components/button';
-import { createFileRoute } from '@tanstack/react-router';
+import { Button, buttonVariants } from '@rc/ui/components/button';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { LayoutList, Plus, Store } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { appBySlug } from '../../apps.ts';
 import { Hero } from '../../components/Hero.tsx';
-import { ProductDialog } from '../../features/dispensa/components/ProductDialog.tsx';
 import { ProductTable } from '../../features/dispensa/components/ProductTable.tsx';
 import { SectionsDialog } from '../../features/dispensa/components/SectionsDialog.tsx';
 import { StoresDialog } from '../../features/dispensa/components/StoresDialog.tsx';
 import { ToCheck } from '../../features/dispensa/components/ToCheck.tsx';
 import { useDispensa } from '../../features/dispensa/lib/useDispensa.tsx';
+import { FROM_DISPENSA } from '../../features/dispensa/lib/useLeaveProductPage.ts';
 
 export const Route = createFileRoute('/dispensa/')({
   head: () => ({
@@ -21,10 +21,9 @@ export const Route = createFileRoute('/dispensa/')({
 
 function DispensaIndex() {
   const { products, sections, loading, loaded, error } = useDispensa();
-  const [newProduct, setNewProduct] = useState(false);
   const [storesOpen, setStoresOpen] = useState(false);
   const [sectionsOpen, setSectionsOpen] = useState(false);
-  const newButton = useRef<HTMLButtonElement>(null);
+  const newButton = useRef<HTMLAnchorElement>(null);
 
   return (
     <div className="space-y-8">
@@ -35,9 +34,14 @@ function DispensaIndex() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button ref={newButton} onClick={() => setNewProduct(true)}>
+        <Link
+          ref={newButton}
+          to="/dispensa/nuovo"
+          state={FROM_DISPENSA}
+          className={buttonVariants()}
+        >
           <Plus className="size-4" /> Nuovo prodotto
-        </Button>
+        </Link>
         <Button variant="outline" onClick={() => setStoresOpen(true)}>
           <Store className="size-4" /> Negozi
         </Button>
@@ -68,7 +72,6 @@ function DispensaIndex() {
         <ProductTable newButton={newButton} />
       )}
 
-      {newProduct && <ProductDialog open onOpenChange={(o) => !o && setNewProduct(false)} />}
       {storesOpen && <StoresDialog open onOpenChange={(o) => !o && setStoresOpen(false)} />}
       {sectionsOpen && <SectionsDialog open onOpenChange={(o) => !o && setSectionsOpen(false)} />}
     </div>
