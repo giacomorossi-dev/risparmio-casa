@@ -391,6 +391,11 @@ export default function ToolsWindow() {
   const { position } = floating;
 
   const show = (slug: string) => {
+    // Un'utilità chiusa per far posto alle altre riparte dai numeri vuoti, non da una voce
+    // riaperta prima.
+    if (!opened.includes(slug)) {
+      setSessions((all) => Object.fromEntries(Object.entries(all).filter(([s]) => s !== slug)));
+    }
     setOpened((list) => [...list.filter((s) => s !== slug), slug].slice(-MAX_OPEN));
     setView(slug);
     focusNext(['[data-back]']);

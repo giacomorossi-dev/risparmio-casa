@@ -209,7 +209,7 @@ test.describe('utilità', () => {
     await expect(done).toContainText('2x1,29 + 3,50');
     await input.fill('50 - 20%');
     await expect(page.getByRole('status')).toContainText('40');
-    await done.getByRole('button', { name: /^6,08/ }).click();
+    await done.getByRole('button', { name: /^Rimetti i numeri: 6,08/ }).click();
     await expect(input).toHaveValue('6,08');
     await expect(input).toBeFocused();
   });

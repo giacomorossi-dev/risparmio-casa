@@ -28,22 +28,25 @@ export const Route = createFileRoute('/utilita/$slug')({
       meta: [{ title: `${tool.name} · Utilità · Risparmio Casa` }],
     };
   },
-  component: ToolPage,
+  component: ToolRoute,
 });
 
-function ToolPage() {
+/** Cambiando utilità (la pagina resta montata) si riparte da capo: numeri, storico, tutto. */
+function ToolRoute() {
   const { slug } = Route.useParams();
+  return <ToolPage key={slug} slug={slug} />;
+}
+
+function ToolPage({ slug }: { slug: string }) {
   const { isPinned, toggle } = usePinned();
   // Una sessione nuova a ogni «Ricomincia» e a ogni voce dello storico riaperta (coi suoi
-  // numeri); cambiando utilità si riparte da capo.
+  // numeri).
   const [session, setSession] = useState<{
-    slug: string;
     run: number;
     restore: Record<string, unknown> | null;
-  }>({ slug, run: 0, restore: null });
-  const restore = session.slug === slug ? session.restore : null;
+  }>({ run: 0, restore: null });
   const restart = (values: Record<string, unknown> | null) =>
-    setSession((s) => ({ slug, run: s.run + 1, restore: values }));
+    setSession((s) => ({ run: s.run + 1, restore: values }));
   const tool = getTool(slug);
   const Body = TOOL_COMPONENTS[slug];
   if (!tool || !Body) return null;
@@ -87,7 +90,7 @@ function ToolPage() {
 
       <div className="bg-card max-w-md rounded-xl border p-4">
         <Suspense fallback={<div className="bg-muted/40 h-40 animate-pulse rounded-lg" />}>
-          <ToolSession key={`${slug}-${session.run}`} slug={slug} restore={restore}>
+          <ToolSession key={session.run} slug={slug} restore={session.restore}>
             <Body />
           </ToolSession>
         </Suspense>
@@ -99,7 +102,7 @@ function ToolPage() {
       </div>
 
       <div className="max-w-md">
-        <ToolHistory slug={tool.slug} onRestore={(entry) => restart(entry.values)} />
+        <ToolHistory slug={tool.slug} level={2} onRestore={(entry) => restart(entry.values)} />
       </div>
 
       <div className="border-t pt-6">

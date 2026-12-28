@@ -29,6 +29,8 @@ interface ManualEntry {
 
 class Session {
   readonly values = new Map<string, unknown>();
+  /** I numeri vuoti di ogni valore (l'`initial` di `useToolState`). */
+  readonly empty = new Map<string, unknown>();
   readonly fields = new Map<string, ToolField>();
   /** undefined = la voce generica dai campi; null = nessuna voce per ora. */
   summary: EntrySummary | null | undefined = undefined;
@@ -48,7 +50,8 @@ class Session {
     const json = JSON.stringify(Object.fromEntries(this.values));
     if (json === this.last) return;
     this.last = json;
-    this.state = onChange(this.state, json, Date.now());
+    const empty = JSON.stringify(Object.fromEntries(this.empty));
+    this.state = onChange(this.state, json, Date.now(), empty);
     const summary =
       this.summary === undefined ? genericSummary(this.fields.values()) : this.summary;
     this.pending = { json, summary };
@@ -145,7 +148,20 @@ function SessionProvider({
   children: ReactNode;
 }) {
   const [session] = useState(() => new Session(slug, restore));
-  useEffect(() => () => session.flush(), [session]);
+  useEffect(() => {
+    // Ricaricando, chiudendo la scheda o lasciandola in fondo la voce si scrive subito.
+    const flush = () => session.flush();
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onHidden);
+      flush();
+    };
+  }, [session]);
   return <SessionContext value={session}>{children}</SessionContext>;
 }
 
@@ -167,6 +183,7 @@ export function useToolState<T>(
     return typeof raw === typeof initial ? (raw as T) : initial;
   });
   session?.values.set(key, value);
+  session?.empty.set(key, initial);
   // Dopo ogni disegno: la sessione confronta i numeri e ignora quelli uguali.
   useEffect(() => {
     session?.changed();

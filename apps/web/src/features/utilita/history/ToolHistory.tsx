@@ -19,9 +19,12 @@ const DEFAULT_LABELS = { title: 'Calcoli fatti', noun: 'calcoli' };
 export function ToolHistory({
   slug,
   onRestore,
+  level = 3,
 }: {
   slug: string;
   onRestore: (entry: HistoryEntry) => void;
+  /** 2 nella pagina (sotto il titolo dell'utilità), 3 nella finestra. */
+  level?: 2 | 3;
 }) {
   const { entries, remove } = useHistory(slug);
   const [all, setAll] = useState(false);
@@ -33,6 +36,7 @@ export function ToolHistory({
   const { title, noun } = LABELS[slug] ?? DEFAULT_LABELS;
   const shown = all ? entries : entries.slice(0, SHOWN_ENTRIES);
   const now = Date.now();
+  const Heading = level === 2 ? 'h2' : 'h3';
 
   useEffect(() => {
     const target = focusNext.current;
@@ -44,14 +48,14 @@ export function ToolHistory({
 
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <h3
+      <Heading
         id={`${id}-title`}
         ref={heading}
         tabIndex={-1}
         className="text-sm font-medium outline-none"
       >
         {title}
-      </h3>
+      </Heading>
       {entries.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           Ancora nessuno: i calcoli che fai restano qui.
@@ -65,7 +69,7 @@ export function ToolHistory({
                 <button
                   type="button"
                   data-entry={entry.id}
-                  aria-label={[entry.result, entry.detail, when].filter(Boolean).join(' · ')}
+                  aria-label={`Rimetti i numeri: ${[entry.result, entry.detail, when].filter(Boolean).join(' · ')}`}
                   className="hover:bg-muted focus-visible:ring-ring/50 flex min-w-0 flex-1 flex-col gap-1 rounded-md px-2 py-1 text-left text-sm outline-none focus-visible:ring-3"
                   onClick={() => onRestore(entry)}
                 >

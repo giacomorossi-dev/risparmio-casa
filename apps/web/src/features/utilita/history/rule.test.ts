@@ -10,7 +10,12 @@ function written(): SessionState {
 
 describe('regola delle voci dello storico', () => {
   it('la prima volta fissa il punto di partenza', () => {
-    expect(onChange(START, 'a', 0)).toEqual({ baseline: 'a', entryId: null, lastChangeAt: null });
+    expect(onChange(START, 'a', 0)).toEqual({
+      baseline: 'a',
+      empty: 'a',
+      entryId: null,
+      lastChangeAt: null,
+    });
   });
   it('un risultato fermo da un secondo scrive una voce nuova', () => {
     const s = onChange(onChange(START, 'a', 0), 'b', 100);
@@ -43,5 +48,15 @@ describe('regola delle voci dello storico', () => {
       write: null,
       state: { entryId: 'id1' },
     });
+  });
+  it('in una voce riaperta, i campi tornati vuoti cominciano una voce nuova', () => {
+    // Riaperta «r» (i campi vuoti sono «e»), cambiata in «b» e scritta come id1.
+    let s = onChange(START, 'r', 0, 'e');
+    s = onChange(s, 'b', 100);
+    s = onSettle(s, 'b', true, () => 'id1').state;
+    s = onChange(s, 'e', 500);
+    expect(onSettle(s, 'e', true, () => 'x').write).toBeNull();
+    s = onChange(s, 'f', 600);
+    expect(onSettle(s, 'f', true, () => 'id2').write).toBe('id2');
   });
 });
