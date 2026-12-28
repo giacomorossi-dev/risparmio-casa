@@ -1,5 +1,5 @@
 // Le sezioni della dispensa, come i blocchi del foglio: aggiungere, rinominare (si salva
-// con Invio o uscendo dal campo), eliminare (con conferma). I prodotti di una sezione
+// con Invio o uscendo dal campo), eliminare (con conferma). Le voci di una sezione
 // eliminata restano, senza sezione.
 import {
   AlertDialog,
@@ -27,11 +27,11 @@ import { useDispensa } from '../lib/useDispensa.tsx';
 
 const collator = new Intl.Collator('it', { sensitivity: 'base', numeric: true });
 
-/** Cosa succede ai prodotti di una sezione eliminata. */
+/** Cosa succede alle voci di una sezione eliminata. */
 function droppedText(count: number): string {
-  if (count === 0) return 'Non ci sono prodotti in questa sezione.';
-  if (count === 1) return 'Il suo prodotto resta, senza sezione.';
-  return `I suoi ${count} prodotti restano, senza sezione.`;
+  if (count === 0) return 'Non ci sono voci in questa sezione.';
+  if (count === 1) return 'La sua voce resta, senza sezione.';
+  return `Le sue ${count} voci restano, senza sezione.`;
 }
 
 function SectionRow({
@@ -90,7 +90,7 @@ export function SectionsDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { sections, products, createSection, deleteSection } = useDispensa();
+  const { sections, groups, createSection, deleteSection } = useDispensa();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [dropping, setDropping] = useState<DispensaSection | null>(null);
@@ -99,7 +99,7 @@ export function SectionsDialog({
   const opener = useRef<HTMLButtonElement | null>(null);
   const dropped = useRef(false);
   const newInput = useRef<HTMLInputElement>(null);
-  const droppingCount = dropping ? products.filter((p) => p.sectionId === dropping.id).length : 0;
+  const droppingCount = dropping ? groups.filter((g) => g.sectionId === dropping.id).length : 0;
 
   const add = async () => {
     if (!name.trim() || busy) return;
@@ -115,7 +115,7 @@ export function SectionsDialog({
           <DialogTitle>Sezioni</DialogTitle>
           <DialogDescription>
             Dividono la dispensa come i blocchi del foglio: Cucina, Lavatrice… Eliminando una
-            sezione, i suoi prodotti restano senza sezione.
+            sezione, le sue voci restano senza sezione.
           </DialogDescription>
         </DialogHeader>
 

@@ -1,4 +1,5 @@
-// La dispensa vista da Volantini: le voci e i collegamenti dai prodotti dei preset.
+// La dispensa vista da Volantini: le voci, le loro varianti e i collegamenti dai prodotti
+// dei preset.
 // Fuori dal DispensaProvider; si rilegge quando la scheda del browser torna in vista
 // (la Dispensa può essere cambiata in un'altra scheda).
 import type { Schemas } from '@rc/api-client';
@@ -8,10 +9,11 @@ import { makeApiClient } from '../../../lib/api.ts';
 import type { Pantry } from './pantry.ts';
 
 export type PantryProduct = Schemas['DispensaProduct'];
+export type PantryGroup = Schemas['DispensaGroup'];
 
 export function usePantry() {
   const client = useMemo(() => makeApiClient(), []);
-  const [pantry, setPantry] = useState<Pantry<PantryProduct> | null>(null);
+  const [pantry, setPantry] = useState<Pantry<PantryGroup, PantryProduct> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reread = useRef<() => void>(() => {});
   useEffect(() => {
@@ -20,11 +22,15 @@ export function usePantry() {
     let latest = 0;
     const read = () => {
       const mine = ++latest;
-      Promise.all([client.GET('/api/dispensa/products'), client.GET('/api/dispensa/links')])
-        .then(([products, links]) => {
+      Promise.all([
+        client.GET('/api/dispensa/groups'),
+        client.GET('/api/dispensa/products'),
+        client.GET('/api/dispensa/links'),
+      ])
+        .then(([groups, products, links]) => {
           if (!live || mine !== latest) return;
-          if (products.data && links.data) {
-            setPantry({ products: products.data, links: links.data });
+          if (groups.data && products.data && links.data) {
+            setPantry({ groups: groups.data, products: products.data, links: links.data });
             setError(null);
           } else setError('La dispensa non risponde.');
         })
@@ -39,7 +45,7 @@ export function usePantry() {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [client]);
-  /** Rilegge voci e collegamenti (per esempio dopo un carico rifiutato). */
+  /** Rilegge voci, varianti e collegamenti (per esempio dopo un carico rifiutato). */
   const reload = () => reread.current();
   return { pantry, error, client, reload };
 }

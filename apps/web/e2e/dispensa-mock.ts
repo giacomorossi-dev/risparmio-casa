@@ -1,10 +1,28 @@
-// L'API della Dispensa finta, nel browser: niente database. Le voci stanno in memoria
-// e il test legge cosa la pagina ha mandato (`patches`, `movements`, `created`, `photos`,
-// `deleted`, `sectionWrites`).
+// L'API della Dispensa finta, nel browser: niente database. Voci e varianti stanno in
+// memoria e il test legge cosa la pagina ha mandato (`patches`, `movements`, `created`,
+// `photos`, `deleted`, `sectionWrites`, `groupWrites`). I prodotti di partenza dicono anche
+// la loro voce (nome, sezione, modo, livello): una voce per sezione + nome, come la
+// migrazione; `opts.groups` aggiunge soglie o voci senza varianti.
 import type { Page, Route } from '@playwright/test';
 
+export interface MockGroup {
+  id: string;
+  name: string;
+  sectionId: string | null;
+  tracking: 'pieces' | 'level';
+  level: number | null;
+  levelCheckedAt: string | null;
+  lowBelow: number | null;
+  fullFrom: number | null;
+  countUnit: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Un prodotto di partenza: la variante e i campi della sua voce. */
 export interface MockProduct {
   id: string;
+  groupId: string;
   name: string;
   brand: string | null;
   packageQty: number | null;
@@ -40,6 +58,7 @@ const priced = (p: MockProduct): MockProduct => {
 const product = (over: Partial<MockProduct> & { name: string }, i: number): MockProduct =>
   priced({
     id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    groupId: '',
     brand: null,
     packageQty: null,
     unit: null,
@@ -80,6 +99,57 @@ export interface MockOptions {
   /** Le sezioni e i negozi di partenza. */
   sections?: MockNamed[];
   stores?: MockNamed[];
+  /** Soglie e altro per le voci (per nome), o voci senza varianti. */
+  groups?: (Partial<MockGroup> & { name: string })[];
+}
+
+const groupKey = (sectionId: string | null, name: string) =>
+  `${sectionId ?? ''}|${name.trim().toLowerCase()}`;
+
+const groupId = (i: number) => `00000000-0000-4000-8000-0000000007${String(i).padStart(2, '0')}`;
+
+const newGroup = (over: Partial<MockGroup> & { name: string }, i: number): MockGroup => ({
+  id: groupId(i),
+  sectionId: null,
+  tracking: 'pieces',
+  level: null,
+  levelCheckedAt: null,
+  lowBelow: null,
+  fullFrom: null,
+  countUnit: null,
+  createdAt: STAMP,
+  updatedAt: STAMP,
+  ...over,
+});
+
+/** La voce di un prodotto di partenza: il suo nome, la sua sezione, il suo modo. */
+const groupFields = (p: Partial<MockProduct> & { name: string }) => ({
+  name: p.name,
+  sectionId: p.sectionId ?? null,
+  tracking: p.tracking ?? 'pieces',
+  level: p.level ?? null,
+  levelCheckedAt: p.levelCheckedAt ?? null,
+});
+
+/** Le voci dei prodotti di partenza (una per sezione + nome) più quelle di `extra`. */
+function startGroups(
+  products: (Partial<MockProduct> & { name: string })[],
+  extra: (Partial<MockGroup> & { name: string })[],
+): MockGroup[] {
+  const groups = new Map<string, MockGroup>();
+  for (const p of products) {
+    const key = groupKey(p.sectionId ?? null, p.name);
+    const found = groups.get(key);
+    if (!found) groups.set(key, newGroup(groupFields(p), groups.size));
+    else if (p.tracking === 'level') Object.assign(found, { tracking: 'level', level: p.level });
+  }
+  for (const g of extra) {
+    const key = groupKey(g.sectionId ?? null, g.name);
+    const found = groups.get(key);
+    if (found) Object.assign(found, g);
+    else groups.set(key, newGroup(g, groups.size));
+  }
+  return [...groups.values()];
 }
 
 /** Un PNG 1×1: il file di ogni foto finta. */
@@ -94,12 +164,20 @@ export async function mockDispensaApi(
   links: { productKey: string; productId: string }[] = [],
   opts: MockOptions = {},
 ) {
+  const groups = startGroups(products, opts.groups ?? []);
+  /** La voce di un prodotto di partenza: quella della sua sezione col suo nome. */
+  const groupOf = (p: Partial<MockProduct> & { name: string }) =>
+    groups.find((g) => groupKey(g.sectionId, g.name) === groupKey(p.sectionId ?? null, p.name))
+      ?.id ?? '';
   const state = {
     /** Le letture dell'elenco chieste e quelle già arrivate al browser. */
     reads: 0,
     served: 0,
     failedPatches: 0,
-    products: products.map(product),
+    groups,
+    products: products.map((p, i) => product({ ...p, groupId: p.groupId ?? groupOf(p) }, i)),
+    /** Le voci create, cambiate e cancellate, nell'ordine. */
+    groupWrites: [] as { method: string; id?: string; body?: Record<string, unknown> }[],
     links,
     stockIns: [] as { id: string; items: { target: Record<string, string> }[] }[],
     created: [] as Record<string, unknown>[],
@@ -122,9 +200,35 @@ export async function mockDispensaApi(
   });
   type Body = Record<string, unknown>;
   const now = () => new Date().toISOString();
+  /** La variante come la dà l'API: nome, sezione e modo della sua voce, senza livello. */
+  const served = (p: MockProduct) => {
+    const g = state.groups.find((x) => x.id === p.groupId);
+    const { level: _level, levelCheckedAt: _checked, ...rest } = p;
+    return {
+      ...rest,
+      name: g?.name ?? p.name,
+      sectionId: g?.sectionId ?? null,
+      tracking: g?.tracking ?? 'pieces',
+    };
+  };
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'it');
+  /** Una voce nuova, come la crea l'API. */
+  const createGroup = (body: Body) => {
+    const made = newGroup(
+      {
+        ...(body as Partial<MockGroup>),
+        name: String(body.name),
+        ...(body.level !== undefined && { levelCheckedAt: now() }),
+      },
+      state.groups.length + 50,
+    );
+    state.groups.push(made);
+    return made;
+  };
   /** Le richieste sull'elenco: leggere voci e collegamenti, creare, caricare la spesa. */
   const reads: Record<string, () => unknown> = {
-    '/products': () => state.products,
+    '/products': () => state.products.map(served),
+    '/groups': () => [...state.groups].sort(byName),
     '/links': () => state.links,
     '/stores': () => state.stores.map((s) => ({ address: null, createdAt: STAMP, ...s })),
     '/sections': () => state.sections.map((s) => ({ createdAt: STAMP, ...s })),
@@ -141,6 +245,10 @@ export async function mockDispensaApi(
       const targets = new Set(stockIn.items.map((i) => JSON.stringify(i.target)));
       return json({ updated: targets.size });
     },
+    '/groups': (body) => {
+      state.groupWrites.push({ method: 'POST', body });
+      return json(createGroup(body), 201);
+    },
     '/sections': (body) => {
       state.sectionWrites.push({ method: 'POST', body });
       const made = {
@@ -152,13 +260,13 @@ export async function mockDispensaApi(
     },
     '/products': (body) => {
       state.created.push(body);
-      const fields = body as Partial<MockProduct> & { name: string };
+      if (!state.groups.some((g) => g.id === body.groupId)) return missing;
       const made = product(
-        { ...fields, ...(body.level !== undefined && { levelCheckedAt: now() }) },
+        { ...(body as Partial<MockProduct>), name: '' },
         state.products.length + 100,
       );
       state.products.push(made);
-      return json(made, 201);
+      return json(served(made), 201);
     },
   };
   const onList = (method: string, path: string, body: Body) => {
@@ -171,8 +279,8 @@ export async function mockDispensaApi(
   const onProduct = (method: string, found: MockProduct, sub: string | undefined, body: Body) => {
     if (method === 'PATCH' && !sub) {
       state.patches.push({ id: found.id, body });
-      Object.assign(found, body, body.level !== undefined && { levelCheckedAt: now() });
-      return json(priced(found));
+      Object.assign(found, body);
+      return json(served(priced(found)));
     }
     if (method === 'POST' && sub === 'movements') {
       const move = body as { type: 'add' | 'remove'; quantity: number };
@@ -199,7 +307,24 @@ export async function mockDispensaApi(
     if (method === 'DELETE') {
       state.sectionWrites.push({ method, id: found.id });
       state.sections = state.sections.filter((s) => s !== found);
-      for (const p of state.products) if (p.sectionId === found.id) p.sectionId = null;
+      for (const g of state.groups) if (g.sectionId === found.id) g.sectionId = null;
+      return { status: 204 };
+    }
+    return null;
+  };
+  /** Una voce: cambiarla (il livello segna la data) o cancellarla con le sue varianti. */
+  const onGroup = (method: string, id: string | undefined, body: Body) => {
+    const found = state.groups.find((g) => g.id === id);
+    if (!found) return null;
+    if (method === 'PATCH') {
+      state.groupWrites.push({ method, id: found.id, body });
+      Object.assign(found, body, body.level !== undefined && { levelCheckedAt: now() });
+      return json(found);
+    }
+    if (method === 'DELETE') {
+      state.groupWrites.push({ method, id: found.id });
+      state.groups = state.groups.filter((g) => g !== found);
+      state.products = state.products.filter((p) => p.groupId !== found.id);
       return { status: 204 };
     }
     return null;
@@ -213,6 +338,7 @@ export async function mockDispensaApi(
     body: Body,
   ) => {
     if (collection === 'sections') return onSection(method, id, body);
+    if (collection === 'groups') return onGroup(method, id, body);
     const found = collection === 'products' && state.products.find((p) => p.id === id);
     return (found && onProduct(method, found, sub, body)) || null;
   };
@@ -222,7 +348,7 @@ export async function mockDispensaApi(
   /** L'elenco com'è adesso, consegnato dopo l'attesa scelta per quella lettura. */
   const readProducts = async (route: Route) => {
     if (opts.failReads) return route.fulfill(json({ message: 'La dispensa non risponde.' }, 500));
-    const snapshot = json(state.products);
+    const snapshot = json(state.products.map(served));
     await wait(opts.readDelays?.[state.reads++]);
     await route.fulfill(snapshot);
     state.served++;

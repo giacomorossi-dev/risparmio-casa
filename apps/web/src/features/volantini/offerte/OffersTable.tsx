@@ -9,8 +9,7 @@ import { cn } from '@rc/ui/lib/utils';
 import { ArrowUp, Package } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 import { TiServe } from '../../../components/TiServe.tsx';
-import { linkedGroup, type Pantry, pantryText } from '../../dispensa/lib/pantry.ts';
-import { needsBuyingAll } from '../../dispensa/lib/stock.ts';
+import { linkedGroup, linkedNeeded, type Pantry, pantryText } from '../../dispensa/lib/pantry.ts';
 import { usePantry } from '../../dispensa/lib/usePantry.ts';
 import { CategoryBadge } from '../components/CategoryBadge.tsx';
 import {
@@ -102,12 +101,12 @@ interface PantryState {
 }
 
 /**
- * Il prodotto del gruppo è finito o quasi in dispensa, contando le alternative della voce
- * collegata (stesso nome, stessa sezione). Solo raggruppando per prodotto.
+ * Il prodotto del gruppo è finito o quasi in dispensa: la voce della variante collegata, con
+ * tutte le sue varianti. Solo raggruppando per prodotto.
  */
 const needed = (s: Section, grouping: Grouping, { pantry }: PantryState) => {
   const linked = grouping === 'ricerca' && pantry ? linkedGroup(pantry, s.title) : undefined;
-  return linked !== undefined && needsBuyingAll(linked);
+  return linked !== undefined && linkedNeeded(linked);
 };
 
 const NEEDED = <TiServe />;
@@ -142,7 +141,7 @@ function PantryLine({ name, state }: { name: string; state: PantryState }) {
     >
       <Package aria-hidden className="text-muted-foreground size-4 shrink-0" />
       {text}
-      {linked && needsBuyingAll(linked) && NEEDED}
+      {linked && linkedNeeded(linked) && NEEDED}
     </p>
   );
 }

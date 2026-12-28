@@ -1,5 +1,6 @@
-// La scorta di un prodotto nella sua riga: a pezzi −1, il numero e +1; a occhio un menu
-// col livello (Finito, Poco, Medio, Tanto), che nella riga sta più stretto dei pulsanti.
+// La scorta nella tabella: nella riga di una variante a pezzi −1, il numero e +1; nella riga
+// di una voce a occhio un menu col livello (Finito, Poco, Medio, Tanto), che sta più stretto
+// dei pulsanti.
 import { Button } from '@rc/ui/components/button';
 import {
   Select,
@@ -11,7 +12,13 @@ import {
 import { Minus, Plus } from 'lucide-react';
 import { useRef } from 'react';
 
-import { type DispensaProduct, LEVELS, levelOf, productLabel } from '../lib/stock.ts';
+import {
+  type DispensaGroup,
+  type DispensaProduct,
+  LEVELS,
+  levelOf,
+  productLabel,
+} from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 
 /** Il pallino del livello, col colore del suo significato (come i pulsanti di «Da controllare»). */
@@ -19,8 +26,36 @@ const LEVEL_DOT = ['bg-level-0', 'bg-level-1', 'bg-level-2', 'bg-level-3'] as co
 
 const LEVEL_ITEMS = Object.fromEntries(LEVELS.map((label, i) => [String(i), label]));
 
-export function StockCell({ product }: { product: DispensaProduct }) {
-  const { addMovement, updateProduct } = useDispensa();
+/** Il livello di una voce a occhio: lo si sceglie, e segna la data del controllo. */
+export function LevelSelect({ group }: { group: DispensaGroup }) {
+  const { updateGroup } = useDispensa();
+  const level = levelOf(group.level);
+  return (
+    <Select
+      items={LEVEL_ITEMS}
+      value={level === null ? null : String(level)}
+      onValueChange={(v) => {
+        if (v !== null) void updateGroup(group.id, { level: Number(v) });
+      }}
+    >
+      <SelectTrigger size="sm" className="w-28" aria-label={`Quanto ${group.name} c’è`}>
+        <SelectValue placeholder="Scegli" />
+      </SelectTrigger>
+      <SelectContent>
+        {LEVELS.map((label, i) => (
+          <SelectItem key={label} value={String(i)}>
+            <span className={`size-2 self-center rounded-full ${LEVEL_DOT[i]}`} aria-hidden />
+            {label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** I pezzi di una variante: −1, il numero, +1. */
+export function PiecesStock({ product }: { product: DispensaProduct }) {
+  const { addMovement } = useDispensa();
   // Con la confezione: latte da 1 l e da 0,5 l sono due prodotti, anche a parole.
   const title = productLabel(product);
 
@@ -33,31 +68,6 @@ export function StockCell({ product }: { product: DispensaProduct }) {
     await addMovement(product.id, { type, quantity: 1 });
     moving.current = false;
   };
-
-  if (product.tracking === 'level') {
-    const level = levelOf(product.level);
-    return (
-      <Select
-        items={LEVEL_ITEMS}
-        value={level === null ? null : String(level)}
-        onValueChange={(v) => {
-          if (v !== null) void updateProduct(product.id, { level: Number(v) });
-        }}
-      >
-        <SelectTrigger size="sm" className="w-28" aria-label={`Quanto ${title} c’è`}>
-          <SelectValue placeholder="Scegli" />
-        </SelectTrigger>
-        <SelectContent>
-          {LEVELS.map((label, i) => (
-            <SelectItem key={label} value={String(i)}>
-              <span className={`size-2 self-center rounded-full ${LEVEL_DOT[i]}`} aria-hidden />
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    );
-  }
 
   const pieces = Math.max(0, product.currentStock);
   return (

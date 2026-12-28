@@ -27,6 +27,8 @@ import { Route as VolantiniImportaRouteImport } from './routes/volantini/importa
 import { Route as VolantiniListaRouteImport } from './routes/volantini/lista'
 import { Route as VolantiniPresetRouteImport } from './routes/volantini/preset'
 import { Route as DispensaProdottoIdRouteImport } from './routes/dispensa/prodotto.$id'
+import { Route as DispensaVoceIdRouteImport } from './routes/dispensa/voce.$id'
+import { Route as DispensaVoceNuovaRouteImport } from './routes/dispensa/voce.nuova'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -118,6 +120,16 @@ const DispensaProdottoIdRoute = DispensaProdottoIdRouteImport.update({
   path: '/prodotto/$id',
   getParentRoute: () => DispensaRouteRoute,
 } as any)
+const DispensaVoceIdRoute = DispensaVoceIdRouteImport.update({
+  id: '/voce/$id',
+  path: '/voce/$id',
+  getParentRoute: () => DispensaRouteRoute,
+} as any)
+const DispensaVoceNuovaRoute = DispensaVoceNuovaRouteImport.update({
+  id: '/voce/nuova',
+  path: '/voce/nuova',
+  getParentRoute: () => DispensaRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -138,6 +150,8 @@ export interface FileRoutesByFullPath {
   '/utilita/': typeof UtilitaIndexRoute
   '/volantini/': typeof VolantiniIndexRoute
   '/dispensa/prodotto/$id': typeof DispensaProdottoIdRoute
+  '/dispensa/voce/$id': typeof DispensaVoceIdRoute
+  '/dispensa/voce/nuova': typeof DispensaVoceNuovaRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -156,6 +170,8 @@ export interface FileRoutesByTo {
   '/utilita': typeof UtilitaIndexRoute
   '/volantini': typeof VolantiniIndexRoute
   '/dispensa/prodotto/$id': typeof DispensaProdottoIdRoute
+  '/dispensa/voce/$id': typeof DispensaVoceIdRoute
+  '/dispensa/voce/nuova': typeof DispensaVoceNuovaRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -177,6 +193,8 @@ export interface FileRoutesById {
   '/utilita/': typeof UtilitaIndexRoute
   '/volantini/': typeof VolantiniIndexRoute
   '/dispensa/prodotto/$id': typeof DispensaProdottoIdRoute
+  '/dispensa/voce/$id': typeof DispensaVoceIdRoute
+  '/dispensa/voce/nuova': typeof DispensaVoceNuovaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -199,6 +217,8 @@ export interface FileRouteTypes {
     | '/utilita/'
     | '/volantini/'
     | '/dispensa/prodotto/$id'
+    | '/dispensa/voce/$id'
+    | '/dispensa/voce/nuova'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -217,6 +237,8 @@ export interface FileRouteTypes {
     | '/utilita'
     | '/volantini'
     | '/dispensa/prodotto/$id'
+    | '/dispensa/voce/$id'
+    | '/dispensa/voce/nuova'
   id:
     | '__root__'
     | '/'
@@ -237,6 +259,8 @@ export interface FileRouteTypes {
     | '/utilita/'
     | '/volantini/'
     | '/dispensa/prodotto/$id'
+    | '/dispensa/voce/$id'
+    | '/dispensa/voce/nuova'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -380,6 +404,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DispensaProdottoIdRouteImport
       parentRoute: typeof DispensaRouteRoute
     }
+    '/dispensa/voce/$id': {
+      id: '/dispensa/voce/$id'
+      path: '/voce/$id'
+      fullPath: '/dispensa/voce/$id'
+      preLoaderRoute: typeof DispensaVoceIdRouteImport
+      parentRoute: typeof DispensaRouteRoute
+    }
+    '/dispensa/voce/nuova': {
+      id: '/dispensa/voce/nuova'
+      path: '/voce/nuova'
+      fullPath: '/dispensa/voce/nuova'
+      preLoaderRoute: typeof DispensaVoceNuovaRouteImport
+      parentRoute: typeof DispensaRouteRoute
+    }
   }
 }
 
@@ -387,12 +425,16 @@ interface DispensaRouteRouteChildren {
   DispensaNuovoRoute: typeof DispensaNuovoRoute
   DispensaIndexRoute: typeof DispensaIndexRoute
   DispensaProdottoIdRoute: typeof DispensaProdottoIdRoute
+  DispensaVoceIdRoute: typeof DispensaVoceIdRoute
+  DispensaVoceNuovaRoute: typeof DispensaVoceNuovaRoute
 }
 
 const DispensaRouteRouteChildren: DispensaRouteRouteChildren = {
   DispensaNuovoRoute: DispensaNuovoRoute,
   DispensaIndexRoute: DispensaIndexRoute,
   DispensaProdottoIdRoute: DispensaProdottoIdRoute,
+  DispensaVoceIdRoute: DispensaVoceIdRoute,
+  DispensaVoceNuovaRoute: DispensaVoceNuovaRoute,
 }
 
 const DispensaRouteRouteWithChildren = DispensaRouteRoute._addFileChildren(

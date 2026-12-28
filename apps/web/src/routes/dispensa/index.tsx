@@ -10,7 +10,7 @@ import { SectionsDialog } from '../../features/dispensa/components/SectionsDialo
 import { StoresDialog } from '../../features/dispensa/components/StoresDialog.tsx';
 import { ToCheck } from '../../features/dispensa/components/ToCheck.tsx';
 import { useDispensa } from '../../features/dispensa/lib/useDispensa.tsx';
-import { FROM_DISPENSA } from '../../features/dispensa/lib/useLeaveProductPage.ts';
+import { FROM_DISPENSA } from '../../features/dispensa/lib/useLeavePage.ts';
 
 export const Route = createFileRoute('/dispensa/')({
   head: () => ({
@@ -20,23 +20,27 @@ export const Route = createFileRoute('/dispensa/')({
 });
 
 function DispensaIndex() {
-  const { products, sections, loading, loaded, error, returnFocus } = useDispensa();
+  const { groups, sections, loading, loaded, error, returnFocus } = useDispensa();
   const [storesOpen, setStoresOpen] = useState(false);
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const newButton = useRef<HTMLAnchorElement>(null);
 
-  // Tornando dalla pagina di un prodotto, il fuoco va su quel prodotto (o su «Nuovo
-  // prodotto»), portato in vista. Al frame dopo: prima il router sistema lo scorrimento.
+  // Tornando dalla pagina di una variante o di una voce, il fuoco va sulla sua riga (o su
+  // «Nuova voce»), portata in vista. Al frame dopo: prima il router sistema lo scorrimento.
   useEffect(() => {
     if (loading || !loaded || !returnFocus.current) return;
     const frame = requestAnimationFrame(() => {
       const target = returnFocus.current;
       returnFocus.current = null;
+      if (!target) return;
       const el =
         target === 'new'
           ? newButton.current
-          : target &&
-            document.querySelector<HTMLElement>(`[data-product-link="${target.productId}"]`);
+          : document.querySelector<HTMLElement>(
+              'productId' in target
+                ? `[data-product-link="${target.productId}"]`
+                : `[data-group-link="${target.groupId}"]`,
+            );
       el?.focus({ preventScroll: true });
       el?.scrollIntoView({ block: 'nearest' });
     });
@@ -54,11 +58,11 @@ function DispensaIndex() {
       <div className="flex flex-wrap items-center gap-2">
         <Link
           ref={newButton}
-          to="/dispensa/nuovo"
+          to="/dispensa/voce/nuova"
           state={FROM_DISPENSA}
           className={buttonVariants()}
         >
-          <Plus className="size-4" /> Nuovo prodotto
+          <Plus className="size-4" /> Nuova voce
         </Link>
         <Button variant="outline" onClick={() => setStoresOpen(true)}>
           <Store className="size-4" /> Negozi
@@ -74,17 +78,17 @@ function DispensaIndex() {
         </p>
       )}
 
-      {!loading && <ToCheck products={products} unread={!loaded} />}
+      {!loading && <ToCheck groups={groups} unread={!loaded} />}
 
       {loading ? (
         <p className="text-muted-foreground">Caricamento…</p>
       ) : !loaded ? (
         <p className="text-muted-foreground">
-          I prodotti non si sono letti: ricarica la pagina per riprovare.
+          La dispensa non si è letta: ricarica la pagina per riprovare.
         </p>
-      ) : products.length === 0 && sections.length === 0 ? (
+      ) : groups.length === 0 && sections.length === 0 ? (
         <p className="text-muted-foreground">
-          Nessun prodotto ancora. Aggiungi il primo con “Nuovo prodotto”.
+          Nessuna voce ancora. Aggiungi la prima con “Nuova voce”.
         </p>
       ) : (
         <ProductTable newButton={newButton} />

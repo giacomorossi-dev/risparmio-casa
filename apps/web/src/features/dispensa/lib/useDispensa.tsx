@@ -11,8 +11,9 @@ import {
 } from 'react';
 
 import { apiBaseUrl, makeApiClient } from '../../../lib/api.ts';
-import type { DispensaProduct, DispensaSection, DispensaStore } from './stock.ts';
+import type { DispensaGroup, DispensaProduct, DispensaSection, DispensaStore } from './stock.ts';
 
+type GroupInput = Schemas['DispensaGroupInput'];
 type ProductInput = Schemas['DispensaProductInput'];
 type MovementInput = Schemas['DispensaMovementInput'];
 type StoreInput = Schemas['DispensaStoreInput'];
@@ -21,10 +22,11 @@ type SectionInput = Schemas['DispensaSectionInput'];
 /** Com'è andato il salvataggio di un prodotto con la sua foto. */
 export type SaveResult = 'saved' | 'photo-failed' | 'failed';
 export type SavedProduct = { result: SaveResult; id: string | null };
-/** Dove va il fuoco tornando alla tabella: su un prodotto o su «Nuovo prodotto». */
-export type ReturnFocus = { productId: string } | 'new' | null;
+/** Dove va il fuoco tornando alla tabella: su una variante, su una voce o su «Nuova voce». */
+export type ReturnFocus = { productId: string } | { groupId: string } | 'new' | null;
 
 type DispensaState = {
+  groups: DispensaGroup[];
   products: DispensaProduct[];
   stores: DispensaStore[];
   sections: DispensaSection[];
@@ -38,6 +40,11 @@ type DispensaState = {
    * mette lì il fuoco e lo azzera.
    */
   returnFocus: { current: ReturnFocus };
+  // voci
+  /** Crea (`id` assente) o modifica la voce; l'id della voce salvata, `null` se non va. */
+  saveGroup: (id: string | undefined, input: GroupInput) => Promise<string | null>;
+  updateGroup: (id: string, input: Partial<GroupInput>) => Promise<boolean>;
+  deleteGroup: (id: string) => Promise<boolean>;
   // prodotti
   /**
    * Crea (`id` assente) o modifica il prodotto, poi la foto: `Blob` la mette, `null` la
@@ -73,6 +80,7 @@ const unwrap = (error: unknown) => {
 };
 
 function useDispensaState(client: ApiClient): DispensaState {
+  const [groups, setGroups] = useState<DispensaGroup[]>([]);
   const [products, setProducts] = useState<DispensaProduct[]>([]);
   const [stores, setStores] = useState<DispensaStore[]>([]);
   const [sections, setSections] = useState<DispensaSection[]>([]);
@@ -86,13 +94,20 @@ function useDispensaState(client: ApiClient): DispensaState {
   // `loading` vale solo per il primo caricamento: le riletture dopo una modifica lasciano
   // le schede al loro posto, col fuoco dov'era.
   const read = useCallback(async () => {
-    const [p, s, t] = await Promise.all([
+    const [g, p, s, t] = await Promise.all([
+      client.GET('/api/dispensa/groups'),
       client.GET('/api/dispensa/products'),
       client.GET('/api/dispensa/stores'),
       client.GET('/api/dispensa/sections'),
     ]);
-    if (p.error || s.error || t.error) return { error: unwrap(p.error ?? s.error ?? t.error) };
-    return { products: p.data ?? [], stores: s.data ?? [], sections: t.data ?? [] };
+    const failed = g.error ?? p.error ?? s.error ?? t.error;
+    if (failed) return { error: unwrap(failed) };
+    return {
+      groups: g.data ?? [],
+      products: p.data ?? [],
+      stores: s.data ?? [],
+      sections: t.data ?? [],
+    };
   }, [client]);
 
   const reload = useCallback(async () => {
@@ -105,6 +120,7 @@ function useDispensaState(client: ApiClient): DispensaState {
       setError(result.error);
       return;
     }
+    setGroups(result.groups);
     setProducts(result.products);
     setStores(result.stores);
     setSections(result.sections);
@@ -178,8 +194,32 @@ function useDispensaState(client: ApiClient): DispensaState {
     [client, reload],
   );
 
+  const saveGroup = useCallback(
+    async (id: string | undefined, input: GroupInput): Promise<string | null> => {
+      try {
+        const res = id
+          ? await client.PATCH('/api/dispensa/groups/{id}', {
+              params: { path: { id } },
+              body: input,
+            })
+          : await client.POST('/api/dispensa/groups', { body: input });
+        if (res.error || !res.data) {
+          setError(unwrap(res.error));
+          return null;
+        }
+        await reload();
+        return res.data.id;
+      } catch (e) {
+        setError(unwrap(e));
+        return null;
+      }
+    },
+    [client, reload],
+  );
+
   return useMemo<DispensaState>(
     () => ({
+      groups,
       products,
       stores,
       sections,
@@ -188,6 +228,11 @@ function useDispensaState(client: ApiClient): DispensaState {
       error,
       reload,
       returnFocus,
+      saveGroup,
+      updateGroup: (id, body) =>
+        run(() => client.PATCH('/api/dispensa/groups/{id}', { params: { path: { id } }, body })),
+      deleteGroup: (id) =>
+        run(() => client.DELETE('/api/dispensa/groups/{id}', { params: { path: { id } } })),
       saveProduct,
       updateProduct: (id, body) =>
         run(() => client.PATCH('/api/dispensa/products/{id}', { params: { path: { id } }, body })),
@@ -211,7 +256,20 @@ function useDispensaState(client: ApiClient): DispensaState {
       deleteSection: (id) =>
         run(() => client.DELETE('/api/dispensa/sections/{id}', { params: { path: { id } } })),
     }),
-    [products, stores, sections, loading, loaded, error, reload, run, client, saveProduct],
+    [
+      groups,
+      products,
+      stores,
+      sections,
+      loading,
+      loaded,
+      error,
+      reload,
+      run,
+      client,
+      saveGroup,
+      saveProduct,
+    ],
   );
 }
 
@@ -228,4 +286,4 @@ export function useDispensa(): DispensaState {
   return ctx;
 }
 
-export type { DispensaProduct, DispensaSection, DispensaStore };
+export type { DispensaGroup, DispensaProduct, DispensaSection, DispensaStore };

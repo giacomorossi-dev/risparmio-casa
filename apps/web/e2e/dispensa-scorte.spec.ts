@@ -6,6 +6,10 @@ import { daysAgo, mockDispensaApi } from './dispensa-mock.ts';
 const card = (page: Page, name: string) =>
   page.locator(`[data-testid="product-row"][data-product-name="${name}"]`);
 
+/** La riga della voce: il totale, «ti serve!» e, a occhio, il livello. */
+const groupRow = (page: Page, name: string) =>
+  page.locator(`[data-testid="group-row"][data-group-name="${name}"]`);
+
 test.describe('Dispensa: a pezzi o a occhio', () => {
   test('le schede delle sezioni hanno il bordo sottile e, sotto, l’ombra morbida', async ({
     page,
@@ -25,19 +29,20 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     const mock = await mockDispensaApi(page, [{ name: 'Latte', currentStock: 2 }]);
     await page.goto('/dispensa');
     const latte = card(page, 'Latte');
+    const voce = groupRow(page, 'Latte');
     await expect(latte.getByTestId('current-stock')).toHaveText('2');
-    await expect(latte.getByText('ti serve')).toHaveCount(0);
+    await expect(voce.getByText('ti serve')).toHaveCount(0);
 
     const minus = latte.getByRole('button', { name: 'Togli un pezzo di Latte' });
     await minus.click();
     await expect(latte.getByTestId('current-stock')).toHaveText('1');
-    await expect(latte.getByText('ti serve!', { exact: true })).toBeVisible();
+    await expect(voce.getByText('ti serve!', { exact: true })).toBeVisible();
     // La scheda resta: il fuoco non cade sulla pagina.
     await expect(minus).toBeFocused();
 
     await latte.getByRole('button', { name: 'Aggiungi un pezzo di Latte' }).click();
     await expect(latte.getByTestId('current-stock')).toHaveText('2');
-    await expect(latte.getByText('ti serve')).toHaveCount(0);
+    await expect(voce.getByText('ti serve')).toHaveCount(0);
     expect(mock.movements.map((m) => m.body)).toEqual([
       { type: 'remove', quantity: 1 },
       { type: 'add', quantity: 1 },
@@ -59,7 +64,9 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     await due.getByRole('button', { name: 'Va bene così: Sale' }).click();
     await expect(due.getByText('Tutto a posto: niente da controllare.')).toBeVisible();
     await expect(due.getByRole('heading', { name: 'Da controllare' })).toBeFocused();
-    expect(mock.patches).toEqual([{ id: mock.products[0]?.id, body: { level: 3 } }]);
+    expect(mock.groupWrites).toEqual([
+      { method: 'PATCH', id: mock.groups[0]?.id, body: { level: 3 } },
+    ]);
   });
 
   test('−1 premuto due volte di fila toglie un pezzo solo', async ({ page }) => {
@@ -130,7 +137,7 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     await due.getByRole('button', { name: 'Va bene così: Aceto' }).click();
     await expect(page.getByRole('alert')).toContainText('Modifica non salvata.');
     // Poi il burro si controlla dalla sua riga: il fuoco resta lì.
-    const level = card(page, 'Burro').getByRole('combobox', { name: 'Quanto Burro c’è' });
+    const level = groupRow(page, 'Burro').getByRole('combobox', { name: 'Quanto Burro c’è' });
     await level.click();
     await page.getByRole('option', { name: 'Poco' }).click();
     await expect(due.getByText('Burro')).toHaveCount(0);
@@ -185,8 +192,8 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
   test('la pagina della voce sceglie a pezzi o a occhio', async ({ page }) => {
     const mock = await mockDispensaApi(page);
     await page.goto('/dispensa');
-    await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
-    const dialog = page.getByRole('region', { name: 'Nuovo prodotto' });
+    await page.getByRole('link', { name: 'Nuova voce' }).click();
+    const dialog = page.getByRole('region', { name: 'Nuova voce' });
     await dialog.getByLabel('Nome').fill('Caffè');
     const tracking = dialog.getByRole('group', { name: 'Come la conti' });
     await expect(tracking.getByRole('button', { name: 'A pezzi' })).toHaveAttribute(
@@ -194,10 +201,12 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
       'true',
     );
     await tracking.getByRole('button', { name: 'A occhio' }).click();
-    await expect(dialog.getByText('Basta dire se è finito, poco, medio o tanto.')).toBeVisible();
+    await expect(dialog.getByText('Basta dire se è finito, poco, medio o tanto')).toBeVisible();
+    // A occhio non ci sono soglie: si dice il livello.
+    await expect(dialog.getByLabel(/^Poco sotto/)).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Salva' }).click();
     await expect(page).toHaveURL(/\/dispensa$/);
-    expect(mock.created[0]).toMatchObject({ name: 'Caffè', tracking: 'level' });
+    expect(mock.groupWrites[0]?.body).toMatchObject({ name: 'Caffè', tracking: 'level' });
     // Mai controllata: sta tra quelle da controllare, col livello da scegliere.
     const due = page.getByRole('region', { name: 'Da controllare' });
     await expect(due.getByRole('group', { name: 'Quanto Caffè c’è' })).toBeVisible();

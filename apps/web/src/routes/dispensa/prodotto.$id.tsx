@@ -5,7 +5,7 @@ import { BackLink } from '../../components/BackLink.tsx';
 import { ProductForm } from '../../features/dispensa/components/ProductForm.tsx';
 import type { DispensaProduct } from '../../features/dispensa/lib/stock.ts';
 import { useDispensa } from '../../features/dispensa/lib/useDispensa.tsx';
-import { useLeaveProductPage } from '../../features/dispensa/lib/useLeaveProductPage.ts';
+import { useLeaveProductPage } from '../../features/dispensa/lib/useLeavePage.ts';
 
 export const Route = createFileRoute('/dispensa/prodotto/$id')({
   head: () => ({
@@ -33,7 +33,7 @@ function ProductPage() {
       <p className="text-muted-foreground">
         {loaded
           ? 'Questo prodotto non c’è più.'
-          : 'I prodotti non si sono letti: ricarica la pagina per riprovare.'}
+          : 'La dispensa non si è letta: ricarica la pagina per riprovare.'}
       </p>
     </div>
   );
