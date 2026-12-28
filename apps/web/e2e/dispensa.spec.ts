@@ -6,40 +6,40 @@ import { expect, test } from '@playwright/test';
 test.describe('dispensa', () => {
   test.skip(process.env.DISPENSA_E2E !== '1', 'Richiede API + DB (DISPENSA_E2E=1)');
 
-  test('crea prodotto + opzione, carica/scarica scorta', async ({ page }) => {
+  test('crea un prodotto con confezione e prezzo, carica e scarica la scorta', async ({ page }) => {
     const name = `E2E Caffè ${Date.now()}`;
     await page.goto('/dispensa');
     await expect(page.getByRole('heading', { name: 'La tua dispensa' })).toBeVisible();
 
-    // Nuovo prodotto
+    // Nuovo prodotto: 0,25 Kilo a 3,00 € → 12,00 €/Kilo
     await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
-    await page.getByLabel('Nome').fill(name);
-    await page.getByLabel('Unità di misura').fill('Kilo');
-    await page.getByRole('button', { name: 'Salva' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await dialog.getByLabel('Nome').fill(name);
+    await dialog.getByLabel('Quantità per confezione').fill('0,25');
+    await dialog.getByLabel('Unità', { exact: true }).fill('Kilo');
+    await dialog.getByLabel('Prezzo (€)').fill('3');
+    await dialog.getByRole('button', { name: 'Salva' }).click();
 
-    const card = page.locator(`[data-testid="product-card"][data-product-name="${name}"]`);
-    await expect(card).toBeVisible();
-    await expect(card.getByTestId('current-stock')).toHaveText('0');
-
-    // Aggiunge un'opzione d'acquisto: 0.25 Kilo a 3.00 € → 12.00 €/Kilo
-    await card.getByRole('button', { name: 'Aggiungi opzione' }).click();
-    await page.getByLabel(/Qtà\/conf/).fill('0.25');
-    await page.getByLabel(/Prezzo conf/).fill('3');
-    await page.getByRole('button', { name: 'Salva' }).click();
-    await expect(card.getByText('12.00 €/Kilo')).toBeVisible();
+    const row = page.locator(`[data-testid="product-row"][data-product-name="${name}"]`);
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('12,00 €/Kilo');
+    await expect(row.getByTestId('current-stock')).toHaveText('0');
 
     // Carico +3
-    await card.getByRole('button', { name: 'Carico…' }).click();
+    await row.getByRole('button', { name: `Azioni per ${name}` }).click();
+    await page.getByRole('menuitem', { name: 'Carico…' }).click();
     await page.getByLabel('Quantità (pezzi)').fill('3');
     await page.getByRole('button', { name: 'Registra il carico' }).click();
-    await expect(card.getByTestId('current-stock')).toHaveText('3');
+    await expect(row.getByTestId('current-stock')).toHaveText('3');
 
     // Scarico -1 → 2
-    await card.getByRole('button', { name: `Togli un pezzo di ${name}` }).click();
-    await expect(card.getByTestId('current-stock')).toHaveText('2');
+    await row.getByRole('button', { name: `Togli un pezzo di ${name}` }).click();
+    await expect(row.getByTestId('current-stock')).toHaveText('2');
 
     // Pulizia: elimina il prodotto creato
-    await card.getByRole('button', { name: 'Elimina prodotto' }).click();
-    await expect(card).toHaveCount(0);
+    await row.getByRole('button', { name: `Azioni per ${name}` }).click();
+    await page.getByRole('menuitem', { name: 'Elimina' }).click();
+    await page.getByRole('button', { name: 'Sì, elimina' }).click();
+    await expect(row).toHaveCount(0);
   });
 });

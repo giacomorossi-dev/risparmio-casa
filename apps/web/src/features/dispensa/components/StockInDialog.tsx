@@ -24,7 +24,7 @@ import { toast } from '@rc/ui/components/sonner';
 import { Spinner } from '@rc/ui/components/spinner';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
-
+import { productLabel } from '../lib/stock.ts';
 import {
   type Bought,
   type Choice,
@@ -77,7 +77,7 @@ function StockInRow({
         <Select
           items={[
             { value: NONE, label: 'Non metterlo' },
-            ...products.map((p) => ({ value: p.id, label: p.name })),
+            ...products.map((p) => ({ value: p.id, label: productLabel(p) })),
             ...(fresh ? [{ value: NEW, label: fresh }] : []),
           ]}
           value={choiceValue(choice)}
@@ -94,7 +94,7 @@ function StockInRow({
             <SelectItem value={NONE}>Non metterlo</SelectItem>
             {products.map((p) => (
               <SelectItem key={p.id} value={p.id}>
-                {p.name}
+                {productLabel(p)}
               </SelectItem>
             ))}
             {fresh && <SelectItem value={NEW}>{fresh}</SelectItem>}
@@ -136,7 +136,9 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
     setError(goneText(gone.map((i) => bought[i]?.name ?? '')));
   }, [data, choices, bought]);
 
-  const products = [...(data?.products ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  const products = [...(data?.products ?? [])].sort((a, b) =>
+    productLabel(a).localeCompare(productLabel(b), 'it'),
+  );
   const rows = choices
     ? bought.map((b, i) => ({ bought: b, choice: choices[i] ?? { kind: 'none' as const } }))
     : [];

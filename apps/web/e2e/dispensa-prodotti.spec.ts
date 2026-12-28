@@ -175,4 +175,120 @@ test.describe('Dispensa: un prodotto per riga, come il foglio', () => {
     await expect(level).toBeFocused();
     expect(mock.patches.map((p) => p.body)).toEqual([{ level: 1 }]);
   });
+
+  test('nuovo prodotto con tutti i campi', async ({ page }) => {
+    const mock = await open(page);
+    await page.goto('/dispensa');
+    await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await dialog.getByLabel('Nome').fill('Detersivo');
+    await dialog.getByLabel('Marca').fill('Finish');
+    await dialog.getByLabel('Quantità per confezione').fill('0,94');
+    await dialog.getByLabel('Unità', { exact: true }).fill('Litro');
+    await dialog.getByLabel('Prezzo (€)').fill('4,07 €');
+    await dialog.getByRole('combobox', { name: 'Negozio' }).click();
+    await page.getByRole('option', { name: 'Eurospin' }).click();
+    const choice = dialog.getByRole('group', { name: 'Qualità o risparmio' });
+    await expect(choice.getByRole('button', { name: 'Nessuna' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await choice.getByRole('button', { name: '⭐ Qualità' }).click();
+    await dialog.getByRole('combobox', { name: 'Sezione' }).click();
+    await page.getByRole('option', { name: 'Cucina' }).click();
+    await dialog.getByLabel('Extra').fill('42 lavaggi');
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect(dialog).toBeHidden();
+    expect(mock.created).toEqual([
+      {
+        name: 'Detersivo',
+        brand: 'Finish',
+        packageQty: 0.94,
+        unit: 'Litro',
+        packagePrice: 4.07,
+        storeId: EUROSPIN,
+        choice: 'quality',
+        sectionId: CUCINA,
+        note: '42 lavaggi',
+        tracking: 'pieces',
+      },
+    ]);
+    await expect(row(page, 'Finish Detersivo')).toContainText('4,33 €/Litro');
+  });
+
+  test('in modifica i campi partono dal prodotto, e svuotare la marca manda null', async ({
+    page,
+  }) => {
+    const mock = await open(page);
+    await page.goto('/dispensa');
+    await row(page, 'Svelto Detergente piatti')
+      .getByRole('button', { name: 'Azioni per Svelto Detergente piatti' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Modifica' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Modifica prodotto' });
+    await expect(dialog.getByLabel('Quantità per confezione')).toHaveValue('3');
+    await expect(dialog.getByLabel('Prezzo (€)')).toHaveValue('2,97');
+    await expect(dialog.getByRole('combobox', { name: 'Negozio' })).toContainText('Risparmio Casa');
+    await expect(dialog.getByRole('combobox', { name: 'Sezione' })).toContainText('Cucina');
+    await expect(
+      dialog.getByRole('group', { name: 'Qualità o risparmio' }).getByRole('button', {
+        name: '⭐ Qualità',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await dialog.getByLabel('Marca').fill('');
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect(dialog).toBeHidden();
+    expect(mock.patches[0]?.body).toMatchObject({
+      name: 'Detergente piatti',
+      brand: null,
+      packageQty: 3,
+      packagePrice: 2.97,
+      storeId: RISPARMIO,
+      sectionId: CUCINA,
+      choice: 'quality',
+      note: 'Pacco da 3',
+    });
+  });
+
+  test('quantità o prezzo sbagliati lo dicono e Salva resta spento', async ({ page }) => {
+    const mock = await open(page);
+    await page.goto('/dispensa');
+    await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
+    await dialog.getByLabel('Nome').fill('Sale');
+    const qty = dialog.getByLabel('Quantità per confezione');
+    await qty.fill('abc');
+    // L'errore compare uscendo dal campo: mentre si scrive «0,» non è ancora un numero.
+    await qty.blur();
+    await expect(qty).toHaveAttribute('aria-invalid', 'true');
+    await expect(qty).toHaveAccessibleDescription('Scrivi un numero più grande di zero, es. 0,75');
+    const save = dialog.getByRole('button', { name: 'Salva' });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+    await qty.fill('1');
+    await dialog.getByLabel('Prezzo (€)').fill('-2');
+    await dialog.getByLabel('Prezzo (€)').blur();
+    await expect(dialog.getByLabel('Prezzo (€)')).toHaveAccessibleDescription(
+      'Scrivi un prezzo, es. 2,97',
+    );
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+    await save.focus();
+    await expect(save).toBeFocused();
+    await save.click({ force: true });
+    await expect(dialog).toBeVisible();
+    expect(mock.created).toEqual([]);
+  });
+
+  test('il carico parte dal negozio del prodotto', async ({ page }) => {
+    const mock = await open(page);
+    await page.goto('/dispensa');
+    await row(page, 'Dexal Detergente piatti')
+      .getByRole('button', { name: 'Azioni per Dexal Detergente piatti' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Carico…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Carico di Dexal Detergente piatti' });
+    await expect(dialog.getByRole('combobox', { name: 'Negozio' })).toContainText('Eurospin');
+    await dialog.getByRole('button', { name: 'Registra il carico' }).click();
+    await expect(dialog).toBeHidden();
+    expect(mock.movements[0]?.body).toMatchObject({ type: 'add', quantity: 1, storeId: EUROSPIN });
+  });
 });

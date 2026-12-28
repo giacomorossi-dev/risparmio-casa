@@ -56,7 +56,6 @@ const openNew = async (page: Page) => {
   await page.getByRole('button', { name: 'Nuovo prodotto' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nuovo prodotto' });
   await dialog.getByLabel('Nome').fill('Caffè');
-  await dialog.getByLabel('Unità di misura').fill('Pezzo');
   return dialog;
 };
 

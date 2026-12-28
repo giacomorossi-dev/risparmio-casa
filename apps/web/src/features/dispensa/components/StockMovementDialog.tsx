@@ -41,10 +41,12 @@ export function StockMovementDialog({
   const { stores, addMovement } = useDispensa();
   const qtyId = useId();
   const dateId = useId();
+  const storeLabelId = useId();
 
   const [quantity, setQuantity] = useState(1);
   const [date, setDate] = useState(todayIso);
-  const [storeId, setStoreId] = useState(lastStoreId ?? NONE);
+  // Di partenza il negozio del prodotto, se no l'ultimo usato in questa visita.
+  const [storeId, setStoreId] = useState(product.storeId ?? lastStoreId ?? NONE);
   const [busy, setBusy] = useState(false);
 
   // Base UI Select: `items` (valore→etichetta) fa mostrare l'etichetta nel trigger.
@@ -99,9 +101,9 @@ export function StockMovementDialog({
           </div>
 
           <div className="grid gap-2">
-            <Label>Negozio</Label>
+            <Label id={storeLabelId}>Negozio</Label>
             <Select items={storeItems} value={storeId} onValueChange={(v) => setStoreId(v ?? NONE)}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger className="w-full" aria-labelledby={storeLabelId}>
                 <SelectValue placeholder="Nessuno" />
               </SelectTrigger>
               <SelectContent>
