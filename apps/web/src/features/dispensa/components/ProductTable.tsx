@@ -147,8 +147,10 @@ function MarcaRow({ product, store, cheapest, stock, onAction }: MarcaProps) {
           <PiecesStock product={product} />
         </div>
       )}
-      <div className="col-start-3 row-start-1 sm:col-start-auto sm:row-start-auto">
+      {/* Il posto della freccia del prodotto: i ⋯ (e −1/+1) stanno in colonna con quelli sopra. */}
+      <div className="col-start-3 row-start-1 flex items-center gap-1 sm:col-start-auto sm:row-start-auto">
         <RowActions product={product} onAction={onAction} />
+        <span aria-hidden className="size-8 shrink-0" />
       </div>
     </li>
   );

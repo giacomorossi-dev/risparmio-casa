@@ -47,8 +47,13 @@ Test da adattare (la corsa del 2026-12-29 si è fermata a metà, prima di `dispe
 Già a posto: `e2e/dispensa-pagina.spec.ts` (nuovo, 6/6) e `lib/stock.test.ts` (`matchesSearch`,
 `marcheText`, `groupSummary.total`).
 
+Ritocchi dopo (2026-12-29): la colonna non ha più un limite di larghezza (via `max-w-3xl`);
+nelle marche aperte, dopo il ⋯, uno spazio grande come la freccia del prodotto, così i ⋯ e
+−1/+1 delle marche stanno in colonna con quelli del prodotto.
+
 Da guardare a mano, una volta, sul DB vero (dopo la migrazione 0021):
 
 - le 8 categorie con le loro icone e i loro colori, in chiaro e in scuro;
 - un prodotto con 3 marche (WC Disincrostante): si apre, mostra i prezzi, «più conveniente»;
-- il telefono (390 px): livello e scorta vanno sotto il nome, niente esce dalla scheda.
+- il telefono (390 px): livello e scorta vanno sotto il nome, niente esce dalla scheda;
+- i ⋯ di prodotti e marche in colonna, sul computer e sul telefono.

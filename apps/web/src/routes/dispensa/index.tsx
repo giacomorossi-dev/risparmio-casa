@@ -72,8 +72,7 @@ function DispensaIndex() {
         subtitle="Cosa c’è in casa, a pezzi o a occhio: quello che sta finendo lo vedi subito."
       />
 
-      {/* Una colonna, larga quanto si legge bene. */}
-      <div className="mx-auto grid w-full max-w-3xl gap-6">
+      <div className="grid gap-6">
         <div className="flex flex-wrap items-center gap-2">
           <Link
             ref={newButton}
