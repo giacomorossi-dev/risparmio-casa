@@ -17,7 +17,9 @@ import { Label } from '@rc/ui/components/label';
 import { useBlocker } from '@tanstack/react-router';
 import { type ReactNode, type Ref, useId, useRef, useState } from 'react';
 
+import { appBySlug } from '../../../apps.ts';
 import { BackLink } from '../../../components/BackLink.tsx';
+import { PageBand } from '../../../components/PageBand.tsx';
 import { parseNumber } from '../../../lib/calc/parse.ts';
 
 /** Com'è finita una pagina: l'id salvato (`null` con «Annulla») e il nome per l'avviso. */
@@ -107,15 +109,14 @@ export function FormHeader({
   children: ReactNode;
 }) {
   return (
-    <div className="grid justify-items-start gap-4">
-      <BackLink to="/dispensa">Torna alla Dispensa</BackLink>
-      <div className="grid gap-2">
-        <h1 id={titleId} className="text-3xl leading-tight font-bold tracking-tight">
-          {title}
-        </h1>
-        <p className="text-muted-foreground max-w-prose">{children}</p>
-      </div>
-    </div>
+    <PageBand
+      back={<BackLink to="/dispensa">Torna alla Dispensa</BackLink>}
+      title={title}
+      titleId={titleId}
+      icon={appBySlug('dispensa').mascot}
+    >
+      {children}
+    </PageBand>
   );
 }
 

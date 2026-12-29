@@ -196,6 +196,15 @@ accanto al prodotto collegato e terminato nell'elenco.
 Provato a mano: la scheda Cucina con «Terminato» e senza «ti serve!»; nelle Offerte dei dati
 veri nessun prodotto è collegato alla dispensa, quindi la pillola dell'elenco non si è vista.
 
+## Pagine del prodotto e della marca: la testata col colore dell'app (2026-12-29)
+
+Cosa è cambiato: `FormHeader` usa `PageBand` (nuovo, `components/PageBand.tsx`): ritorno, titolo
+e spiegazione su una fascia con la tinta della Dispensa e il cerchio dell'app (da `sm`). Gli e2e
+che cercano titolo e «Torna alla Dispensa» per ruolo e nome non cambiano. Provato a mano in
+chiaro, in scuro e a 390 px; contrasto del testo grigio sulla tinta 5,7:1 (chiaro) e 6,4:1
+(scuro). Da scrivere, se serve: nel test dei contrasti, `--muted-foreground` su `--app-soft` di
+ogni app ≥ 4,5:1.
+
 Da guardare a mano, una volta, sul DB vero (dopo la migrazione 0021):
 
 - le 8 categorie con le loro icone e i loro colori, in chiaro e in scuro;
