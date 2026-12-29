@@ -3,8 +3,9 @@
  * Ogni classe .theme-* ridichiara solo il COLORE DELL'APP: vivo (--app, sotto le icone che si
  * accendono con shadow-glow), in tinta (--app-soft, banner, schede dell'app, voce scelta) e
  * l'inchiostro sulla tinta (--app-soft-foreground); accent è la tinta. Tutto il resto resta da
- * :root/.dark ed è uguale in tutte le app: sfondo, schede, testo, e anche primary (i pulsanti blu
- * notte, lavanda in scuro) e ring (il contorno del fuoco).
+ * :root/.dark ed è uguale in tutte le app: sfondo, schede, testo, e anche primary (blu notte,
+ * lavanda in scuro: link, spunte, schede attive) e ring (il contorno del fuoco). I pulsanti pieni
+ * invece prendono --app (primitivo button): come sfondo di un testo blu notte il colore vivo regge.
  * --accent sta qui e non solo in :root: una var() si risolve dove è dichiarata, quindi va
  * ridichiarata sull'elemento del tema perché prenda la sua tinta.
  * Si applicano su un <div> antenato: le custom property si risolvono per prossimità DOM, quindi

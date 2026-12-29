@@ -214,6 +214,20 @@ chiede «Uscire senza salvare?».
 
 Provato a mano: marca (chiaro e scuro), nuovo prodotto a 390 px, Calcolatrice; nessun errore.
 
+## Pulsanti del colore dell'app (2026-12-29)
+
+Cosa è cambiato: il pulsante pieno (variante `default` del primitivo `button`, e `buttonVariants()`
+sui link) è `bg-app text-app-foreground hover:bg-app/80`: giallo in Dispensa, viola in Utilità,
+corallo in Volantini, azzurro in Depuratore, lilla sul sito; nelle finestre anche (il tema sta
+pure sul `body`). `primary` resta blu notte per link, spunte, interruttori e schede attive.
+
+Da scrivere (`theme-contrast.test.ts`): per ogni app `--app-foreground` su `--app` ≥ 4,5:1, in
+chiaro e in scuro, e anche sull'80% di `--app` sopra lo sfondo (il passaggio del mouse; in scuro
+oggi 4,68 per Volantini e 4,69 per Utilità, appena sopra). Gli e2e non dipendono dal colore.
+
+Provato a mano: Dispensa (chiaro e scuro), Utilità, Preset dei Volantini, home (le schede delle
+app con «Apri» del loro colore), la finestra Categorie, «Salva» spento.
+
 Da guardare a mano, una volta, sul DB vero (dopo la migrazione 0021):
 
 - le 8 categorie con le loro icone e i loro colori, in chiaro e in scuro;
