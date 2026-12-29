@@ -196,14 +196,23 @@ accanto al prodotto collegato e terminato nell'elenco.
 Provato a mano: la scheda Cucina con «Terminato» e senza «ti serve!»; nelle Offerte dei dati
 veri nessun prodotto è collegato alla dispensa, quindi la pillola dell'elenco non si è vista.
 
-## Pagine del prodotto e della marca: la testata col colore dell'app (2026-12-29)
+## Breadcrumb di shadcn nelle pagine dentro un'app (2026-12-29)
 
-Cosa è cambiato: `FormHeader` usa `PageBand` (nuovo, `components/PageBand.tsx`): ritorno, titolo
-e spiegazione su una fascia con la tinta della Dispensa e il cerchio dell'app (da `sm`). Gli e2e
-che cercano titolo e «Torna alla Dispensa» per ruolo e nome non cambiano. Provato a mano in
-chiaro, in scuro e a 390 px; contrasto del testo grigio sulla tinta 5,7:1 (chiaro) e 6,4:1
-(scuro). Da scrivere, se serve: nel test dei contrasti, `--muted-foreground` su `--app-soft` di
-ogni app ≥ 4,5:1.
+Cosa è cambiato: aggiunta la Breadcrumb di shadcn a `@rc/ui` (col wrapper). `AppCrumbs` (nuovo,
+`components/AppCrumbs.tsx`, `nav` «Sei qui»): la prima voce è l'app col cerchietto colorato. Nelle
+pagine del prodotto e della marca della Dispensa sostituisce «Torna alla Dispensa» (Dispensa ›
+Nuovo prodotto; Dispensa › Detergente piatti › Svelto, col prodotto che porta alla sua pagina);
+nella pagina di un'utilità sostituisce le breadcrumb fatte a mano (Utilità › Calcolatrice, senza
+più «Home»). Niente fascia colorata in cima (provata e tolta).
+
+Da adattare: e2e che premono «Torna alla Dispensa» nelle pagine del prodotto o della marca
+(ora è il link «Dispensa» nelle breadcrumb: `dispensa-pagina-prodotto.spec.ts` righe 41, 88,
+201–266) o che cercano le breadcrumb di un'utilità con «Home»
+(`utilita.spec.ts`, se lo fa). Da scrivere (`dispensa-pagina-prodotto.spec.ts`): le breadcrumb
+della marca hanno il prodotto, che apre la sua pagina; con modifiche non salvate «Dispensa»
+chiede «Uscire senza salvare?».
+
+Provato a mano: marca (chiaro e scuro), nuovo prodotto a 390 px, Calcolatrice; nessun errore.
 
 Da guardare a mano, una volta, sul DB vero (dopo la migrazione 0021):
 

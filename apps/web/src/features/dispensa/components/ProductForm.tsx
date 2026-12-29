@@ -18,7 +18,7 @@ import { toast } from '@rc/ui/components/sonner';
 import { useId, useRef, useState } from 'react';
 
 import { initialDraft, type PhotoDraft, photoChange, productPhotoSrc } from '../lib/photo.ts';
-import { type DispensaProduct, productLabel, productTitle } from '../lib/stock.ts';
+import { brandText, type DispensaProduct, productLabel, productTitle } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 import {
   changed,
@@ -231,7 +231,12 @@ export function ProductForm({
 
   return (
     <section aria-labelledby={titleId} className="grid gap-8">
-      <FormHeader titleId={titleId} title={product ? productTitle(product) : 'Nuova marca'}>
+      <FormHeader
+        titleId={titleId}
+        title={product ? productTitle(product) : 'Nuova marca'}
+        crumb={product ? brandText(product) || 'Senza marca' : 'Nuova marca'}
+        group={groups.find((g) => g.id === (product?.groupId ?? initialGroupId))}
+      >
         Una marca di un prodotto: quanto c'è in un pezzo (una bottiglia, un rotolo) e le confezioni
         in cui la compri. Serve solo il prodotto, il resto quando lo sai.
       </FormHeader>

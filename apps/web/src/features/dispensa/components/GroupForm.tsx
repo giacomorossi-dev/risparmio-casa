@@ -72,6 +72,7 @@ export function GroupForm({
   onDone: (outcome: FormDone) => void;
 }) {
   const titleId = useId();
+  const pageTitle = group?.name ?? 'Nuovo prodotto';
   const nameId = useId();
   const sectionLabelId = useId();
   const trackingId = useId();
@@ -129,7 +130,7 @@ export function GroupForm({
 
   return (
     <section aria-labelledby={titleId} className="grid gap-8">
-      <FormHeader titleId={titleId} title={group ? group.name : 'Nuovo prodotto'}>
+      <FormHeader titleId={titleId} title={pageTitle} crumb={pageTitle}>
         Quello che ti serve in casa, come «Detergente piatti»: le marche e le confezioni che compri
         stanno sotto, e si sommano.
       </FormHeader>

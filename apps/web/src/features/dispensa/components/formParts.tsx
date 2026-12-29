@@ -14,12 +14,10 @@ import { Button } from '@rc/ui/components/button';
 import { Card, CardContent, CardHeader } from '@rc/ui/components/card';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
-import { useBlocker } from '@tanstack/react-router';
+import { Link, useBlocker } from '@tanstack/react-router';
 import { type ReactNode, type Ref, useId, useRef, useState } from 'react';
 
-import { appBySlug } from '../../../apps.ts';
-import { BackLink } from '../../../components/BackLink.tsx';
-import { PageBand } from '../../../components/PageBand.tsx';
+import { AppCrumbs } from '../../../components/AppCrumbs.tsx';
 import { parseNumber } from '../../../lib/calc/parse.ts';
 
 /** Com'è finita una pagina: l'id salvato (`null` con «Annulla») e il nome per l'avviso. */
@@ -98,25 +96,42 @@ export function NumberField({
   );
 }
 
-/** «Torna alla Dispensa», il titolo della pagina e una riga che la spiega. */
+/**
+ * Le breadcrumb (Dispensa › il prodotto › questa pagina), il titolo e una riga che la spiega.
+ * Il prodotto c'è nelle pagine di una marca e porta alla sua pagina.
+ */
 export function FormHeader({
   titleId,
   title,
+  crumb,
+  group,
   children,
 }: {
   titleId: string;
   title: string;
+  /** il nome di questa pagina nelle breadcrumb */
+  crumb: string;
+  group?: { id: string; name: string } | undefined;
   children: ReactNode;
 }) {
+  const trail = group
+    ? [
+        {
+          label: group.name,
+          link: <Link to="/dispensa/prodotto/$id" params={{ id: group.id }} />,
+        },
+      ]
+    : [];
   return (
-    <PageBand
-      back={<BackLink to="/dispensa">Torna alla Dispensa</BackLink>}
-      title={title}
-      titleId={titleId}
-      icon={appBySlug('dispensa').mascot}
-    >
-      {children}
-    </PageBand>
+    <div className="grid gap-4">
+      <AppCrumbs app="dispensa" trail={trail} current={crumb} />
+      <div className="grid gap-2">
+        <h1 id={titleId} className="text-3xl leading-tight font-bold tracking-tight">
+          {title}
+        </h1>
+        <p className="text-muted-foreground max-w-prose">{children}</p>
+      </div>
+    </div>
   );
 }
 
