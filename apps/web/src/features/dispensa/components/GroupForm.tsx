@@ -199,7 +199,7 @@ export function GroupForm({
             <p className="text-muted-foreground text-xs">
               {tracking === 'pieces'
                 ? 'Conti le confezioni di ogni marca: −1 e +1 nella riga, e il prodotto le somma.'
-                : 'Basta dire se è finito, poco, medio o tanto: lo scegli nella riga del prodotto.'}
+                : 'Basta dire se è terminato, poco, medio o tanto: lo scegli nella riga del prodotto.'}
             </p>
           </div>
 

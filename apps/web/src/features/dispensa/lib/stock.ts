@@ -231,7 +231,7 @@ export const stockFromMovements = (movements: readonly DispensaMovement[]): numb
 // ─── Quanto ce n'è ───────────────────────────────────────────────────────────
 
 /** I livelli di una voce, da 0 a 3. */
-export const LEVELS = ['Finito', 'Poco', 'Medio', 'Tanto'] as const;
+export const LEVELS = ['Terminato', 'Poco', 'Medio', 'Tanto'] as const;
 export type Level = 0 | 1 | 2 | 3;
 
 /** Il livello sulla scala 0–3, anche se arriva fuori (il DB lo tiene già lì). */
@@ -260,7 +260,7 @@ export interface GroupSummary {
   pieces: number;
   /** la quantità nell'unità della voce (null se conta a pezzi) */
   amount: number | null;
-  /** ti serve: finito o poco */
+  /** ti serve: terminato o poco */
   needed: boolean;
   /** «5 pezzi · 4,5 litri · medio», «tanto» */
   text: string;
@@ -291,7 +291,7 @@ function amountOf(
 }
 
 /**
- * A pezzi: finito con niente; poco sotto la prima soglia (senza: 1 pezzo o meno); poi medio
+ * A pezzi: terminato con niente; poco sotto la prima soglia (senza: 1 pezzo o meno); poi medio
  * e tanto. Le soglie stanno nell'unità della voce: senza una quantità intera (`measured`
  * null) valgono i pezzi, come senza soglie.
  */
@@ -344,7 +344,7 @@ export function groupSummary(group: GroupLike, variants: readonly VariantLike[])
   };
 }
 
-/** Le voci che ti servono (finite o con poco), per id. */
+/** Le voci che ti servono (terminate o con poco), per id. */
 export function neededGroupIds(
   groups: readonly DispensaGroup[],
   products: readonly DispensaProduct[],

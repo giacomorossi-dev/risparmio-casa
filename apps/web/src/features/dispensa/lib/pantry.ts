@@ -3,7 +3,7 @@
 
 import { productKey } from '@rc/dc/model';
 
-import { type DispensaGroup, type DispensaProduct, groupSummary } from './stock.ts';
+import { type DispensaGroup, type DispensaProduct, groupSummary, type Level } from './stock.ts';
 import type { Link } from './stockIn.ts';
 
 type PantryGroup = Pick<
@@ -56,9 +56,15 @@ export function linkedGroup<G extends PantryGroup, P extends PantryProduct>(
   return { group, variants: [linked, ...others] };
 }
 
-/** Ti serve: la voce collegata è finita o ne resta poco. */
+/** Ti serve: la voce collegata è terminata o ne resta poco. */
 export const linkedNeeded = (linked: Linked): boolean =>
   groupSummary(linked.group, linked.variants).needed;
+
+/** Il livello della voce collegata se ti serve (Terminato, Poco), se no null. */
+export const neededLevel = (linked: Linked): Level | null => {
+  const { needed, level } = groupSummary(linked.group, linked.variants);
+  return needed ? (level ?? 0) : null;
+};
 
 /** «In dispensa: 3 pezzi», «In dispensa: tanto»; con più marche «… (3 marche)». */
 export function pantryText(linked: Linked): string {

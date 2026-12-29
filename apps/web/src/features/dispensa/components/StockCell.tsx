@@ -1,5 +1,5 @@
 // La scorta nella pagina: −1, il numero e +1 per una marca a pezzi; nella riga di un prodotto
-// a occhio un menu col livello (Finito, Poco, Medio, Tanto), che sta più stretto dei pulsanti;
+// a occhio un menu col livello (Terminato, Poco, Medio, Tanto), che sta più stretto dei pulsanti;
 // a pezzi la pillola del livello.
 import { Button } from '@rc/ui/components/button';
 import {

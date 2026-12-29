@@ -177,6 +177,25 @@ marca sola non ha −1/+1, quella della marca sì; a occhio nessuna delle due.
 Provato a mano (computer e 390 px): Asciugatutto (una marca) e Detergente piatti (due) hanno
 −1/+1 sulle marche, allineati coi ⋯.
 
+## Dispensa e Offerte: via «ti serve!», «Finito» → «Terminato» (2026-12-29)
+
+Cosa è cambiato: il livello 0 si chiama «Terminato» (`LEVELS`: pillola, menu, pulsanti di «Da
+controllare», testi «0 pezzi · terminato», «In dispensa: terminato»). «ti serve!» (`TiServe`,
+tolto) non c'è più: nella riga del prodotto resta la pillola del livello; nelle Offerte il testo
+della dispensa dice già il livello e nell'elenco a sinistra c'è la pillola (`neededLevel` in
+`lib/pantry.ts`). Restano il filtro «Ti servono N» e i conteggi «N ti servono».
+
+Da adattare (non lanciati): `stock.test.ts` righe 303/313 («finito» → «terminato»);
+e2e che cercano «ti serve!» (`dispensa-voci` 39/53, `dispensa-prodotti` 122–186,
+`dispensa-scorte` 28–45) → la pillola «Terminato»/«Poco»; `dispensa-voci` 101 («· finito»);
+`dispensa-scorte` 120 (pulsante «Finito» → «Terminato»), 204 («se è finito» → «terminato»);
+`volantini.spec.ts` 686–702 («ti serve» nel gruppo e nell'elenco → la pillola «Poco»). Da scrivere: `neededLevel`
+(terminato → 0, poco → 1, medio/tanto → null) in `pantry.test.ts`; e2e Offerte: la pillola
+accanto al prodotto collegato e terminato nell'elenco.
+
+Provato a mano: la scheda Cucina con «Terminato» e senza «ti serve!»; nelle Offerte dei dati
+veri nessun prodotto è collegato alla dispensa, quindi la pillola dell'elenco non si è vista.
+
 Da guardare a mano, una volta, sul DB vero (dopo la migrazione 0021):
 
 - le 8 categorie con le loro icone e i loro colori, in chiaro e in scuro;

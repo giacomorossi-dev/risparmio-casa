@@ -19,7 +19,6 @@ import { type ReactNode, type RefObject, useRef, useState } from 'react';
 
 import { CATEGORY_ICON } from '../../../components/category/categoryIcons.ts';
 import { categoryStyle } from '../../../components/category/categoryStyle.ts';
-import { TiServe } from '../../../components/TiServe.tsx';
 import { productPhotoSrc } from '../lib/photo.ts';
 import {
   brandText,
@@ -190,7 +189,6 @@ function MarcaRow({ product, cheapest, stock, onAction }: MarcaProps) {
 
 interface ProductRowProps {
   row: GroupRow;
-  needed: boolean;
   open: boolean;
   onToggle: () => void;
   /** Le confezioni più convenienti: si calcolano sull'elenco intero. */
@@ -200,20 +198,12 @@ interface ProductRowProps {
 }
 
 /**
- * Un prodotto: foto (della prima marca che ne ha una), nome col link alla sua pagina,
- * «ti serve!», sotto le marche; a destra il livello e il totale (a occhio il menu del
+ * Un prodotto: foto (della prima marca che ne ha una), nome col link alla sua pagina, sotto
+ * le marche; a destra il livello (Terminato, Poco…) e il totale (a occhio il menu del
  * livello), il menu ⋯ e la freccia che apre marche e prezzi. −1/+1 stanno sulle marche,
  * anche con una sola. Sul telefono livello e totale vanno sotto il nome.
  */
-function ProductRow({
-  row,
-  needed,
-  open,
-  onToggle,
-  marca,
-  onAction,
-  onGroupAction,
-}: ProductRowProps) {
+function ProductRow({ row, open, onToggle, marca, onAction, onGroupAction }: ProductRowProps) {
   const { group, variants } = row;
   const listId = `dispensa-marche-${group.id}`;
   const summary = groupSummary(group, variants);
@@ -239,7 +229,6 @@ function ProductRow({
             >
               {group.name}
             </Link>
-            {needed && <TiServe />}
           </span>
           <p className="text-muted-foreground text-xs break-words">{marcheText(variants)}</p>
         </div>
@@ -488,7 +477,6 @@ export function ProductTable({
               <ProductRow
                 key={row.group.id}
                 row={row}
-                needed={needed.has(row.group.id)}
                 open={openIds.has(row.group.id)}
                 onToggle={() => toggle(row.group.id)}
                 marca={marca}
