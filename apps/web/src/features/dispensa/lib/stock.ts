@@ -87,11 +87,14 @@ export const unitPriceText = (
  * stessa unità (senza maiuscole né accenti), quella che costa meno (a pari prezzo, come si
  * legge, tutte quelle; nessuna se costano tutte uguale).
  */
-/** Con più pezzi in una confezione, quanto costa un pezzo: «0,99 € al pezzo». */
+/**
+ * Con più pezzi in una confezione, quanto costa un pezzo: «0,99 € al pezzo». Niente se la
+ * quantità è proprio il numero dei pezzi (3 Pezzo, pacco da 3): lo dice già il prezzo per unità.
+ */
 export const piecePriceText = (
-  p: Pick<DispensaProduct, 'packagePrice'> & { piecesPerPack?: number | undefined },
+  p: Pick<DispensaProduct, 'packagePrice' | 'packageQty'> & { piecesPerPack?: number | undefined },
 ): string | null =>
-  p.packagePrice === null || perPack(p) <= 1
+  p.packagePrice === null || perPack(p) <= 1 || p.packageQty === perPack(p)
     ? null
     : `${euro(p.packagePrice / perPack(p))} al pezzo`;
 

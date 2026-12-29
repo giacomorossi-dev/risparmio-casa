@@ -70,6 +70,33 @@ Test da scrivere:
   `variantName`, l'avviso dice «Salvata «Svelto Maxipacco Detergente piatti · …»», la riga
   mostra «Svelto Maxipacco»; una marca nuova senza nome non lo manda.
 
+## Dispensa: pezzi per confezione (2026-12-29)
+
+Cosa è cambiato: la marca ha «Pezzi per confezione» (`piecesPerPack`, colonna
+`pieces_per_pack` 1–999 con CHECK, di partenza 1, migrazione 0023 già applicata al DB vero e
+a quello dei test). La scorta conta i pezzi: −1/+1 ne spostano uno; «Carico…» chiede le
+confezioni (etichetta «Confezioni», «= 6 pezzi» annunciato) e registra confezioni × pezzi;
+`POST /stock-in` moltiplica ogni acquisto per i pezzi della marca scelta (anche quella di un
+prodotto con lo stesso nome; un prodotto nuovo vale 1). La somma nell'unità del prodotto conta
+un pezzo come quantità ÷ pezzi (pacco 3 × 1 l: 2 pezzi = 2 litri). Nella riga «pacco da 3» e
+«0,99 € al pezzo» (non se la quantità è proprio il numero dei pezzi).
+
+Test da scrivere:
+
+- unitari (`lib/stock.test.ts`): `sizeText` con «pacco da 3»; `piecePriceText` (null con 1
+  pezzo, senza prezzo, o con quantità = pezzi); `groupSummary` con una marca da 3 Litro in
+  pacco da 3 e 2 pezzi → «2 pezzi · 2 litri»; (`lib/stockIn.test.ts`) `effectText` con 2
+  acquisti di una marca da 3 → «+6 pezzi».
+- API (`router.test.ts`, `router.stockin.test.ts`): `POST`/`PATCH /products` con
+  `piecesPerPack` (0, 1000 e 2,5: 400); stock-in di 2 su una marca da 3 → movimento di 6; su un
+  prodotto nuovo → 2; su un omonimo la cui prima marca è da 3 → 6.
+- e2e: `dispensa-scorte.spec.ts` «Carico…» di una marca da 3 con 2 confezioni manda
+  `quantity: 6` e dice «= 6 pezzi»; `dispensa-pagina-prodotto.spec.ts` il campo (vuoto = 1,
+  «2,5» dice l'errore e Salva resta spento); `volantini.spec.ts` «Metti in dispensa» con una
+  marca da 3 dice «+6 pezzi».
+- Dati veri: Svelto («Pacco da 3» in Extra) e Felce Azzurra («conf da 2») hanno ancora 1:
+  li imposta il proprietario, e la scorta già scritta resta com'è.
+
 Da guardare a mano, una volta, sul DB vero (dopo la migrazione 0021):
 
 - le 8 categorie con le loro icone e i loro colori, in chiaro e in scuro;
