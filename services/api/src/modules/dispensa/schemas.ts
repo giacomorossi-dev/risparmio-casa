@@ -162,6 +162,8 @@ export const ProductInput = z
     /** la voce di cui è una variante */
     groupId: z.string().uuid(),
     brand: optionalText(120),
+    /** il nome che la distingue dalle altre della stessa marca: «Maxipacco», «Ricarica» */
+    variantName: optionalText(80),
     /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del foglio, es. 0.94) */
     packageQty: z.number().positive().max(MAX_NUMBER).nullable().optional(),
     /** unità di misura, es. Litro / Kilo / Lavaggio / Unità */
@@ -183,6 +185,7 @@ export const Product = z
     /** della voce: il nome, la sezione, il modo */
     name: z.string(),
     brand: z.string().nullable(),
+    variantName: z.string().nullable(),
     packageQty: z.number().nullable(),
     unit: z.string().nullable(),
     packagePrice: z.number().nullable(),
@@ -221,6 +224,7 @@ export const toProduct = (
     groupId: row.groupId,
     name: group.name,
     brand: row.brand,
+    variantName: row.variantName,
     packageQty,
     unit: row.unit,
     packagePrice,

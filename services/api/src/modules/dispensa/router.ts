@@ -162,7 +162,12 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
     .from(dispensaProducts)
     .innerJoin(dispensaGroups, eq(dispensaGroups.id, dispensaProducts.groupId))
     .where(where)
-    .orderBy(asc(dispensaGroups.name), asc(dispensaProducts.brand), asc(dispensaProducts.id));
+    .orderBy(
+      asc(dispensaGroups.name),
+      asc(dispensaProducts.brand),
+      asc(dispensaProducts.variantName),
+      asc(dispensaProducts.id),
+    );
   const ids = rows.map((r) => r.product.id);
   if (ids.length === 0) return [];
 

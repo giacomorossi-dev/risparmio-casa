@@ -69,10 +69,17 @@ function productBody<F extends Record<string, unknown>, R extends Record<string,
 }
 
 /** Marca, nome e confezione come scritti: l'avviso dopo «Salva» li ripete. */
-function writtenLabel(name: string, brand: string, packageQty: number | null, unit: string) {
+function writtenLabel(
+  name: string,
+  brand: string,
+  variantName: string,
+  packageQty: number | null,
+  unit: string,
+) {
   return productLabel({
     name: name.trim(),
     brand: brand.trim() || null,
+    variantName: variantName.trim() || null,
     packageQty: Number.isNaN(packageQty) ? null : packageQty,
     unit: unit.trim() || null,
   });
@@ -107,6 +114,7 @@ export function ProductForm({
   const { groups, stores, saveProduct } = useDispensa();
   const groupLabelId = useId();
   const brandId = useId();
+  const variantNameId = useId();
   const unitId = useId();
   const unitsListId = useId();
   const storeLabelId = useId();
@@ -115,6 +123,7 @@ export function ProductForm({
 
   const [groupId, setGroupId] = useState(product?.groupId ?? initialGroupId ?? NONE);
   const [brand, setBrand] = useState(product?.brand ?? '');
+  const [variantName, setVariantName] = useState(product?.variantName ?? '');
   const [qtyText, setQtyText] = useState(numberText(product?.packageQty ?? null));
   const [unit, setUnit] = useState(product?.unit ?? '');
   const [priceText, setPriceText] = useState(numberText(product?.packagePrice ?? null));
@@ -145,7 +154,7 @@ export function ProductForm({
   };
 
   // Modifiche non salvate: un campo o la foto diversi da come la pagina li ha aperti.
-  const fields = { groupId, brand, qtyText, unit, priceText, storeId, choice, note };
+  const fields = { groupId, brand, variantName, qtyText, unit, priceText, storeId, choice, note };
   const [start] = useState(fields);
   const dirty = isDirty(fields, start, photo, !!product?.imageUrl, readingPhoto);
 
@@ -167,7 +176,7 @@ export function ProductForm({
     ...Object.fromEntries(groups.map((g) => [g.id, g.name])),
   };
 
-  const label = writtenLabel(group?.name ?? '', brand, packageQty, unit);
+  const label = writtenLabel(group?.name ?? '', brand, variantName, packageQty, unit);
 
   const submit = async () => {
     if (!valid || busy) return;
@@ -177,6 +186,7 @@ export function ProductForm({
     const body = productBody(
       {
         brand: brand.trim() || null,
+        variantName: variantName.trim() || null,
         packageQty,
         unit: unit.trim() || null,
         packagePrice,
@@ -237,15 +247,31 @@ export function ProductForm({
             </p>
           </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor={brandId}>Marca</Label>
-            <Input
-              id={brandId}
-              maxLength={120}
-              placeholder="es. Svelto"
-              value={brand}
-              onChange={(e) => setBrand(e.target.value)}
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid content-start gap-2">
+              <Label htmlFor={brandId}>Marca</Label>
+              <Input
+                id={brandId}
+                maxLength={120}
+                placeholder="es. Svelto"
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+              />
+            </div>
+            <div className="grid content-start gap-2">
+              <Label htmlFor={variantNameId}>Nome</Label>
+              <Input
+                id={variantNameId}
+                maxLength={80}
+                placeholder="es. Maxipacco"
+                aria-describedby={`${variantNameId}-hint`}
+                value={variantName}
+                onChange={(e) => setVariantName(e.target.value)}
+              />
+              <p id={`${variantNameId}-hint`} className="text-muted-foreground text-xs">
+                Per distinguerla dalle altre della stessa marca: Maxipacco, Ricarica, Limone.
+              </p>
+            </div>
           </div>
 
           <PhotoField draft={photo} onChange={setPhoto} onReading={onReading} />

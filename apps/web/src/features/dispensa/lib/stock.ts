@@ -24,9 +24,15 @@ export const unitPrice = (
 
 // ─── Come si chiama un prodotto ──────────────────────────────────────────────
 
-/** «Svelto Detergente piatti»: marca e nome, come si dice al negozio. */
-export const productTitle = (p: Pick<DispensaProduct, 'brand' | 'name'>): string =>
-  p.brand ? `${p.brand} ${p.name}` : p.name;
+/** Il nome che la distingue (`variantName`), dove serve: qui facoltativo. */
+type Named = Pick<DispensaProduct, 'brand'> & { variantName?: string | null | undefined };
+
+/** «Svelto Maxipacco»: la marca e il suo nome, quello che c'è (o niente). */
+export const brandText = (p: Named): string => [p.brand, p.variantName].filter(Boolean).join(' ');
+
+/** «Svelto Maxipacco Detergente piatti»: marca, nome e prodotto, come si dice al negozio. */
+export const productTitle = (p: Named & Pick<DispensaProduct, 'name'>): string =>
+  [brandText(p), p.name].filter(Boolean).join(' ');
 
 const quantity = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: 4 });
 
@@ -36,7 +42,7 @@ export const sizeText = (p: Pick<DispensaProduct, 'packageQty' | 'unit'>): strin
 
 /** Nei menu, dove i nomi si ripetono: «Svelto Detergente piatti · 3 Litro». */
 export const productLabel = (
-  p: Pick<DispensaProduct, 'brand' | 'name' | 'packageQty' | 'unit'>,
+  p: Named & Pick<DispensaProduct, 'name' | 'packageQty' | 'unit'>,
 ): string => [productTitle(p), sizeText(p)].filter(Boolean).join(' · ');
 
 // ─── Prezzi ──────────────────────────────────────────────────────────────────
@@ -113,6 +119,7 @@ const choiceRank = (p: DispensaProduct) => (p.choice ? CHOICE_ORDER[p.choice] : 
 const byVariant = (a: DispensaProduct, b: DispensaProduct) =>
   choiceRank(a) - choiceRank(b) ||
   collator.compare(a.brand ?? '', b.brand ?? '') ||
+  collator.compare(a.variantName ?? '', b.variantName ?? '') ||
   (a.packageQty ?? 0) - (b.packageQty ?? 0);
 
 const byName = (a: DispensaGroup, b: DispensaGroup) => collator.compare(a.name, b.name);
@@ -124,25 +131,23 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCas
 export function matchesSearch(row: GroupRow, query: string): boolean {
   const q = fold(query);
   if (!q) return true;
-  return [row.group.name, ...row.variants.map((v) => v.brand ?? '')].some((t) =>
-    fold(t).includes(q),
-  );
+  return [row.group.name, ...row.variants.map(brandText)].some((t) => fold(t).includes(q));
 }
 
 /**
- * Sotto il nome del prodotto: «Nessuna marca», la marca con la confezione («Svelto · 3
- * Litro») o quante e quali («2 marche: Svelto, Dexal»; la stessa marca due volte con la
- * confezione).
+ * Sotto il nome del prodotto: «Nessuna marca», la marca col suo nome e la confezione
+ * («Svelto Maxipacco · 3 Litro») o quante e quali («2 marche: Svelto, Dexal»; la stessa
+ * due volte con la confezione).
  */
 export function marcheText(
-  variants: readonly Pick<DispensaProduct, 'brand' | 'packageQty' | 'unit'>[],
+  variants: readonly (Named & Pick<DispensaProduct, 'packageQty' | 'unit'>)[],
 ): string {
   if (variants.length === 0) return 'Nessuna marca';
   if (variants.length === 1) {
-    const [v] = variants as [Pick<DispensaProduct, 'brand' | 'packageQty' | 'unit'>];
-    return [v.brand, sizeText(v)].filter(Boolean).join(' · ') || 'Una marca';
+    const [v] = variants as [Named & Pick<DispensaProduct, 'packageQty' | 'unit'>];
+    return [brandText(v), sizeText(v)].filter(Boolean).join(' · ') || 'Una marca';
   }
-  const names = variants.map((v) => v.brand ?? 'senza marca');
+  const names = variants.map((v) => brandText(v) || 'senza marca');
   const twice = (name: string) => names.filter((n) => n === name).length > 1;
   const shown = variants.map((v, i) => {
     const name = names[i] ?? '';

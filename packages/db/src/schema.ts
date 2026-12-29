@@ -123,6 +123,8 @@ export const dispensaProducts = pgTable('dispensa_products', {
     .notNull()
     .references(() => dispensaGroups.id, { onDelete: 'cascade' }),
   brand: text('brand'),
+  /** il nome che la distingue dalle altre della stessa marca: «Maxipacco», «Ricarica» */
+  variantName: text('variant_name'),
   /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del foglio, es. 0.94) */
   packageQty: numeric('package_qty', { precision: 12, scale: 4 }),
   /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */

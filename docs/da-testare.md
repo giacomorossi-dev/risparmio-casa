@@ -51,6 +51,25 @@ Ritocchi dopo (2026-12-29): la colonna non ha più un limite di larghezza (via `
 nelle marche aperte, dopo il ⋯, uno spazio grande come la freccia del prodotto, così i ⋯ e
 −1/+1 delle marche stanno in colonna con quelli del prodotto; una marca senza −1/+1 non ha la colonna vuota della scorta (spostava il ⋯ di 12 px).
 
+## Dispensa: il nome della marca (2026-12-29)
+
+Cosa è cambiato: la marca ha un campo «Nome» facoltativo (`variantName`, colonna
+`variant_name`, migrazione 0022, già applicata al DB vero e a quello dei test). Si scrive
+dopo la marca: «Svelto Maxipacco» nella riga, «2 marche: Svelto, Svelto Maxipacco» sotto il
+prodotto, «Svelto Maxipacco Detergente piatti · 3 Litro» nei menu e in «Metti in dispensa».
+
+Test da scrivere:
+
+- unitari (`lib/stock.test.ts`): `brandText`, `productTitle` e `productLabel` col nome;
+  `marcheText` con lo stesso marchio e nomi diversi («2 marche: Svelto, Svelto Maxipacco»),
+  e lo stesso marchio e nome due volte (allora con la confezione); l'ordine delle marche
+  (`variantsOf`: marca, poi nome, poi quantità); `matchesSearch` trova «maxipacco».
+- API (`router.test.ts`): `POST` e `PATCH /products` col nome; `null` lo svuota, omesso resta;
+  più di 80 caratteri: 400.
+- e2e (`dispensa-pagina-prodotto.spec.ts`): scrivere «Maxipacco» e salvare manda
+  `variantName`, l'avviso dice «Salvata «Svelto Maxipacco Detergente piatti · …»», la riga
+  mostra «Svelto Maxipacco»; una marca nuova senza nome non lo manda.
+
 Da guardare a mano, una volta, sul DB vero (dopo la migrazione 0021):
 
 - le 8 categorie con le loro icone e i loro colori, in chiaro e in scuro;

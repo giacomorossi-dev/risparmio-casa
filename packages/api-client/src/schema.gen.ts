@@ -800,6 +800,7 @@ export interface paths {
                         /** Format: uuid */
                         groupId?: string;
                         brand?: string | null;
+                        variantName?: string | null;
                         packageQty?: number | null;
                         unit?: string | null;
                         packagePrice?: number | null;
@@ -2532,6 +2533,7 @@ export interface components {
             groupId: string;
             name: string;
             brand: string | null;
+            variantName: string | null;
             packageQty: number | null;
             unit: string | null;
             packagePrice: number | null;
@@ -2554,6 +2556,7 @@ export interface components {
             /** Format: uuid */
             groupId: string;
             brand?: string | null;
+            variantName?: string | null;
             packageQty?: number | null;
             unit?: string | null;
             packagePrice?: number | null;

@@ -530,6 +530,12 @@
               "null"
             ]
           },
+          "variantName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "packageQty": {
             "type": [
               "number",
@@ -613,6 +619,7 @@
           "groupId",
           "name",
           "brand",
+          "variantName",
           "packageQty",
           "unit",
           "packagePrice",
@@ -642,6 +649,14 @@
             ],
             "minLength": 1,
             "maxLength": 120
+          },
+          "variantName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 80
           },
           "packageQty": {
             "type": [
@@ -2692,6 +2707,14 @@
                     ],
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "variantName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 80
                   },
                   "packageQty": {
                     "type": [

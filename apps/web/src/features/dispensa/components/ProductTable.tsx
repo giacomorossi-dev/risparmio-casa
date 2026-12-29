@@ -22,6 +22,7 @@ import { categoryStyle } from '../../../components/category/categoryStyle.ts';
 import { TiServe } from '../../../components/TiServe.tsx';
 import { productPhotoSrc } from '../lib/photo.ts';
 import {
+  brandText,
   cheapestIds,
   type DispensaGroup,
   type DispensaProduct,
@@ -68,7 +69,7 @@ const LINK =
   'focus-visible:ring-ring/50 rounded-md underline-offset-4 outline-none hover:underline focus-visible:ring-3';
 
 /**
- * La marca (o, senza, il nome) col link alla sua pagina: il nome del prodotto sta già nella
+ * La marca col suo nome (o, senza, il nome del prodotto) col link alla sua pagina: il nome del prodotto sta già nella
  * riga sopra. A parole il nome intero con la confezione.
  */
 function VariantTitle({ product }: { product: DispensaProduct }) {
@@ -79,9 +80,9 @@ function VariantTitle({ product }: { product: DispensaProduct }) {
       state={FROM_DISPENSA}
       data-product-link={product.id}
       aria-label={productLabel(product)}
-      className={`${product.brand ? 'font-semibold' : ''} ${LINK}`}
+      className={`${brandText(product) ? 'font-semibold' : ''} ${LINK}`}
     >
-      {product.brand ?? product.name}
+      {brandText(product) || product.name}
     </Link>
   );
 }

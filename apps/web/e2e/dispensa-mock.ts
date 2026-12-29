@@ -25,6 +25,7 @@ export interface MockProduct {
   groupId: string;
   name: string;
   brand: string | null;
+  variantName: string | null;
   packageQty: number | null;
   unit: string | null;
   packagePrice: number | null;
@@ -60,6 +61,7 @@ const product = (over: Partial<MockProduct> & { name: string }, i: number): Mock
     id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
     groupId: '',
     brand: null,
+    variantName: null,
     packageQty: null,
     unit: null,
     packagePrice: null,

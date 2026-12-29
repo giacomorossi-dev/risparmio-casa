@@ -1,0 +1,1 @@
+ALTER TABLE "dispensa_products" ADD COLUMN "variant_name" text;
