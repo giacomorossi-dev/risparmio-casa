@@ -118,7 +118,8 @@ function MarcaRow({ product, store, cheapest, stock, onAction }: MarcaProps) {
     <li
       data-testid="product-row"
       data-product-name={productTitle(product)}
-      className={`${ROW_GRID} sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]`}
+      // La colonna della scorta solo se c'è: vuota, il suo spazio spingerebbe il ⋯ a sinistra.
+      className={`${ROW_GRID} ${stock ? 'sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]' : ''}`}
     >
       <div className={stock ? 'row-span-2 self-start sm:row-span-1 sm:self-center' : ''}>
         <ProductPhoto src={productPhotoSrc(product.imageUrl)} small />

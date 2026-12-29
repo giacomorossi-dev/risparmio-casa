@@ -49,7 +49,7 @@ Già a posto: `e2e/dispensa-pagina.spec.ts` (nuovo, 6/6) e `lib/stock.test.ts` (
 
 Ritocchi dopo (2026-12-29): la colonna non ha più un limite di larghezza (via `max-w-3xl`);
 nelle marche aperte, dopo il ⋯, uno spazio grande come la freccia del prodotto, così i ⋯ e
-−1/+1 delle marche stanno in colonna con quelli del prodotto.
+−1/+1 delle marche stanno in colonna con quelli del prodotto; una marca senza −1/+1 non ha la colonna vuota della scorta (spostava il ⋯ di 12 px).
 
 Da guardare a mano, una volta, sul DB vero (dopo la migrazione 0021):
 
