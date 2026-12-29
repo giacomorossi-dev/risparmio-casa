@@ -28,6 +28,7 @@ export interface MockProduct {
   variantName: string | null;
   packageQty: number | null;
   unit: string | null;
+  piecesPerPack: number;
   packagePrice: number | null;
   unitPrice: number | null;
   storeId: string | null;
@@ -64,6 +65,7 @@ const product = (over: Partial<MockProduct> & { name: string }, i: number): Mock
     variantName: null,
     packageQty: null,
     unit: null,
+    piecesPerPack: 1,
     packagePrice: null,
     unitPrice: null,
     storeId: null,

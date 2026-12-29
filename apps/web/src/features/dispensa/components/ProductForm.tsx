@@ -55,6 +55,7 @@ const NONE = '__none__';
 
 const QTY_ERROR = 'Scrivi un numero più grande di zero, es. 0,75';
 const PRICE_ERROR = 'Scrivi un prezzo, es. 2,97';
+const PACK_ERROR = 'Scrivi un numero intero da 1 a 999, es. 3';
 
 /** In modifica un campo vuoto si svuota (null); un prodotto nuovo lo omette. */
 function productBody<F extends Record<string, unknown>, R extends Record<string, unknown>>(
@@ -127,6 +128,7 @@ export function ProductForm({
   const [qtyText, setQtyText] = useState(numberText(product?.packageQty ?? null));
   const [unit, setUnit] = useState(product?.unit ?? '');
   const [priceText, setPriceText] = useState(numberText(product?.packagePrice ?? null));
+  const [packText, setPackText] = useState(String(product?.piecesPerPack ?? 1));
   const [storeId, setStoreId] = useState(product?.storeId ?? NONE);
   const [choice, setChoice] = useState<Choice>(product?.choice ?? null);
   const [note, setNote] = useState(product?.note ?? '');
@@ -154,16 +156,30 @@ export function ProductForm({
   };
 
   // Modifiche non salvate: un campo o la foto diversi da come la pagina li ha aperti.
-  const fields = { groupId, brand, variantName, qtyText, unit, priceText, storeId, choice, note };
+  const fields = {
+    groupId,
+    brand,
+    variantName,
+    qtyText,
+    unit,
+    packText,
+    priceText,
+    storeId,
+    choice,
+    note,
+  };
   const [start] = useState(fields);
   const dirty = isDirty(fields, start, photo, !!product?.imageUrl, readingPhoto);
 
   const packageQty = readNumber(qtyText, (n) => n > 0);
   const packagePrice = readNumber(priceText, (n) => n >= 0);
+  // Vuoto vale 1: una confezione, un pezzo.
+  const piecesPerPack = readNumber(packText, (n) => Number.isInteger(n) && n >= 1 && n <= 999);
+  const packWrong = Number.isNaN(piecesPerPack);
   const qtyWrong = Number.isNaN(packageQty);
   const priceWrong = Number.isNaN(packagePrice);
   const group = groups.find((g) => g.id === groupId);
-  const valid = !!group && !qtyWrong && !priceWrong;
+  const valid = !!group && !qtyWrong && !priceWrong && !packWrong;
 
   // Base UI Select: `items` (valore→etichetta) fa mostrare l'etichetta nel trigger.
   const storeItems: Record<string, string> = {
@@ -188,6 +204,7 @@ export function ProductForm({
         brand: brand.trim() || null,
         variantName: variantName.trim() || null,
         packageQty,
+        piecesPerPack: piecesPerPack ?? 1,
         unit: unit.trim() || null,
         packagePrice,
         storeId: storeId === NONE ? null : storeId,
@@ -304,6 +321,18 @@ export function ProductForm({
                   ))}
                 </datalist>
               </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <NumberField
+                label="Pezzi per confezione"
+                placeholder="es. 3"
+                value={packText}
+                onChange={setPackText}
+                invalid={packWrong}
+                error={PACK_ERROR}
+                hint="Il pacco da 3 bottiglie è 3: −1 e +1 contano le bottiglie, un carico le aggiunge tutte."
+              />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

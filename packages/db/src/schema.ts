@@ -113,31 +113,42 @@ export const dispensaGroups = pgTable(
   (t) => [check('dispensa_groups_level_range', sql`${t.level} between 0 and 3`)],
 );
 
-export const dispensaProducts = pgTable('dispensa_products', {
-  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  /** la voce di cui il prodotto è una variante */
-  groupId: uuid('group_id')
-    .notNull()
-    .references(() => dispensaGroups.id, { onDelete: 'cascade' }),
-  brand: text('brand'),
-  /** il nome che la distingue dalle altre della stessa marca: «Maxipacco», «Ricarica» */
-  variantName: text('variant_name'),
-  /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del foglio, es. 0.94) */
-  packageQty: numeric('package_qty', { precision: 12, scale: 4 }),
-  /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
-  unit: text('unit'),
-  /** prezzo della confezione in € */
-  packagePrice: numeric('package_price', { precision: 12, scale: 4 }),
-  storeId: uuid('store_id').references(() => dispensaStores.id, { onDelete: 'set null' }),
-  choice: dispensaChoice('choice'),
-  /** note libere (colonna "Extra" del foglio) */
-  note: text('note'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const dispensaProducts = pgTable(
+  'dispensa_products',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** la voce di cui il prodotto è una variante */
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => dispensaGroups.id, { onDelete: 'cascade' }),
+    brand: text('brand'),
+    /** il nome che la distingue dalle altre della stessa marca: «Maxipacco», «Ricarica» */
+    variantName: text('variant_name'),
+    /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del foglio, es. 0.94) */
+    packageQty: numeric('package_qty', { precision: 12, scale: 4 }),
+    /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
+    unit: text('unit'),
+    /**
+     * quanti pezzi ci sono in una confezione (il pacco da 3 bottiglie: 3). La scorta conta i
+     * pezzi; quantità e prezzo sono della confezione intera.
+     */
+    piecesPerPack: integer('pieces_per_pack').notNull().default(1),
+    /** prezzo della confezione in € */
+    packagePrice: numeric('package_price', { precision: 12, scale: 4 }),
+    storeId: uuid('store_id').references(() => dispensaStores.id, { onDelete: 'set null' }),
+    choice: dispensaChoice('choice'),
+    /** note libere (colonna "Extra" del foglio) */
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('dispensa_products_pieces_per_pack_range', sql`${t.piecesPerPack} between 1 and 999`),
+  ],
+);
 
 /** I byte grezzi (bytea): drizzle-orm 0.45 non ha un tipo suo. */
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({

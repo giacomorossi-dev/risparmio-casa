@@ -168,6 +168,8 @@ export const ProductInput = z
     packageQty: z.number().positive().max(MAX_NUMBER).nullable().optional(),
     /** unità di misura, es. Litro / Kilo / Lavaggio / Unità */
     unit: optionalText(40),
+    /** quanti pezzi in una confezione (il pacco da 3: 3); la scorta conta i pezzi */
+    piecesPerPack: z.number().int().min(1).max(999).optional(),
     /** prezzo della confezione in €; 0 va bene (un omaggio) */
     packagePrice: z.number().nonnegative().max(MAX_NUMBER).nullable().optional(),
     storeId: z.string().uuid().nullable().optional(),
@@ -188,6 +190,8 @@ export const Product = z
     variantName: z.string().nullable(),
     packageQty: z.number().nullable(),
     unit: z.string().nullable(),
+    /** pezzi in una confezione: la scorta li conta uno a uno, un carico li aggiunge tutti */
+    piecesPerPack: z.number(),
     packagePrice: z.number().nullable(),
     /** € per unità di misura = packagePrice / packageQty; null se manca uno dei due */
     unitPrice: z.number().nullable(),
@@ -227,6 +231,7 @@ export const toProduct = (
     variantName: row.variantName,
     packageQty,
     unit: row.unit,
+    piecesPerPack: row.piecesPerPack,
     packagePrice,
     unitPrice:
       packagePrice !== null && packageQty !== null && packageQty > 0

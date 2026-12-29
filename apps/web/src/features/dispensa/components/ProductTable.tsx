@@ -34,6 +34,7 @@ import {
   marcheText,
   matchesSearch,
   neededGroupIds,
+  piecePriceText,
   productLabel,
   productTitle,
   sizeText,
@@ -114,7 +115,12 @@ interface MarcaProps {
  */
 function MarcaRow({ product, store, cheapest, stock, onAction }: MarcaProps) {
   const price = product.packagePrice === null ? null : euro(product.packagePrice);
-  const details = [sizeText(product), unitPriceText(product), store].filter(Boolean);
+  const details = [
+    sizeText(product),
+    piecePriceText(product),
+    unitPriceText(product),
+    store,
+  ].filter(Boolean);
   return (
     <li
       data-testid="product-row"

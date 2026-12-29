@@ -22,6 +22,8 @@ interface Target {
   id: string;
   name: string;
   tracking: 'pieces' | 'level';
+  /** i pezzi di una confezione: un acquisto è una confezione */
+  piecesPerPack?: number | undefined;
 }
 
 /** Il nome più lungo che l'API accetta per una voce. */
@@ -80,12 +82,14 @@ export const piecesOf = (quantity: number): number =>
 
 const piecesText = (n: number) => (n === 1 ? '+1 pezzo' : `+${n} pezzi`);
 
-/** Cosa succede alla voce scelta: «+2 pezzi», «→ Tanto». */
+/** Cosa succede alla voce scelta: «+2 pezzi» (2 pacchi da 3: «+6 pezzi»), «→ Tanto». */
 export function effectText(choice: Choice, products: readonly Target[], quantity: number): string {
   if (choice.kind === 'none') return 'resta fuori';
   if (choice.kind === 'new') return `prodotto nuovo, ${piecesText(piecesOf(quantity))}`;
   const product = products.find((p) => p.id === choice.id);
-  return product?.tracking === 'level' ? '→ Tanto' : piecesText(piecesOf(quantity));
+  return product?.tracking === 'level'
+    ? '→ Tanto'
+    : piecesText(piecesOf(quantity) * (product?.piecesPerPack ?? 1));
 }
 
 export function stockInItems(rows: readonly { bought: Bought; choice: Choice }[]): Item[] {

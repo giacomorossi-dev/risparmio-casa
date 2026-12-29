@@ -24,7 +24,10 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 
 const NONE = '__none__';
 
-/** Il carico di una voce a pezzi: quanti, quando e dove. */
+/**
+ * Il carico di una marca a pezzi: quante confezioni, quando e dove. Una confezione con più
+ * pezzi (il pacco da 3) li aggiunge tutti.
+ */
 export function StockMovementDialog({
   product,
   open,
@@ -54,12 +57,14 @@ export function StockMovementDialog({
     [NONE]: 'Nessuno',
     ...Object.fromEntries(stores.map((s) => [s.id, s.name])),
   };
+  const perPack = product.piecesPerPack ?? 1;
+  const pieces = Number.isFinite(quantity) && quantity > 0 ? quantity * perPack : 0;
   const submit = async () => {
     if (quantity <= 0) return;
     setBusy(true);
     await addMovement(product.id, {
       type: 'add',
-      quantity,
+      quantity: pieces,
       occurredAt: new Date(date).toISOString(),
       ...(storeId !== NONE && { storeId }),
     });
@@ -73,13 +78,17 @@ export function StockMovementDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Carico di {productLabel(product)}</DialogTitle>
-          <DialogDescription>Quanti pezzi, quando e dove li hai comprati.</DialogDescription>
+          <DialogDescription>
+            {perPack > 1
+              ? `Quante confezioni, quando e dove le hai comprate: una sono ${perPack} pezzi.`
+              : 'Quanti pezzi, quando e dove li hai comprati.'}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
-              <Label htmlFor={qtyId}>Quantità (pezzi)</Label>
+              <Label htmlFor={qtyId}>{perPack > 1 ? 'Confezioni' : 'Quantità (pezzi)'}</Label>
               <Input
                 id={qtyId}
                 type="number"
@@ -88,6 +97,11 @@ export function StockMovementDialog({
                 value={Number.isFinite(quantity) ? quantity : ''}
                 onChange={(e) => setQuantity(Math.floor(Number(e.target.value)))}
               />
+              {perPack > 1 && (
+                <p aria-live="polite" className="text-muted-foreground text-xs">
+                  {pieces === 1 ? '= 1 pezzo' : `= ${pieces} pezzi`}
+                </p>
+              )}
             </div>
             <div className="grid gap-2">
               <Label htmlFor={dateId}>Data</Label>

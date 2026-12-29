@@ -36,6 +36,7 @@ const product = (over: Partial<DispensaProduct> & { name?: string }): DispensaPr
     variantName: null,
     packageQty,
     unit: null,
+    piecesPerPack: 1,
     packagePrice,
     unitPrice: packagePrice !== null && packageQty ? packagePrice / packageQty : null,
     storeId: null,

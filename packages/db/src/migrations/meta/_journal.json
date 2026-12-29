@@ -162,6 +162,13 @@
       "when": 1798503200819,
       "tag": "0022_dispensa_marca_nome",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798503716626,
+      "tag": "0023_dispensa_pezzi_confezione",
+      "breakpoints": true
     }
   ]
 }

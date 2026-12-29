@@ -36,9 +36,22 @@ export const productTitle = (p: Named & Pick<DispensaProduct, 'name'>): string =
 
 const quantity = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: 4 });
 
-/** La confezione: «3 Litro», «0,94 Litro»; solo quello che c'è, o niente. */
-export const sizeText = (p: Pick<DispensaProduct, 'packageQty' | 'unit'>): string =>
-  [p.packageQty === null ? null : quantity(p.packageQty), p.unit].filter(Boolean).join(' ');
+/** I pezzi di una confezione: 1 se non si sa (dati di prima, mock). */
+const perPack = (p: { piecesPerPack?: number | undefined }) => p.piecesPerPack ?? 1;
+
+/**
+ * La confezione: «3 Litro», «0,94 Litro» e, se ha più pezzi, «3 Litro · pacco da 3»; solo
+ * quello che c'è, o niente.
+ */
+export const sizeText = (
+  p: Pick<DispensaProduct, 'packageQty' | 'unit'> & { piecesPerPack?: number | undefined },
+): string =>
+  [
+    [p.packageQty === null ? null : quantity(p.packageQty), p.unit].filter(Boolean).join(' '),
+    perPack(p) > 1 ? `pacco da ${perPack(p)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 /** Nei menu, dove i nomi si ripetono: «Svelto Detergente piatti · 3 Litro». */
 export const productLabel = (
@@ -74,6 +87,14 @@ export const unitPriceText = (
  * stessa unità (senza maiuscole né accenti), quella che costa meno (a pari prezzo, come si
  * legge, tutte quelle; nessuna se costano tutte uguale).
  */
+/** Con più pezzi in una confezione, quanto costa un pezzo: «0,99 € al pezzo». */
+export const piecePriceText = (
+  p: Pick<DispensaProduct, 'packagePrice'> & { piecesPerPack?: number | undefined },
+): string | null =>
+  p.packagePrice === null || perPack(p) <= 1
+    ? null
+    : `${euro(p.packagePrice / perPack(p))} al pezzo`;
+
 export function cheapestIds(products: readonly DispensaProduct[]): Set<string> {
   const groups = new Map<string, { id: string; price: number }[]>();
   for (const p of products) {
@@ -215,7 +236,9 @@ export const COUNT_UNITS: Record<CountUnit, string> = {
 };
 
 type GroupLike = Pick<DispensaGroup, 'tracking' | 'level' | 'lowBelow' | 'fullFrom' | 'countUnit'>;
-type VariantLike = Pick<DispensaProduct, 'currentStock' | 'packageQty' | 'unit'>;
+type VariantLike = Pick<DispensaProduct, 'currentStock' | 'packageQty' | 'unit'> & {
+  piecesPerPack?: number | undefined;
+};
 
 export interface GroupSummary {
   /** null: a occhio non scelto, a pezzi «basta» senza la soglia di tanto */
@@ -248,7 +271,8 @@ function amountOf(
   for (const v of variants) {
     const pieces = Math.max(0, v.currentStock);
     const measure = measureOf(v.packageQty, v.unit);
-    if (measure?.per === unit) total += pieces * measure.amount;
+    // La quantità è della confezione: un pezzo ne vale una parte (il pacco da 3 × 1 l).
+    if (measure?.per === unit) total += (pieces * measure.amount) / perPack(v);
     else if (pieces > 0) complete = false;
   }
   return { amount: Math.round(total * 10_000) / 10_000, complete };

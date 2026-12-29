@@ -548,6 +548,9 @@
               "null"
             ]
           },
+          "piecesPerPack": {
+            "type": "number"
+          },
           "packagePrice": {
             "type": [
               "number",
@@ -622,6 +625,7 @@
           "variantName",
           "packageQty",
           "unit",
+          "piecesPerPack",
           "packagePrice",
           "unitPrice",
           "storeId",
@@ -673,6 +677,11 @@
             ],
             "minLength": 1,
             "maxLength": 40
+          },
+          "piecesPerPack": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
           },
           "packagePrice": {
             "type": [
@@ -2731,6 +2740,11 @@
                     ],
                     "minLength": 1,
                     "maxLength": 40
+                  },
+                  "piecesPerPack": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999
                   },
                   "packagePrice": {
                     "type": [

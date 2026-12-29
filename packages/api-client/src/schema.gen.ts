@@ -803,6 +803,7 @@ export interface paths {
                         variantName?: string | null;
                         packageQty?: number | null;
                         unit?: string | null;
+                        piecesPerPack?: number;
                         packagePrice?: number | null;
                         /** Format: uuid */
                         storeId?: string | null;
@@ -2536,6 +2537,7 @@ export interface components {
             variantName: string | null;
             packageQty: number | null;
             unit: string | null;
+            piecesPerPack: number;
             packagePrice: number | null;
             unitPrice: number | null;
             /** Format: uuid */
@@ -2559,6 +2561,7 @@ export interface components {
             variantName?: string | null;
             packageQty?: number | null;
             unit?: string | null;
+            piecesPerPack?: number;
             packagePrice?: number | null;
             /** Format: uuid */
             storeId?: string | null;

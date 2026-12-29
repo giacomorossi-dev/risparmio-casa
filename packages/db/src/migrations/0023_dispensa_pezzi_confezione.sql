@@ -1,0 +1,2 @@
+ALTER TABLE "dispensa_products" ADD COLUMN "pieces_per_pack" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "dispensa_products" ADD CONSTRAINT "dispensa_products_pieces_per_pack_range" CHECK ("dispensa_products"."pieces_per_pack" between 1 and 999);
