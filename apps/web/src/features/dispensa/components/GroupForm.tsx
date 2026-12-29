@@ -236,7 +236,7 @@ export function GroupForm({
                 onChange={setLowText}
                 invalid={lowWrong}
                 error={THRESHOLD_ERROR}
-                hint="Sotto, ti serve. Vuoto: con 1 pezzo o meno."
+                hint="Sotto, è da comprare. Vuoto: con 1 pezzo o meno."
               />
               <NumberField
                 label={`Tanto da (${unitWord})`}

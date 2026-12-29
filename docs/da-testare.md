@@ -183,7 +183,9 @@ Cosa è cambiato: il livello 0 si chiama «Terminato» (`LEVELS`: pillola, menu,
 controllare», testi «0 pezzi · terminato», «In dispensa: terminato»). «ti serve!» (`TiServe`,
 tolto) non c'è più: nella riga del prodotto resta la pillola del livello; nelle Offerte il testo
 della dispensa dice già il livello e nell'elenco a sinistra c'è la pillola (`neededLevel` in
-`lib/pantry.ts`). Restano il filtro «Ti servono N» e i conteggi «N ti servono».
+`lib/pantry.ts`). Poi anche il filtro «Ti servono N» è diventato «Da comprare N», i conteggi
+«N da comprare» (anche con 1) e «Niente che ti serve qui.» «Niente da comprare qui.»: da
+adattare `dispensa-pagina.spec.ts` 75/138/139 e i test che premono «Ti servono».
 
 Da adattare (non lanciati): `stock.test.ts` righe 303/313 («finito» → «terminato»);
 e2e che cercano «ti serve!» (`dispensa-voci` 39/53, `dispensa-prodotti` 122–186,

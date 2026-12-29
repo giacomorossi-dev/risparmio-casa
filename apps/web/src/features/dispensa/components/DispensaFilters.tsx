@@ -1,5 +1,5 @@
 // Sopra le categorie: la ricerca (nel nome del prodotto e nelle marche) e «Mostra», con
-// quanti prodotti ti servono e quanti sono da controllare. Le tre scelte ci sono sempre,
+// quanti prodotti sono da comprare e quanti sono da controllare. Le tre scelte ci sono sempre,
 // anche a zero.
 import { Button } from '@rc/ui/components/button';
 import { ButtonGroup } from '@rc/ui/components/button-group';
@@ -7,7 +7,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@rc/ui/components/
 import { Search } from 'lucide-react';
 import { useId } from 'react';
 
-/** Cosa mostra la pagina: tutto, quello che ti serve, o l'elenco da controllare. */
+/** Cosa mostra la pagina: tutto, quello da comprare, o l'elenco da controllare. */
 export type DispensaShow = 'all' | 'needed' | 'check';
 
 export function DispensaFilters({
@@ -28,7 +28,7 @@ export function DispensaFilters({
   const showId = useId();
   const choices: [DispensaShow, string, number | null][] = [
     ['all', 'Tutti', null],
-    ['needed', 'Ti servono', neededCount],
+    ['needed', 'Da comprare', neededCount],
     ['check', 'Da controllare', checkCount],
   ];
   return (
@@ -60,7 +60,7 @@ export function DispensaFilters({
               onClick={() => onShow(value)}
             >
               {label}
-              {/* Lo spazio dentro: senza, a parole sarebbe «Ti servono1». */}
+              {/* Lo spazio dentro: senza, a parole sarebbe «Da comprare1». */}
               {count !== null && <span className="tabular-nums"> {count}</span>}
             </Button>
           ))}

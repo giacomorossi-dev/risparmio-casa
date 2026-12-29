@@ -1,6 +1,6 @@
 // La dispensa in una colonna: una scheda per categoria, nell'ordine scelto e col suo colore;
 // dentro una riga per prodotto (foto, nome, quanto ce n'è) e, a richiesta, le sue marche
-// coi prezzi. La ricerca e «Ti servono» lasciano i prodotti che passano; le categorie
+// coi prezzi. La ricerca e «Da comprare» lasciano i prodotti che passano; le categorie
 // restano, e dicono se non ne hanno.
 import {
   AlertDialog,
@@ -290,11 +290,11 @@ function ProductRow({ row, open, onToggle, marca, onAction, onGroupAction }: Pro
 const NO_CATEGORY = { icon: 'package', color: 'grigio' } as const;
 
 const countText = (n: number) => (n === 1 ? '1 prodotto' : `${n} prodotti`);
-const neededText = (n: number) => (n === 1 ? '1 ti serve' : `${n} ti servono`);
+const neededText = (n: number) => `${n} da comprare`;
 
 /**
  * Una categoria: la testata nel suo colore con l'icona, il nome e quanti prodotti (e quanti
- * ti servono) ha in tutto; sotto i prodotti che passano ricerca e filtro. Senza, lo dice.
+ * da comprare) ha in tutto; sotto i prodotti che passano ricerca e filtro. Senza, lo dice.
  */
 function CategoryCard({
   section,
@@ -367,7 +367,7 @@ const deleteText = (d: Deleting | null) => {
 const emptyText = (query: string, show: DispensaShow) => {
   const searching = query.trim() !== '';
   if (show === 'needed')
-    return searching ? 'Niente che ti serve qui, con questa ricerca.' : 'Niente che ti serve qui.';
+    return searching ? 'Niente da comprare qui, con questa ricerca.' : 'Niente da comprare qui.';
   return 'Nessun prodotto trovato qui.';
 };
 
