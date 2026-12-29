@@ -70,7 +70,12 @@ export function StorePicker({
       isItemEqualToValue={sameStore}
       autoHighlight
     >
-      <ComboboxInput id={id} className="w-full" placeholder="Nessuno: cerca o scrivi il negozio" />
+      <ComboboxInput
+        id={id}
+        className="w-full"
+        maxLength={120}
+        placeholder="Nessuno: cerca o scrivi il negozio"
+      />
       <ComboboxContent>
         <ComboboxEmpty>Scrivi il nome del negozio.</ComboboxEmpty>
         <ComboboxList>

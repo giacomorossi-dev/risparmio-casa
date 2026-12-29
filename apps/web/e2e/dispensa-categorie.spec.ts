@@ -99,6 +99,22 @@ test.describe('Dispensa: categorie', () => {
     await expect(dialog(page).getByRole('button', { name: 'Modifica Cucina' })).toBeFocused();
   });
 
+  test('Modifica e Salva senza cambiare niente: niente richiesta, niente errore', async ({
+    page,
+  }) => {
+    const mock = await openCategories(page);
+    await dialog(page).getByRole('button', { name: 'Modifica Cucina' }).click();
+    const editor = page.getByRole('dialog', { name: 'Modifica categoria' });
+    // Uno spazio in fondo non è una modifica: il nome si salva senza.
+    await editor.getByLabel('Nome').fill('Cucina ');
+    await editor.getByRole('button', { name: 'Salva' }).click();
+    await expect(editor).toBeHidden();
+    await expect(dialog(page).getByRole('button', { name: 'Modifica Cucina' })).toBeFocused();
+    await page.waitForTimeout(300);
+    expect(mock.sectionWrites.filter((w) => w.method === 'PATCH')).toEqual([]);
+    await expect(page.getByText(/non si è salvata/)).toHaveCount(0);
+  });
+
   test('un nome già usato non si salva', async ({ page }) => {
     const mock = await openCategories(page);
     await dialog(page).getByRole('button', { name: 'Nuova categoria' }).click();

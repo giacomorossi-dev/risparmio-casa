@@ -776,7 +776,8 @@
           },
           "quantity": {
             "type": "integer",
-            "exclusiveMinimum": 0
+            "exclusiveMinimum": 0,
+            "maximum": 999999
           },
           "occurredAt": {
             "type": "string",

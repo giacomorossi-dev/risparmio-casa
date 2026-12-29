@@ -22,7 +22,12 @@ import { readRecentStores, rememberStore, type StoreRef } from '../lib/stores.ts
 import { useDispensa } from '../lib/useDispensa.tsx';
 import { StorePicker } from './StorePicker.tsx';
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+/** Oggi come lo scrive il campo data: la data di casa, non quella di Greenwich. */
+const todayIso = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 
 const NONE = '__none__';
 
@@ -53,6 +58,7 @@ export function StockMovementDialog({
   const [date, setDate] = useState(todayIso);
   const [store, setStore] = useState<StoreRef | null>(() => readRecentStores()[0] ?? null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const pack = product.packs.find((p) => p.id === packId);
   const pieces = Number.isFinite(quantity) && quantity > 0 ? quantity * (pack?.pieces ?? 1) : 0;
@@ -65,14 +71,21 @@ export function StockMovementDialog({
   const submit = async () => {
     if (pieces <= 0) return;
     setBusy(true);
-    await addMovement(product.id, {
+    setFailed(false);
+    // Senza data vale oggi (lo decide il server).
+    const ok = await addMovement(product.id, {
       type: 'add',
       quantity: pieces,
-      occurredAt: new Date(date).toISOString(),
+      ...(date && { occurredAt: new Date(date).toISOString() }),
       ...(store && { store }),
     });
-    if (store) rememberStore(store);
     setBusy(false);
+    // Rifiutato: la finestra resta com'era, per riprovare, e il negozio non conta come usato.
+    if (!ok) {
+      setFailed(true);
+      return;
+    }
+    if (store) rememberStore(store);
     onOpenChange(false);
   };
 
@@ -134,6 +147,9 @@ export function StockMovementDialog({
             <Label htmlFor={storeId}>Negozio</Label>
             <StorePicker id={storeId} value={store} onChange={setStore} />
           </div>
+          <p role="alert" className="text-destructive text-sm empty:hidden">
+            {failed ? 'Il carico non si è salvato: riprova.' : ''}
+          </p>
         </div>
 
         <DialogFooter>

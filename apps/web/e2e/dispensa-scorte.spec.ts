@@ -239,6 +239,56 @@ test.describe('Dispensa: a pezzi o a occhio', () => {
     expect(mock.movements[0]?.body).not.toHaveProperty('store');
   });
 
+  test('un carico rifiutato lascia la finestra aperta coi dati, e non ricorda il negozio', async ({
+    page,
+  }) => {
+    const mock = await mockDispensaApi(page, [{ name: 'Latte', currentStock: 1 }], [], {
+      failMoves: true,
+    });
+    await page.goto('/dispensa');
+    await openGroup(page, 'Latte');
+    const dialog = await openLoad(page, 'Latte');
+    await dialog.getByLabel('Quante').fill('3');
+    const store = dialog.getByRole('combobox', { name: 'Negozio' });
+    await store.fill('Mercato rionale');
+    await page.getByRole('option', { name: 'Usa «Mercato rionale»' }).click();
+    await dialog.getByRole('button', { name: 'Registra il carico' }).click();
+
+    // La finestra resta, con quello che si era scritto, e si può riprovare.
+    await expect(dialog.getByRole('alert')).toHaveText('Il carico non si è salvato: riprova.');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Quante')).toHaveValue('3');
+    await expect(store).toHaveValue('Mercato rionale');
+    await expect(dialog.getByRole('button', { name: 'Registra il carico' })).toBeEnabled();
+    expect(mock.movements).toEqual([]);
+    expect(await page.evaluate((k) => localStorage.getItem(k), RECENT_STORES)).toBeNull();
+  });
+
+  test('data svuotata: il carico vale oggi, e la finestra non si blocca', async ({ page }) => {
+    const mock = await mockDispensaApi(page, [{ name: 'Latte', currentStock: 1 }]);
+    await page.goto('/dispensa');
+    await openGroup(page, 'Latte');
+    const dialog = await openLoad(page, 'Latte');
+    await dialog.getByLabel('Data').fill('');
+    await dialog.getByRole('button', { name: 'Registra il carico' }).click();
+    await expect(dialog).toBeHidden();
+    expect(mock.movements[0]?.body).toMatchObject({ type: 'add', quantity: 1 });
+    expect(mock.movements[0]?.body).not.toHaveProperty('occurredAt');
+  });
+
+  test('la data di partenza è quella di casa, anche dopo mezzanotte', async ({ browser }) => {
+    const context = await browser.newContext({ timezoneId: 'Europe/Rome' });
+    const page = await context.newPage();
+    // Le 00:30 del 30 dicembre a Roma sono ancora il 29 in UTC.
+    await page.clock.setFixedTime(new Date('2026-12-29T23:30:00Z'));
+    await mockDispensaApi(page, [{ name: 'Latte', currentStock: 1 }]);
+    await page.goto('/dispensa');
+    await openGroup(page, 'Latte');
+    const dialog = await openLoad(page, 'Latte');
+    await expect(dialog.getByLabel('Data')).toHaveValue('2026-12-30');
+    await context.close();
+  });
+
   test('«Carico…» con la confezione: 2 pacchi da 6 sono 12 pezzi', async ({ page }) => {
     const mock = await mockDispensaApi(page, [
       {

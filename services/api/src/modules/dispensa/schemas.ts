@@ -271,7 +271,8 @@ export const toProduct = (
 export const MovementInput = z
   .object({
     type: z.enum(['add', 'remove']),
-    quantity: z.number().int().positive(),
+    /** pezzi; il tetto tiene il numero dentro la colonna (int4) e risponde 400, non 500 */
+    quantity: z.number().int().positive().max(999_999),
     /** ISO date; default = oggi */
     occurredAt: z.string().datetime().optional(),
     /** dove: solo per un carico */

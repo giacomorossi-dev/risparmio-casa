@@ -186,8 +186,12 @@ export function CategoriesDialog({
   const save = (look: CategoryLook) => {
     const target = editing;
     if (!target) return;
-    const done =
-      target === 'new' ? createSection(look) : updateSection(target.id, changes(target, look));
+    if (target === 'new') return notify(createSection(look), look);
+    const patch = changes(target, look);
+    // Niente di cambiato: niente da salvare (il server risponderebbe 400).
+    if (Object.keys(patch).length > 0) notify(updateSection(target.id, patch), look);
+  };
+  const notify = (done: Promise<boolean>, look: CategoryLook) => {
     void done.then((ok) => {
       if (!ok) toast(`«${look.name}» non si è salvata: riprova.`);
     });

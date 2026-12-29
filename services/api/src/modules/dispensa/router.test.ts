@@ -272,6 +272,20 @@ describeWithTestDb('dispensa: prodotti, marche, confezioni e categorie', () => {
       );
     });
 
+    it('una quantità oltre 999.999 pezzi: 400, non un errore del server', async () => {
+      const product = await newProduct(bob, { name: 'Acqua di troppo' });
+      const res = await call(bob, 'POST', `/products/${product.id}/movements`, {
+        type: 'add',
+        quantity: 3_000_000_000,
+      });
+      expect(res.status).toBe(400);
+      const ok = await call(bob, 'POST', `/products/${product.id}/movements`, {
+        type: 'add',
+        quantity: 999_999,
+      });
+      expect(ok.status).toBe(201);
+    });
+
     it('uno scarico non salva il negozio', async () => {
       const product = await newProduct(bob, { name: 'Aceto' });
       await created(

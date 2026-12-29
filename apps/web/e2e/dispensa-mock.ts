@@ -124,6 +124,8 @@ export interface MockOptions {
   readDelays?: number[];
   /** L'elenco non si legge: 500. */
   failReads?: boolean;
+  /** I movimenti (−1, +1, carichi) rispondono 400, come un carico rifiutato dall'API. */
+  failMoves?: boolean;
   /** Quante modifiche (PATCH) falliscono, dalla prima. */
   failPatches?: number;
   /** Mettere o togliere una foto risponde 500. */
@@ -330,6 +332,14 @@ export async function mockDispensaApi(
     const write = method === 'POST' ? writes[path] : undefined;
     return write ? write(body) : null;
   };
+  /** Un movimento della marca (−1, +1, un carico); con `failMoves` lo rifiuta. */
+  const move = (found: MockProduct, body: Body) => {
+    if (opts.failMoves) return json({ message: 'Movimento non valido' }, 400);
+    const input = body as { type: 'add' | 'remove'; quantity: number };
+    state.movements.push({ id: found.id, body: input });
+    found.currentStock += input.type === 'add' ? input.quantity : -input.quantity;
+    return json({ id: 'm', productId: found.id, ...input }, 201);
+  };
   /** Le richieste su una voce: cambiarla, un movimento, cancellarla. */
   const onProduct = (method: string, found: MockProduct, sub: string | undefined, body: Body) => {
     if (method === 'PATCH' && !sub) {
@@ -339,12 +349,7 @@ export async function mockDispensaApi(
       found.packs = packsOf(packs ?? found.packs, found.packageQty);
       return json(served(found));
     }
-    if (method === 'POST' && sub === 'movements') {
-      const move = body as { type: 'add' | 'remove'; quantity: number };
-      state.movements.push({ id: found.id, body: move });
-      found.currentStock += move.type === 'add' ? move.quantity : -move.quantity;
-      return json({ id: 'm', productId: found.id, ...move }, 201);
-    }
+    if (method === 'POST' && sub === 'movements') return move(found, body);
     if (method === 'DELETE' && !sub) {
       state.deleted.push(found.id);
       state.products = state.products.filter((p) => p !== found);
