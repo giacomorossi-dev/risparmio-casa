@@ -104,10 +104,10 @@ describeWithTestDb('dispensa: dalla spesa alla dispensa', () => {
     const links = (await (await call(alice, 'GET', '/links')).json()) as unknown[];
     expect(links).toEqual(
       expect.arrayContaining([
-        { productKey: 'latte', productId: milk.id },
-        { productKey: 'latte parmalat', productId: milk.id },
-        { productKey: 'sapone', productId: soap.id },
-        { productKey: 'pasta', productId: pasta?.id },
+        { productKey: 'latte', productId: milk.id, packId: null },
+        { productKey: 'latte parmalat', productId: milk.id, packId: null },
+        { productKey: 'sapone', productId: soap.id, packId: null },
+        { productKey: 'pasta', productId: pasta?.id, packId: null },
       ]),
     );
   });
@@ -127,8 +127,72 @@ describeWithTestDb('dispensa: dalla spesa alla dispensa', () => {
       productId: string;
     }[];
     expect(links.filter((l) => l.productKey === 'caffe')).toEqual([
-      { productKey: 'caffe', productId: b.id },
+      { productKey: 'caffe', productId: b.id, packId: null },
     ]);
+  });
+
+  it('una confezione aggiunge tutti i suoi pezzi; il collegamento la ricorda', async () => {
+    const water = await created(alice, { name: 'Acqua' });
+    const patched = await call(alice, 'PATCH', `/products/${water.id}`, {
+      packs: [{ pieces: 1 }, { pieces: 6, price: 1.5 }],
+    });
+    const six = ((await patched.json()) as { packs: { id: string; pieces: number }[] }).packs.find(
+      (k) => k.pieces === 6,
+    );
+    const res = await call(alice, 'POST', '/stock-in', {
+      id: randomUUID(),
+      items: [
+        { productKey: 'acqua', target: { productId: water.id, packId: six?.id }, quantity: 2 },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect((await find(alice, water.id))?.currentStock).toBe(12);
+    const links = (await (await call(alice, 'GET', '/links')).json()) as {
+      productKey: string;
+      packId: string | null;
+    }[];
+    expect(links.find((l) => l.productKey === 'acqua')?.packId).toBe(six?.id);
+
+    // Tolta la confezione, il collegamento torna a null.
+    await call(alice, 'PATCH', `/products/${water.id}`, { packs: [{ pieces: 1 }] });
+    const after = (await (await call(alice, 'GET', '/links')).json()) as typeof links;
+    expect(after.find((l) => l.productKey === 'acqua')?.packId).toBeNull();
+  });
+
+  it('la confezione di un’altra marca: 404, e niente carico', async () => {
+    const oil = await created(alice, { name: 'Olio' });
+    const vinegar = await created(alice, { name: 'Aceto' });
+    const [vinegarPack] = (
+      (await find(alice, vinegar.id)) as unknown as { packs: { id: string }[] }
+    ).packs;
+    const res = await call(alice, 'POST', '/stock-in', {
+      id: randomUUID(),
+      items: [
+        { productKey: 'olio', target: { productId: oil.id, packId: vinegarPack?.id }, quantity: 1 },
+      ],
+    });
+    expect(res.status).toBe(404);
+    expect((await find(alice, oil.id))?.currentStock).toBe(0);
+  });
+
+  it('l’insegna dello scontrino va su ogni carico', async () => {
+    const tea = await created(alice, { name: 'Tè' });
+    const res = await call(alice, 'POST', '/stock-in', {
+      id: randomUUID(),
+      store: { name: 'Conad', retailerSlug: 'conad' },
+      items: [
+        { productKey: 'te', target: { productId: tea.id }, quantity: 1 },
+        { productKey: 'tisana', target: { newName: 'Tisana' }, quantity: 2 },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const tisana = (await products(alice)).find((p) => p.name === 'Tisana');
+    for (const id of [tea.id, tisana?.id ?? '']) {
+      const movements = (await (await call(alice, 'GET', `/products/${id}/movements`)).json()) as {
+        store: unknown;
+      }[];
+      expect(movements.map((m) => m.store)).toEqual([{ name: 'Conad', retailerSlug: 'conad' }]);
+    }
   });
 
   it('riprovare lo stesso carico non lo raddoppia', async () => {

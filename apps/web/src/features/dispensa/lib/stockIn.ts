@@ -127,12 +127,15 @@ type Option = Target &
 
 /**
  * Le voci del menu: una per confezione delle marche a pezzi («Levissima Acqua · 1 Litro ·
- * Pacco da 6»; la sola singola non lo dice), una per marca a occhio, in ordine di nome.
+ * Pacco da 6»; la sola singola non lo dice), una per marca a occhio. Le marche in ordine di
+ * nome, le confezioni di una marca come le dà l'API (dalla più piccola): «Singola» prima di
+ * «Pacco da 6», «Pacco da 6» prima di «Pacco da 12».
  */
 export function stockInOptions(products: readonly Option[]): { value: string; label: string }[] {
   return products
-    .flatMap((p) => {
-      const label = productLabel(p);
+    .map((p) => ({ p, label: productLabel(p) }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'it'))
+    .flatMap(({ p, label }) => {
       if (p.tracking === 'level' || p.packs.length === 0)
         return [{ value: choiceValue({ kind: 'product', id: p.id, packId: null }), label }];
       const named = p.packs.length > 1 || (p.packs[0]?.pieces ?? 1) > 1;
@@ -140,8 +143,7 @@ export function stockInOptions(products: readonly Option[]): { value: string; la
         value: choiceValue({ kind: 'product', id: p.id, packId: pack.id }),
         label: named ? `${label} · ${packName(pack)}` : label,
       }));
-    })
-    .sort((a, b) => a.label.localeCompare(b.label, 'it'));
+    });
 }
 
 const NONE = 'none';

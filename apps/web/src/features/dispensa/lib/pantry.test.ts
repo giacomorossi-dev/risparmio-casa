@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { linkedGroup, linkedProduct, pantryText } from './pantry.ts';
+import { linkedGroup, linkedProduct, neededLevel, pantryText } from './pantry.ts';
 
 const group = (over: Record<string, unknown>) => ({
   id: 'g',
@@ -68,6 +68,18 @@ describe('le Offerte e la dispensa', () => {
     expect(pantryText({ group: group({ tracking: 'level', level: null }), variants: [soap] })).toBe(
       'In dispensa: livello da scegliere',
     );
+  });
+
+  test('neededLevel: Terminato o Poco quando è da comprare, se no niente', () => {
+    expect(neededLevel({ group: milkGroup, variants: [item({ currentStock: 0 })] })).toBe(0);
+    expect(neededLevel({ group: milkGroup, variants: [] })).toBe(0);
+    expect(neededLevel({ group: milkGroup, variants: [item({ currentStock: 1 })] })).toBe(1);
+    expect(neededLevel({ group: milkGroup, variants: [milk] })).toBeNull();
+    // A occhio vale il livello del prodotto.
+    expect(neededLevel({ group: soapGroup, variants: [soap] })).toBe(1);
+    expect(neededLevel({ group: { ...soapGroup, level: 0 }, variants: [soap] })).toBe(0);
+    expect(neededLevel({ group: { ...soapGroup, level: 2 }, variants: [soap] })).toBeNull();
+    expect(neededLevel({ group: { ...soapGroup, level: 3 }, variants: [soap] })).toBeNull();
   });
 
   test('pantryText con più varianti: le conta insieme e dice quante sono', () => {

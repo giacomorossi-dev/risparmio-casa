@@ -1,6 +1,7 @@
 import { describe, expect, it, test } from 'vitest';
 
 import {
+  brandText,
   cheapestPackIds,
   type DispensaGroup,
   type DispensaMovement,
@@ -14,6 +15,10 @@ import {
   matchesSearch,
   neededGroupIds,
   needsCheck,
+  packDetails,
+  packLabel,
+  packName,
+  piecePriceText,
   productLabel,
   productTitle,
   sizeText,
@@ -138,6 +143,123 @@ describe('come si chiama un prodotto', () => {
     expect(productLabel({ brand: null, name: 'Scottex', packageQty: null, unit: null })).toBe(
       'Scottex',
     );
+  });
+});
+
+describe('il nome della marca', () => {
+  const maxi = {
+    brand: 'Svelto',
+    variantName: 'Maxipacco',
+    name: 'Detergente piatti',
+    packageQty: 1,
+    unit: 'Litro',
+  };
+
+  test('brandText: marca e nome, quello che c’è', () => {
+    expect(brandText(maxi)).toBe('Svelto Maxipacco');
+    expect(brandText({ brand: null, variantName: 'Ricarica' })).toBe('Ricarica');
+    expect(brandText({ brand: 'Svelto', variantName: null })).toBe('Svelto');
+    expect(brandText({ brand: null })).toBe('');
+  });
+
+  test('productTitle e productLabel col nome', () => {
+    expect(productTitle(maxi)).toBe('Svelto Maxipacco Detergente piatti');
+    expect(productLabel(maxi)).toBe('Svelto Maxipacco Detergente piatti · 1 Litro');
+  });
+
+  test('marcheText: lo stesso marchio con nomi diversi, e due volte lo stesso con la quantità', () => {
+    expect(
+      marcheText([
+        product({ brand: 'Svelto', packageQty: 1, unit: 'Litro' }),
+        product({ brand: 'Svelto', variantName: 'Maxipacco', packageQty: 1, unit: 'Litro' }),
+      ]),
+    ).toBe('2 marche: Svelto, Svelto Maxipacco');
+    expect(
+      marcheText([
+        product({ brand: 'Svelto', variantName: 'Limone', packageQty: 0.5, unit: 'Litro' }),
+        product({ brand: 'Svelto', variantName: 'Limone', packageQty: 1, unit: 'Litro' }),
+      ]),
+    ).toBe('2 marche: Svelto Limone 0,5 Litro, Svelto Limone 1 Litro');
+    expect(marcheText([product({ brand: 'Svelto', variantName: 'Maxipacco' })])).toBe(
+      'Svelto Maxipacco',
+    );
+  });
+
+  test('variantsOf: ⭐ prima, poi marca, poi nome, poi quantità', () => {
+    const g = group({ name: 'Detergente piatti' });
+    const products = [
+      variant(g, { brand: 'Svelto', variantName: 'Ricarica', packageQty: 1 }),
+      variant(g, { brand: 'Svelto', packageQty: 2 }),
+      variant(g, { brand: 'Svelto', packageQty: 1 }),
+      variant(g, { brand: 'Dexal', packageQty: 1 }),
+      variant(g, { brand: 'Svelto', variantName: 'Maxipacco', packageQty: 1 }),
+      variant(g, { brand: 'Nelsen', choice: 'quality' }),
+    ];
+    expect(variantsOf(g.id, products).map((p) => `${brandText(p)} ${p.packageQty ?? ''}`)).toEqual([
+      'Nelsen ',
+      'Dexal 1',
+      'Svelto 1',
+      'Svelto 2',
+      'Svelto Maxipacco 1',
+      'Svelto Ricarica 1',
+    ]);
+  });
+
+  test('matchesSearch trova anche il nome', () => {
+    const g = group({ name: 'Detergente piatti' });
+    const row = { group: g, variants: [variant(g, { brand: 'Svelto', variantName: 'Maxipacco' })] };
+    expect(matchesSearch(row, 'maxipacco')).toBe(true);
+    expect(matchesSearch(row, 'svelto maxi')).toBe(true);
+  });
+});
+
+describe('le confezioni', () => {
+  test('packName: «Singola», «Pacco da 6»', () => {
+    expect(packName({ pieces: 1 })).toBe('Singola');
+    expect(packName({ pieces: 6 })).toBe('Pacco da 6');
+  });
+
+  test('unitPrice: il prezzo diviso per quantità di un pezzo × pezzi', () => {
+    // 2,10 € per 6 bottiglie da 1 l.
+    expect(unitPrice({ packageQty: 1 }, { price: 2.1, pieces: 6 })).toBeCloseTo(0.35, 6);
+    expect(unitPrice({ packageQty: 0.5 }, { price: 3, pieces: 2 })).toBeCloseTo(3, 6);
+    expect(unitPrice({ packageQty: 1 }, { price: null, pieces: 6 })).toBeNull();
+  });
+
+  test('piecePriceText: quanto costa un pezzo, solo dove dice qualcosa', () => {
+    expect(piecePriceText({ packageQty: 0.5 }, { price: 2.1, pieces: 6 })).toBe('0,35 € al pezzo');
+    expect(piecePriceText({ packageQty: null }, { price: 2.1, pieces: 6 })).toBe('0,35 € al pezzo');
+    // Un pezzo solo, nessun prezzo, o un pezzo che è proprio un'unità: niente.
+    expect(piecePriceText({ packageQty: 0.5 }, { price: 2.1, pieces: 1 })).toBeNull();
+    expect(piecePriceText({ packageQty: 0.5 }, { price: null, pieces: 6 })).toBeNull();
+    expect(piecePriceText({ packageQty: 1 }, { price: 2.1, pieces: 6 })).toBeNull();
+  });
+
+  test('packLabel e packDetails', () => {
+    expect(packLabel({ pieces: 6, price: 2.1 })).toBe('Pacco da 6 · 2,10 €');
+    expect(packLabel({ pieces: 1, price: null })).toBe('Singola');
+    expect(packDetails({ packageQty: 0.5, unit: 'Litro' }, { pieces: 6, price: 2.1 })).toEqual([
+      '0,35 € al pezzo',
+      '0,70 €/Litro',
+    ]);
+    expect(packDetails({ packageQty: 1, unit: 'Litro' }, { pieces: 6, price: 2.1 })).toEqual([
+      '0,35 €/Litro',
+    ]);
+    expect(packDetails({ packageQty: 1, unit: null }, { pieces: 1, price: null })).toEqual([]);
+  });
+
+  test('cheapestPackIds: il pacco della marca cara può essere il più conveniente', () => {
+    const piatti = group({ name: 'Detergente piatti' });
+    const svelto = variant(piatti, { brand: 'Svelto', packageQty: 1, unit: 'Litro' });
+    svelto.packs = [
+      { id: 'svelto-1', pieces: 1, price: 1.5, unitPrice: 1.5 },
+      { id: 'svelto-6', pieces: 6, price: 4.8, unitPrice: 0.8 },
+    ];
+    const dexal = variant(piatti, { brand: 'Dexal', packageQty: 1, unit: 'Litro' });
+    dexal.packs = [{ id: 'dexal-1', pieces: 1, price: 0.9, unitPrice: 0.9 }];
+    expect(cheapestPackIds([svelto, dexal])).toEqual(new Set(['svelto-6']));
+    // Due confezioni della stessa marca bastano per confrontare.
+    expect(cheapestPackIds([svelto])).toEqual(new Set(['svelto-6']));
   });
 });
 
@@ -300,7 +422,11 @@ describe('quanto ce n’è in una voce', () => {
     expect(liters(3)).toMatchObject({ level: 1, needed: true });
     expect(liters(4)).toMatchObject({ level: 2, needed: false });
     expect(liters(5)).toMatchObject({ level: 3, needed: false, text: '5 pezzi · 5 litri · tanto' });
-    expect(liters(0)).toMatchObject({ level: 0, needed: true, text: '0 pezzi · 0 litri · finito' });
+    expect(liters(0)).toMatchObject({
+      level: 0,
+      needed: true,
+      text: '0 pezzi · 0 litri · terminato',
+    });
   });
 
   test('senza soglie come prima: 1 pezzo o meno in tutto ti serve, di più basta', () => {
@@ -310,7 +436,7 @@ describe('quanto ce n’è in una voce', () => {
         sale,
         stocks.map((currentStock) => variant(sale, { currentStock })),
       );
-    expect(at(0, 0)).toMatchObject({ level: 0, needed: true, text: '0 pezzi · finito' });
+    expect(at(0, 0)).toMatchObject({ level: 0, needed: true, text: '0 pezzi · terminato' });
     expect(at(1, 0)).toMatchObject({ level: 1, needed: true, text: '1 pezzo · poco' });
     // Dexal a 0 non serve se lo Svelto ne ha 6; due a un pezzo fanno 2 pezzi.
     expect(at(6, 0)).toMatchObject({ level: null, needed: false, text: '6 pezzi' });

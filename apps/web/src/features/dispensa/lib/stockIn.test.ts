@@ -1,12 +1,15 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  choiceOf,
+  choiceValue,
   dropGone,
   effectText,
   initialChoice,
   namesake,
   piecesOf,
   stockInItems,
+  stockInOptions,
 } from './stockIn.ts';
 
 const milk = { id: 'p-milk', name: 'Latte', tracking: 'pieces' as const };
@@ -115,5 +118,128 @@ describe('dalla spesa alla dispensa', () => {
     // Un prodotto del preset senza lettere né cifre: vale il nome dell'offerta.
     const [odd] = stockInItems([{ bought: bought('??', 1, 'Uova'), choice: { kind: 'new' } }]);
     expect(odd).toEqual({ productKey: 'Uova', target: { newName: 'Uova' }, quantity: 1 });
+  });
+});
+
+describe('le confezioni in «Metti in dispensa»', () => {
+  const water = {
+    id: 'p-water',
+    name: 'Acqua',
+    tracking: 'pieces' as const,
+    packs: [
+      { id: 'k-1', pieces: 1 },
+      { id: 'k-6', pieces: 6 },
+    ],
+  };
+  const tea = {
+    id: 'p-tea',
+    name: 'Tè',
+    tracking: 'level' as const,
+    packs: [{ id: 'k-tea', pieces: 1 }],
+  };
+
+  test('initialChoice: la confezione ricordata; sparita, la prima; a occhio nessuna', () => {
+    const link = (packId: string | null, productId = 'p-water') => [
+      { productKey: 'acqua', productId, packId },
+    ];
+    expect(initialChoice(bought('Acqua'), link('k-6'), [water])).toEqual({
+      kind: 'product',
+      id: 'p-water',
+      packId: 'k-6',
+    });
+    expect(initialChoice(bought('Acqua'), link('k-gone'), [water])).toEqual({
+      kind: 'product',
+      id: 'p-water',
+      packId: 'k-1',
+    });
+    expect(initialChoice(bought('Acqua'), link(null), [water])).toEqual({
+      kind: 'product',
+      id: 'p-water',
+      packId: 'k-1',
+    });
+    expect(initialChoice(bought('Acqua'), link('k-tea', 'p-tea'), [tea])).toEqual({
+      kind: 'product',
+      id: 'p-tea',
+      packId: null,
+    });
+  });
+
+  test('dropGone: una confezione tolta torna alla prima e non conta come sparita', () => {
+    const { choices, gone } = dropGone(
+      [{ kind: 'product', id: 'p-water', packId: 'k-12' }],
+      [water],
+    );
+    expect(choices).toEqual([{ kind: 'product', id: 'p-water', packId: 'k-1' }]);
+    expect(gone).toEqual([]);
+  });
+
+  test('effectText: 2 pacchi da 6 sono 12 pezzi', () => {
+    expect(effectText({ kind: 'product', id: 'p-water', packId: 'k-6' }, [water], 2)).toBe(
+      '+12 pezzi',
+    );
+    expect(effectText({ kind: 'product', id: 'p-water', packId: 'k-1' }, [water], 1)).toBe(
+      '+1 pezzo',
+    );
+  });
+
+  test('stockInItems manda la confezione, se c’è', () => {
+    expect(
+      stockInItems([
+        { bought: bought('Acqua', 2), choice: { kind: 'product', id: 'p-water', packId: 'k-6' } },
+        { bought: bought('Tè'), choice: { kind: 'product', id: 'p-tea', packId: null } },
+      ]),
+    ).toEqual([
+      { productKey: 'Acqua', target: { productId: 'p-water', packId: 'k-6' }, quantity: 2 },
+      { productKey: 'Tè', target: { productId: 'p-tea' }, quantity: 1 },
+    ]);
+  });
+
+  test('stockInOptions: una voce per confezione, la sola singola senza nome, a occhio una per marca', () => {
+    const option = (over: Record<string, unknown>) => ({
+      brand: null,
+      variantName: null,
+      packageQty: null,
+      unit: null,
+      ...over,
+    });
+    const pack = (id: string, pieces: number) => ({ id, pieces, price: null, unitPrice: null });
+    const options = stockInOptions([
+      option({
+        id: 'p-water',
+        name: 'Acqua',
+        tracking: 'pieces',
+        brand: 'Levissima',
+        packageQty: 1,
+        unit: 'Litro',
+        packs: [pack('k-1', 1), pack('k-6', 6), pack('k-12', 12)],
+      }),
+      option({ id: 'p-salt', name: 'Sale', tracking: 'pieces', packs: [pack('k-s', 1)] }),
+      option({
+        id: 'p-tea',
+        name: 'Tè',
+        tracking: 'level',
+        packs: [pack('k-t', 1), pack('k-t6', 6)],
+      }),
+      option({ id: 'p-oil', name: 'Olio', tracking: 'pieces', packs: [pack('k-o3', 3)] }),
+    ] as unknown as Parameters<typeof stockInOptions>[0]);
+    expect(options).toEqual([
+      { value: 'p-water/k-1', label: 'Levissima Acqua · 1 Litro · Singola' },
+      { value: 'p-water/k-6', label: 'Levissima Acqua · 1 Litro · Pacco da 6' },
+      { value: 'p-water/k-12', label: 'Levissima Acqua · 1 Litro · Pacco da 12' },
+      { value: 'p-oil/k-o3', label: 'Olio · Pacco da 3' },
+      { value: 'p-salt/k-s', label: 'Sale' },
+      { value: 'p-tea', label: 'Tè' },
+    ]);
+  });
+
+  test('choiceValue e choiceOf: andata e ritorno', () => {
+    for (const choice of [
+      { kind: 'none' as const },
+      { kind: 'new' as const },
+      { kind: 'product' as const, id: 'p-water', packId: 'k-6' },
+      { kind: 'product' as const, id: 'p-tea', packId: null },
+    ])
+      expect(choiceOf(choiceValue(choice))).toEqual(choice);
+    expect(choiceValue({ kind: 'product', id: 'p-water', packId: 'k-6' })).toBe('p-water/k-6');
   });
 });

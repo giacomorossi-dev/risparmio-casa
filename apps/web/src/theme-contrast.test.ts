@@ -70,6 +70,13 @@ const halfOver = (fg: string | undefined, bg: string | undefined) => {
   return ratio(f.map((v, i) => (v + (b[i] ?? 0)) / 2) as [number, number, number], b);
 };
 
+/** Il pulsante pieno al passaggio del mouse (`hover:bg-app/80`): il colore all'80% sullo sfondo. */
+const at80Over = (fg: string | undefined, bg: string | undefined): string => {
+  const [f, b] = [rgb(fg ?? 'mancante'), rgb(bg ?? 'mancante')];
+  const mixed = f.map((v, i) => Math.round((v * 0.8 + (b[i] ?? 0) * 0.2) * 255));
+  return `#${mixed.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+};
+
 const THEMES = ['site', 'dispensa', 'utilita', 'volantini', 'depuratore'];
 
 describe('contrasti dello stile Morbido', () => {
@@ -83,7 +90,11 @@ describe('contrasti dello stile Morbido', () => {
         expect(contrast(t['--primary-foreground'], t['--primary'])).toBeGreaterThanOrEqual(4.5);
         expect(contrast(t['--app-soft-foreground'], t['--app-soft'])).toBeGreaterThanOrEqual(4.5);
         expect(contrast(t['--accent-foreground'], t['--accent'])).toBeGreaterThanOrEqual(4.5);
+        // Il pulsante pieno: testo blu notte sul colore dell'app, anche al passaggio del mouse.
         expect(contrast(t['--app-foreground'], t['--app'])).toBeGreaterThanOrEqual(4.5);
+        expect(
+          contrast(t['--app-foreground'], at80Over(t['--app'], t['--background'])),
+        ).toBeGreaterThanOrEqual(4.5);
         expect(contrast(t['--need'], t['--card'])).toBeGreaterThanOrEqual(4.5);
         expect(contrast(t['--need'], t['--app-soft'])).toBeGreaterThanOrEqual(4.5);
         expect(halfOver(t['--ring'], t['--background'])).toBeGreaterThanOrEqual(3);
@@ -100,6 +111,11 @@ describe('contrasti dello stile Morbido', () => {
       expect(themes).toMatch(new RegExp(`(^|\\n)\\.theme-${theme}\\s*\\{`));
       expect(themes).toMatch(new RegExp(`\\.dark \\.theme-${theme}\\s*\\{`));
     }
+  });
+
+  it('il pulsante pieno è del colore dell’app', () => {
+    const button = readFileSync(join(STYLES, '../components/ui/button.tsx'), 'utf8');
+    expect(button).toContain("default: 'bg-app text-app-foreground hover:bg-app/80'");
   });
 
   it('i temi delle app cambiano solo il colore dell’app, non primary, ring o radius', () => {
