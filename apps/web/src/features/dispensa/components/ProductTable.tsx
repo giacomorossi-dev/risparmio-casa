@@ -134,7 +134,7 @@ interface MarcaProps {
   product: DispensaProduct;
   /** Le confezioni più convenienti, di tutta la dispensa. */
   cheapest: ReadonlySet<string>;
-  /** −1 e +1 qui solo con più marche: con una sola stanno nella riga del prodotto. */
+  /** −1 e +1: sempre sulle marche contate a pezzi (la scorta è della marca). */
   stock: boolean;
   onAction: (action: RowAction, product: DispensaProduct, from: HTMLElement | null) => void;
 }
@@ -202,8 +202,8 @@ interface ProductRowProps {
 /**
  * Un prodotto: foto (della prima marca che ne ha una), nome col link alla sua pagina,
  * «ti serve!», sotto le marche; a destra il livello e il totale (a occhio il menu del
- * livello), −1/+1 con una marca sola, il menu ⋯ e la freccia che apre marche e prezzi.
- * Sul telefono livello e scorta vanno sotto il nome.
+ * livello), il menu ⋯ e la freccia che apre marche e prezzi. −1/+1 stanno sulle marche,
+ * anche con una sola. Sul telefono livello e totale vanno sotto il nome.
  */
 function ProductRow({
   row,
@@ -218,7 +218,6 @@ function ProductRow({
   const listId = `dispensa-marche-${group.id}`;
   const summary = groupSummary(group, variants);
   const photo = variants.find((v) => v.imageUrl)?.imageUrl ?? null;
-  const single = variants.length === 1 ? variants[0] : undefined;
   return (
     <li>
       <div
@@ -251,7 +250,6 @@ function ProductRow({
             <>
               {summary.level !== null && <LevelPill level={summary.level} />}
               <span className="text-muted-foreground text-sm tabular-nums">{summary.total}</span>
-              {single && <PiecesStock product={single} />}
             </>
           )}
         </div>
@@ -277,7 +275,7 @@ function ProductRow({
                 <MarcaRow
                   key={p.id}
                   product={p}
-                  stock={p.tracking === 'pieces' && variants.length > 1}
+                  stock={p.tracking === 'pieces'}
                   onAction={onAction}
                   {...marca}
                 />

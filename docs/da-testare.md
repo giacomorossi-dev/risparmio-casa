@@ -162,6 +162,21 @@ nella pagina della marca, «Carico…» con la casella (catene diffuse, «conad�
 Invio), nessun errore in console. Non provato: un carico salvato con il negozio, «Metti in
 dispensa» con l'insegna (serve chiudere una spesa vera).
 
+## Dispensa: −1/+1 sempre sulle marche (2026-12-29)
+
+Cosa è cambiato: anche un prodotto con una marca sola ha −1/+1 sulla riga della marca, non più
+su quella del prodotto (che mostra solo livello e totale). Per contare bisogna aprire il
+prodotto.
+
+Da adattare: gli e2e che premono «Togli un pezzo di X» / «Aggiungi un pezzo di X» su un
+prodotto con una marca sola senza aprirlo (`dispensa-scorte`, `dispensa-voci`,
+`dispensa-pagina`, `dispensa-prodotti`, lo smoke `dispensa.spec.ts`): prima la freccia «Mostra
+marche e prezzi di X». Da scrivere (`dispensa-pagina.spec.ts`): la riga del prodotto con una
+marca sola non ha −1/+1, quella della marca sì; a occhio nessuna delle due.
+
+Provato a mano (computer e 390 px): Asciugatutto (una marca) e Detergente piatti (due) hanno
+−1/+1 sulle marche, allineati coi ⋯.
+
 Da guardare a mano, una volta, sul DB vero (dopo la migrazione 0021):
 
 - le 8 categorie con le loro icone e i loro colori, in chiaro e in scuro;
