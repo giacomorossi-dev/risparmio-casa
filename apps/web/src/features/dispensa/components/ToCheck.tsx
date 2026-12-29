@@ -11,12 +11,9 @@ import { LevelButtons } from './LevelButtons.tsx';
 
 export function ToCheck({
   groups,
-  unread = false,
   searching = false,
 }: {
   groups: readonly DispensaGroup[];
-  /** La dispensa non si è mai letta: un elenco vuoto non vuol dire tutto a posto. */
-  unread?: boolean;
   /** I prodotti sono quelli di una ricerca: vuoto non vuol dire tutto a posto. */
   searching?: boolean;
 }) {
@@ -73,9 +70,7 @@ export function ToCheck({
           I prodotti a occhio che non guardi da più di 3 settimane: quanto ne resta?
         </p>
       </div>
-      {unread ? (
-        <p className="text-sm">Da rileggere: la dispensa non ha risposto.</p>
-      ) : due.length === 0 ? (
+      {due.length === 0 ? (
         <p className="text-sm">
           {searching
             ? 'Niente da controllare, con questa ricerca.'

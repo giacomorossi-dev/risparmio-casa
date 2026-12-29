@@ -32,7 +32,7 @@ export function AppCrumbs({ app, trail = [], current }: Props) {
       <BreadcrumbList className="gap-2">
         <BreadcrumbItem>
           <BreadcrumbLink
-            render={<Link to={def.path} />}
+            render={<Link to={def.path} activeOptions={{ exact: true }} />}
             className="text-foreground inline-flex items-center gap-2 font-medium"
           >
             <span

@@ -223,7 +223,15 @@ export async function mockDispensaApi(
     }[],
     created: [] as Record<string, unknown>[],
     patches: [] as { id: string; body: Record<string, unknown> }[],
-    movements: [] as { id: string; body: { type: 'add' | 'remove'; quantity: number } }[],
+    movements: [] as {
+      id: string;
+      body: {
+        type: 'add' | 'remove';
+        quantity: number;
+        occurredAt?: string;
+        store?: { name: string; retailerSlug?: string };
+      };
+    }[],
     sections: (opts.sections ?? []).map(
       (s, i): Required<MockSection> => ({ icon: 'package', color: 'grigio', position: i, ...s }),
     ),
@@ -496,7 +504,10 @@ export async function mockDispensaApi(
  * con foto, −1/+1, ⋯ e confezioni, ci sono solo così.
  */
 export async function openGroup(page: Page, groupName: string): Promise<void> {
-  const toggle = page.getByRole('button', { name: `Mostra marche e prezzi di ${groupName}` });
+  const toggle = page.getByRole('button', {
+    name: `Mostra marche e prezzi di ${groupName}`,
+    exact: true,
+  });
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 }

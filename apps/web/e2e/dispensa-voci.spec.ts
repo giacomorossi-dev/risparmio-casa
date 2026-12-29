@@ -2,7 +2,7 @@
 // il totale, le soglie, la pagina della voce. API finta nel browser (dispensa-mock.ts).
 import { expect, type Page, test } from '@playwright/test';
 
-import { daysAgo, mockDispensaApi } from './dispensa-mock.ts';
+import { daysAgo, mockDispensaApi, openGroup } from './dispensa-mock.ts';
 
 const CUCINA = '00000000-0000-4000-8000-000000000501';
 const LAVATRICE = '00000000-0000-4000-8000-000000000502';
@@ -35,22 +35,34 @@ test.describe('Dispensa: prodotti e marche', () => {
     await mockDispensaApi(page, PRODUCTS, [], { sections: SECTIONS, groups: THRESHOLDS });
     await page.goto('/dispensa');
     const group = groupRow(page, 'Detergente piatti');
-    await expect(group).toContainText('5 pezzi · 4,5 litri · medio');
-    await expect(group).not.toContainText('ti serve');
+    // Il livello nella pillola, accanto il totale.
+    await expect(group.getByText('Medio', { exact: true })).toBeVisible();
+    await expect(group).toContainText('5 pezzi · 4,5 litri');
+    await expect(group).toContainText('3 marche: Dexal, Svelto 1 Litro, Svelto 500 ml');
     const cucina = page.getByRole('region', { name: 'Cucina' });
-    await expect(cucina.getByTestId('product-row')).toHaveCount(3);
     await expect(cucina).toContainText('1 prodotto');
+    await expect(cucina).not.toContainText('da comprare');
+    // Le marche si vedono aprendo il prodotto.
+    await expect(cucina.getByTestId('product-row')).toHaveCount(0);
+    await openGroup(page, 'Detergente piatti');
+    await expect(cucina.getByTestId('product-row')).toHaveCount(3);
   });
 
-  test('sotto «poco sotto» il prodotto ti serve', async ({ page }) => {
+  test('sotto «poco sotto» il prodotto è da comprare', async ({ page }) => {
     await mockDispensaApi(page, PRODUCTS, [], { sections: SECTIONS, groups: THRESHOLDS });
     await page.goto('/dispensa');
+    await openGroup(page, 'Detergente piatti');
     const remove = row(page, 'Svelto Detergente piatti')
       .first()
       .getByRole('button', { name: 'Togli un pezzo di Svelto Detergente piatti · 1 Litro' });
     await remove.click();
-    await expect(groupRow(page, 'Detergente piatti')).toContainText('3,5 litri · poco');
-    await expect(groupRow(page, 'Detergente piatti')).toContainText('ti serve!');
+    const group = groupRow(page, 'Detergente piatti');
+    await expect(group).toContainText('4 pezzi · 3,5 litri');
+    await expect(group.getByText('Poco', { exact: true })).toBeVisible();
+    await expect(group.getByText('Medio', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Cucina' })).toContainText(
+      '1 prodotto · 1 da comprare',
+    );
   });
 
   test('Nuovo prodotto: nome, categoria e soglie; poi la sua prima marca', async ({ page }) => {
@@ -83,22 +95,40 @@ test.describe('Dispensa: prodotti e marche', () => {
     ]);
     await expect(groupLink(page, 'Sale')).toBeFocused();
     const group = groupRow(page, 'Sale');
-    await expect(page.getByRole('region', { name: 'Cucina' })).toContainText('Nessuna marca.');
+    // Senza marche: lo dice sotto il nome, e non ce n'è: terminato.
+    await expect(group).toContainText('Nessuna marca');
+    await expect(group).toContainText('0 pezzi · 0 kg');
+    await expect(group.getByText('Terminato', { exact: true })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Aggiungi una marca a Sale' }).click();
+    // «Aggiungi una marca» sta in fondo alle marche aperte.
+    const addVariant = page.getByRole('link', { name: 'Aggiungi una marca a Sale' });
+    await expect(addVariant).toHaveCount(0);
+    await openGroup(page, 'Sale');
+    await expect(page.getByTestId('product-row')).toHaveCount(0);
+    await addVariant.click();
     const variant = page.getByRole('region', { name: 'Nuova marca' });
     await expect(variant.getByRole('combobox', { name: 'Prodotto' })).toContainText('Sale');
     await variant.getByLabel('Marca').fill('Finish');
-    await variant.getByLabel('Quantità per confezione').fill('1');
+    await variant.getByLabel('Quantità', { exact: true }).fill('1');
     await variant.getByLabel('Unità').fill('Kilo');
     await variant.getByRole('button', { name: 'Salva' }).click();
 
     await expect(page).toHaveURL(/\/dispensa$/);
+    // Una marca nuova parte con la singola, senza prezzo.
     expect(mock.created).toEqual([
-      { groupId: mock.groups[0]?.id, brand: 'Finish', packageQty: 1, unit: 'Kilo' },
+      {
+        groupId: mock.groups[0]?.id,
+        brand: 'Finish',
+        packageQty: 1,
+        unit: 'Kilo',
+        packs: [{ pieces: 1, price: null }],
+      },
     ]);
+    // Tornando, il prodotto è aperto sulla marca nuova.
     await expect(row(page, 'Finish Sale')).toBeVisible();
-    await expect(group).toContainText('0 pezzi · 0 kg · finito');
+    await expect(group).toContainText('Finish · 1 Kilo');
+    await expect(group).toContainText('0 pezzi · 0 kg');
+    await expect(group.getByText('Terminato', { exact: true })).toBeVisible();
   });
 
   test('a occhio il livello sta sulla riga del prodotto', async ({ page }) => {
@@ -125,10 +155,12 @@ test.describe('Dispensa: prodotti e marche', () => {
     await page.getByRole('option', { name: 'Poco' }).click();
     await expect(level).toContainText('Poco');
     expect(mock.groupWrites.map((w) => w.body)).toEqual([{ level: 1 }]);
-    // La variante non ha −1 e +1: a occhio non si contano i pezzi.
-    await expect(
-      row(page, 'Omino Bianco Detersivo').getByRole('button', { name: /pezzo/ }),
-    ).toHaveCount(0);
+    // La marca, aperta, non ha −1 e +1: a occhio non si contano i pezzi.
+    await openGroup(page, 'Detersivo');
+    const marca = row(page, 'Omino Bianco Detersivo');
+    await expect(marca).toBeVisible();
+    await expect(marca.getByRole('button', { name: /pezzo/ })).toHaveCount(0);
+    await expect(groupRow(page, 'Detersivo').getByRole('button', { name: /pezzo/ })).toHaveCount(0);
   });
 
   test('soglie sbagliate lo dicono sempre, e a occhio non bloccano Salva', async ({ page }) => {
@@ -185,15 +217,19 @@ test.describe('Dispensa: prodotti e marche', () => {
     await expect(page).toHaveURL(/\/dispensa$/);
     await expect(page.getByText('Salvato «Piatti».')).toBeVisible();
     expect(mock.groupWrites[0]?.body).toMatchObject({ name: 'Piatti', sectionId: LAVATRICE });
+    await expect(groupLink(page, 'Piatti')).toBeFocused();
     const lavatrice = page.getByRole('region', { name: 'Lavatrice' });
+    await expect(lavatrice).toContainText('2 marche: Dexal, Svelto');
+    await openGroup(page, 'Piatti');
     await expect(lavatrice.getByTestId('product-row')).toHaveCount(2);
     await expect(row(page, 'Dexal Piatti')).toBeVisible();
-    await expect(groupLink(page, 'Piatti')).toBeFocused();
   });
 
   test('Elimina prodotto chiede conferma e toglie anche le marche', async ({ page }) => {
     const mock = await mockDispensaApi(page, PRODUCTS.slice(0, 2), [], { sections: SECTIONS });
     await page.goto('/dispensa');
+    await openGroup(page, 'Detergente piatti');
+    await expect(page.getByTestId('product-row')).toHaveCount(2);
     await groupMenu(page, 'Detergente piatti').click();
     await page.getByRole('menuitem', { name: 'Elimina prodotto' }).click();
     const dialog = page.getByRole('alertdialog', {
@@ -217,6 +253,7 @@ test.describe('Dispensa: prodotti e marche', () => {
       [],
     );
     await page.goto('/dispensa');
+    await openGroup(page, 'Balsamo 200ml');
     await row(page, 'Fructis Balsamo 200ml').getByRole('link').click();
     const form = page.getByRole('region', { name: 'Fructis Balsamo 200ml' });
     await form.getByRole('combobox', { name: 'Prodotto' }).click();
@@ -226,5 +263,9 @@ test.describe('Dispensa: prodotti e marche', () => {
     const balsamo = mock.groups.find((g) => g.name === 'Balsamo');
     expect(mock.patches[0]?.body).toMatchObject({ groupId: balsamo?.id });
     await expect(groupRow(page, 'Balsamo')).toContainText('2 pezzi');
+    await expect(groupRow(page, 'Balsamo')).toContainText('2 marche: Fructis, Head & Shoulders');
+    await expect(groupRow(page, 'Balsamo 200ml')).toContainText('Nessuna marca');
+    // Tornando, la marca è aperta sotto il suo prodotto nuovo, col fuoco sul suo link.
+    await expect(row(page, 'Fructis Balsamo').getByRole('link')).toBeFocused();
   });
 });
