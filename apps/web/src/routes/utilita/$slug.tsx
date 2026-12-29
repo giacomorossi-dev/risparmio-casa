@@ -1,8 +1,9 @@
 import { Button } from '@rc/ui/components/button';
-import { createFileRoute, Link, notFound } from '@tanstack/react-router';
+import { createFileRoute, notFound } from '@tanstack/react-router';
 import { Pin } from 'lucide-react';
 import { Suspense, useState } from 'react';
 
+import { AppCrumbs } from '../../components/AppCrumbs.tsx';
 import { BackLink } from '../../components/BackLink.tsx';
 
 import { getTool } from '../../features/utilita/catalog.tsx';
@@ -55,20 +56,7 @@ function ToolPage({ slug }: { slug: string }) {
 
   return (
     <div className="space-y-6">
-      <nav
-        aria-label="breadcrumb"
-        className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm"
-      >
-        <Link to="/" className="hover:text-foreground transition-colors hover:underline">
-          Home
-        </Link>
-        <span aria-hidden="true">/</span>
-        <Link to="/utilita" className="hover:text-foreground transition-colors hover:underline">
-          Utilità
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="text-foreground">{tool.name}</span>
-      </nav>
+      <AppCrumbs app="utilita" current={tool.name} />
 
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-2">

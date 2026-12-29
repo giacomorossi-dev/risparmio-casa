@@ -1,10 +1,19 @@
-// La foto dei prodotti della Dispensa, con l'API finta nel browser (dispensa-mock.ts).
+// La foto delle marche della Dispensa, con l'API finta nel browser (dispensa-mock.ts).
+// La foto sta nella pagina della marca; nella Dispensa si vede sulla riga della marca, che
+// c'è solo col prodotto aperto, e su quella del prodotto (la prima marca che ne ha una).
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { mockDispensaApi } from './dispensa-mock.ts';
+import { mockDispensaApi, openGroup } from './dispensa-mock.ts';
 
-const card = (page: Page, name: string) =>
-  page.locator(`[data-testid="product-row"][data-product-name="${name}"]`);
+/** La riga della marca, col suo prodotto aperto: le marche ci sono solo così. */
+const card = async (page: Page, group: string, title = group) => {
+  await openGroup(page, group);
+  return page.locator(`[data-testid="product-row"][data-product-name="${title}"]`);
+};
+
+/** La riga del prodotto, sempre in pagina. */
+const groupRow = (page: Page, name: string) =>
+  page.locator(`[data-testid="group-row"][data-group-name="${name}"]`);
 
 /** L'id della prima voce del mock. */
 const FIRST_ID = '00000000-0000-4000-8000-000000000001';
@@ -52,17 +61,19 @@ const slowFirstRead = (page: Page) =>
     }) as typeof createImageBitmap;
   });
 
+/** Un prodotto senza marche, «Caffè»: le marche nuove nascono lì. */
+const CAFFE = { groups: [{ name: 'Caffè' }] };
+
+/** «Aggiungi una marca», in fondo alle marche aperte di Caffè. */
 const openNew = async (page: Page) => {
-  await page.getByRole('link', { name: 'Nuovo prodotto' }).click();
-  const form = page.getByRole('region', { name: 'Nuovo prodotto' });
-  await form.getByLabel('Nome').fill('Caffè');
-  return form;
+  await openGroup(page, 'Caffè');
+  await page.getByRole('link', { name: 'Aggiungi una marca a Caffè' }).click();
+  return page.getByRole('region', { name: 'Nuova marca' });
 };
 
+/** «Modifica» nel ⋯ della marca (qui senza marca né confezione: il titolo è il prodotto). */
 const openEdit = async (page: Page, name: string) => {
-  await card(page, name)
-    .getByRole('button', { name: `Azioni per ${name}` })
-    .click();
+  await (await card(page, name)).getByRole('button', { name: `Azioni per ${name}` }).click();
   await page.getByRole('menuitem', { name: 'Modifica' }).click();
   return page.getByRole('region', { name });
 };
@@ -71,10 +82,10 @@ const preview = (form: Locator) => form.getByRole('img', { name: 'Anteprima dell
 const fileInput = (form: Locator) => form.locator('input[type=file]');
 
 test.describe('Dispensa: la foto del prodotto', () => {
-  test('nuovo prodotto con una foto scelta: arriva rimpicciolita e si vede sulla scheda', async ({
+  test('marca nuova con una foto scelta: arriva rimpicciolita e si vede sulla riga', async ({
     page,
   }) => {
-    const mock = await mockDispensaApi(page);
+    const mock = await mockDispensaApi(page, [], [], CAFFE);
     await page.goto('/dispensa');
     const form = await openNew(page);
     const group = form.getByRole('group', { name: 'Foto' });
@@ -90,14 +101,19 @@ test.describe('Dispensa: la foto del prodotto', () => {
     expect(mock.photos[0]).toMatchObject({ method: 'PUT', type: 'image/webp' });
     expect(mock.photos[0]?.size).toBeLessThan(file.buffer.length);
     expect(mock.photos[0]?.size).toBeLessThan(1_048_576);
-    await expect(card(page, 'Caffè').getByTestId('product-photo').locator('img')).toHaveAttribute(
+    const row = await card(page, 'Caffè');
+    await expect(row.getByTestId('product-photo').locator('img')).toHaveAttribute(
       'src',
       /\/image\?v=\d+$/,
     );
+    // Anche sulla riga del prodotto: è la foto della sua prima marca che ne ha una.
+    await expect(
+      groupRow(page, 'Caffè').getByTestId('product-photo').locator('img'),
+    ).toHaveAttribute('src', /\/image\?v=\d+$/);
   });
 
-  test('nuovo prodotto con una foto trascinata', async ({ page }) => {
-    const mock = await mockDispensaApi(page);
+  test('marca nuova con una foto trascinata', async ({ page }) => {
+    const mock = await mockDispensaApi(page, [], [], CAFFE);
     await page.goto('/dispensa');
     const form = await openNew(page);
     const base64 = (await png(page, 400, 300)).toString('base64');
@@ -115,7 +131,7 @@ test.describe('Dispensa: la foto del prodotto', () => {
     await expect.poll(() => mock.photos.map((p) => p.method)).toEqual(['PUT']);
   });
 
-  test('in modifica: aggiungere la foto a un prodotto che non l’aveva', async ({ page }) => {
+  test('in modifica: aggiungere la foto a una marca che non l’aveva', async ({ page }) => {
     const mock = await mockDispensaApi(page, [{ name: 'Latte' }]);
     await page.goto('/dispensa');
     const form = await openEdit(page, 'Latte');
@@ -126,7 +142,8 @@ test.describe('Dispensa: la foto del prodotto', () => {
       .poll(() => mock.photos)
       .toEqual([expect.objectContaining({ id: FIRST_ID, method: 'PUT' })]);
     expect(mock.patches.map((p) => p.id)).toEqual([FIRST_ID]);
-    await expect(card(page, 'Latte').getByTestId('product-photo').locator('img')).toBeVisible();
+    const row = await card(page, 'Latte');
+    await expect(row.getByTestId('product-photo').locator('img')).toBeVisible();
   });
 
   test('in modifica: la foto salvata è nell’anteprima e si cambia', async ({ page }) => {
@@ -151,16 +168,20 @@ test.describe('Dispensa: la foto del prodotto', () => {
     await form.getByRole('button', { name: 'Salva' }).click();
     await expect.poll(() => mock.photos).toEqual([{ id: FIRST_ID, method: 'DELETE' }]);
     await expect(page).toHaveURL(/\/dispensa$/);
-    await expect(card(page, 'Latte').getByTestId('product-photo').locator('img')).toHaveCount(0);
+    const row = await card(page, 'Latte');
+    await expect(row.getByTestId('product-photo').locator('img')).toHaveCount(0);
+    await expect(groupRow(page, 'Latte').getByTestId('product-photo').locator('img')).toHaveCount(
+      0,
+    );
   });
 
   test('in modifica senza toccare la foto: nessuna richiesta per la foto', async ({ page }) => {
     const mock = await mockDispensaApi(page, [{ name: 'Latte', imageUrl: SAVED_PHOTO }]);
     await page.goto('/dispensa');
     const form = await openEdit(page, 'Latte');
-    await form.getByLabel('Nome').fill('Latte intero');
+    await form.getByLabel('Marca').fill('Granarolo');
     await form.getByRole('button', { name: 'Salva' }).click();
-    await expect(card(page, 'Latte intero')).toBeVisible();
+    await expect(await card(page, 'Latte', 'Granarolo Latte')).toBeVisible();
     expect(mock.patches).toHaveLength(1);
     expect(mock.photos).toEqual([]);
   });
@@ -181,7 +202,7 @@ test.describe('Dispensa: la foto del prodotto', () => {
   });
 
   test('un file che non è un’immagine o non si legge dice perché', async ({ page }) => {
-    await mockDispensaApi(page);
+    await mockDispensaApi(page, [], [], CAFFE);
     await page.goto('/dispensa');
     const form = await openNew(page);
     await fileInput(form).setInputFiles({
@@ -200,7 +221,7 @@ test.describe('Dispensa: la foto del prodotto', () => {
   });
 
   test('Salva aspetta la foto', async ({ page }) => {
-    const mock = await mockDispensaApi(page);
+    const mock = await mockDispensaApi(page, [], [], CAFFE);
     await page.goto('/dispensa');
     const form = await openNew(page);
     await fileInput(form).setInputFiles(await photoFile(page));
@@ -211,21 +232,19 @@ test.describe('Dispensa: la foto del prodotto', () => {
       .toEqual([expect.objectContaining({ method: 'PUT', type: 'image/webp' })]);
   });
 
-  test('se la foto non va, il prodotto resta salvato e un avviso lo dice', async ({ page }) => {
-    const mock = await mockDispensaApi(page, [], [], { failPhotos: true });
+  test('se la foto non va, la marca resta salvata e un avviso lo dice', async ({ page }) => {
+    const mock = await mockDispensaApi(page, [], [], { ...CAFFE, failPhotos: true });
     await page.goto('/dispensa');
     const form = await openNew(page);
     await fileInput(form).setInputFiles(await photoFile(page));
     await expect(preview(form)).toBeVisible();
     await form.getByRole('button', { name: 'Salva' }).click();
-    await expect(
-      page.getByText('Prodotto salvato, ma la foto non è stata caricata.'),
-    ).toBeVisible();
+    await expect(page.getByText('Marca salvata, ma la foto non è stata caricata.')).toBeVisible();
     expect(mock.created).toHaveLength(1);
-    await expect(card(page, 'Caffè')).toBeVisible();
+    await expect(await card(page, 'Caffè')).toBeVisible();
   });
 
-  test('senza foto, o se la foto non si carica, la scheda mostra il segnaposto', async ({
+  test('senza foto, o se la foto non si carica, le righe mostrano il segnaposto', async ({
     page,
   }) => {
     await mockDispensaApi(
@@ -237,20 +256,46 @@ test.describe('Dispensa: la foto del prodotto', () => {
       },
     );
     await page.goto('/dispensa');
-    await expect(card(page, 'Sale').getByTestId('product-photo')).toBeVisible();
-    await expect(card(page, 'Sale').getByTestId('product-photo').locator('img')).toHaveCount(0);
-    await expect(card(page, 'Zucchero').getByTestId('product-photo')).toBeVisible();
-    await expect(card(page, 'Zucchero').getByTestId('product-photo').locator('img')).toHaveCount(0);
+    for (const name of ['Sale', 'Zucchero']) {
+      const photo = groupRow(page, name).getByTestId('product-photo');
+      await expect(photo).toBeVisible();
+      await expect(photo.locator('img')).toHaveCount(0);
+      const marca = (await card(page, name)).getByTestId('product-photo');
+      await expect(marca).toBeVisible();
+      await expect(marca.locator('img')).toHaveCount(0);
+    }
   });
+
+  test('la riga del prodotto ha la foto della prima marca che ne ha una', async ({ page }) => {
+    const dexalPhoto = '/api/dispensa/products/00000000-0000-4000-8000-000000000002/image?v=3';
+    const piatti = { name: 'Detergente piatti' };
+    await mockDispensaApi(page, [
+      // ⭐ prima: Svelto è la prima marca, ma senza foto.
+      { ...piatti, brand: 'Svelto', choice: 'quality' },
+      { ...piatti, brand: 'Dexal', imageUrl: dexalPhoto },
+    ]);
+    await page.goto('/dispensa');
+    await expect(
+      groupRow(page, 'Detergente piatti').getByTestId('product-photo').locator('img'),
+    ).toHaveAttribute('src', /000000000002\/image\?v=3$/);
+    const svelto = await card(page, 'Detergente piatti', 'Svelto Detergente piatti');
+    await expect(svelto.getByTestId('product-photo').locator('img')).toHaveCount(0);
+    const dexal = await card(page, 'Detergente piatti', 'Dexal Detergente piatti');
+    await expect(dexal.getByTestId('product-photo').locator('img')).toHaveAttribute(
+      'src',
+      /000000000002\/image\?v=3$/,
+    );
+  });
+
   test('scegliere e poi togliere la foto: Salva non la manda', async ({ page }) => {
-    const mock = await mockDispensaApi(page, [{ name: 'Latte', imageUrl: SAVED_PHOTO }]);
+    const mock = await mockDispensaApi(page, [{ name: 'Latte', imageUrl: SAVED_PHOTO }], [], CAFFE);
     await page.goto('/dispensa');
     const created = await openNew(page);
     await fileInput(created).setInputFiles(await photoFile(page));
     await expect(preview(created)).toBeVisible();
     await created.getByRole('button', { name: 'Togli foto' }).click();
     await created.getByRole('button', { name: 'Salva' }).click();
-    await expect(card(page, 'Caffè')).toBeVisible();
+    await expect(await card(page, 'Caffè')).toBeVisible();
     expect(mock.photos).toEqual([]);
 
     const edited = await openEdit(page, 'Latte');
@@ -263,7 +308,7 @@ test.describe('Dispensa: la foto del prodotto', () => {
 
   test('una lettura lenta non sostituisce la scelta fatta dopo', async ({ page }) => {
     await slowFirstRead(page);
-    const mock = await mockDispensaApi(page);
+    const mock = await mockDispensaApi(page, [], [], CAFFE);
     await page.goto('/dispensa');
     const form = await openNew(page);
     const input = fileInput(form);
@@ -309,7 +354,7 @@ test.describe('Dispensa: la foto del prodotto', () => {
         original.call(this, callback, type === 'image/webp' ? 'image/png' : type, quality);
       };
     });
-    const mock = await mockDispensaApi(page);
+    const mock = await mockDispensaApi(page, [], [], CAFFE);
     await page.goto('/dispensa');
     const form = await openNew(page);
     await fileInput(form).setInputFiles(await photoFile(page));
@@ -322,7 +367,7 @@ test.describe('Dispensa: la foto del prodotto', () => {
   test('il fuoco segue la foto: su «Cambia foto» dopo averla scelta, su «Scegli una foto» dopo averla tolta', async ({
     page,
   }) => {
-    await mockDispensaApi(page);
+    await mockDispensaApi(page, [], [], CAFFE);
     await page.goto('/dispensa');
     const form = await openNew(page);
     const chooser = page.waitForEvent('filechooser');
@@ -340,7 +385,7 @@ test.describe('Dispensa: la foto del prodotto', () => {
         throw new Error('memoria finita');
       };
     });
-    const mock = await mockDispensaApi(page);
+    const mock = await mockDispensaApi(page, [], [], CAFFE);
     await page.goto('/dispensa');
     const form = await openNew(page);
     await fileInput(form).setInputFiles({

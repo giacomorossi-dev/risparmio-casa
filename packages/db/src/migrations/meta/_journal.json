@@ -134,6 +134,62 @@
       "when": 1798467312316,
       "tag": "0018_volantini_senza_preset_attivo",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798496194891,
+      "tag": "0019_dispensa_voci",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798496213286,
+      "tag": "0020_dispensa_voci_pulizia",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798499526689,
+      "tag": "0021_dispensa_categorie",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798503200819,
+      "tag": "0022_dispensa_marca_nome",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798503716626,
+      "tag": "0023_dispensa_pezzi_confezione",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798504257196,
+      "tag": "0024_dispensa_confezioni",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798505484983,
+      "tag": "0025_dispensa_via_i_negozi",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798505485535,
+      "tag": "0026_dispensa_negozio_nel_carico",
+      "breakpoints": true
     }
   ]
 }

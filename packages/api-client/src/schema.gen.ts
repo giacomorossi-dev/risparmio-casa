@@ -47,7 +47,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lista sezioni */
+        /** Lista categorie, nell’ordine scelto */
         get: {
             parameters: {
                 query?: never;
@@ -57,7 +57,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Sezioni */
+                /** @description Categorie */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -83,7 +83,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Crea sezione */
+        /** Crea categoria (va in fondo) */
         post: {
             parameters: {
                 query?: never;
@@ -97,7 +97,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Sezione creata */
+                /** @description Categoria creata */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -128,6 +128,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dispensa/sections/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Riordina le categorie (tutte, nel nuovo ordine) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DispensaSectionOrder"];
+                };
+            };
+            responses: {
+                /** @description Categorie nel nuovo ordine */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DispensaSection"][];
+                    };
+                };
+                /** @description Non autenticato */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Risorsa non trovata */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description L’elenco non è quello delle categorie dell’utente */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dispensa/sections/{id}": {
         parameters: {
             query?: never;
@@ -138,7 +199,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Elimina sezione (i suoi prodotti restano, senza sezione) */
+        /** Elimina categoria (i suoi prodotti restano, senza categoria) */
         delete: {
             parameters: {
                 query?: never;
@@ -175,7 +236,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Rinomina sezione */
+        /** Cambia nome, icona o colore di una categoria */
         patch: {
             parameters: {
                 query?: never;
@@ -187,11 +248,11 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": components["schemas"]["DispensaSectionInput"];
+                    "application/json": components["schemas"]["DispensaSectionPatch"];
                 };
             };
             responses: {
-                /** @description Sezione rinominata */
+                /** @description Categoria cambiata */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -218,14 +279,14 @@ export interface paths {
         };
         trace?: never;
     };
-    "/api/dispensa/stores": {
+    "/api/dispensa/groups": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Lista negozi */
+        /** Lista voci (in ordine di nome) */
         get: {
             parameters: {
                 query?: never;
@@ -235,13 +296,13 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Negozi */
+                /** @description Voci */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["DispensaStore"][];
+                        "application/json": components["schemas"]["DispensaGroup"][];
                     };
                 };
                 /** @description Non autenticato */
@@ -261,7 +322,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Crea negozio */
+        /** Crea voce */
         post: {
             parameters: {
                 query?: never;
@@ -271,17 +332,17 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": components["schemas"]["DispensaStoreInput"];
+                    "application/json": components["schemas"]["DispensaGroupInput"];
                 };
             };
             responses: {
-                /** @description Negozio creato */
+                /** @description Voce creata */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["DispensaStore"];
+                        "application/json": components["schemas"]["DispensaGroup"];
                     };
                 };
                 /** @description Non autenticato */
@@ -306,7 +367,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dispensa/stores/{id}": {
+    "/api/dispensa/groups/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -316,7 +377,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Elimina negozio */
+        /** Elimina voce, con le sue varianti */
         delete: {
             parameters: {
                 query?: never;
@@ -328,7 +389,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Eliminato */
+                /** @description Eliminata */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -353,7 +414,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Aggiorna negozio */
+        /** Aggiorna voce */
         patch: {
             parameters: {
                 query?: never;
@@ -367,18 +428,26 @@ export interface paths {
                 content: {
                     "application/json": {
                         name?: string;
-                        address?: string;
+                        /** Format: uuid */
+                        sectionId?: string | null;
+                        /** @enum {string} */
+                        tracking?: "pieces" | "level";
+                        level?: number;
+                        lowBelow?: number | null;
+                        fullFrom?: number | null;
+                        /** @enum {string|null} */
+                        countUnit?: "l" | "kg" | "lavaggio" | "capsula" | "rotolo" | "strappo" | null;
                     };
                 };
             };
             responses: {
-                /** @description Negozio aggiornato */
+                /** @description Voce aggiornata */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["DispensaStore"];
+                        "application/json": components["schemas"]["DispensaGroup"];
                     };
                 };
                 /** @description Non autenticato */
@@ -547,21 +616,16 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        name?: string;
+                        /** Format: uuid */
+                        groupId?: string;
                         brand?: string | null;
+                        variantName?: string | null;
                         packageQty?: number | null;
                         unit?: string | null;
-                        packagePrice?: number | null;
-                        /** Format: uuid */
-                        storeId?: string | null;
+                        packs?: components["schemas"]["DispensaPackInput"][];
                         /** @enum {string|null} */
                         choice?: "quality" | "saving" | null;
                         note?: string | null;
-                        /** Format: uuid */
-                        sectionId?: string | null;
-                        /** @enum {string} */
-                        tracking?: "pieces" | "level";
-                        level?: number;
                     };
                 };
             };
@@ -2215,33 +2279,70 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @enum {string} */
+            icon: "tag" | "shopping-basket" | "carrot" | "apple" | "banana" | "cherry" | "grape" | "citrus" | "salad" | "beef" | "drumstick" | "ham" | "fish" | "egg" | "milk" | "croissant" | "wheat" | "sandwich" | "pizza" | "soup" | "cooking-pot" | "utensils" | "cookie" | "candy" | "cake-slice" | "ice-cream-cone" | "popcorn" | "snowflake" | "coffee" | "cup-soda" | "glass-water" | "beer" | "wine" | "baby" | "dog" | "cat" | "paw-print" | "spray-can" | "washing-machine" | "brush-cleaning" | "sparkles" | "droplets" | "bath" | "shower-head" | "toilet" | "pill" | "heart-pulse" | "shirt" | "house" | "lightbulb" | "battery" | "package" | "gift" | "leaf" | "flower";
+            /** @enum {string} */
+            color: "rosa" | "pesca" | "albicocca" | "limone" | "menta" | "salvia" | "acqua" | "cielo" | "pervinca" | "lavanda" | "sabbia" | "grigio";
+            position: number;
             createdAt: string;
         };
         DispensaSectionInput: {
             name: string;
+            /** @enum {string} */
+            icon?: "tag" | "shopping-basket" | "carrot" | "apple" | "banana" | "cherry" | "grape" | "citrus" | "salad" | "beef" | "drumstick" | "ham" | "fish" | "egg" | "milk" | "croissant" | "wheat" | "sandwich" | "pizza" | "soup" | "cooking-pot" | "utensils" | "cookie" | "candy" | "cake-slice" | "ice-cream-cone" | "popcorn" | "snowflake" | "coffee" | "cup-soda" | "glass-water" | "beer" | "wine" | "baby" | "dog" | "cat" | "paw-print" | "spray-can" | "washing-machine" | "brush-cleaning" | "sparkles" | "droplets" | "bath" | "shower-head" | "toilet" | "pill" | "heart-pulse" | "shirt" | "house" | "lightbulb" | "battery" | "package" | "gift" | "leaf" | "flower";
+            /** @enum {string} */
+            color?: "rosa" | "pesca" | "albicocca" | "limone" | "menta" | "salvia" | "acqua" | "cielo" | "pervinca" | "lavanda" | "sabbia" | "grigio";
         };
-        DispensaStore: {
+        DispensaSectionOrder: {
+            ids: string[];
+        };
+        DispensaSectionPatch: {
+            name?: string;
+            /** @enum {string} */
+            icon?: "tag" | "shopping-basket" | "carrot" | "apple" | "banana" | "cherry" | "grape" | "citrus" | "salad" | "beef" | "drumstick" | "ham" | "fish" | "egg" | "milk" | "croissant" | "wheat" | "sandwich" | "pizza" | "soup" | "cooking-pot" | "utensils" | "cookie" | "candy" | "cake-slice" | "ice-cream-cone" | "popcorn" | "snowflake" | "coffee" | "cup-soda" | "glass-water" | "beer" | "wine" | "baby" | "dog" | "cat" | "paw-print" | "spray-can" | "washing-machine" | "brush-cleaning" | "sparkles" | "droplets" | "bath" | "shower-head" | "toilet" | "pill" | "heart-pulse" | "shirt" | "house" | "lightbulb" | "battery" | "package" | "gift" | "leaf" | "flower";
+            /** @enum {string} */
+            color?: "rosa" | "pesca" | "albicocca" | "limone" | "menta" | "salvia" | "acqua" | "cielo" | "pervinca" | "lavanda" | "sabbia" | "grigio";
+        };
+        DispensaGroup: {
             /** Format: uuid */
             id: string;
             name: string;
-            address: string | null;
+            /** Format: uuid */
+            sectionId: string | null;
+            /** @enum {string} */
+            tracking: "pieces" | "level";
+            level: number | null;
+            levelCheckedAt: string | null;
+            lowBelow: number | null;
+            fullFrom: number | null;
+            /** @enum {string|null} */
+            countUnit: "l" | "kg" | "lavaggio" | "capsula" | "rotolo" | "strappo" | null;
             createdAt: string;
+            updatedAt: string;
         };
-        DispensaStoreInput: {
+        DispensaGroupInput: {
             name: string;
-            address?: string;
+            /** Format: uuid */
+            sectionId?: string | null;
+            /** @enum {string} */
+            tracking?: "pieces" | "level";
+            level?: number;
+            lowBelow?: number | null;
+            fullFrom?: number | null;
+            /** @enum {string|null} */
+            countUnit?: "l" | "kg" | "lavaggio" | "capsula" | "rotolo" | "strappo" | null;
         };
         DispensaProduct: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            groupId: string;
             name: string;
             brand: string | null;
+            variantName: string | null;
             packageQty: number | null;
             unit: string | null;
-            packagePrice: number | null;
-            unitPrice: number | null;
-            /** Format: uuid */
-            storeId: string | null;
+            packs: components["schemas"]["DispensaPack"][];
             /** @enum {string|null} */
             choice: "quality" | "saving" | null;
             note: string | null;
@@ -2251,27 +2352,33 @@ export interface components {
             currentStock: number;
             /** @enum {string} */
             tracking: "pieces" | "level";
-            level: number | null;
-            levelCheckedAt: string | null;
             createdAt: string;
             updatedAt: string;
         };
+        DispensaPack: {
+            /** Format: uuid */
+            id: string;
+            pieces: number;
+            price: number | null;
+            unitPrice: number | null;
+        };
         DispensaProductInput: {
-            name: string;
+            /** Format: uuid */
+            groupId: string;
             brand?: string | null;
+            variantName?: string | null;
             packageQty?: number | null;
             unit?: string | null;
-            packagePrice?: number | null;
-            /** Format: uuid */
-            storeId?: string | null;
+            packs?: components["schemas"]["DispensaPackInput"][];
             /** @enum {string|null} */
             choice?: "quality" | "saving" | null;
             note?: string | null;
+        };
+        DispensaPackInput: {
             /** Format: uuid */
-            sectionId?: string | null;
-            /** @enum {string} */
-            tracking?: "pieces" | "level";
-            level?: number;
+            id?: string;
+            pieces: number;
+            price?: number | null;
         };
         DispensaMovement: {
             /** Format: uuid */
@@ -2282,23 +2389,31 @@ export interface components {
             type: "add" | "remove";
             quantity: number;
             occurredAt: string;
-            /** Format: uuid */
-            storeId: string | null;
+            store: components["schemas"]["DispensaStore"];
             createdAt: string;
         };
+        DispensaStore: {
+            name: string;
+            retailerSlug: string | null;
+        } | null;
         DispensaMovementInput: {
             /** @enum {string} */
             type: "add" | "remove";
             quantity: number;
             /** Format: date-time */
             occurredAt?: string;
-            /** Format: uuid */
-            storeId?: string;
+            store?: components["schemas"]["DispensaStoreRef"];
+        };
+        DispensaStoreRef: {
+            name: string;
+            retailerSlug?: string;
         };
         DispensaLink: {
             productKey: string;
             /** Format: uuid */
             productId: string;
+            /** Format: uuid */
+            packId: string | null;
         };
         DispensaStockInResult: {
             updated: number;
@@ -2306,11 +2421,14 @@ export interface components {
         DispensaStockInInput: {
             /** Format: uuid */
             id: string;
+            store?: components["schemas"]["DispensaStoreRef"];
             items: {
                 productKey: string;
                 target: {
                     /** Format: uuid */
                     productId: string;
+                    /** Format: uuid */
+                    packId?: string;
                 } | {
                     newName: string;
                 };

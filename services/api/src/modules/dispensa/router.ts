@@ -1,11 +1,12 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import {
   type Database,
+  dispensaGroups,
+  dispensaPacks,
   dispensaProductImages,
   dispensaProducts,
   dispensaSections,
   dispensaStockMovements,
-  dispensaStores,
 } from '@rc/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
@@ -14,20 +15,23 @@ import { getDb } from '../../lib/request.ts';
 import type { UserContext } from '../../lib/user.ts';
 import { photoRoutes } from './photo.ts';
 import {
+  Group,
+  GroupInput,
   IdParam,
   Movement,
   MovementInput,
+  type PackInput,
   Product,
   ProductIdParam,
   ProductInput,
   Section,
   SectionInput,
-  Store,
-  StoreInput,
+  SectionOrder,
+  SectionPatch,
+  toGroup,
   toMovement,
   toProduct,
   toSection,
-  toStore,
 } from './schemas.ts';
 import { stockInRoutes } from './stock-in.ts';
 
@@ -54,6 +58,15 @@ const assertProductOwned = async (db: Database, userId: string, productId: strin
   return row;
 };
 
+/** Verifica che la voce appartenga all'utente, altrimenti 404. */
+const assertGroupOwned = async (db: Database, userId: string, groupId: string) => {
+  const row = await db.query.dispensaGroups.findFirst({
+    where: and(eq(dispensaGroups.id, groupId), eq(dispensaGroups.userId, userId)),
+  });
+  if (!row) throw new HTTPException(404, { message: 'Voce non trovata' });
+  return row;
+};
+
 /** Verifica che la sezione, se indicata, appartenga all'utente, altrimenti 404. */
 const assertSectionOwned = async (
   db: Database,
@@ -67,19 +80,6 @@ const assertSectionOwned = async (
   if (!row) throw new HTTPException(404, { message: 'Sezione non trovata' });
 };
 
-/** Verifica che il negozio, se indicato, appartenga all'utente, altrimenti 404. */
-const assertStoreOwned = async (
-  db: Database,
-  userId: string,
-  storeId: string | null | undefined,
-) => {
-  if (!storeId) return;
-  const row = await db.query.dispensaStores.findFirst({
-    where: and(eq(dispensaStores.id, storeId), eq(dispensaStores.userId, userId)),
-  });
-  if (!row) throw new HTTPException(404, { message: 'Negozio non trovato' });
-};
-
 /** La modifica: ogni campo è facoltativo (anche il nome). */
 const ProductPatch = ProductInput.partial();
 type ProductFields = z.infer<typeof ProductPatch>;
@@ -90,17 +90,60 @@ const numericText = (value: number | null) => (value === null ? null : String(va
  * I campi del prodotto come le colonne: i numeri in testo (numeric). `null` svuota,
  * un campo assente non c'è nemmeno qui, così una modifica lo lascia com'è.
  */
-const productColumns = ({ packageQty, packagePrice, ...rest }: ProductFields) => ({
+const productColumns = ({ packageQty, packs: _packs, ...rest }: ProductFields) => ({
   ...rest,
   ...(packageQty !== undefined && { packageQty: numericText(packageQty) }),
-  ...(packagePrice !== undefined && { packagePrice: numericText(packagePrice) }),
 });
 
-/** Negozio e sezione del prodotto devono essere dell'utente. */
+/** La voce del prodotto deve essere dell'utente. */
 const assertRefsOwned = async (db: Database, userId: string, input: ProductFields) => {
-  await assertStoreOwned(db, userId, input.storeId);
-  await assertSectionOwned(db, userId, input.sectionId);
+  if (input.groupId) await assertGroupOwned(db, userId, input.groupId);
 };
+
+type PackFields = z.infer<typeof PackInput>;
+
+/**
+ * Le confezioni di una marca, tutte: quelle con un id della marca restano (cambiate), le
+ * altre si creano, quelle che mancano spariscono (i collegamenti che le ricordavano tornano
+ * a un pezzo).
+ */
+const savePacks = async (
+  tx: Tx,
+  userId: string,
+  productId: string,
+  packs: readonly PackFields[],
+) => {
+  const current = await tx
+    .select({ id: dispensaPacks.id })
+    .from(dispensaPacks)
+    .where(eq(dispensaPacks.productId, productId));
+  const known = new Set(current.map((r) => r.id));
+  const kept = new Set<string>();
+  const now = new Date();
+  for (const pack of packs) {
+    const values = { pieces: pack.pieces, price: numericText(pack.price ?? null) };
+    if (pack.id && known.has(pack.id) && !kept.has(pack.id)) {
+      kept.add(pack.id);
+      await tx
+        .update(dispensaPacks)
+        .set({ ...values, updatedAt: now })
+        .where(eq(dispensaPacks.id, pack.id));
+    } else await tx.insert(dispensaPacks).values({ ...values, userId, productId });
+  }
+  const gone = [...known].filter((id) => !kept.has(id));
+  if (gone.length > 0) await tx.delete(dispensaPacks).where(inArray(dispensaPacks.id, gone));
+};
+
+/** La modifica di una voce: ogni campo è facoltativo (anche il nome). */
+const GroupPatch = GroupInput.partial();
+type GroupFields = z.infer<typeof GroupPatch>;
+
+/** I campi della voce come le colonne: le soglie in testo (numeric), `null` le toglie. */
+const groupColumns = ({ lowBelow, fullFrom, ...rest }: GroupFields) => ({
+  ...rest,
+  ...(lowBelow !== undefined && { lowBelow: numericText(lowBelow) }),
+  ...(fullFrom !== undefined && { fullFrom: numericText(fullFrom) }),
+});
 
 /** La somma dei movimenti: carichi meno scarichi. */
 const stockSum = sql<number>`coalesce(sum(case when ${dispensaStockMovements.type} = 'add' then ${dispensaStockMovements.quantity} else -${dispensaStockMovements.quantity} end), 0)`;
@@ -122,18 +165,31 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
     ? and(eq(dispensaProducts.userId, userId), eq(dispensaProducts.id, onlyProductId))
     : eq(dispensaProducts.userId, userId);
 
-  // In ordine di nome e marca: senza, una voce appena cambiata finirebbe in fondo (e la
-  // sua riga, spostata, perderebbe il fuoco).
-  const products = await db
-    .select()
+  // In ordine di nome (della voce) e marca: senza, una voce appena cambiata finirebbe in
+  // fondo (e la sua riga, spostata, perderebbe il fuoco).
+  const rows = await db
+    .select({
+      product: dispensaProducts,
+      group: {
+        name: dispensaGroups.name,
+        sectionId: dispensaGroups.sectionId,
+        tracking: dispensaGroups.tracking,
+      },
+    })
     .from(dispensaProducts)
+    .innerJoin(dispensaGroups, eq(dispensaGroups.id, dispensaProducts.groupId))
     .where(where)
-    .orderBy(asc(dispensaProducts.name), asc(dispensaProducts.brand), asc(dispensaProducts.id));
-  const ids = products.map((p) => p.id);
+    .orderBy(
+      asc(dispensaGroups.name),
+      asc(dispensaProducts.brand),
+      asc(dispensaProducts.variantName),
+      asc(dispensaProducts.id),
+    );
+  const ids = rows.map((r) => r.product.id);
   if (ids.length === 0) return [];
 
   // Delle foto solo quando sono cambiate, mai i byte: l'elenco resta leggero.
-  const [stockRows, photos] = await Promise.all([
+  const [stockRows, photos, packs] = await Promise.all([
     db
       .select({
         productId: dispensaStockMovements.productId,
@@ -149,15 +205,30 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
       })
       .from(dispensaProductImages)
       .where(inArray(dispensaProductImages.productId, ids)),
+    // Dalla più piccola; a pari pezzi la meno cara, poi quella aggiunta prima.
+    db
+      .select()
+      .from(dispensaPacks)
+      .where(inArray(dispensaPacks.productId, ids))
+      .orderBy(
+        asc(dispensaPacks.pieces),
+        sql`${dispensaPacks.price} asc nulls last`,
+        asc(dispensaPacks.createdAt),
+        asc(dispensaPacks.id),
+      ),
   ]);
 
   const stockByProduct = new Map(stockRows.map((r) => [r.productId, r.stock]));
   const photoByProduct = new Map(photos.map((r) => [r.productId, r.updatedAt]));
+  const packsByProduct = new Map<string, (typeof packs)[number][]>();
+  for (const pack of packs)
+    packsByProduct.set(pack.productId, [...(packsByProduct.get(pack.productId) ?? []), pack]);
 
-  return products.map((p) =>
-    toProduct(p, {
-      currentStock: stockByProduct.get(p.id) ?? 0,
-      imageUpdatedAt: photoByProduct.get(p.id) ?? null,
+  return rows.map(({ product, group }) =>
+    toProduct(product, group, {
+      packs: packsByProduct.get(product.id) ?? [],
+      currentStock: stockByProduct.get(product.id) ?? 0,
+      imageUpdatedAt: photoByProduct.get(product.id) ?? null,
     }),
   );
 };
@@ -165,22 +236,27 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
 export const dispensaRouter = () => {
   const router = new OpenAPIHono<UserContext>();
 
-  // ─── Sezioni ───────────────────────────────────────────────────────────────
+  // ─── Categorie (nel codice «sezioni») ───────────────────────────────────────
+  const sectionsOf = (db: Database | Tx, userId: string) =>
+    db
+      .select()
+      .from(dispensaSections)
+      .where(eq(dispensaSections.userId, userId))
+      .orderBy(
+        asc(dispensaSections.position),
+        asc(dispensaSections.name),
+        asc(dispensaSections.id),
+      );
+
   router.openapi(
     createRoute({
       method: 'get',
       path: '/sections',
-      summary: 'Lista sezioni',
-      responses: { 200: json(z.array(Section), 'Sezioni'), ...ErrorResponses },
+      summary: 'Lista categorie, nell’ordine scelto',
+      responses: { 200: json(z.array(Section), 'Categorie'), ...ErrorResponses },
     }),
     async (c) => {
-      const db = getDb();
-      const userId = c.get('userId');
-      const rows = await db
-        .select()
-        .from(dispensaSections)
-        .where(eq(dispensaSections.userId, userId))
-        .orderBy(asc(dispensaSections.name), asc(dispensaSections.id));
+      const rows = await sectionsOf(getDb(), c.get('userId'));
       return c.json(rows.map(toSection));
     },
   );
@@ -189,19 +265,67 @@ export const dispensaRouter = () => {
     createRoute({
       method: 'post',
       path: '/sections',
-      summary: 'Crea sezione',
+      summary: 'Crea categoria (va in fondo)',
       request: body(SectionInput),
-      responses: { 201: json(Section, 'Sezione creata'), ...ErrorResponses },
+      responses: { 201: json(Section, 'Categoria creata'), ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
       const userId = c.get('userId');
+      const input = c.req.valid('json');
       const [row] = await db
         .insert(dispensaSections)
-        .values({ userId, name: c.req.valid('json').name })
+        .values({
+          userId,
+          name: input.name,
+          ...(input.icon && { icon: input.icon }),
+          ...(input.color && { color: input.color }),
+          position: sql`(select coalesce(max(${dispensaSections.position}) + 1, 0) from ${dispensaSections} where ${dispensaSections.userId} = ${userId})`,
+        })
         .returning();
-      if (!row) throw new HTTPException(500, { message: 'Creazione sezione non riuscita' });
+      if (!row) throw new HTTPException(500, { message: 'Creazione categoria non riuscita' });
       return c.json(toSection(row), 201);
+    },
+  );
+
+  // Prima di /sections/{id}: «order» non è un id.
+  router.openapi(
+    createRoute({
+      method: 'put',
+      path: '/sections/order',
+      summary: 'Riordina le categorie (tutte, nel nuovo ordine)',
+      request: body(SectionOrder),
+      responses: {
+        200: json(z.array(Section), 'Categorie nel nuovo ordine'),
+        409: { description: 'L’elenco non è quello delle categorie dell’utente' },
+        ...ErrorResponses,
+      },
+    }),
+    async (c) => {
+      const db = getDb();
+      const userId = c.get('userId');
+      const { ids } = c.req.valid('json');
+      const rows = await db.transaction(async (tx) => {
+        const current = await tx
+          .select({ id: dispensaSections.id })
+          .from(dispensaSections)
+          .where(eq(dispensaSections.userId, userId))
+          .for('update');
+        const known = new Set(current.map((r) => r.id));
+        const same =
+          ids.length === known.size &&
+          new Set(ids).size === ids.length &&
+          ids.every((id) => known.has(id));
+        if (!same)
+          throw new HTTPException(409, { message: 'Le categorie sono cambiate: rileggi l’elenco' });
+        for (const [position, id] of ids.entries())
+          await tx
+            .update(dispensaSections)
+            .set({ position })
+            .where(and(eq(dispensaSections.id, id), eq(dispensaSections.userId, userId)));
+        return sectionsOf(tx, userId);
+      });
+      return c.json(rows.map(toSection), 200);
     },
   );
 
@@ -209,20 +333,25 @@ export const dispensaRouter = () => {
     createRoute({
       method: 'patch',
       path: '/sections/{id}',
-      summary: 'Rinomina sezione',
-      request: { params: IdParam, ...body(SectionInput) },
-      responses: { 200: json(Section, 'Sezione rinominata'), ...ErrorResponses },
+      summary: 'Cambia nome, icona o colore di una categoria',
+      request: { params: IdParam, ...body(SectionPatch) },
+      responses: { 200: json(Section, 'Categoria cambiata'), ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
       const userId = c.get('userId');
       const { id } = c.req.valid('param');
+      const { name, icon, color } = c.req.valid('json');
       const [row] = await db
         .update(dispensaSections)
-        .set({ name: c.req.valid('json').name })
+        .set({
+          ...(name !== undefined && { name }),
+          ...(icon !== undefined && { icon }),
+          ...(color !== undefined && { color }),
+        })
         .where(and(eq(dispensaSections.id, id), eq(dispensaSections.userId, userId)))
         .returning();
-      if (!row) throw new HTTPException(404, { message: 'Sezione non trovata' });
+      if (!row) throw new HTTPException(404, { message: 'Categoria non trovata' });
       return c.json(toSection(row));
     },
   );
@@ -231,7 +360,7 @@ export const dispensaRouter = () => {
     createRoute({
       method: 'delete',
       path: '/sections/{id}',
-      summary: 'Elimina sezione (i suoi prodotti restano, senza sezione)',
+      summary: 'Elimina categoria (i suoi prodotti restano, senza categoria)',
       request: { params: IdParam },
       responses: { 204: { description: 'Eliminata' }, ...ErrorResponses },
     }),
@@ -246,80 +375,100 @@ export const dispensaRouter = () => {
     },
   );
 
-  // ─── Negozi ────────────────────────────────────────────────────────────────
+  // ─── Voci ────────────────────────────────────────────────────────────────────
   router.openapi(
     createRoute({
       method: 'get',
-      path: '/stores',
-      summary: 'Lista negozi',
-      responses: { 200: json(z.array(Store), 'Negozi'), ...ErrorResponses },
+      path: '/groups',
+      summary: 'Lista voci (in ordine di nome)',
+      responses: { 200: json(z.array(Group), 'Voci'), ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
-      const userId = c.get('userId');
-      const rows = await db.select().from(dispensaStores).where(eq(dispensaStores.userId, userId));
-      return c.json(rows.map(toStore));
+      const rows = await db
+        .select()
+        .from(dispensaGroups)
+        .where(eq(dispensaGroups.userId, c.get('userId')))
+        .orderBy(asc(dispensaGroups.name), asc(dispensaGroups.id));
+      return c.json(rows.map(toGroup));
     },
   );
 
   router.openapi(
     createRoute({
       method: 'post',
-      path: '/stores',
-      summary: 'Crea negozio',
-      request: body(StoreInput),
-      responses: { 201: json(Store, 'Negozio creato'), ...ErrorResponses },
+      path: '/groups',
+      summary: 'Crea voce',
+      request: body(GroupInput),
+      responses: { 201: json(Group, 'Voce creata'), ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
       const userId = c.get('userId');
       const input = c.req.valid('json');
+      await assertSectionOwned(db, userId, input.sectionId);
       const [row] = await db
-        .insert(dispensaStores)
-        .values({ userId, name: input.name, address: input.address ?? null })
+        .insert(dispensaGroups)
+        .values({
+          ...groupColumns(input),
+          userId,
+          name: input.name,
+          levelCheckedAt: input.level === undefined ? null : new Date(),
+        })
         .returning();
-      if (!row) throw new HTTPException(500, { message: 'Creazione negozio non riuscita' });
-      return c.json(toStore(row), 201);
+      if (!row) throw new HTTPException(500, { message: 'Creazione voce non riuscita' });
+      return c.json(toGroup(row), 201);
     },
   );
 
   router.openapi(
     createRoute({
       method: 'patch',
-      path: '/stores/{id}',
-      summary: 'Aggiorna negozio',
-      request: { params: IdParam, ...body(StoreInput.partial()) },
-      responses: { 200: json(Store, 'Negozio aggiornato'), ...ErrorResponses },
+      path: '/groups/{id}',
+      summary: 'Aggiorna voce',
+      request: { params: IdParam, ...body(GroupPatch) },
+      responses: { 200: json(Group, 'Voce aggiornata'), ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
       const userId = c.get('userId');
       const { id } = c.req.valid('param');
+      const current = await assertGroupOwned(db, userId, id);
+      const fields = c.req.valid('json');
+      await assertSectionOwned(db, userId, fields.sectionId);
+      if (Object.keys(fields).length === 0) return c.json(toGroup(current));
+      const now = new Date();
       const [row] = await db
-        .update(dispensaStores)
-        .set(c.req.valid('json'))
-        .where(and(eq(dispensaStores.id, id), eq(dispensaStores.userId, userId)))
+        .update(dispensaGroups)
+        // Un livello, anche lo stesso di prima, è un controllo: ne segna la data.
+        .set({
+          ...groupColumns(fields),
+          ...(fields.level !== undefined && { levelCheckedAt: now }),
+          updatedAt: now,
+        })
+        .where(and(eq(dispensaGroups.id, id), eq(dispensaGroups.userId, userId)))
         .returning();
-      if (!row) throw new HTTPException(404, { message: 'Negozio non trovato' });
-      return c.json(toStore(row));
+      if (!row) throw new HTTPException(404, { message: 'Voce non trovata' });
+      return c.json(toGroup(row));
     },
   );
 
   router.openapi(
     createRoute({
       method: 'delete',
-      path: '/stores/{id}',
-      summary: 'Elimina negozio',
+      path: '/groups/{id}',
+      summary: 'Elimina voce, con le sue varianti',
       request: { params: IdParam },
-      responses: { 204: { description: 'Eliminato' }, ...ErrorResponses },
+      responses: { 204: { description: 'Eliminata' }, ...ErrorResponses },
     }),
     async (c) => {
       const db = getDb();
       const userId = c.get('userId');
       const { id } = c.req.valid('param');
+      await assertGroupOwned(db, userId, id);
       await db
-        .delete(dispensaStores)
-        .where(and(eq(dispensaStores.id, id), eq(dispensaStores.userId, userId)));
+        .delete(dispensaGroups)
+        .where(and(eq(dispensaGroups.id, id), eq(dispensaGroups.userId, userId)));
       return c.body(null, 204);
     },
   );
@@ -352,17 +501,17 @@ export const dispensaRouter = () => {
       const userId = c.get('userId');
       const input = c.req.valid('json');
       await assertRefsOwned(db, userId, input);
-      const [row] = await db
-        .insert(dispensaProducts)
-        .values({
-          ...productColumns(input),
-          userId,
-          name: input.name,
-          levelCheckedAt: input.level === undefined ? null : new Date(),
-        })
-        .returning();
-      if (!row) throw new HTTPException(500, { message: 'Creazione prodotto non riuscita' });
-      const [product] = await loadProducts(db, userId, row.id);
+      const id = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(dispensaProducts)
+          .values({ ...productColumns(input), userId, groupId: input.groupId })
+          .returning({ id: dispensaProducts.id });
+        if (!row) throw new HTTPException(500, { message: 'Creazione prodotto non riuscita' });
+        // Senza confezioni, la singola senza prezzo: una marca ne ha sempre almeno una.
+        await savePacks(tx, userId, row.id, input.packs ?? [{ pieces: 1 }]);
+        return row.id;
+      });
+      const [product] = await loadProducts(db, userId, id);
       return c.json(product, 201);
     },
   );
@@ -383,16 +532,13 @@ export const dispensaRouter = () => {
       const fields = c.req.valid('json');
       await assertRefsOwned(db, userId, fields);
       if (Object.keys(fields).length > 0) {
-        const now = new Date();
-        await db
-          .update(dispensaProducts)
-          // Un livello, anche lo stesso di prima, è un controllo: ne segna la data.
-          .set({
-            ...productColumns(fields),
-            ...(fields.level !== undefined && { levelCheckedAt: now }),
-            updatedAt: now,
-          })
-          .where(and(eq(dispensaProducts.id, id), eq(dispensaProducts.userId, userId)));
+        await db.transaction(async (tx) => {
+          await tx
+            .update(dispensaProducts)
+            .set({ ...productColumns(fields), updatedAt: new Date() })
+            .where(and(eq(dispensaProducts.id, id), eq(dispensaProducts.userId, userId)));
+          if (fields.packs) await savePacks(tx, userId, id, fields.packs);
+        });
       }
       const [product] = await loadProducts(db, userId, id);
       return c.json(product);
@@ -458,7 +604,6 @@ export const dispensaRouter = () => {
       const { productId } = c.req.valid('param');
       await assertProductOwned(db, userId, productId);
       const input = c.req.valid('json');
-      await assertStoreOwned(db, userId, input.storeId);
       const row = await db.transaction(async (tx) => {
         // La voce bloccata: due scarichi insieme non passano tutti e due il controllo.
         await tx
@@ -476,7 +621,12 @@ export const dispensaRouter = () => {
             type: input.type,
             quantity: input.quantity,
             occurredAt: input.occurredAt ? new Date(input.occurredAt) : new Date(),
-            storeId: input.storeId ?? null,
+            // Il negozio dice dove si è comprato: solo per un carico.
+            ...(input.type === 'add' &&
+              input.store && {
+                storeName: input.store.name,
+                retailerSlug: input.store.retailerSlug ?? null,
+              }),
           })
           .returning();
         return inserted;

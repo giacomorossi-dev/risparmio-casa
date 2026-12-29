@@ -33,6 +33,86 @@
           "name": {
             "type": "string"
           },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "tag",
+              "shopping-basket",
+              "carrot",
+              "apple",
+              "banana",
+              "cherry",
+              "grape",
+              "citrus",
+              "salad",
+              "beef",
+              "drumstick",
+              "ham",
+              "fish",
+              "egg",
+              "milk",
+              "croissant",
+              "wheat",
+              "sandwich",
+              "pizza",
+              "soup",
+              "cooking-pot",
+              "utensils",
+              "cookie",
+              "candy",
+              "cake-slice",
+              "ice-cream-cone",
+              "popcorn",
+              "snowflake",
+              "coffee",
+              "cup-soda",
+              "glass-water",
+              "beer",
+              "wine",
+              "baby",
+              "dog",
+              "cat",
+              "paw-print",
+              "spray-can",
+              "washing-machine",
+              "brush-cleaning",
+              "sparkles",
+              "droplets",
+              "bath",
+              "shower-head",
+              "toilet",
+              "pill",
+              "heart-pulse",
+              "shirt",
+              "house",
+              "lightbulb",
+              "battery",
+              "package",
+              "gift",
+              "leaf",
+              "flower"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "rosa",
+              "pesca",
+              "albicocca",
+              "limone",
+              "menta",
+              "salvia",
+              "acqua",
+              "cielo",
+              "pervinca",
+              "lavanda",
+              "sabbia",
+              "grigio"
+            ]
+          },
+          "position": {
+            "type": "integer"
+          },
           "createdAt": {
             "type": "string"
           }
@@ -40,6 +120,9 @@
         "required": [
           "id",
           "name",
+          "icon",
+          "color",
+          "position",
           "createdAt"
         ]
       },
@@ -50,13 +133,193 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "tag",
+              "shopping-basket",
+              "carrot",
+              "apple",
+              "banana",
+              "cherry",
+              "grape",
+              "citrus",
+              "salad",
+              "beef",
+              "drumstick",
+              "ham",
+              "fish",
+              "egg",
+              "milk",
+              "croissant",
+              "wheat",
+              "sandwich",
+              "pizza",
+              "soup",
+              "cooking-pot",
+              "utensils",
+              "cookie",
+              "candy",
+              "cake-slice",
+              "ice-cream-cone",
+              "popcorn",
+              "snowflake",
+              "coffee",
+              "cup-soda",
+              "glass-water",
+              "beer",
+              "wine",
+              "baby",
+              "dog",
+              "cat",
+              "paw-print",
+              "spray-can",
+              "washing-machine",
+              "brush-cleaning",
+              "sparkles",
+              "droplets",
+              "bath",
+              "shower-head",
+              "toilet",
+              "pill",
+              "heart-pulse",
+              "shirt",
+              "house",
+              "lightbulb",
+              "battery",
+              "package",
+              "gift",
+              "leaf",
+              "flower"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "rosa",
+              "pesca",
+              "albicocca",
+              "limone",
+              "menta",
+              "salvia",
+              "acqua",
+              "cielo",
+              "pervinca",
+              "lavanda",
+              "sabbia",
+              "grigio"
+            ]
           }
         },
         "required": [
           "name"
         ]
       },
-      "DispensaStore": {
+      "DispensaSectionOrder": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "DispensaSectionPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "tag",
+              "shopping-basket",
+              "carrot",
+              "apple",
+              "banana",
+              "cherry",
+              "grape",
+              "citrus",
+              "salad",
+              "beef",
+              "drumstick",
+              "ham",
+              "fish",
+              "egg",
+              "milk",
+              "croissant",
+              "wheat",
+              "sandwich",
+              "pizza",
+              "soup",
+              "cooking-pot",
+              "utensils",
+              "cookie",
+              "candy",
+              "cake-slice",
+              "ice-cream-cone",
+              "popcorn",
+              "snowflake",
+              "coffee",
+              "cup-soda",
+              "glass-water",
+              "beer",
+              "wine",
+              "baby",
+              "dog",
+              "cat",
+              "paw-print",
+              "spray-can",
+              "washing-machine",
+              "brush-cleaning",
+              "sparkles",
+              "droplets",
+              "bath",
+              "shower-head",
+              "toilet",
+              "pill",
+              "heart-pulse",
+              "shirt",
+              "house",
+              "lightbulb",
+              "battery",
+              "package",
+              "gift",
+              "leaf",
+              "flower"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "rosa",
+              "pesca",
+              "albicocca",
+              "limone",
+              "menta",
+              "salvia",
+              "acqua",
+              "cielo",
+              "pervinca",
+              "lavanda",
+              "sabbia",
+              "grigio"
+            ]
+          }
+        }
+      },
+      "DispensaGroup": {
         "type": "object",
         "properties": {
           "id": {
@@ -66,24 +329,81 @@
           "name": {
             "type": "string"
           },
-          "address": {
+          "sectionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "tracking": {
+            "type": "string",
+            "enum": [
+              "pieces",
+              "level"
+            ]
+          },
+          "level": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "levelCheckedAt": {
             "type": [
               "string",
               "null"
             ]
           },
+          "lowBelow": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fullFrom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "countUnit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "l",
+              "kg",
+              "lavaggio",
+              "capsula",
+              "rotolo",
+              "strappo",
+              null
+            ]
+          },
           "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
             "type": "string"
           }
         },
         "required": [
           "id",
           "name",
-          "address",
-          "createdAt"
+          "sectionId",
+          "tracking",
+          "level",
+          "levelCheckedAt",
+          "lowBelow",
+          "fullFrom",
+          "countUnit",
+          "createdAt",
+          "updatedAt"
         ]
       },
-      "DispensaStoreInput": {
+      "DispensaGroupInput": {
         "type": "object",
         "properties": {
           "name": {
@@ -91,9 +411,55 @@
             "minLength": 1,
             "maxLength": 120
           },
-          "address": {
+          "sectionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "tracking": {
             "type": "string",
-            "maxLength": 240
+            "enum": [
+              "pieces",
+              "level"
+            ]
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "lowBelow": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000
+          },
+          "fullFrom": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000
+          },
+          "countUnit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "l",
+              "kg",
+              "lavaggio",
+              "capsula",
+              "rotolo",
+              "strappo",
+              null
+            ]
           }
         },
         "required": [
@@ -107,10 +473,20 @@
             "type": "string",
             "format": "uuid"
           },
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "name": {
             "type": "string"
           },
           "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variantName": {
             "type": [
               "string",
               "null"
@@ -128,24 +504,11 @@
               "null"
             ]
           },
-          "packagePrice": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "unitPrice": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "storeId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
+          "packs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DispensaPack"
+            }
           },
           "choice": {
             "type": [
@@ -187,18 +550,6 @@
               "level"
             ]
           },
-          "level": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "levelCheckedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "createdAt": {
             "type": "string"
           },
@@ -208,32 +559,59 @@
         },
         "required": [
           "id",
+          "groupId",
           "name",
           "brand",
+          "variantName",
           "packageQty",
           "unit",
-          "packagePrice",
-          "unitPrice",
-          "storeId",
+          "packs",
           "choice",
           "note",
           "sectionId",
           "imageUrl",
           "currentStock",
           "tracking",
-          "level",
-          "levelCheckedAt",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "DispensaPack": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pieces": {
+            "type": "number"
+          },
+          "price": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unitPrice": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "pieces",
+          "price",
+          "unitPrice"
         ]
       },
       "DispensaProductInput": {
         "type": "object",
         "properties": {
-          "name": {
+          "groupId": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 120
+            "format": "uuid"
           },
           "brand": {
             "type": [
@@ -242,6 +620,14 @@
             ],
             "minLength": 1,
             "maxLength": 120
+          },
+          "variantName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 80
           },
           "packageQty": {
             "type": [
@@ -259,20 +645,13 @@
             "minLength": 1,
             "maxLength": 40
           },
-          "packagePrice": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 1000000
-          },
-          "storeId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
+          "packs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DispensaPackInput"
+            },
+            "minItems": 1,
+            "maxItems": 20
           },
           "choice": {
             "type": [
@@ -292,29 +671,35 @@
             ],
             "minLength": 1,
             "maxLength": 240
-          },
-          "sectionId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "tracking": {
-            "type": "string",
-            "enum": [
-              "pieces",
-              "level"
-            ]
-          },
-          "level": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 3
           }
         },
         "required": [
-          "name"
+          "groupId"
+        ]
+      },
+      "DispensaPackInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pieces": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "price": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "pieces"
         ]
       },
       "DispensaMovement": {
@@ -341,12 +726,8 @@
           "occurredAt": {
             "type": "string"
           },
-          "storeId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
+          "store": {
+            "$ref": "#/components/schemas/DispensaStore"
           },
           "createdAt": {
             "type": "string"
@@ -358,8 +739,29 @@
           "type",
           "quantity",
           "occurredAt",
-          "storeId",
+          "store",
           "createdAt"
+        ]
+      },
+      "DispensaStore": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "retailerSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "retailerSlug"
         ]
       },
       "DispensaMovementInput": {
@@ -374,20 +776,38 @@
           },
           "quantity": {
             "type": "integer",
-            "exclusiveMinimum": 0
+            "exclusiveMinimum": 0,
+            "maximum": 999999
           },
           "occurredAt": {
             "type": "string",
             "format": "date-time"
           },
-          "storeId": {
-            "type": "string",
-            "format": "uuid"
+          "store": {
+            "$ref": "#/components/schemas/DispensaStoreRef"
           }
         },
         "required": [
           "type",
           "quantity"
+        ]
+      },
+      "DispensaStoreRef": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "retailerSlug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "DispensaLink": {
@@ -399,11 +819,19 @@
           "productId": {
             "type": "string",
             "format": "uuid"
+          },
+          "packId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [
           "productKey",
-          "productId"
+          "productId",
+          "packId"
         ]
       },
       "DispensaStockInResult": {
@@ -424,6 +852,9 @@
             "type": "string",
             "format": "uuid"
           },
+          "store": {
+            "$ref": "#/components/schemas/DispensaStoreRef"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -439,6 +870,10 @@
                       "type": "object",
                       "properties": {
                         "productId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "packId": {
                           "type": "string",
                           "format": "uuid"
                         }
@@ -1748,10 +2183,10 @@
     },
     "/api/dispensa/sections": {
       "get": {
-        "summary": "Lista sezioni",
+        "summary": "Lista categorie, nell’ordine scelto",
         "responses": {
           "200": {
-            "description": "Sezioni",
+            "description": "Categorie",
             "content": {
               "application/json": {
                 "schema": {
@@ -1772,7 +2207,7 @@
         }
       },
       "post": {
-        "summary": "Crea sezione",
+        "summary": "Crea categoria (va in fondo)",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1784,7 +2219,7 @@
         },
         "responses": {
           "201": {
-            "description": "Sezione creata",
+            "description": "Categoria creata",
             "content": {
               "application/json": {
                 "schema": {
@@ -1802,9 +2237,47 @@
         }
       }
     },
+    "/api/dispensa/sections/order": {
+      "put": {
+        "summary": "Riordina le categorie (tutte, nel nuovo ordine)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispensaSectionOrder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Categorie nel nuovo ordine",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispensaSection"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autenticato"
+          },
+          "404": {
+            "description": "Risorsa non trovata"
+          },
+          "409": {
+            "description": "L’elenco non è quello delle categorie dell’utente"
+          }
+        }
+      }
+    },
     "/api/dispensa/sections/{id}": {
       "patch": {
-        "summary": "Rinomina sezione",
+        "summary": "Cambia nome, icona o colore di una categoria",
         "parameters": [
           {
             "schema": {
@@ -1820,14 +2293,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DispensaSectionInput"
+                "$ref": "#/components/schemas/DispensaSectionPatch"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Sezione rinominata",
+            "description": "Categoria cambiata",
             "content": {
               "application/json": {
                 "schema": {
@@ -1845,7 +2318,7 @@
         }
       },
       "delete": {
-        "summary": "Elimina sezione (i suoi prodotti restano, senza sezione)",
+        "summary": "Elimina categoria (i suoi prodotti restano, senza categoria)",
         "parameters": [
           {
             "schema": {
@@ -1870,18 +2343,18 @@
         }
       }
     },
-    "/api/dispensa/stores": {
+    "/api/dispensa/groups": {
       "get": {
-        "summary": "Lista negozi",
+        "summary": "Lista voci (in ordine di nome)",
         "responses": {
           "200": {
-            "description": "Negozi",
+            "description": "Voci",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/DispensaStore"
+                    "$ref": "#/components/schemas/DispensaGroup"
                   }
                 }
               }
@@ -1896,23 +2369,23 @@
         }
       },
       "post": {
-        "summary": "Crea negozio",
+        "summary": "Crea voce",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DispensaStoreInput"
+                "$ref": "#/components/schemas/DispensaGroupInput"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "Negozio creato",
+            "description": "Voce creata",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DispensaStore"
+                  "$ref": "#/components/schemas/DispensaGroup"
                 }
               }
             }
@@ -1926,9 +2399,9 @@
         }
       }
     },
-    "/api/dispensa/stores/{id}": {
+    "/api/dispensa/groups/{id}": {
       "patch": {
-        "summary": "Aggiorna negozio",
+        "summary": "Aggiorna voce",
         "parameters": [
           {
             "schema": {
@@ -1951,9 +2424,55 @@
                     "minLength": 1,
                     "maxLength": 120
                   },
-                  "address": {
+                  "sectionId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "tracking": {
                     "type": "string",
-                    "maxLength": 240
+                    "enum": [
+                      "pieces",
+                      "level"
+                    ]
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "lowBelow": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000000
+                  },
+                  "fullFrom": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000000
+                  },
+                  "countUnit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "l",
+                      "kg",
+                      "lavaggio",
+                      "capsula",
+                      "rotolo",
+                      "strappo",
+                      null
+                    ]
                   }
                 }
               }
@@ -1962,11 +2481,11 @@
         },
         "responses": {
           "200": {
-            "description": "Negozio aggiornato",
+            "description": "Voce aggiornata",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DispensaStore"
+                  "$ref": "#/components/schemas/DispensaGroup"
                 }
               }
             }
@@ -1980,7 +2499,7 @@
         }
       },
       "delete": {
-        "summary": "Elimina negozio",
+        "summary": "Elimina voce, con le sue varianti",
         "parameters": [
           {
             "schema": {
@@ -1994,7 +2513,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Eliminato"
+            "description": "Eliminata"
           },
           "401": {
             "description": "Non autenticato"
@@ -2081,10 +2600,9 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "name": {
+                  "groupId": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 120
+                    "format": "uuid"
                   },
                   "brand": {
                     "type": [
@@ -2093,6 +2611,14 @@
                     ],
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "variantName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 80
                   },
                   "packageQty": {
                     "type": [
@@ -2110,20 +2636,13 @@
                     "minLength": 1,
                     "maxLength": 40
                   },
-                  "packagePrice": {
-                    "type": [
-                      "number",
-                      "null"
-                    ],
-                    "minimum": 0,
-                    "maximum": 1000000
-                  },
-                  "storeId": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "uuid"
+                  "packs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/DispensaPackInput"
+                    },
+                    "minItems": 1,
+                    "maxItems": 20
                   },
                   "choice": {
                     "type": [
@@ -2143,25 +2662,6 @@
                     ],
                     "minLength": 1,
                     "maxLength": 240
-                  },
-                  "sectionId": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "uuid"
-                  },
-                  "tracking": {
-                    "type": "string",
-                    "enum": [
-                      "pieces",
-                      "level"
-                    ]
-                  },
-                  "level": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 3
                   }
                 }
               }

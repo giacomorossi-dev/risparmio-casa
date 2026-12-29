@@ -16,7 +16,6 @@ import { Route as ImpostazioniRouteImport } from './routes/impostazioni'
 import { Route as VolantiniRouteRouteImport } from './routes/volantini/route'
 import { Route as DepuratoreIndexRouteImport } from './routes/depuratore/index'
 import { Route as DispensaIndexRouteImport } from './routes/dispensa/index'
-import { Route as DispensaNuovoRouteImport } from './routes/dispensa/nuovo'
 import { Route as QualeConvieneIndexRouteImport } from './routes/quale-conviene/index'
 import { Route as QualeConvieneSplatRouteImport } from './routes/quale-conviene/$'
 import { Route as UtilitaIndexRouteImport } from './routes/utilita/index'
@@ -26,7 +25,10 @@ import { Route as VolantiniCategorieRouteImport } from './routes/volantini/categ
 import { Route as VolantiniImportaRouteImport } from './routes/volantini/importa'
 import { Route as VolantiniListaRouteImport } from './routes/volantini/lista'
 import { Route as VolantiniPresetRouteImport } from './routes/volantini/preset'
+import { Route as DispensaMarcaIdRouteImport } from './routes/dispensa/marca.$id'
+import { Route as DispensaMarcaNuovaRouteImport } from './routes/dispensa/marca.nuova'
 import { Route as DispensaProdottoIdRouteImport } from './routes/dispensa/prodotto.$id'
+import { Route as DispensaProdottoNuovoRouteImport } from './routes/dispensa/prodotto.nuovo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -61,11 +63,6 @@ const DepuratoreIndexRoute = DepuratoreIndexRouteImport.update({
 const DispensaIndexRoute = DispensaIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => DispensaRouteRoute,
-} as any)
-const DispensaNuovoRoute = DispensaNuovoRouteImport.update({
-  id: '/nuovo',
-  path: '/nuovo',
   getParentRoute: () => DispensaRouteRoute,
 } as any)
 const QualeConvieneIndexRoute = QualeConvieneIndexRouteImport.update({
@@ -113,9 +110,24 @@ const VolantiniPresetRoute = VolantiniPresetRouteImport.update({
   path: '/preset',
   getParentRoute: () => VolantiniRouteRoute,
 } as any)
+const DispensaMarcaIdRoute = DispensaMarcaIdRouteImport.update({
+  id: '/marca/$id',
+  path: '/marca/$id',
+  getParentRoute: () => DispensaRouteRoute,
+} as any)
+const DispensaMarcaNuovaRoute = DispensaMarcaNuovaRouteImport.update({
+  id: '/marca/nuova',
+  path: '/marca/nuova',
+  getParentRoute: () => DispensaRouteRoute,
+} as any)
 const DispensaProdottoIdRoute = DispensaProdottoIdRouteImport.update({
   id: '/prodotto/$id',
   path: '/prodotto/$id',
+  getParentRoute: () => DispensaRouteRoute,
+} as any)
+const DispensaProdottoNuovoRoute = DispensaProdottoNuovoRouteImport.update({
+  id: '/prodotto/nuovo',
+  path: '/prodotto/nuovo',
   getParentRoute: () => DispensaRouteRoute,
 } as any)
 
@@ -125,7 +137,6 @@ export interface FileRoutesByFullPath {
   '/volantini': typeof VolantiniRouteRouteWithChildren
   '/design': typeof DesignRoute
   '/impostazioni': typeof ImpostazioniRoute
-  '/dispensa/nuovo': typeof DispensaNuovoRoute
   '/quale-conviene/$': typeof QualeConvieneSplatRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
   '/volantini/categorie': typeof VolantiniCategorieRoute
@@ -137,13 +148,15 @@ export interface FileRoutesByFullPath {
   '/quale-conviene/': typeof QualeConvieneIndexRoute
   '/utilita/': typeof UtilitaIndexRoute
   '/volantini/': typeof VolantiniIndexRoute
+  '/dispensa/marca/$id': typeof DispensaMarcaIdRoute
+  '/dispensa/marca/nuova': typeof DispensaMarcaNuovaRoute
   '/dispensa/prodotto/$id': typeof DispensaProdottoIdRoute
+  '/dispensa/prodotto/nuovo': typeof DispensaProdottoNuovoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/design': typeof DesignRoute
   '/impostazioni': typeof ImpostazioniRoute
-  '/dispensa/nuovo': typeof DispensaNuovoRoute
   '/quale-conviene/$': typeof QualeConvieneSplatRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
   '/volantini/categorie': typeof VolantiniCategorieRoute
@@ -155,7 +168,10 @@ export interface FileRoutesByTo {
   '/quale-conviene': typeof QualeConvieneIndexRoute
   '/utilita': typeof UtilitaIndexRoute
   '/volantini': typeof VolantiniIndexRoute
+  '/dispensa/marca/$id': typeof DispensaMarcaIdRoute
+  '/dispensa/marca/nuova': typeof DispensaMarcaNuovaRoute
   '/dispensa/prodotto/$id': typeof DispensaProdottoIdRoute
+  '/dispensa/prodotto/nuovo': typeof DispensaProdottoNuovoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -164,7 +180,6 @@ export interface FileRoutesById {
   '/volantini': typeof VolantiniRouteRouteWithChildren
   '/design': typeof DesignRoute
   '/impostazioni': typeof ImpostazioniRoute
-  '/dispensa/nuovo': typeof DispensaNuovoRoute
   '/quale-conviene/$': typeof QualeConvieneSplatRoute
   '/utilita/$slug': typeof UtilitaSlugRoute
   '/volantini/categorie': typeof VolantiniCategorieRoute
@@ -176,7 +191,10 @@ export interface FileRoutesById {
   '/quale-conviene/': typeof QualeConvieneIndexRoute
   '/utilita/': typeof UtilitaIndexRoute
   '/volantini/': typeof VolantiniIndexRoute
+  '/dispensa/marca/$id': typeof DispensaMarcaIdRoute
+  '/dispensa/marca/nuova': typeof DispensaMarcaNuovaRoute
   '/dispensa/prodotto/$id': typeof DispensaProdottoIdRoute
+  '/dispensa/prodotto/nuovo': typeof DispensaProdottoNuovoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -186,7 +204,6 @@ export interface FileRouteTypes {
     | '/volantini'
     | '/design'
     | '/impostazioni'
-    | '/dispensa/nuovo'
     | '/quale-conviene/$'
     | '/utilita/$slug'
     | '/volantini/categorie'
@@ -198,13 +215,15 @@ export interface FileRouteTypes {
     | '/quale-conviene/'
     | '/utilita/'
     | '/volantini/'
+    | '/dispensa/marca/$id'
+    | '/dispensa/marca/nuova'
     | '/dispensa/prodotto/$id'
+    | '/dispensa/prodotto/nuovo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/design'
     | '/impostazioni'
-    | '/dispensa/nuovo'
     | '/quale-conviene/$'
     | '/utilita/$slug'
     | '/volantini/categorie'
@@ -216,7 +235,10 @@ export interface FileRouteTypes {
     | '/quale-conviene'
     | '/utilita'
     | '/volantini'
+    | '/dispensa/marca/$id'
+    | '/dispensa/marca/nuova'
     | '/dispensa/prodotto/$id'
+    | '/dispensa/prodotto/nuovo'
   id:
     | '__root__'
     | '/'
@@ -224,7 +246,6 @@ export interface FileRouteTypes {
     | '/volantini'
     | '/design'
     | '/impostazioni'
-    | '/dispensa/nuovo'
     | '/quale-conviene/$'
     | '/utilita/$slug'
     | '/volantini/categorie'
@@ -236,7 +257,10 @@ export interface FileRouteTypes {
     | '/quale-conviene/'
     | '/utilita/'
     | '/volantini/'
+    | '/dispensa/marca/$id'
+    | '/dispensa/marca/nuova'
     | '/dispensa/prodotto/$id'
+    | '/dispensa/prodotto/nuovo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -303,13 +327,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DispensaIndexRouteImport
       parentRoute: typeof DispensaRouteRoute
     }
-    '/dispensa/nuovo': {
-      id: '/dispensa/nuovo'
-      path: '/nuovo'
-      fullPath: '/dispensa/nuovo'
-      preLoaderRoute: typeof DispensaNuovoRouteImport
-      parentRoute: typeof DispensaRouteRoute
-    }
     '/quale-conviene/': {
       id: '/quale-conviene/'
       path: '/quale-conviene'
@@ -373,6 +390,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VolantiniPresetRouteImport
       parentRoute: typeof VolantiniRouteRoute
     }
+    '/dispensa/marca/$id': {
+      id: '/dispensa/marca/$id'
+      path: '/marca/$id'
+      fullPath: '/dispensa/marca/$id'
+      preLoaderRoute: typeof DispensaMarcaIdRouteImport
+      parentRoute: typeof DispensaRouteRoute
+    }
+    '/dispensa/marca/nuova': {
+      id: '/dispensa/marca/nuova'
+      path: '/marca/nuova'
+      fullPath: '/dispensa/marca/nuova'
+      preLoaderRoute: typeof DispensaMarcaNuovaRouteImport
+      parentRoute: typeof DispensaRouteRoute
+    }
     '/dispensa/prodotto/$id': {
       id: '/dispensa/prodotto/$id'
       path: '/prodotto/$id'
@@ -380,19 +411,30 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DispensaProdottoIdRouteImport
       parentRoute: typeof DispensaRouteRoute
     }
+    '/dispensa/prodotto/nuovo': {
+      id: '/dispensa/prodotto/nuovo'
+      path: '/prodotto/nuovo'
+      fullPath: '/dispensa/prodotto/nuovo'
+      preLoaderRoute: typeof DispensaProdottoNuovoRouteImport
+      parentRoute: typeof DispensaRouteRoute
+    }
   }
 }
 
 interface DispensaRouteRouteChildren {
-  DispensaNuovoRoute: typeof DispensaNuovoRoute
   DispensaIndexRoute: typeof DispensaIndexRoute
+  DispensaMarcaIdRoute: typeof DispensaMarcaIdRoute
+  DispensaMarcaNuovaRoute: typeof DispensaMarcaNuovaRoute
   DispensaProdottoIdRoute: typeof DispensaProdottoIdRoute
+  DispensaProdottoNuovoRoute: typeof DispensaProdottoNuovoRoute
 }
 
 const DispensaRouteRouteChildren: DispensaRouteRouteChildren = {
-  DispensaNuovoRoute: DispensaNuovoRoute,
   DispensaIndexRoute: DispensaIndexRoute,
+  DispensaMarcaIdRoute: DispensaMarcaIdRoute,
+  DispensaMarcaNuovaRoute: DispensaMarcaNuovaRoute,
   DispensaProdottoIdRoute: DispensaProdottoIdRoute,
+  DispensaProdottoNuovoRoute: DispensaProdottoNuovoRoute,
 }
 
 const DispensaRouteRouteWithChildren = DispensaRouteRoute._addFileChildren(

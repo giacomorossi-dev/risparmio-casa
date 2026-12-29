@@ -1,30 +1,30 @@
-// «Da controllare»: le voci a occhio mai controllate o non controllate da più di 3
+// «Da controllare»: i prodotti a occhio mai controllati o non controllati da più di 3
 // settimane, coi livelli a portata di clic e «Va bene così», che conferma il livello.
-// Il riquadro c'è sempre: vuoto, dice che è tutto a posto.
+// Lo si sceglie in «Mostra», al posto delle categorie: vuoto, dice che è tutto a posto.
 import { Button } from '@rc/ui/components/button';
 import { useEffect, useId, useRef } from 'react';
 
-import { type DispensaProduct, needsCheck, productLabel } from '../lib/stock.ts';
+import { type DispensaGroup, needsCheck } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 import { useNow } from '../lib/useNow.ts';
 import { LevelButtons } from './LevelButtons.tsx';
 
 export function ToCheck({
-  products,
-  unread = false,
+  groups,
+  searching = false,
 }: {
-  products: readonly DispensaProduct[];
-  /** La dispensa non si è mai letta: un elenco vuoto non vuol dire tutto a posto. */
-  unread?: boolean;
+  groups: readonly DispensaGroup[];
+  /** I prodotti sono quelli di una ricerca: vuoto non vuol dire tutto a posto. */
+  searching?: boolean;
 }) {
-  const { updateProduct } = useDispensa();
+  const { updateGroup } = useDispensa();
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
   const now = useNow();
-  const due = products
-    .filter((p) => needsCheck(p, now))
-    .sort((a, b) => productLabel(a).localeCompare(productLabel(b), 'it'));
+  const due = groups
+    .filter((g) => needsCheck(g, now))
+    .sort((a, b) => a.name.localeCompare(b.name, 'it'));
 
   // Una voce controllata esce dall'elenco: il fuoco va sulla voce che la seguiva (o, se
   // non ce n'è, su quella prima), o sul titolo se non resta niente. Si guarda per id: le
@@ -45,7 +45,7 @@ export function ToCheck({
   const check = (index: number, id: string, level: number) => {
     const ids = due.map((p) => p.id);
     leaving.current = { id, after: [...ids.slice(index + 1), ...ids.slice(0, index).reverse()] };
-    void updateProduct(id, { level }).then((saved) => {
+    void updateGroup(id, { level }).then((saved) => {
       // Non salvata: la voce resta, e il fuoco con lei.
       if (!saved && leaving.current?.id === id) leaving.current = null;
     });
@@ -67,13 +67,15 @@ export function ToCheck({
           Da controllare
         </h2>
         <p className="text-muted-foreground text-sm">
-          Le voci a occhio che non guardi da più di 3 settimane: quanto ne resta?
+          I prodotti a occhio che non guardi da più di 3 settimane: quanto ne resta?
         </p>
       </div>
-      {unread ? (
-        <p className="text-sm">Da rileggere: la dispensa non ha risposto.</p>
-      ) : due.length === 0 ? (
-        <p className="text-sm">Tutto a posto: niente da controllare.</p>
+      {due.length === 0 ? (
+        <p className="text-sm">
+          {searching
+            ? 'Niente da controllare, con questa ricerca.'
+            : 'Tutto a posto: niente da controllare.'}
+        </p>
       ) : (
         <ul className="grid gap-3">
           {due.map((p, i) => (
@@ -82,17 +84,13 @@ export function ToCheck({
               data-row={p.id}
               className="flex flex-wrap items-center justify-between gap-2"
             >
-              <span className="font-medium">{productLabel(p)}</span>
+              <span className="font-medium">{p.name}</span>
               <div className="flex flex-wrap items-center gap-2">
-                <LevelButtons
-                  name={productLabel(p)}
-                  level={p.level}
-                  onChoose={(l) => check(i, p.id, l)}
-                />
+                <LevelButtons name={p.name} level={p.level} onChoose={(l) => check(i, p.id, l)} />
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`Va bene così: ${productLabel(p)}`}
+                  aria-label={`Va bene così: ${p.name}`}
                   disabled={p.level === null}
                   focusableWhenDisabled
                   className="aria-disabled:opacity-50"

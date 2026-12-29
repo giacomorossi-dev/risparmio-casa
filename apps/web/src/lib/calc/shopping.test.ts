@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import {
   comparePrices,
+  measureOf,
   priceChange,
   readQuantity,
   unitPriceDecimals,
@@ -155,6 +156,37 @@ describe('readQuantity', () => {
     const r = readQuantity('ml');
     expect(r.unit).toBe('ml');
     expect(r.quantity).toBeNaN();
+  });
+});
+
+describe('measureOf (quanto c’è in una confezione)', () => {
+  test.each([
+    [0.5, 'Litro', { per: 'l', amount: 0.5 }],
+    [500, 'ml', { per: 'l', amount: 0.5 }],
+    [75, 'cl', { per: 'l', amount: 0.75 }],
+    [250, 'g', { per: 'kg', amount: 0.25 }],
+    [1, 'Kilo', { per: 'kg', amount: 1 }],
+    [80, 'Lavaggio', { per: 'lavaggio', amount: 80 }],
+    [30, 'capsule', { per: 'capsula', amount: 30 }],
+    [1, 'Unità', { per: 'pz', amount: 1 }],
+    [6, ' pezzi ', { per: 'pz', amount: 6 }],
+    // Le unità scritte per intero, come le suggerisce la pagina della variante.
+    [500, 'Grammo', { per: 'kg', amount: 0.5 }],
+    [250, 'grammi', { per: 'kg', amount: 0.25 }],
+    [1, 'Chilogrammo', { per: 'kg', amount: 1 }],
+    [2, 'kilogrammi', { per: 'kg', amount: 2 }],
+    [750, 'Millilitri', { per: 'l', amount: 0.75 }],
+    [33, 'centilitro', { per: 'l', amount: 0.33 }],
+  ])('%s %s', (qty, unit, measure) => {
+    expect(measureOf(qty, unit)).toEqual(measure);
+  });
+
+  test('senza quantità, senza unità o con un’unità che non si legge: niente', () => {
+    expect(measureOf(null, 'Litro')).toBeNull();
+    expect(measureOf(0, 'Litro')).toBeNull();
+    expect(measureOf(1, null)).toBeNull();
+    expect(measureOf(1, 'Pacco da 100')).toBeNull();
+    expect(measureOf(1, 'Confezione da 12 500 strappi 2 veli')).toBeNull();
   });
 });
 
