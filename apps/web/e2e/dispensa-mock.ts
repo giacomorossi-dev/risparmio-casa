@@ -3,7 +3,7 @@
 // `photos`, `deleted`, `sectionWrites`, `groupWrites`). I prodotti di partenza dicono anche
 // la loro voce (nome, sezione, modo, livello): una voce per sezione + nome, come la
 // migrazione; `opts.groups` aggiunge soglie o voci senza varianti.
-import type { Page, Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 
 export interface MockGroup {
   id: string;
@@ -216,7 +216,11 @@ export async function mockDispensaApi(
     /** Le voci create, cambiate e cancellate, nell'ordine. */
     groupWrites: [] as { method: string; id?: string; body?: Record<string, unknown> }[],
     links: links.map((l) => ({ packId: null, ...l })),
-    stockIns: [] as { id: string; items: { target: Record<string, string> }[] }[],
+    stockIns: [] as {
+      id: string;
+      items: { target: Record<string, string> }[];
+      store?: { name: string; retailerSlug?: string };
+    }[],
     created: [] as Record<string, unknown>[],
     patches: [] as { id: string; body: Record<string, unknown> }[],
     movements: [] as { id: string; body: { type: 'add' | 'remove'; quantity: number } }[],
@@ -485,4 +489,14 @@ export async function mockDispensaApi(
     return route.fulfill(response);
   });
   return state;
+}
+
+/**
+ * Apre il prodotto (la freccia «Mostra marche e prezzi di X»), se non è già aperto: le marche,
+ * con foto, −1/+1, ⋯ e confezioni, ci sono solo così.
+ */
+export async function openGroup(page: Page, groupName: string): Promise<void> {
+  const toggle = page.getByRole('button', { name: `Mostra marche e prezzi di ${groupName}` });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 }

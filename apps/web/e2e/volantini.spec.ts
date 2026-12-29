@@ -683,7 +683,9 @@ test.describe('volantini', () => {
     await expect.poll(async () => (await name.boundingBox())?.width ?? 0).toBeGreaterThan(20);
   });
 
-  test('il gruppo di un prodotto dice cosa c’è in dispensa, e se ti serve', async ({ page }) => {
+  test('il gruppo di un prodotto dice cosa c’è in dispensa, e se è da comprare', async ({
+    page,
+  }) => {
     await mockVolantiniApi(page);
     await mockDispensaApi(
       page,
@@ -694,17 +696,16 @@ test.describe('volantini', () => {
       [{ productKey: 'latte', productId: DISPENSA_FIRST }],
     );
     await page.goto('/volantini');
-    // Ne resta un pezzo: ti serve, a parole anche nell'elenco.
-    await expect(groupButton(page, /^latte/)).toContainText('ti serve');
-    await expect(groupButton(page, /^pasta/)).not.toContainText('ti serve');
+    // Ne resta un pezzo: è poco, e nell'elenco c'è la pillola del livello.
+    await expect(groupButton(page, /^latte/)).toContainText('Poco');
+    await expect(groupButton(page, /^pasta/)).not.toContainText(/Poco|Terminato/);
     const latte = page.getByRole('region', { name: 'latte', exact: true });
-    await expect(latte).toContainText('In dispensa: 1 pezzo');
-    await expect(latte).toContainText('ti serve');
+    await expect(latte).toContainText('In dispensa: 1 pezzo · poco');
+    await expect(latte).not.toContainText('ti serve');
     // La pasta non è collegata: lo dice, e dice come si collega.
     await groupButton(page, /^pasta/).click();
     const pasta = page.getByRole('region', { name: 'pasta', exact: true });
     await expect(pasta).toContainText('Non ancora in dispensa');
-    await expect(pasta).not.toContainText('ti serve');
   });
 
   test('in dispensa conta anche le altre marche del prodotto collegato', async ({ page }) => {
@@ -1857,11 +1858,69 @@ test.describe('volantini', () => {
 
     await expect(stock).toBeHidden();
     expect(dispensa.stockIns).toHaveLength(1);
+    // Il latte va nella sua prima confezione (la singola); l'insegna dello scontrino viaggia
+    // col carico.
+    const singola = dispensa.products.find((p) => p.id === DISPENSA_FIRST)?.packs[0]?.id;
     expect(dispensa.stockIns[0]?.items).toEqual([
-      { productKey: 'latte', target: { productId: DISPENSA_FIRST }, quantity: 2 },
+      {
+        productKey: 'latte',
+        target: { productId: DISPENSA_FIRST, packId: singola },
+        quantity: 2,
+      },
       { productKey: 'pane', target: { newName: 'pane' }, quantity: 1 },
     ]);
+    expect(dispensa.stockIns[0]?.store).toEqual({ name: 'Conad', retailerSlug: 'conad' });
     await expect(page.getByText('In dispensa: 2 prodotti aggiornati.')).toBeVisible();
+  });
+
+  test('«Metti in dispensa» con le confezioni: parte da quella ricordata, 2 pacchi da 6 sono 12 pezzi', async ({
+    page,
+  }) => {
+    const SIX = '00000000-0000-4000-8000-0000000009a6';
+    await mockVolantiniApi(page, { state: { shoppingList: [{ ...LATTE, query: 'latte' }] } });
+    const dispensa = await mockDispensaApi(
+      page,
+      [
+        {
+          name: 'Latte',
+          brand: 'Granarolo',
+          packageQty: 1,
+          unit: 'Litro',
+          packs: [
+            { id: '00000000-0000-4000-8000-0000000009a1', pieces: 1, price: 1.2 },
+            { id: SIX, pieces: 6, price: 6 },
+          ],
+        },
+      ],
+      [{ productKey: 'latte', productId: DISPENSA_FIRST, packId: SIX }],
+    );
+    await page.goto('/volantini?scheda=lista');
+    await page.getByRole('button', { name: 'Ho fatto la spesa' }).click();
+    const close = page.getByRole('dialog', { name: 'Ho fatto la spesa da Conad' });
+    await close.getByRole('checkbox', { name: 'Preso: Latte intero 1 l' }).click();
+    await close.getByLabel('Quantità di Latte intero 1 l').fill('2');
+    await close.getByRole('button', { name: 'Registra la spesa' }).click();
+
+    const stock = page.getByRole('dialog', { name: 'Metti in dispensa' });
+    const where = stock.getByRole('combobox', { name: 'Dove va «Latte intero 1 l»' });
+    await expect(where).toContainText('Granarolo Latte · 1 Litro · Pacco da 6');
+    await expect(stock.getByText('+12 pezzi')).toBeVisible();
+    // Una voce per confezione, dalla più piccola.
+    await where.click();
+    await expect(page.getByRole('option', { name: /^Granarolo Latte/ })).toHaveText([
+      'Granarolo Latte · 1 Litro · Singola',
+      'Granarolo Latte · 1 Litro · Pacco da 6',
+    ]);
+    await page.getByRole('option', { name: 'Granarolo Latte · 1 Litro · Singola' }).click();
+    await expect(stock.getByText('+2 pezzi')).toBeVisible();
+    await where.click();
+    await page.getByRole('option', { name: 'Granarolo Latte · 1 Litro · Pacco da 6' }).click();
+    await stock.getByRole('button', { name: 'Metti in dispensa' }).click();
+
+    await expect(stock).toBeHidden();
+    expect(dispensa.stockIns[0]?.items).toEqual([
+      { productKey: 'latte', target: { productId: DISPENSA_FIRST, packId: SIX }, quantity: 2 },
+    ]);
   });
 
   test('«Metti in dispensa» non si chiude per sbaglio', async ({ page }) => {
