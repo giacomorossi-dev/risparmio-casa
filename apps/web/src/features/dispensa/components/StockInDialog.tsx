@@ -40,6 +40,7 @@ import {
   stockInItems,
   stockInOptions,
 } from '../lib/stockIn.ts';
+import { rememberStore, type StoreRef } from '../lib/stores.ts';
 import type { PantryProduct } from '../lib/usePantry.ts';
 import { useStockIn } from '../lib/useStockIn.ts';
 
@@ -109,7 +110,16 @@ function StockInRow({
 const goneText = (names: readonly string[]) =>
   `Non c’è più il prodotto scelto per ${names.map((n) => `«${n}»`).join(', ')}: scegli di nuovo dove va${names.length === 1 ? '' : 'nno'}.`;
 
-export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: () => void }) {
+export function StockInDialog({
+  bought,
+  store,
+  onClose,
+}: {
+  bought: Bought[];
+  /** l'insegna dello scontrino: va su ogni carico */
+  store?: StoreRef | undefined;
+  onClose: () => void;
+}) {
   const { data, error: loadError, submit, reload } = useStockIn();
   const navigate = useNavigate();
   const [choices, setChoices] = useState<Choice[] | null>(null);
@@ -146,7 +156,7 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
   const confirm = async () => {
     if (busy || items.length === 0) return;
     setBusy(true);
-    const result = await submit(id, items);
+    const result = await submit(id, items, store);
     setBusy(false);
     if ('error' in result) {
       setError(result.error);
@@ -154,6 +164,7 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
       reload();
       return;
     }
+    if (store) rememberStore(store);
     onClose();
     const n = result.updated;
     toast(`In dispensa: ${n === 1 ? '1 prodotto aggiornato' : `${n} prodotti aggiornati`}.`, {

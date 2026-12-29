@@ -319,50 +319,6 @@
           }
         }
       },
-      "DispensaStore": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "address": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "createdAt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "address",
-          "createdAt"
-        ]
-      },
-      "DispensaStoreInput": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120
-          },
-          "address": {
-            "type": "string",
-            "maxLength": 240
-          }
-        },
-        "required": [
-          "name"
-        ]
-      },
       "DispensaGroup": {
         "type": "object",
         "properties": {
@@ -641,21 +597,13 @@
               "number",
               "null"
             ]
-          },
-          "storeId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
           }
         },
         "required": [
           "id",
           "pieces",
           "price",
-          "unitPrice",
-          "storeId"
+          "unitPrice"
         ]
       },
       "DispensaProductInput": {
@@ -748,13 +696,6 @@
             ],
             "minimum": 0,
             "maximum": 1000000
-          },
-          "storeId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
           }
         },
         "required": [
@@ -785,12 +726,8 @@
           "occurredAt": {
             "type": "string"
           },
-          "storeId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
+          "store": {
+            "$ref": "#/components/schemas/DispensaStore"
           },
           "createdAt": {
             "type": "string"
@@ -802,8 +739,29 @@
           "type",
           "quantity",
           "occurredAt",
-          "storeId",
+          "store",
           "createdAt"
+        ]
+      },
+      "DispensaStore": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "retailerSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "retailerSlug"
         ]
       },
       "DispensaMovementInput": {
@@ -824,14 +782,31 @@
             "type": "string",
             "format": "date-time"
           },
-          "storeId": {
-            "type": "string",
-            "format": "uuid"
+          "store": {
+            "$ref": "#/components/schemas/DispensaStoreRef"
           }
         },
         "required": [
           "type",
           "quantity"
+        ]
+      },
+      "DispensaStoreRef": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "retailerSlug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "DispensaLink": {
@@ -875,6 +850,9 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "store": {
+            "$ref": "#/components/schemas/DispensaStoreRef"
           },
           "items": {
             "type": "array",
@@ -2354,141 +2332,6 @@
         "responses": {
           "204": {
             "description": "Eliminata"
-          },
-          "401": {
-            "description": "Non autenticato"
-          },
-          "404": {
-            "description": "Risorsa non trovata"
-          }
-        }
-      }
-    },
-    "/api/dispensa/stores": {
-      "get": {
-        "summary": "Lista negozi",
-        "responses": {
-          "200": {
-            "description": "Negozi",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DispensaStore"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Non autenticato"
-          },
-          "404": {
-            "description": "Risorsa non trovata"
-          }
-        }
-      },
-      "post": {
-        "summary": "Crea negozio",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DispensaStoreInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Negozio creato",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DispensaStore"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Non autenticato"
-          },
-          "404": {
-            "description": "Risorsa non trovata"
-          }
-        }
-      }
-    },
-    "/api/dispensa/stores/{id}": {
-      "patch": {
-        "summary": "Aggiorna negozio",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 120
-                  },
-                  "address": {
-                    "type": "string",
-                    "maxLength": 240
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Negozio aggiornato",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DispensaStore"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Non autenticato"
-          },
-          "404": {
-            "description": "Risorsa non trovata"
-          }
-        }
-      },
-      "delete": {
-        "summary": "Elimina negozio",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Eliminato"
           },
           "401": {
             "description": "Non autenticato"

@@ -1,6 +1,6 @@
 import { Button, buttonVariants } from '@rc/ui/components/button';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { Plus, Store, Tags } from 'lucide-react';
+import { Plus, Tags } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { appBySlug } from '../../apps.ts';
@@ -11,7 +11,6 @@ import {
   type DispensaShow,
 } from '../../features/dispensa/components/DispensaFilters.tsx';
 import { ProductTable } from '../../features/dispensa/components/ProductTable.tsx';
-import { StoresDialog } from '../../features/dispensa/components/StoresDialog.tsx';
 import { ToCheck } from '../../features/dispensa/components/ToCheck.tsx';
 import {
   matchesSearch,
@@ -32,7 +31,6 @@ export const Route = createFileRoute('/dispensa/')({
 
 function DispensaIndex() {
   const { groups, products, sections, loading, loaded, error, returnFocus } = useDispensa();
-  const [storesOpen, setStoresOpen] = useState(false);
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [show, setShow] = useState<DispensaShow>('all');
@@ -82,9 +80,6 @@ function DispensaIndex() {
           >
             <Plus className="size-4" /> Nuovo prodotto
           </Link>
-          <Button variant="outline" onClick={() => setStoresOpen(true)}>
-            <Store className="size-4" /> Negozi
-          </Button>
           <Button variant="outline" onClick={() => setSectionsOpen(true)}>
             <Tags className="size-4" /> Categorie
           </Button>
@@ -130,7 +125,6 @@ function DispensaIndex() {
         )}
       </div>
 
-      {storesOpen && <StoresDialog open onOpenChange={(o) => !o && setStoresOpen(false)} />}
       {sectionsOpen && <CategoriesDialog open onOpenChange={(o) => !o && setSectionsOpen(false)} />}
     </div>
   );

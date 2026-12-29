@@ -25,7 +25,6 @@ export interface MockPack {
   pieces: number;
   price: number | null;
   unitPrice: number | null;
-  storeId: string | null;
 }
 
 /** Un prodotto di partenza: la variante e i campi della sua voce. */
@@ -55,14 +54,13 @@ const STAMP = '2026-12-01T10:00:00.000Z';
 export const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
 /**
- * Un prodotto di partenza come lo scrivono i test: prezzo e negozio di comodo diventano la
- * sua confezione singola, se non dice le sue confezioni.
+ * Un prodotto di partenza come lo scrivono i test: il prezzo di comodo diventa la sua
+ * confezione singola, se non dice le sue confezioni.
  */
 export type MockProductInput = Partial<Omit<MockProduct, 'packs'>> & {
   name: string;
   packs?: Partial<MockPack>[];
   packagePrice?: number | null;
-  storeId?: string | null;
 };
 
 let packSeq = 0;
@@ -77,12 +75,11 @@ const packsOf = (packs: Partial<MockPack>[], packageQty: number | null): MockPac
       pieces,
       price,
       unitPrice: price !== null && packageQty ? price / (packageQty * pieces) : null,
-      storeId: k.storeId ?? null,
     };
   });
 
 const product = (
-  { packagePrice = null, storeId = null, packs, ...over }: MockProductInput,
+  { packagePrice = null, packs, ...over }: MockProductInput,
   i: number,
 ): MockProduct => {
   const packageQty = over.packageQty ?? null;
@@ -93,7 +90,7 @@ const product = (
     variantName: null,
     packageQty: null,
     unit: null,
-    packs: packsOf(packs ?? [{ pieces: 1, price: packagePrice, storeId }], packageQty),
+    packs: packsOf(packs ?? [{ pieces: 1, price: packagePrice }], packageQty),
     choice: null,
     note: null,
     sectionId: null,
@@ -133,11 +130,12 @@ export interface MockOptions {
   failPhotos?: boolean;
   /** I file delle foto non si scaricano (404): la scheda deve mostrare il segnaposto. */
   brokenPhotoFiles?: boolean;
-  /** Le categorie e i negozi di partenza (le categorie in quest'ordine, se non dicono la posizione). */
+  /** Le categorie di partenza (in quest'ordine, se non dicono la posizione). */
   sections?: MockSection[];
   /** Il riordino delle categorie risponde 409, come se un'altra scheda le avesse cambiate. */
   failOrder?: boolean;
-  stores?: MockNamed[];
+  /** Le insegne dei Volantini, per il negozio dei carichi (se no non le serve). */
+  retailers?: { slug: string; name: string; kind?: 'store' | 'brand' }[];
   /** Soglie e altro per le voci (per nome), o voci senza varianti. */
   groups?: (Partial<MockGroup> & { name: string })[];
 }
@@ -225,7 +223,6 @@ export async function mockDispensaApi(
     sections: (opts.sections ?? []).map(
       (s, i): Required<MockSection> => ({ icon: 'package', color: 'grigio', position: i, ...s }),
     ),
-    stores: [...(opts.stores ?? [])],
     /** Le sezioni create, rinominate e cancellate, nell'ordine. */
     sectionWrites: [] as { method: string; id?: string; body?: Record<string, unknown> }[],
     /** Gli id dei prodotti cancellati. */
@@ -271,7 +268,6 @@ export async function mockDispensaApi(
     '/products': () => state.products.map(served),
     '/groups': () => [...state.groups].sort(byName),
     '/links': () => state.links,
-    '/stores': () => state.stores.map((s) => ({ address: null, createdAt: STAMP, ...s })),
     '/sections': () =>
       [...state.sections]
         .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
@@ -452,6 +448,19 @@ export async function mockDispensaApi(
   const failing = (method: string) =>
     method === 'PATCH' && state.failedPatches < (opts.failPatches ?? 0);
 
+  // Solo se il test le dice: negli e2e dei Volantini le insegne le serve il loro mock.
+  const { retailers } = opts;
+  if (retailers)
+    await page.route('**/api/volantini/retailers', (route) =>
+      route.fulfill({
+        json: retailers.map((r) => ({
+          imageUrl: '',
+          category: 'iper-e-supermercati',
+          kind: 'store',
+          ...r,
+        })),
+      }),
+    );
   await page.route('**/api/dispensa/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^.*\/api\/dispensa/, '');

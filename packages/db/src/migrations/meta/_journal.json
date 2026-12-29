@@ -176,6 +176,20 @@
       "when": 1798504257196,
       "tag": "0024_dispensa_confezioni",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798505484983,
+      "tag": "0025_dispensa_via_i_negozi",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798505485535,
+      "tag": "0026_dispensa_negozio_nel_carico",
+      "breakpoints": true
     }
   ]
 }

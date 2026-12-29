@@ -101,21 +101,19 @@ function Cheapest() {
 const ROW_GRID = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3';
 
 /**
- * Una confezione della marca: «Pacco da 6 2,10 €», poi prezzo al pezzo, per unità e
- * negozio, e «più conveniente» se è quella che costa meno tra tutte quelle del prodotto.
+ * Una confezione della marca: «Pacco da 6 2,10 €», poi prezzo al pezzo e per unità, e
+ * «più conveniente» se è quella che costa meno tra tutte quelle del prodotto.
  */
 function PackLine({
   product,
   pack,
-  store,
   cheapest,
 }: {
   product: DispensaProduct;
   pack: DispensaPack;
-  store: string | null;
   cheapest: boolean;
 }) {
-  const details = packDetails(product, pack, store);
+  const details = packDetails(product, pack);
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm break-words">
       <span>
@@ -134,8 +132,6 @@ function PackLine({
 
 interface MarcaProps {
   product: DispensaProduct;
-  /** Il nome di un negozio dal suo id. */
-  storeName: (id: string | null) => string | null;
   /** Le confezioni più convenienti, di tutta la dispensa. */
   cheapest: ReadonlySet<string>;
   /** −1 e +1 qui solo con più marche: con una sola stanno nella riga del prodotto. */
@@ -148,7 +144,7 @@ interface MarcaProps {
  * quanto c'è in un pezzo, una riga per confezione ed Extra. Sul telefono −1/+1 vanno sotto,
  * per lasciare posto al nome.
  */
-function MarcaRow({ product, storeName, cheapest, stock, onAction }: MarcaProps) {
+function MarcaRow({ product, cheapest, stock, onAction }: MarcaProps) {
   const size = sizeText(product);
   return (
     <li
@@ -172,7 +168,6 @@ function MarcaRow({ product, storeName, cheapest, stock, onAction }: MarcaProps)
               key={pack.id}
               product={product}
               pack={pack}
-              store={storeName(pack.storeId)}
               cheapest={cheapest.has(pack.id)}
             />
           ))}
@@ -198,8 +193,8 @@ interface ProductRowProps {
   needed: boolean;
   open: boolean;
   onToggle: () => void;
-  /** I negozi e le confezioni più convenienti: si calcolano sull'elenco intero. */
-  marca: Pick<MarcaProps, 'storeName' | 'cheapest'>;
+  /** Le confezioni più convenienti: si calcolano sull'elenco intero. */
+  marca: Pick<MarcaProps, 'cheapest'>;
   onAction: MarcaProps['onAction'];
   onGroupAction: (action: GroupAction, group: DispensaGroup, from: HTMLElement | null) => void;
 }
@@ -400,10 +395,8 @@ export function ProductTable({
   /** `all` o `needed`: «Da controllare» sta al posto della tabella. */
   show: DispensaShow;
 }) {
-  const { groups, products, sections, stores, deleteProduct, deleteGroup, returnFocus } =
-    useDispensa();
+  const { groups, products, sections, deleteProduct, deleteGroup, returnFocus } = useDispensa();
   const marca = {
-    storeName: (id: string | null) => stores.find((s) => s.id === id)?.name ?? null,
     cheapest: cheapestPackIds(products),
   };
   const needed = neededGroupIds(groups, products);
@@ -430,8 +423,6 @@ export function ProductTable({
   const [loading, setLoading] = useState<DispensaProduct | null>(null);
   const [deleting, setDeleting] = useState<Deleting | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  // Memoria di sessione: l'ultimo negozio usato precompila i carichi.
-  const [lastStoreId, setLastStoreId] = useState<string | undefined>(undefined);
   const opener = useRef<HTMLElement | null>(null);
   const navigate = useNavigate();
   const deleted = useRef(false);
@@ -517,8 +508,6 @@ export function ProductTable({
           product={loading}
           open
           onOpenChange={(o) => !o && setLoading(null)}
-          lastStoreId={lastStoreId}
-          onStoreUsed={setLastStoreId}
         />
       )}
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>

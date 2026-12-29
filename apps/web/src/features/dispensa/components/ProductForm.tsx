@@ -31,14 +31,7 @@ import {
   readNumber,
   SaveBar,
 } from './formParts.tsx';
-import {
-  NO_STORE,
-  type PackDraft,
-  PacksField,
-  packDraft,
-  packsBody,
-  packWrong,
-} from './PacksField.tsx';
+import { type PackDraft, PacksField, packDraft, packsBody, packWrong } from './PacksField.tsx';
 import { PhotoField } from './PhotoField.tsx';
 
 const UNIT_SUGGESTIONS = [
@@ -65,7 +58,7 @@ const NONE = '__none__';
 const QTY_ERROR = 'Scrivi un numero più grande di zero, es. 0,75';
 
 /** Una marca nuova parte con la singola, senza prezzo. */
-const FIRST_PACK: PackDraft = { key: 'nuova', pieces: '1', price: '', storeId: NO_STORE };
+const FIRST_PACK: PackDraft = { key: 'nuova', pieces: '1', price: '' };
 
 /** Le confezioni per vedere se sono cambiate: la chiave per React non conta. */
 const packsKey = (packs: readonly PackDraft[]) =>
@@ -126,7 +119,7 @@ export function ProductForm({
   onDone: (outcome: ProductFormDone) => void;
 }) {
   const titleId = useId();
-  const { groups, stores, saveProduct } = useDispensa();
+  const { groups, saveProduct } = useDispensa();
   const groupLabelId = useId();
   const brandId = useId();
   const variantNameId = useId();
@@ -327,10 +320,10 @@ export function ProductForm({
 
           <FormSection title="Confezioni">
             <p className="text-muted-foreground text-sm">
-              La singola, il pacco da 6, da 12: ognuna col suo prezzo e il suo negozio. −1 e +1
-              contano i pezzi, un carico aggiunge tutti quelli della confezione.
+              La singola, il pacco da 6, da 12: ognuna col suo prezzo. −1 e +1 contano i pezzi, un
+              carico aggiunge tutti quelli della confezione; il negozio si sceglie lì.
             </p>
-            <PacksField packs={packs} stores={stores} onChange={setPacks} />
+            <PacksField packs={packs} onChange={setPacks} />
           </FormSection>
 
           <FormSection title="Qualità e note">

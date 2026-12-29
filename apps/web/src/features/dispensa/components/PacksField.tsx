@@ -1,21 +1,12 @@
 // Le confezioni di una marca nella sua pagina: una scheda per confezione (pezzi, prezzo,
-// negozio, «Togli») e «Aggiungi una confezione». Almeno una: l'ultima non si toglie.
+// «Togli») e «Aggiungi una confezione». Almeno una: l'ultima non si toglie. Il negozio no:
+// si sceglie nel carico.
 import { Button } from '@rc/ui/components/button';
-import { Label } from '@rc/ui/components/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@rc/ui/components/select';
 import { Plus, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { type DispensaPack, type DispensaStore, packName } from '../lib/stock.ts';
+import { type DispensaPack, packName } from '../lib/stock.ts';
 import { NumberField, numberText, readNumber } from './formParts.tsx';
-
-export const NO_STORE = '__none__';
 
 /** Una confezione come è scritta nella pagina. */
 export interface PackDraft {
@@ -24,7 +15,6 @@ export interface PackDraft {
   id?: string | undefined;
   pieces: string;
   price: string;
-  storeId: string;
 }
 
 const PIECES_ERROR = 'Scrivi un numero intero da 1 a 999, es. 6';
@@ -42,7 +32,6 @@ export const packDraft = (pack: DispensaPack): PackDraft => ({
   id: pack.id,
   pieces: String(pack.pieces),
   price: numberText(pack.price),
-  storeId: pack.storeId ?? NO_STORE,
 });
 
 export const packWrong = (d: PackDraft) =>
@@ -54,19 +43,16 @@ export const packsBody = (drafts: readonly PackDraft[]) =>
     ...(d.id ? { id: d.id } : {}),
     pieces: readPieces(d.pieces),
     price: readPrice(d.price),
-    storeId: d.storeId === NO_STORE ? null : d.storeId,
   }));
 
 function PackCard({
   draft,
-  stores,
   only,
   onChange,
   onRemove,
   piecesRef,
 }: {
   draft: PackDraft;
-  stores: readonly DispensaStore[];
   /** L'unica confezione: non si toglie. */
   only: boolean;
   onChange: (next: PackDraft) => void;
@@ -74,13 +60,8 @@ function PackCard({
   piecesRef: (el: HTMLInputElement | null) => void;
 }) {
   const titleId = useId();
-  const storeLabelId = useId();
   const pieces = readPieces(draft.pieces);
   const name = Number.isNaN(pieces) ? 'Confezione' : packName({ pieces });
-  const storeItems: Record<string, string> = {
-    [NO_STORE]: 'Nessuno',
-    ...Object.fromEntries(stores.map((s) => [s.id, s.name])),
-  };
   return (
     <li>
       <fieldset aria-labelledby={titleId} className="grid min-w-0 gap-4 rounded-2xl border p-4">
@@ -101,7 +82,7 @@ function PackCard({
             <X aria-hidden /> Togli
           </Button>
         </div>
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,6rem)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,6rem)_minmax(0,12rem)]">
           <NumberField
             label="Pezzi"
             placeholder="es. 6"
@@ -119,26 +100,6 @@ function PackCard({
             invalid={Number.isNaN(readPrice(draft.price))}
             error={PRICE_ERROR}
           />
-          <div className="grid min-w-0 content-start gap-2">
-            <Label id={storeLabelId}>Negozio</Label>
-            <Select
-              items={storeItems}
-              value={draft.storeId}
-              onValueChange={(v) => onChange({ ...draft, storeId: v ?? NO_STORE })}
-            >
-              <SelectTrigger className="w-full" aria-labelledby={`${storeLabelId} ${titleId}`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_STORE}>Nessuno</SelectItem>
-                {stores.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
         </div>
       </fieldset>
     </li>
@@ -147,11 +108,9 @@ function PackCard({
 
 export function PacksField({
   packs,
-  stores,
   onChange,
 }: {
   packs: readonly PackDraft[];
-  stores: readonly DispensaStore[];
   onChange: (packs: PackDraft[]) => void;
 }) {
   const addRef = useRef<HTMLButtonElement>(null);
@@ -168,7 +127,7 @@ export function PacksField({
 
   const add = () => {
     const key = `nuova-${nextKey.current++}`;
-    onChange([...packs, { key, pieces: '', price: '', storeId: NO_STORE }]);
+    onChange([...packs, { key, pieces: '', price: '' }]);
     setFocus(key);
   };
 
@@ -179,7 +138,6 @@ export function PacksField({
           <PackCard
             key={draft.key}
             draft={draft}
-            stores={stores}
             only={packs.length === 1}
             onChange={(next) => onChange(packs.map((p) => (p.key === draft.key ? next : p)))}
             onRemove={() => {

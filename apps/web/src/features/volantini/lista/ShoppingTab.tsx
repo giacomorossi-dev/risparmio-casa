@@ -16,6 +16,7 @@ import { ShoppingCart, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import { StockInDialog } from '../../dispensa/components/StockInDialog.tsx';
 import type { Bought } from '../../dispensa/lib/stockIn.ts';
+import type { StoreRef } from '../../dispensa/lib/stores.ts';
 import { CategoryBadge, NO_CATEGORY } from '../components/CategoryBadge.tsx';
 import { EmptyState } from '../components/EmptyState.tsx';
 import { PageLink } from '../components/PageLink.tsx';
@@ -123,7 +124,7 @@ function Receipt({
 }: {
   shop: string;
   items: ShoppingItem[];
-  onBought: (bought: Bought[], announce: () => void) => void;
+  onBought: (bought: Bought[], announce: () => void, store: StoreRef) => void;
 }) {
   const { catalog, categories } = useVolantini();
   const slug = items.find((i) => i.retailerSlug)?.retailerSlug;
@@ -173,7 +174,8 @@ function Receipt({
           forced={false}
           onDone={(bought, announce) => {
             setClosing(false);
-            if (bought.length > 0) onBought(bought, announce);
+            if (bought.length > 0)
+              onBought(bought, announce, { name: shop, ...(slug && { retailerSlug: slug }) });
           }}
           onCancel={() => setClosing(false)}
         />
@@ -193,15 +195,17 @@ export function ShoppingTab({ onGoToOffers }: { onGoToOffers: () => void }) {
     key: number;
     bought: Bought[];
     announce: () => void;
+    store: StoreRef;
   } | null>(null);
-  const onBought = (bought: Bought[], announce: () => void) =>
-    setStockIn((cur) => ({ key: (cur?.key ?? 0) + 1, bought, announce }));
+  const onBought = (bought: Bought[], announce: () => void, store: StoreRef) =>
+    setStockIn((cur) => ({ key: (cur?.key ?? 0) + 1, bought, announce, store }));
   return (
     <>
       {stockIn && (
         <StockInDialog
           key={stockIn.key}
           bought={stockIn.bought}
+          store={stockIn.store}
           onClose={() => {
             setStockIn(null);
             stockIn.announce();
@@ -228,7 +232,11 @@ export function ShoppingTab({ onGoToOffers }: { onGoToOffers: () => void }) {
 }
 
 /** Gli scontrini, uno per negozio, col totale da spendere. */
-function Receipts({ onBought }: { onBought: (bought: Bought[], announce: () => void) => void }) {
+function Receipts({
+  onBought,
+}: {
+  onBought: (bought: Bought[], announce: () => void, store: StoreRef) => void;
+}) {
   const { shopping } = useVolantini();
   const { items } = shopping;
   const purchased = items.some((i) => i.purchased);

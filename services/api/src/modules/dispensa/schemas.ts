@@ -6,7 +6,6 @@ import {
   type DispensaProduct,
   type DispensaSection,
   type DispensaStockMovement,
-  type DispensaStore,
 } from '@rc/db';
 import {
   CATEGORY_COLORS,
@@ -71,28 +70,20 @@ export const toSection = (row: DispensaSection): z.infer<typeof Section> => ({
 
 // ─── Negozio ─────────────────────────────────────────────────────────────────
 
-export const StoreInput = z
+/**
+ * Dove si è comprato: un'insegna dei Volantini (lo slug e il suo nome) o un negozio scritto
+ * a mano, che non è nell'elenco (Amazon, il mercato): allora solo il nome.
+ */
+export const StoreRef = z
   .object({
-    name: z.string().min(1).max(120),
-    address: z.string().max(240).optional(),
+    name: z.string().trim().min(1).max(120),
+    retailerSlug: z.string().trim().min(1).max(120).optional(),
   })
-  .openapi('DispensaStoreInput');
+  .openapi('DispensaStoreRef');
 
-export const Store = z
-  .object({
-    id: z.string().uuid(),
-    name: z.string(),
-    address: z.string().nullable(),
-    createdAt: z.string(),
-  })
+export const StoreOut = z
+  .object({ name: z.string(), retailerSlug: z.string().nullable() })
   .openapi('DispensaStore');
-
-export const toStore = (row: DispensaStore): z.infer<typeof Store> => ({
-  id: row.id,
-  name: row.name,
-  address: row.address,
-  createdAt: row.createdAt.toISOString(),
-});
 
 // ─── Prodotto ────────────────────────────────────────────────────────────────
 
@@ -165,7 +156,6 @@ export const PackInput = z
     pieces: z.number().int().min(1).max(999),
     /** prezzo della confezione in €; 0 va bene (un omaggio) */
     price: z.number().nonnegative().max(MAX_NUMBER).nullable().optional(),
-    storeId: z.string().uuid().nullable().optional(),
   })
   .openapi('DispensaPackInput');
 
@@ -176,7 +166,6 @@ export const Pack = z
     price: z.number().nullable(),
     /** € per unità di misura = prezzo / (quantità di un pezzo × pezzi); null se manca qualcosa */
     unitPrice: z.number().nullable(),
-    storeId: z.string().uuid().nullable(),
   })
   .openapi('DispensaPack');
 
@@ -239,7 +228,6 @@ export const toPack = (row: DispensaPack, packageQty: number | null): z.infer<ty
       price !== null && packageQty !== null && packageQty > 0
         ? price / (packageQty * row.pieces)
         : null,
-    storeId: row.storeId,
   };
 };
 
@@ -286,7 +274,8 @@ export const MovementInput = z
     quantity: z.number().int().positive(),
     /** ISO date; default = oggi */
     occurredAt: z.string().datetime().optional(),
-    storeId: z.string().uuid().optional(),
+    /** dove: solo per un carico */
+    store: StoreRef.optional(),
   })
   .openapi('DispensaMovementInput');
 
@@ -297,7 +286,7 @@ export const Movement = z
     type: z.enum(['add', 'remove']),
     quantity: z.number().int(),
     occurredAt: z.string(),
-    storeId: z.string().uuid().nullable(),
+    store: StoreOut.nullable(),
     createdAt: z.string(),
   })
   .openapi('DispensaMovement');
@@ -308,7 +297,7 @@ export const toMovement = (row: DispensaStockMovement): z.infer<typeof Movement>
   type: row.type,
   quantity: row.quantity,
   occurredAt: row.occurredAt.toISOString(),
-  storeId: row.storeId,
+  store: row.storeName ? { name: row.storeName, retailerSlug: row.retailerSlug } : null,
   createdAt: row.createdAt.toISOString(),
 });
 
@@ -337,6 +326,8 @@ export const StockInInput = z
   .object({
     /** scelto dal browser, lo stesso a ogni tentativo: riprovare non raddoppia */
     id: z.string().uuid(),
+    /** l'insegna dello scontrino: va su ogni carico */
+    store: StoreRef.optional(),
     items: z
       .array(
         z.object({

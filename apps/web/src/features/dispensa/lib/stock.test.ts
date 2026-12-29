@@ -24,17 +24,12 @@ import {
 } from './stock.ts';
 
 let nextId = 0;
-/** Prezzo e negozio di comodo: diventano la sua confezione singola. */
+/** Prezzo di comodo: diventa la sua confezione singola. */
 type ProductOver = Partial<DispensaProduct> & {
   name?: string;
   packagePrice?: number | null;
-  storeId?: string | null;
 };
-const product = ({
-  packagePrice = null,
-  storeId = null,
-  ...over
-}: ProductOver): DispensaProduct => {
+const product = ({ packagePrice = null, ...over }: ProductOver): DispensaProduct => {
   nextId += 1;
   const id = `00000000-0000-4000-8000-${String(nextId).padStart(12, '0')}`;
   const packageQty = over.packageQty ?? null;
@@ -53,7 +48,6 @@ const product = ({
         pieces: 1,
         price: packagePrice,
         unitPrice: packagePrice !== null && packageQty ? packagePrice / packageQty : null,
-        storeId,
       },
     ],
     choice: null,
@@ -104,7 +98,7 @@ const movement = (type: 'add' | 'remove', quantity: number): DispensaMovement =>
   type,
   quantity,
   occurredAt: '2026-01-01T00:00:00.000Z',
-  storeId: null,
+  store: null,
   createdAt: '2026-01-01T00:00:00.000Z',
 });
 

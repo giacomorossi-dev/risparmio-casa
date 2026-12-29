@@ -90,19 +90,15 @@ export const piecePriceText = (
     ? null
     : `${euro(pack.price / pack.pieces)} al pezzo`;
 
-/** Nei menu: «Pacco da 6 · 2,10 € · Esselunga», quello che c'è. */
-export const packLabel = (pack: PackLike, store: string | null): string =>
-  [packName(pack), pack.price === null ? null : euro(pack.price), store]
-    .filter(Boolean)
-    .join(' · ');
+/** Nei menu: «Pacco da 6 · 2,10 €», quello che c'è. */
+export const packLabel = (pack: PackLike): string =>
+  [packName(pack), pack.price === null ? null : euro(pack.price)].filter(Boolean).join(' · ');
 
-/** Dopo il prezzo di una confezione: «0,35 € al pezzo», «0,35 €/Litro», il negozio. */
+/** Dopo il prezzo di una confezione: «0,35 € al pezzo», «0,35 €/Litro». */
 export const packDetails = (
   p: Pick<DispensaProduct, 'packageQty' | 'unit'>,
   pack: PackLike,
-  store: string | null,
-): string[] =>
-  [piecePriceText(p, pack), unitPriceText(p, pack), store].filter((t): t is string => !!t);
+): string[] => [piecePriceText(p, pack), unitPriceText(p, pack)].filter((t): t is string => !!t);
 
 /**
  * Le confezioni più convenienti: tra almeno due confezioni (di tutte le marche dello stesso

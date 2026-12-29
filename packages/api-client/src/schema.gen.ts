@@ -279,187 +279,6 @@ export interface paths {
         };
         trace?: never;
     };
-    "/api/dispensa/stores": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lista negozi */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Negozi */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DispensaStore"][];
-                    };
-                };
-                /** @description Non autenticato */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Risorsa non trovata */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        /** Crea negozio */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["DispensaStoreInput"];
-                };
-            };
-            responses: {
-                /** @description Negozio creato */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DispensaStore"];
-                    };
-                };
-                /** @description Non autenticato */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Risorsa non trovata */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dispensa/stores/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Elimina negozio */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Eliminato */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Non autenticato */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Risorsa non trovata */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        /** Aggiorna negozio */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        name?: string;
-                        address?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Negozio aggiornato */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DispensaStore"];
-                    };
-                };
-                /** @description Non autenticato */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Risorsa non trovata */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        trace?: never;
-    };
     "/api/dispensa/groups": {
         parameters: {
             query?: never;
@@ -2484,17 +2303,6 @@ export interface components {
             /** @enum {string} */
             color?: "rosa" | "pesca" | "albicocca" | "limone" | "menta" | "salvia" | "acqua" | "cielo" | "pervinca" | "lavanda" | "sabbia" | "grigio";
         };
-        DispensaStore: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            address: string | null;
-            createdAt: string;
-        };
-        DispensaStoreInput: {
-            name: string;
-            address?: string;
-        };
         DispensaGroup: {
             /** Format: uuid */
             id: string;
@@ -2553,8 +2361,6 @@ export interface components {
             pieces: number;
             price: number | null;
             unitPrice: number | null;
-            /** Format: uuid */
-            storeId: string | null;
         };
         DispensaProductInput: {
             /** Format: uuid */
@@ -2573,8 +2379,6 @@ export interface components {
             id?: string;
             pieces: number;
             price?: number | null;
-            /** Format: uuid */
-            storeId?: string | null;
         };
         DispensaMovement: {
             /** Format: uuid */
@@ -2585,18 +2389,24 @@ export interface components {
             type: "add" | "remove";
             quantity: number;
             occurredAt: string;
-            /** Format: uuid */
-            storeId: string | null;
+            store: components["schemas"]["DispensaStore"];
             createdAt: string;
         };
+        DispensaStore: {
+            name: string;
+            retailerSlug: string | null;
+        } | null;
         DispensaMovementInput: {
             /** @enum {string} */
             type: "add" | "remove";
             quantity: number;
             /** Format: date-time */
             occurredAt?: string;
-            /** Format: uuid */
-            storeId?: string;
+            store?: components["schemas"]["DispensaStoreRef"];
+        };
+        DispensaStoreRef: {
+            name: string;
+            retailerSlug?: string;
         };
         DispensaLink: {
             productKey: string;
@@ -2611,6 +2421,7 @@ export interface components {
         DispensaStockInInput: {
             /** Format: uuid */
             id: string;
+            store?: components["schemas"]["DispensaStoreRef"];
             items: {
                 productKey: string;
                 target: {

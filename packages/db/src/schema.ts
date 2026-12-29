@@ -60,15 +60,6 @@ export const dispensaSections = pgTable('dispensa_sections', {
   position: integer('position').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
-export const dispensaStores = pgTable('dispensa_stores', {
-  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  address: text('address'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
 
 /**
  * Le unità in cui una voce conta le sue soglie, oltre ai pezzi (null): litri, chili, lavaggi…
@@ -155,7 +146,6 @@ export const dispensaPacks = pgTable(
     pieces: integer('pieces').notNull().default(1),
     /** prezzo della confezione in € */
     price: numeric('price', { precision: 12, scale: 4 }),
-    storeId: uuid('store_id').references(() => dispensaStores.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -199,7 +189,10 @@ export const dispensaStockMovements = pgTable('dispensa_stock_movements', {
   quantity: integer('quantity').notNull(),
   /** data effettiva del movimento (default oggi) */
   occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
-  storeId: uuid('store_id').references(() => dispensaStores.id, { onDelete: 'set null' }),
+  /** dove si è comprato: l'insegna dei Volantini (`volantini_retailers.slug`), se è lì */
+  retailerSlug: text('retailer_slug'),
+  /** il nome del negozio, dell'insegna o scritto a mano (Amazon, il mercato) */
+  storeName: text('store_name'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -242,8 +235,6 @@ export const dispensaStockIns = pgTable(
 
 export type DispensaSection = typeof dispensaSections.$inferSelect;
 export type NewDispensaSection = typeof dispensaSections.$inferInsert;
-export type DispensaStore = typeof dispensaStores.$inferSelect;
-export type NewDispensaStore = typeof dispensaStores.$inferInsert;
 export type DispensaGroup = typeof dispensaGroups.$inferSelect;
 export type NewDispensaGroup = typeof dispensaGroups.$inferInsert;
 export type DispensaProduct = typeof dispensaProducts.$inferSelect;

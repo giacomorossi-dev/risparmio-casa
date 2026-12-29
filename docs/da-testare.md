@@ -100,22 +100,67 @@ Test da scrivere:
 - API (`router.test.ts`): `POST /products` senza `packs` → una singola senza prezzo; con
   `packs`; `PATCH` con `packs` (quella con l'id resta e cambia, una nuova si crea, una che manca
   sparisce e il collegamento che la ricordava torna a null); `packs: []` 400; pezzi 0, 1000,
-  2,5: 400; il negozio di una confezione di un altro utente: 404; ordine (pezzi, poi prezzo).
+  2,5: 400; ordine (pezzi, poi prezzo).
 - API (`router.stockin.test.ts`): 2 acquisti con un pacco da 6 → movimento di 12; senza
   `packId` → 2; un `packId` di un'altra marca → 404 e niente carico; il collegamento salva il
   `packId`; un prodotto nuovo crea marca e singola; `GET /links` dà `packId`.
-- e2e (il mock dà già `packs`, e accetta ancora `packagePrice`/`storeId` di comodo):
+- e2e (il mock dà già `packs`, e accetta ancora `packagePrice` di comodo):
   `dispensa-pagina.spec.ts`/`dispensa-prodotti.spec.ts` le righe «Singola 2,97 € · …» e «più
   conveniente» sulla confezione; `dispensa-pagina-prodotto.spec.ts` i riquadri «Un pezzo» e
   «Confezioni» (aggiungi: fuoco sui pezzi, nome che diventa «Pacco da 6»; togli: fuoco su
   «Aggiungi»; l'ultima non si toglie; il `PATCH` manda `packs` con gli id); `dispensa-scorte`
-  «Carico…» con la confezione (pacco da 6 × 2 → `quantity: 12`, «= 12 pezzi», il negozio segue
-  la confezione finché non lo si sceglie); `volantini.spec.ts` «Metti in dispensa» con le voci
+  «Carico…» con la confezione (pacco da 6 × 2 → `quantity: 12`, «= 12 pezzi»); `volantini.spec.ts` «Metti in dispensa» con le voci
   per confezione e «+12 pezzi».
 
-Dati veri da sistemare a mano: Svelto (Nome «Pacco da 3», 3 Pezzo, una «Singola» a 2,97 €) va
-riscritto come una bottiglia con la confezione «Pacco da 3» a 2,97 €; Felce Azzurra («conf da 2»
-in Extra) idem. La scorta già scritta resta com'è.
+Dati veri da sistemare a mano: Svelto ora ha «Singola» a 1,00 € e «Pacco da 3» a 2,97 € (l'ha
+sistemato il proprietario; il Nome «Pacco da 3» forse va tolto); Felce Azzurra («conf da 2» in
+Extra) va riscritta con la confezione «Pacco da 2». La scorta già scritta resta com'è.
+
+## Dispensa: il negozio nel carico (2026-12-29)
+
+Cosa è cambiato: le confezioni non hanno più il negozio e la Dispensa non ha più la sua lista
+di negozi (migrazione 0025: tolti `dispensa_stores`, `dispensa_packs.store_id`,
+`dispensa_stock_movements.store_id`; 0026: `retailer_slug` e `store_name` sul carico; tutte e
+due già applicate al DB vero e a quello dei test, backup `risparmiocasa-20261229-015826.dump`).
+Tolti la finestra «Negozi», il suo pulsante e le route `/api/dispensa/stores`. Il negozio si
+sceglie in «Carico…» con `StorePicker` (Combobox di shadcn aggiunta a `@rc/ui`, col wrapper) tra
+le insegne dei Volantini o scritto a mano; «Metti in dispensa» manda l'insegna dello scontrino.
+Il mock degli e2e non ha più `stores`/`storeId` e serve `/api/volantini/retailers` solo con
+`opts.retailers`.
+
+Test già adattati solo perché compilino (non lanciati): `stock.test.ts` (niente `storeId` nel
+prodotto finto, il movimento ha `store: null`).
+Da adattare: `dispensa-pagina.spec.ts` e `dispensa-prodotti.spec.ts` usano ancora `stores:` e
+`storeId` (righe 35/51, 33/43/51/221/258/302): togliere i negozi; la riga 302 controllava
+`storeId: EUROSPIN` nel carico, ora va su `store: { name, retailerSlug }` scelto dalla casella.
+`router.test.ts` (API) crea negozi con `POST /stores` (righe 67/69, nel `beforeAll`: fallisce
+tutto il file) e li usa in marche e movimenti (`storeId`, righe 87–279): togliere i negozi, i
+casi «negozio di un altro utente: 404» non hanno più senso.
+
+Test da scrivere:
+
+- unitari (nuovo `lib/stores.test.ts`): `storeKey`/`sameStore` (stessa insegna; senza insegna
+  stesso nome senza maiuscole né accenti); `storeOptions` senza ricerca (prima gli ultimi usati
+  col logo dell'insegna, poi le catene diffuse senza doppioni), con «conad» (Conad prima di Pet
+  Store Conad, al più 50), con «Amazon» (in fondo «Usa «Amazon»»; non c'è se un'insegna si
+  chiama proprio così; un negozio scritto a mano già usato si trova); `readRecentStores` con un
+  valore rovinato → `[]`; `rememberStore` mette in cima, toglie il doppione, al più 5.
+- API (`router.test.ts`): un carico con `store: { name: 'Conad', retailerSlug: 'conad' }` lo
+  salva e `GET` dei movimenti lo dà; con solo il nome → `retailerSlug: null`; uno scarico con
+  `store` non lo salva; `/stores` 404.
+- API (`router.stockin.test.ts`): `store` nel corpo → su ogni movimento del carico; senza →
+  `store: null`; un carico ripetuto non lo cambia.
+- e2e (`dispensa-scorte.spec.ts`, con `opts.retailers`): «Carico…» → Negozio, «con» → Conad
+  in cima, Invio → il `POST` manda `store: { name: 'Conad', retailerSlug: 'conad' }`; «Amazon»
+  → «Usa «Amazon»» → `store: { name: 'Amazon' }`; svuotato il campo → niente `store`; il
+  negozio usato è quello di partenza del carico dopo (localStorage `rc:dispensa:negozi`);
+  `dispensa-pagina-prodotto.spec.ts`: la confezione ha solo Pezzi, Prezzo e «Togli»;
+  `volantini.spec.ts`: «Metti in dispensa» manda `store` con l'insegna dello scontrino.
+
+Provato a mano sul DB vero, senza salvare: la riga della marca senza negozio, la confezione
+nella pagina della marca, «Carico…» con la casella (catene diffuse, «conad», «Usa «Amazon»»,
+Invio), nessun errore in console. Non provato: un carico salvato con il negozio, «Metti in
+dispensa» con l'insegna (serve chiudere una spesa vera).
 
 Da guardare a mano, una volta, sul DB vero (dopo la migrazione 0021):
 

@@ -27,6 +27,7 @@ const FULL = 3;
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 type Item = z.infer<typeof StockInInput>['items'][number];
+type Store = z.infer<typeof StockInInput>['store'];
 /** Per ogni variante scelta, la sua voce e il modo della voce. */
 type Targets = Map<string, { groupId: string; tracking: 'pieces' | 'level' }>;
 
@@ -145,8 +146,16 @@ async function createProducts(
  * A pezzi un carico con la somma sulla variante, a occhio la voce a Tanto (e la data del
  * controllo).
  */
-async function load(tx: Tx, userId: string, pieces: Map<string, number>, targets: Targets) {
+async function load(
+  tx: Tx,
+  userId: string,
+  pieces: Map<string, number>,
+  targets: Targets,
+  store: Store | undefined,
+) {
   const now = new Date();
+  // L'insegna dello scontrino su ogni carico.
+  const where = store ? { storeName: store.name, retailerSlug: store.retailerSlug ?? null } : {};
   for (const [productId, quantity] of pieces) {
     const target = targets.get(productId);
     if (target?.tracking === 'level') {
@@ -157,7 +166,7 @@ async function load(tx: Tx, userId: string, pieces: Map<string, number>, targets
     } else {
       await tx
         .insert(dispensaStockMovements)
-        .values({ userId, productId, type: 'add', quantity, occurredAt: now });
+        .values({ userId, productId, type: 'add', quantity, occurredAt: now, ...where });
     }
   }
 }
@@ -166,7 +175,7 @@ const thisStockIn = (userId: string, id: string) =>
   and(eq(dispensaStockIns.userId, userId), eq(dispensaStockIns.id, id));
 
 /** Il carico intero. Ritorna quante voci sono cambiate; se era già fatto, quante allora. */
-async function stockIn(tx: Tx, userId: string, id: string, items: readonly Item[]) {
+async function stockIn(tx: Tx, userId: string, { id, items, store }: z.infer<typeof StockInInput>) {
   const [fresh] = await tx
     .insert(dispensaStockIns)
     .values({ id, userId })
@@ -196,7 +205,7 @@ async function stockIn(tx: Tx, userId: string, id: string, items: readonly Item[
     const perPack = pack ? (packs.get(pack) ?? 1) : 1;
     pieces.set(target, (pieces.get(target) ?? 0) + item.quantity * perPack);
   }
-  await load(tx, userId, pieces, targets);
+  await load(tx, userId, pieces, targets, store);
 
   // I collegamenti restano per le prossime spese; l'ultimo scelto vince.
   for (const item of items) {
@@ -257,8 +266,8 @@ export function stockInRoutes(router: OpenAPIHono<UserContext>) {
     }),
     async (c) => {
       const userId = c.get('userId');
-      const { id, items } = c.req.valid('json');
-      const updated = await getDb().transaction((tx) => stockIn(tx, userId, id, items));
+      const input = c.req.valid('json');
+      const updated = await getDb().transaction((tx) => stockIn(tx, userId, input));
       return c.json({ updated });
     },
   );

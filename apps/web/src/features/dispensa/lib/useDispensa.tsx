@@ -11,12 +11,11 @@ import {
 } from 'react';
 
 import { apiBaseUrl, makeApiClient } from '../../../lib/api.ts';
-import type { DispensaGroup, DispensaProduct, DispensaSection, DispensaStore } from './stock.ts';
+import type { DispensaGroup, DispensaProduct, DispensaSection } from './stock.ts';
 
 type GroupInput = Schemas['DispensaGroupInput'];
 type ProductInput = Schemas['DispensaProductInput'];
 type MovementInput = Schemas['DispensaMovementInput'];
-type StoreInput = Schemas['DispensaStoreInput'];
 type SectionInput = Schemas['DispensaSectionInput'];
 type SectionPatch = Schemas['DispensaSectionPatch'];
 
@@ -29,7 +28,6 @@ export type ReturnFocus = { productId: string } | { groupId: string } | 'new' | 
 type DispensaState = {
   groups: DispensaGroup[];
   products: DispensaProduct[];
-  stores: DispensaStore[];
   sections: DispensaSection[];
   loading: boolean;
   /** Almeno una lettura riuscita: senza, un elenco vuoto non vuol dire dispensa vuota. */
@@ -62,9 +60,6 @@ type DispensaState = {
   // movimenti
   addMovement: (productId: string, input: MovementInput) => Promise<boolean>;
   // negozi
-  createStore: (input: StoreInput) => Promise<boolean>;
-  updateStore: (id: string, input: Partial<StoreInput>) => Promise<boolean>;
-  deleteStore: (id: string) => Promise<boolean>;
   // categorie (nel codice «sezioni»)
   createSection: (input: SectionInput) => Promise<boolean>;
   updateSection: (id: string, input: SectionPatch) => Promise<boolean>;
@@ -85,7 +80,6 @@ const unwrap = (error: unknown) => {
 function useDispensaState(client: ApiClient): DispensaState {
   const [groups, setGroups] = useState<DispensaGroup[]>([]);
   const [products, setProducts] = useState<DispensaProduct[]>([]);
-  const [stores, setStores] = useState<DispensaStore[]>([]);
   const [sections, setSections] = useState<DispensaSection[]>([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -97,20 +91,14 @@ function useDispensaState(client: ApiClient): DispensaState {
   // `loading` vale solo per il primo caricamento: le riletture dopo una modifica lasciano
   // le schede al loro posto, col fuoco dov'era.
   const read = useCallback(async () => {
-    const [g, p, s, t] = await Promise.all([
+    const [g, p, t] = await Promise.all([
       client.GET('/api/dispensa/groups'),
       client.GET('/api/dispensa/products'),
-      client.GET('/api/dispensa/stores'),
       client.GET('/api/dispensa/sections'),
     ]);
-    const failed = g.error ?? p.error ?? s.error ?? t.error;
+    const failed = g.error ?? p.error ?? t.error;
     if (failed) return { error: unwrap(failed) };
-    return {
-      groups: g.data ?? [],
-      products: p.data ?? [],
-      stores: s.data ?? [],
-      sections: t.data ?? [],
-    };
+    return { groups: g.data ?? [], products: p.data ?? [], sections: t.data ?? [] };
   }, [client]);
 
   const reload = useCallback(async () => {
@@ -125,7 +113,6 @@ function useDispensaState(client: ApiClient): DispensaState {
     }
     setGroups(result.groups);
     setProducts(result.products);
-    setStores(result.stores);
     setSections(result.sections);
     setLoaded(true);
   }, [read]);
@@ -251,7 +238,6 @@ function useDispensaState(client: ApiClient): DispensaState {
     () => ({
       groups,
       products,
-      stores,
       sections,
       loading,
       loaded,
@@ -275,11 +261,6 @@ function useDispensaState(client: ApiClient): DispensaState {
             body,
           }),
         ),
-      createStore: (body) => run(() => client.POST('/api/dispensa/stores', { body })),
-      updateStore: (id, body) =>
-        run(() => client.PATCH('/api/dispensa/stores/{id}', { params: { path: { id } }, body })),
-      deleteStore: (id) =>
-        run(() => client.DELETE('/api/dispensa/stores/{id}', { params: { path: { id } } })),
       createSection: (body) => run(() => client.POST('/api/dispensa/sections', { body })),
       updateSection: (id, body) =>
         run(() => client.PATCH('/api/dispensa/sections/{id}', { params: { path: { id } }, body })),
@@ -290,7 +271,6 @@ function useDispensaState(client: ApiClient): DispensaState {
     [
       groups,
       products,
-      stores,
       sections,
       loading,
       loaded,
@@ -318,4 +298,4 @@ export function useDispensa(): DispensaState {
   return ctx;
 }
 
-export type { DispensaGroup, DispensaProduct, DispensaSection, DispensaStore };
+export type { DispensaGroup, DispensaProduct, DispensaSection };

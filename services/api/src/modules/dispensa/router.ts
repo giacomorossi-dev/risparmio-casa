@@ -7,7 +7,6 @@ import {
   dispensaProducts,
   dispensaSections,
   dispensaStockMovements,
-  dispensaStores,
 } from '@rc/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
@@ -29,13 +28,10 @@ import {
   SectionInput,
   SectionOrder,
   SectionPatch,
-  Store,
-  StoreInput,
   toGroup,
   toMovement,
   toProduct,
   toSection,
-  toStore,
 } from './schemas.ts';
 import { stockInRoutes } from './stock-in.ts';
 
@@ -84,19 +80,6 @@ const assertSectionOwned = async (
   if (!row) throw new HTTPException(404, { message: 'Sezione non trovata' });
 };
 
-/** Verifica che il negozio, se indicato, appartenga all'utente, altrimenti 404. */
-const assertStoreOwned = async (
-  db: Database,
-  userId: string,
-  storeId: string | null | undefined,
-) => {
-  if (!storeId) return;
-  const row = await db.query.dispensaStores.findFirst({
-    where: and(eq(dispensaStores.id, storeId), eq(dispensaStores.userId, userId)),
-  });
-  if (!row) throw new HTTPException(404, { message: 'Negozio non trovato' });
-};
-
 /** La modifica: ogni campo è facoltativo (anche il nome). */
 const ProductPatch = ProductInput.partial();
 type ProductFields = z.infer<typeof ProductPatch>;
@@ -112,10 +95,8 @@ const productColumns = ({ packageQty, packs: _packs, ...rest }: ProductFields) =
   ...(packageQty !== undefined && { packageQty: numericText(packageQty) }),
 });
 
-/** La voce del prodotto e i negozi delle sue confezioni devono essere dell'utente. */
+/** La voce del prodotto deve essere dell'utente. */
 const assertRefsOwned = async (db: Database, userId: string, input: ProductFields) => {
-  const stores = new Set((input.packs ?? []).flatMap((p) => (p.storeId ? [p.storeId] : [])));
-  for (const storeId of stores) await assertStoreOwned(db, userId, storeId);
   if (input.groupId) await assertGroupOwned(db, userId, input.groupId);
 };
 
@@ -140,11 +121,7 @@ const savePacks = async (
   const kept = new Set<string>();
   const now = new Date();
   for (const pack of packs) {
-    const values = {
-      pieces: pack.pieces,
-      price: numericText(pack.price ?? null),
-      storeId: pack.storeId ?? null,
-    };
+    const values = { pieces: pack.pieces, price: numericText(pack.price ?? null) };
     if (pack.id && known.has(pack.id) && !kept.has(pack.id)) {
       kept.add(pack.id);
       await tx
@@ -398,84 +375,6 @@ export const dispensaRouter = () => {
     },
   );
 
-  // ─── Negozi ────────────────────────────────────────────────────────────────
-  router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/stores',
-      summary: 'Lista negozi',
-      responses: { 200: json(z.array(Store), 'Negozi'), ...ErrorResponses },
-    }),
-    async (c) => {
-      const db = getDb();
-      const userId = c.get('userId');
-      const rows = await db.select().from(dispensaStores).where(eq(dispensaStores.userId, userId));
-      return c.json(rows.map(toStore));
-    },
-  );
-
-  router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/stores',
-      summary: 'Crea negozio',
-      request: body(StoreInput),
-      responses: { 201: json(Store, 'Negozio creato'), ...ErrorResponses },
-    }),
-    async (c) => {
-      const db = getDb();
-      const userId = c.get('userId');
-      const input = c.req.valid('json');
-      const [row] = await db
-        .insert(dispensaStores)
-        .values({ userId, name: input.name, address: input.address ?? null })
-        .returning();
-      if (!row) throw new HTTPException(500, { message: 'Creazione negozio non riuscita' });
-      return c.json(toStore(row), 201);
-    },
-  );
-
-  router.openapi(
-    createRoute({
-      method: 'patch',
-      path: '/stores/{id}',
-      summary: 'Aggiorna negozio',
-      request: { params: IdParam, ...body(StoreInput.partial()) },
-      responses: { 200: json(Store, 'Negozio aggiornato'), ...ErrorResponses },
-    }),
-    async (c) => {
-      const db = getDb();
-      const userId = c.get('userId');
-      const { id } = c.req.valid('param');
-      const [row] = await db
-        .update(dispensaStores)
-        .set(c.req.valid('json'))
-        .where(and(eq(dispensaStores.id, id), eq(dispensaStores.userId, userId)))
-        .returning();
-      if (!row) throw new HTTPException(404, { message: 'Negozio non trovato' });
-      return c.json(toStore(row));
-    },
-  );
-
-  router.openapi(
-    createRoute({
-      method: 'delete',
-      path: '/stores/{id}',
-      summary: 'Elimina negozio',
-      request: { params: IdParam },
-      responses: { 204: { description: 'Eliminato' }, ...ErrorResponses },
-    }),
-    async (c) => {
-      const db = getDb();
-      const userId = c.get('userId');
-      const { id } = c.req.valid('param');
-      await db
-        .delete(dispensaStores)
-        .where(and(eq(dispensaStores.id, id), eq(dispensaStores.userId, userId)));
-      return c.body(null, 204);
-    },
-  );
-
   // ─── Voci ────────────────────────────────────────────────────────────────────
   router.openapi(
     createRoute({
@@ -705,7 +604,6 @@ export const dispensaRouter = () => {
       const { productId } = c.req.valid('param');
       await assertProductOwned(db, userId, productId);
       const input = c.req.valid('json');
-      await assertStoreOwned(db, userId, input.storeId);
       const row = await db.transaction(async (tx) => {
         // La voce bloccata: due scarichi insieme non passano tutti e due il controllo.
         await tx
@@ -723,7 +621,12 @@ export const dispensaRouter = () => {
             type: input.type,
             quantity: input.quantity,
             occurredAt: input.occurredAt ? new Date(input.occurredAt) : new Date(),
-            storeId: input.storeId ?? null,
+            // Il negozio dice dove si è comprato: solo per un carico.
+            ...(input.type === 'add' &&
+              input.store && {
+                storeName: input.store.name,
+                retailerSlug: input.store.retailerSlug ?? null,
+              }),
           })
           .returning();
         return inserted;

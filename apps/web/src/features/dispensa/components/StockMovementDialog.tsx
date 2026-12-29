@@ -18,7 +18,9 @@ import {
 } from '@rc/ui/components/select';
 import { useId, useState } from 'react';
 import { type DispensaProduct, packLabel, productLabel } from '../lib/stock.ts';
+import { readRecentStores, rememberStore, type StoreRef } from '../lib/stores.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
+import { StorePicker } from './StorePicker.tsx';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -28,39 +30,28 @@ const piecesText = (n: number) => (n === 1 ? '= 1 pezzo' : `= ${n} pezzi`);
 
 /**
  * Il carico di una marca a pezzi: quale confezione, quante, quando e dove. Una confezione di
- * più pezzi (il pacco da 6) li aggiunge tutti; il negozio di partenza è quello della
- * confezione, se no l'ultimo usato.
+ * più pezzi (il pacco da 6) li aggiunge tutti; il negozio di partenza è l'ultimo usato.
  */
 export function StockMovementDialog({
   product,
   open,
   onOpenChange,
-  lastStoreId,
-  onStoreUsed,
 }: {
   product: DispensaProduct;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  lastStoreId?: string | undefined;
-  onStoreUsed?: ((storeId: string) => void) | undefined;
 }) {
-  const { stores, addMovement } = useDispensa();
+  const { addMovement } = useDispensa();
   const packLabelId = useId();
   const qtyId = useId();
   const piecesId = useId();
   const dateId = useId();
-  const storeLabelId = useId();
-
-  const storeName = (id: string | null) => stores.find((s) => s.id === id)?.name ?? null;
-  const storeOf = (packId: string) =>
-    product.packs.find((p) => p.id === packId)?.storeId ?? lastStoreId ?? NONE;
+  const storeId = useId();
 
   const [packId, setPackId] = useState(product.packs[0]?.id ?? NONE);
   const [quantity, setQuantity] = useState(1);
   const [date, setDate] = useState(todayIso);
-  const [storeId, setStoreId] = useState(() => storeOf(packId));
-  // Il negozio segue la confezione finché non lo si sceglie a mano.
-  const [storeChosen, setStoreChosen] = useState(false);
+  const [store, setStore] = useState<StoreRef | null>(() => readRecentStores()[0] ?? null);
   const [busy, setBusy] = useState(false);
 
   const pack = product.packs.find((p) => p.id === packId);
@@ -68,17 +59,8 @@ export function StockMovementDialog({
 
   // Base UI Select: `items` (valore→etichetta) fa mostrare l'etichetta nel trigger.
   const packItems: Record<string, string> = Object.fromEntries(
-    product.packs.map((p) => [p.id, packLabel(p, storeName(p.storeId))]),
+    product.packs.map((p) => [p.id, packLabel(p)]),
   );
-  const storeItems: Record<string, string> = {
-    [NONE]: 'Nessuno',
-    ...Object.fromEntries(stores.map((s) => [s.id, s.name])),
-  };
-
-  const choosePack = (id: string) => {
-    setPackId(id);
-    if (!storeChosen) setStoreId(storeOf(id));
-  };
 
   const submit = async () => {
     if (pieces <= 0) return;
@@ -87,9 +69,9 @@ export function StockMovementDialog({
       type: 'add',
       quantity: pieces,
       occurredAt: new Date(date).toISOString(),
-      ...(storeId !== NONE && { storeId }),
+      ...(store && { store }),
     });
-    if (storeId !== NONE) onStoreUsed?.(storeId);
+    if (store) rememberStore(store);
     setBusy(false);
     onOpenChange(false);
   };
@@ -107,7 +89,7 @@ export function StockMovementDialog({
         <div className="grid gap-4">
           <div className="grid gap-2">
             <Label id={packLabelId}>Confezione</Label>
-            <Select items={packItems} value={packId} onValueChange={(v) => v && choosePack(v)}>
+            <Select items={packItems} value={packId} onValueChange={(v) => v && setPackId(v)}>
               <SelectTrigger className="w-full" aria-labelledby={packLabelId}>
                 <SelectValue />
               </SelectTrigger>
@@ -149,27 +131,8 @@ export function StockMovementDialog({
           </div>
 
           <div className="grid gap-2">
-            <Label id={storeLabelId}>Negozio</Label>
-            <Select
-              items={storeItems}
-              value={storeId}
-              onValueChange={(v) => {
-                setStoreId(v ?? NONE);
-                setStoreChosen(true);
-              }}
-            >
-              <SelectTrigger className="w-full" aria-labelledby={storeLabelId}>
-                <SelectValue placeholder="Nessuno" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>Nessuno</SelectItem>
-                {stores.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label htmlFor={storeId}>Negozio</Label>
+            <StorePicker id={storeId} value={store} onChange={setStore} />
           </div>
         </div>
 
