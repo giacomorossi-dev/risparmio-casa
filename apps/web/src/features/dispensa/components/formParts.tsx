@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader } from '@rc/ui/components/card';
 import { Input } from '@rc/ui/components/input';
 import { Label } from '@rc/ui/components/label';
 import { useBlocker } from '@tanstack/react-router';
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useId, useRef, useState } from 'react';
 
 import { BackLink } from '../../../components/BackLink.tsx';
 import { parseNumber } from '../../../lib/calc/parse.ts';
@@ -49,6 +49,7 @@ export function NumberField({
   placeholder,
   hint,
   forceError = false,
+  inputRef,
 }: {
   label: string;
   value: string;
@@ -60,6 +61,8 @@ export function NumberField({
   hint?: string | undefined;
   /** L'errore si vede anche senza essere usciti dal campo (dipende da un altro campo). */
   forceError?: boolean | undefined;
+  /** Il campo, per portarci il fuoco. */
+  inputRef?: Ref<HTMLInputElement> | undefined;
 }) {
   const id = useId();
   const noteId = useId();
@@ -71,6 +74,7 @@ export function NumberField({
     <div className="grid content-start gap-2">
       <Label htmlFor={id}>{label}</Label>
       <Input
+        ref={inputRef}
         id={id}
         inputMode="decimal"
         placeholder={placeholder}

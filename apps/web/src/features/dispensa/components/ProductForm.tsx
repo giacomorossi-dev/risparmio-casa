@@ -1,7 +1,8 @@
-// La pagina della variante («Nuova variante» / «Modifica prodotto»): una riga del foglio,
-// in tre riquadri. Obbligatoria solo la voce (il nome, la sezione e il modo stanno lì);
-// quantità e prezzo si leggono come li scrive una persona («0,94», «2,97 €»). Dove andare
-// dopo «Salva» o «Annulla» lo decide la pagina.
+// La pagina della marca («Nuova marca» / «Modifica marca»): la marca, quanto c'è in un
+// pezzo, le confezioni in cui la si compra (con pezzi, prezzo e negozio) e qualità e note.
+// Obbligatorio solo il prodotto (il nome, la categoria e il modo stanno lì); quantità e
+// prezzi si leggono come li scrive una persona («0,94», «2,97 €»). Dove andare dopo «Salva»
+// o «Annulla» lo decide la pagina.
 import { Button } from '@rc/ui/components/button';
 import { ButtonGroup } from '@rc/ui/components/button-group';
 import { Input } from '@rc/ui/components/input';
@@ -30,6 +31,14 @@ import {
   readNumber,
   SaveBar,
 } from './formParts.tsx';
+import {
+  NO_STORE,
+  type PackDraft,
+  PacksField,
+  packDraft,
+  packsBody,
+  packWrong,
+} from './PacksField.tsx';
 import { PhotoField } from './PhotoField.tsx';
 
 const UNIT_SUGGESTIONS = [
@@ -54,8 +63,13 @@ type Choice = DispensaProduct['choice'];
 const NONE = '__none__';
 
 const QTY_ERROR = 'Scrivi un numero più grande di zero, es. 0,75';
-const PRICE_ERROR = 'Scrivi un prezzo, es. 2,97';
-const PACK_ERROR = 'Scrivi un numero intero da 1 a 999, es. 3';
+
+/** Una marca nuova parte con la singola, senza prezzo. */
+const FIRST_PACK: PackDraft = { key: 'nuova', pieces: '1', price: '', storeId: NO_STORE };
+
+/** Le confezioni per vedere se sono cambiate: la chiave per React non conta. */
+const packsKey = (packs: readonly PackDraft[]) =>
+  JSON.stringify(packs.map(({ key: _key, ...rest }) => rest));
 
 /** In modifica un campo vuoto si svuota (null); un prodotto nuovo lo omette. */
 function productBody<F extends Record<string, unknown>, R extends Record<string, unknown>>(
@@ -118,7 +132,6 @@ export function ProductForm({
   const variantNameId = useId();
   const unitId = useId();
   const unitsListId = useId();
-  const storeLabelId = useId();
   const choiceId = useId();
   const noteId = useId();
 
@@ -127,9 +140,9 @@ export function ProductForm({
   const [variantName, setVariantName] = useState(product?.variantName ?? '');
   const [qtyText, setQtyText] = useState(numberText(product?.packageQty ?? null));
   const [unit, setUnit] = useState(product?.unit ?? '');
-  const [priceText, setPriceText] = useState(numberText(product?.packagePrice ?? null));
-  const [packText, setPackText] = useState(String(product?.piecesPerPack ?? 1));
-  const [storeId, setStoreId] = useState(product?.storeId ?? NONE);
+  const [packs, setPacks] = useState<PackDraft[]>(() =>
+    product ? product.packs.map(packDraft) : [FIRST_PACK],
+  );
   const [choice, setChoice] = useState<Choice>(product?.choice ?? null);
   const [note, setNote] = useState(product?.note ?? '');
   const [busy, setBusy] = useState(false);
@@ -162,9 +175,7 @@ export function ProductForm({
     variantName,
     qtyText,
     unit,
-    packText,
-    priceText,
-    storeId,
+    packs: packsKey(packs),
     choice,
     note,
   };
@@ -172,20 +183,11 @@ export function ProductForm({
   const dirty = isDirty(fields, start, photo, !!product?.imageUrl, readingPhoto);
 
   const packageQty = readNumber(qtyText, (n) => n > 0);
-  const packagePrice = readNumber(priceText, (n) => n >= 0);
-  // Vuoto vale 1: una confezione, un pezzo.
-  const piecesPerPack = readNumber(packText, (n) => Number.isInteger(n) && n >= 1 && n <= 999);
-  const packWrong = Number.isNaN(piecesPerPack);
   const qtyWrong = Number.isNaN(packageQty);
-  const priceWrong = Number.isNaN(packagePrice);
   const group = groups.find((g) => g.id === groupId);
-  const valid = !!group && !qtyWrong && !priceWrong && !packWrong;
+  const valid = !!group && !qtyWrong && packs.length > 0 && !packs.some(packWrong);
 
   // Base UI Select: `items` (valore→etichetta) fa mostrare l'etichetta nel trigger.
-  const storeItems: Record<string, string> = {
-    [NONE]: 'Nessuno',
-    ...Object.fromEntries(stores.map((s) => [s.id, s.name])),
-  };
   const sortedGroups = [...groups].sort((a, b) => a.name.localeCompare(b.name, 'it'));
   const groupItems: Record<string, string> = {
     [NONE]: 'Scegli il prodotto',
@@ -204,10 +206,8 @@ export function ProductForm({
         brand: brand.trim() || null,
         variantName: variantName.trim() || null,
         packageQty,
-        piecesPerPack: piecesPerPack ?? 1,
         unit: unit.trim() || null,
-        packagePrice,
-        storeId: storeId === NONE ? null : storeId,
+        packs: packsBody(packs),
         choice,
         note: note.trim() || null,
       },
@@ -239,8 +239,8 @@ export function ProductForm({
   return (
     <section aria-labelledby={titleId} className="grid gap-8">
       <FormHeader titleId={titleId} title={product ? productTitle(product) : 'Nuova marca'}>
-        Una marca e una confezione di un prodotto, come una riga del foglio: serve solo il prodotto,
-        il resto quando lo sai.
+        Una marca di un prodotto: quanto c'è in un pezzo (una bottiglia, un rotolo) e le confezioni
+        in cui la compri. Serve solo il prodotto, il resto quando lo sai.
       </FormHeader>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -295,15 +295,16 @@ export function ProductForm({
         </FormSection>
 
         <div className="grid gap-6">
-          <FormSection title="Confezione e prezzo">
+          <FormSection title="Un pezzo">
             <div className="grid gap-4 sm:grid-cols-2">
               <NumberField
-                label="Quantità per confezione"
-                placeholder="es. 3"
+                label="Quantità"
+                placeholder="es. 1"
                 value={qtyText}
                 onChange={setQtyText}
                 invalid={qtyWrong}
                 error={QTY_ERROR}
+                hint="Quanto c’è in una bottiglia, un rotolo, una scatola."
               />
               <div className="grid content-start gap-2">
                 <Label htmlFor={unitId}>Unità</Label>
@@ -322,49 +323,14 @@ export function ProductForm({
                 </datalist>
               </div>
             </div>
+          </FormSection>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <NumberField
-                label="Pezzi per confezione"
-                placeholder="es. 3"
-                value={packText}
-                onChange={setPackText}
-                invalid={packWrong}
-                error={PACK_ERROR}
-                hint="Il pacco da 3 bottiglie è 3: −1 e +1 contano le bottiglie, un carico le aggiunge tutte."
-              />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <NumberField
-                label="Prezzo (€)"
-                placeholder="es. 2,97"
-                value={priceText}
-                onChange={setPriceText}
-                invalid={priceWrong}
-                error={PRICE_ERROR}
-              />
-              <div className="grid content-start gap-2">
-                <Label id={storeLabelId}>Negozio</Label>
-                <Select
-                  items={storeItems}
-                  value={storeId}
-                  onValueChange={(v) => setStoreId(v ?? NONE)}
-                >
-                  <SelectTrigger className="w-full" aria-labelledby={storeLabelId}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE}>Nessuno</SelectItem>
-                    {stores.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+          <FormSection title="Confezioni">
+            <p className="text-muted-foreground text-sm">
+              La singola, il pacco da 6, da 12: ognuna col suo prezzo e il suo negozio. −1 e +1
+              contano i pezzi, un carico aggiunge tutti quelli della confezione.
+            </p>
+            <PacksField packs={packs} stores={stores} onChange={setPacks} />
           </FormSection>
 
           <FormSection title="Qualità e note">
@@ -392,7 +358,7 @@ export function ProductForm({
               <Input
                 id={noteId}
                 maxLength={240}
-                placeholder="es. pacco da 3, in offerta"
+                placeholder="es. profumo limone, in offerta"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />

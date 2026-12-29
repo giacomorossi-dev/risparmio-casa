@@ -2,6 +2,7 @@ import { z } from '@hono/zod-openapi';
 import {
   DISPENSA_COUNT_UNITS,
   type DispensaGroup,
+  type DispensaPack,
   type DispensaProduct,
   type DispensaSection,
   type DispensaStockMovement,
@@ -156,6 +157,29 @@ export const toGroup = (row: DispensaGroup): z.infer<typeof Group> => ({
   updatedAt: row.updatedAt.toISOString(),
 });
 
+/** Una confezione da salvare: con l'id resta quella (e i collegamenti che la ricordano). */
+export const PackInput = z
+  .object({
+    id: z.string().uuid().optional(),
+    /** quanti pezzi: 1 la singola, 6 il pacco da 6 */
+    pieces: z.number().int().min(1).max(999),
+    /** prezzo della confezione in €; 0 va bene (un omaggio) */
+    price: z.number().nonnegative().max(MAX_NUMBER).nullable().optional(),
+    storeId: z.string().uuid().nullable().optional(),
+  })
+  .openapi('DispensaPackInput');
+
+export const Pack = z
+  .object({
+    id: z.string().uuid(),
+    pieces: z.number(),
+    price: z.number().nullable(),
+    /** € per unità di misura = prezzo / (quantità di un pezzo × pezzi); null se manca qualcosa */
+    unitPrice: z.number().nullable(),
+    storeId: z.string().uuid().nullable(),
+  })
+  .openapi('DispensaPack');
+
 /** Un prodotto è una variante di una voce, una riga del foglio: basta la voce. */
 export const ProductInput = z
   .object({
@@ -164,15 +188,15 @@ export const ProductInput = z
     brand: optionalText(120),
     /** il nome che la distingue dalle altre della stessa marca: «Maxipacco», «Ricarica» */
     variantName: optionalText(80),
-    /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del foglio, es. 0.94) */
+    /** quanto c'è in un pezzo (una bottiglia, un rotolo), nell'unità, es. 1 Litro */
     packageQty: z.number().positive().max(MAX_NUMBER).nullable().optional(),
     /** unità di misura, es. Litro / Kilo / Lavaggio / Unità */
     unit: optionalText(40),
-    /** quanti pezzi in una confezione (il pacco da 3: 3); la scorta conta i pezzi */
-    piecesPerPack: z.number().int().min(1).max(999).optional(),
-    /** prezzo della confezione in €; 0 va bene (un omaggio) */
-    packagePrice: z.number().nonnegative().max(MAX_NUMBER).nullable().optional(),
-    storeId: z.string().uuid().nullable().optional(),
+    /**
+     * le confezioni, tutte (sostituiscono quelle di prima): almeno una. Omesse alla creazione
+     * vale la singola, senza prezzo; in modifica restano com'erano.
+     */
+    packs: z.array(PackInput).min(1).max(20).optional(),
     /** ⭐ la marca buona o 💸 quella che costa meno */
     choice: z.enum(['quality', 'saving']).nullable().optional(),
     /** note libere (colonna "Extra" del foglio) */
@@ -188,14 +212,11 @@ export const Product = z
     name: z.string(),
     brand: z.string().nullable(),
     variantName: z.string().nullable(),
+    /** quanto c'è in un pezzo */
     packageQty: z.number().nullable(),
     unit: z.string().nullable(),
-    /** pezzi in una confezione: la scorta li conta uno a uno, un carico li aggiunge tutti */
-    piecesPerPack: z.number(),
-    packagePrice: z.number().nullable(),
-    /** € per unità di misura = packagePrice / packageQty; null se manca uno dei due */
-    unitPrice: z.number().nullable(),
-    storeId: z.string().uuid().nullable(),
+    /** le confezioni, dalla più piccola (a pari pezzi la meno cara) */
+    packs: z.array(Pack),
     choice: z.enum(['quality', 'saving']).nullable(),
     note: z.string().nullable(),
     sectionId: z.string().uuid().nullable(),
@@ -208,6 +229,20 @@ export const Product = z
   })
   .openapi('DispensaProduct');
 
+export const toPack = (row: DispensaPack, packageQty: number | null): z.infer<typeof Pack> => {
+  const price = numberOrNull(row.price);
+  return {
+    id: row.id,
+    pieces: row.pieces,
+    price,
+    unitPrice:
+      price !== null && packageQty !== null && packageQty > 0
+        ? price / (packageQty * row.pieces)
+        : null,
+    storeId: row.storeId,
+  };
+};
+
 /** L'indirizzo della foto: cambia a ogni foto nuova, così il browser la tiene in cache. */
 export const photoUrl = (productId: string, updatedAt: Date): string =>
   `/api/dispensa/products/${productId}/image?v=${updatedAt.getTime()}`;
@@ -216,13 +251,13 @@ export const toProduct = (
   row: DispensaProduct,
   group: Pick<DispensaGroup, 'name' | 'sectionId' | 'tracking'>,
   opts: {
+    packs: readonly DispensaPack[];
     currentStock: number;
     /** Quando è stata messa la foto; null senza foto. */
     imageUpdatedAt: Date | null;
   },
 ): z.infer<typeof Product> => {
   const packageQty = numberOrNull(row.packageQty);
-  const packagePrice = numberOrNull(row.packagePrice);
   return {
     id: row.id,
     groupId: row.groupId,
@@ -231,13 +266,7 @@ export const toProduct = (
     variantName: row.variantName,
     packageQty,
     unit: row.unit,
-    piecesPerPack: row.piecesPerPack,
-    packagePrice,
-    unitPrice:
-      packagePrice !== null && packageQty !== null && packageQty > 0
-        ? packagePrice / packageQty
-        : null,
-    storeId: row.storeId,
+    packs: opts.packs.map((pack) => toPack(pack, packageQty)),
     choice: row.choice,
     note: row.note,
     sectionId: group.sectionId,
@@ -293,6 +322,8 @@ export const Link = z
     /** il prodotto del preset di Volantini, per nome (`productKey`) */
     productKey: z.string(),
     productId: z.string().uuid(),
+    /** la confezione scelta l'ultima volta; null = un pezzo */
+    packId: z.string().uuid().nullable(),
   })
   .openapi('DispensaLink');
 
@@ -311,11 +342,15 @@ export const StockInInput = z
         z.object({
           /** il prodotto del preset da cui viene l'acquisto: il collegamento resta per le volte dopo */
           productKey: ProductKeyText,
-          /** la voce della dispensa, o una nuova (a pezzi) con questo nome */
+          /**
+           * la marca della dispensa (con la confezione comprata: ogni acquisto ne aggiunge i
+           * pezzi; senza, un pezzo), o un prodotto nuovo (a pezzi) con questo nome
+           */
           target: z.union([
-            z.object({ productId: z.string().uuid() }),
+            z.object({ productId: z.string().uuid(), packId: z.string().uuid().optional() }),
             z.object({ newName: z.string().trim().min(1).max(120) }),
           ]),
+          /** quante confezioni */
           quantity: z.number().int().positive().max(999),
         }),
       )

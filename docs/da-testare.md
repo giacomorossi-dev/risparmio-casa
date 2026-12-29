@@ -70,32 +70,52 @@ Test da scrivere:
   `variantName`, l'avviso dice «Salvata «Svelto Maxipacco Detergente piatti · …»», la riga
   mostra «Svelto Maxipacco»; una marca nuova senza nome non lo manda.
 
-## Dispensa: pezzi per confezione (2026-12-29)
+## Dispensa: le confezioni della marca (2026-12-29)
 
-Cosa è cambiato: la marca ha «Pezzi per confezione» (`piecesPerPack`, colonna
-`pieces_per_pack` 1–999 con CHECK, di partenza 1, migrazione 0023 già applicata al DB vero e
-a quello dei test). La scorta conta i pezzi: −1/+1 ne spostano uno; «Carico…» chiede le
-confezioni (etichetta «Confezioni», «= 6 pezzi» annunciato) e registra confezioni × pezzi;
-`POST /stock-in` moltiplica ogni acquisto per i pezzi della marca scelta (anche quella di un
-prodotto con lo stesso nome; un prodotto nuovo vale 1). La somma nell'unità del prodotto conta
-un pezzo come quantità ÷ pezzi (pacco 3 × 1 l: 2 pezzi = 2 litri). Nella riga «pacco da 3» e
-«0,99 € al pezzo» (non se la quantità è proprio il numero dei pezzi).
+Cosa è cambiato (sostituisce «pezzi per confezione», di poco prima): la marca è un pezzo
+(quantità + unità di una bottiglia) e ha le sue confezioni (`dispensa_packs`, migrazione 0024
+già applicata al DB vero e a quello dei test: ogni marca ha ricevuto una confezione col prezzo,
+il negozio e i pezzi che aveva; `pieces_per_pack`, `package_price` e `store_id` sono usciti da
+`dispensa_products`). Ogni confezione: pezzi 1–999, prezzo, negozio. `dispensa_links.pack_id`
+ricorda la confezione scelta in «Metti in dispensa».
+
+Test già adattati solo perché compilino (non lanciati): `stock.test.ts` (il prodotto finto ha
+una confezione con lo stesso id, `unitPrice`/`unitPriceText` col secondo argomento,
+`cheapestPackIds`), `stockIn.test.ts` e `pantry.test.ts` (`packId: null`). Da lanciare e
+correggere se serve.
+`services/api/.../router.test.ts` manda ancora `packagePrice`/`storeId` alla marca (17 righe):
+ora l'API li ignora e quei casi falliranno; vanno riscritti con `packs`.
 
 Test da scrivere:
 
-- unitari (`lib/stock.test.ts`): `sizeText` con «pacco da 3»; `piecePriceText` (null con 1
-  pezzo, senza prezzo, o con quantità = pezzi); `groupSummary` con una marca da 3 Litro in
-  pacco da 3 e 2 pezzi → «2 pezzi · 2 litri»; (`lib/stockIn.test.ts`) `effectText` con 2
-  acquisti di una marca da 3 → «+6 pezzi».
-- API (`router.test.ts`, `router.stockin.test.ts`): `POST`/`PATCH /products` con
-  `piecesPerPack` (0, 1000 e 2,5: 400); stock-in di 2 su una marca da 3 → movimento di 6; su un
-  prodotto nuovo → 2; su un omonimo la cui prima marca è da 3 → 6.
-- e2e: `dispensa-scorte.spec.ts` «Carico…» di una marca da 3 con 2 confezioni manda
-  `quantity: 6` e dice «= 6 pezzi»; `dispensa-pagina-prodotto.spec.ts` il campo (vuoto = 1,
-  «2,5» dice l'errore e Salva resta spento); `volantini.spec.ts` «Metti in dispensa» con una
-  marca da 3 dice «+6 pezzi».
-- Dati veri: Svelto («Pacco da 3» in Extra) e Felce Azzurra («conf da 2») hanno ancora 1:
-  li imposta il proprietario, e la scorta già scritta resta com'è.
+- unitari (`lib/stock.test.ts`): `packName` («Singola», «Pacco da 6»); `unitPrice` con un pacco
+  (2,10 € per 6 × 1 l = 0,35); `piecePriceText` (null con 1 pezzo, senza prezzo o con
+  quantità 1); `packDetails`, `packLabel`; `cheapestPackIds` tra le confezioni di due marche
+  (il pacco della marca cara può essere il più conveniente); `sizeText` senza più «pacco da».
+- unitari (`lib/stockIn.test.ts`): `initialChoice` con `link.packId` (c'è: quella; sparita: la
+  prima; a occhio: null); `dropGone` con una confezione tolta (torna alla prima, non conta come
+  sparita); `effectText` 2 × pacco da 6 → «+12 pezzi»; `stockInItems` manda `packId`;
+  `stockInOptions` (una voce per confezione, la sola singola senza nome, a occhio una per
+  marca, in ordine); `choiceValue`/`choiceOf` andata e ritorno.
+- API (`router.test.ts`): `POST /products` senza `packs` → una singola senza prezzo; con
+  `packs`; `PATCH` con `packs` (quella con l'id resta e cambia, una nuova si crea, una che manca
+  sparisce e il collegamento che la ricordava torna a null); `packs: []` 400; pezzi 0, 1000,
+  2,5: 400; il negozio di una confezione di un altro utente: 404; ordine (pezzi, poi prezzo).
+- API (`router.stockin.test.ts`): 2 acquisti con un pacco da 6 → movimento di 12; senza
+  `packId` → 2; un `packId` di un'altra marca → 404 e niente carico; il collegamento salva il
+  `packId`; un prodotto nuovo crea marca e singola; `GET /links` dà `packId`.
+- e2e (il mock dà già `packs`, e accetta ancora `packagePrice`/`storeId` di comodo):
+  `dispensa-pagina.spec.ts`/`dispensa-prodotti.spec.ts` le righe «Singola 2,97 € · …» e «più
+  conveniente» sulla confezione; `dispensa-pagina-prodotto.spec.ts` i riquadri «Un pezzo» e
+  «Confezioni» (aggiungi: fuoco sui pezzi, nome che diventa «Pacco da 6»; togli: fuoco su
+  «Aggiungi»; l'ultima non si toglie; il `PATCH` manda `packs` con gli id); `dispensa-scorte`
+  «Carico…» con la confezione (pacco da 6 × 2 → `quantity: 12`, «= 12 pezzi», il negozio segue
+  la confezione finché non lo si sceglie); `volantini.spec.ts` «Metti in dispensa» con le voci
+  per confezione e «+12 pezzi».
+
+Dati veri da sistemare a mano: Svelto (Nome «Pacco da 3», 3 Pezzo, una «Singola» a 2,97 €) va
+riscritto come una bottiglia con la confezione «Pacco da 3» a 2,97 €; Felce Azzurra («conf da 2»
+in Extra) idem. La scorta già scritta resta com'è.
 
 Da guardare a mano, una volta, sul DB vero (dopo la migrazione 0021):
 

@@ -1,13 +1,15 @@
-// Dalla spesa alla dispensa: i collegamenti (prodotto del preset → voce) e il carico
-// degli acquisti dopo «Ho fatto la spesa». Le voci a pezzi ricevono un carico sulla
-// variante: la somma degli acquisti che ci vanno, in confezioni, per i pezzi di una
-// confezione (2 pacchi da 3 = 6 pezzi); quelle a occhio vanno a Tanto (la voce). Tutto in
-// una transazione: una voce che non è dell'utente annulla il carico intero.
+// Dalla spesa alla dispensa: i collegamenti (prodotto del preset → marca e confezione) e il
+// carico degli acquisti dopo «Ho fatto la spesa». Le marche dei prodotti a pezzi ricevono un
+// carico: la somma degli acquisti che ci vanno, ognuno per i pezzi della sua confezione (2
+// pacchi da 6 = 12 pezzi; senza confezione, un pezzo); i prodotti a occhio vanno a Tanto.
+// Tutto in una transazione: una marca o una confezione che non è dell'utente annulla il
+// carico intero.
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import {
   type Database,
   dispensaGroups,
   dispensaLinks,
+  dispensaPacks,
   dispensaProducts,
   dispensaStockIns,
   dispensaStockMovements,
@@ -25,11 +27,8 @@ const FULL = 3;
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 type Item = z.infer<typeof StockInInput>['items'][number];
-/** Per ogni variante scelta, la sua voce, il modo della voce e i pezzi di una confezione. */
-type Targets = Map<
-  string,
-  { groupId: string; tracking: 'pieces' | 'level'; piecesPerPack: number }
->;
+/** Per ogni variante scelta, la sua voce e il modo della voce. */
+type Targets = Map<string, { groupId: string; tracking: 'pieces' | 'level' }>;
 
 /** Voce e modo delle varianti scelte; 404 se una non è dell'utente. */
 async function chosenTargets(tx: Tx, userId: string, items: readonly Item[]): Promise<Targets> {
@@ -42,19 +41,33 @@ async function chosenTargets(tx: Tx, userId: string, items: readonly Item[]): Pr
       id: dispensaProducts.id,
       groupId: dispensaProducts.groupId,
       tracking: dispensaGroups.tracking,
-      piecesPerPack: dispensaProducts.piecesPerPack,
     })
     .from(dispensaProducts)
     .innerJoin(dispensaGroups, eq(dispensaGroups.id, dispensaProducts.groupId))
     .where(and(eq(dispensaProducts.userId, userId), inArray(dispensaProducts.id, chosen)));
   if (owned.length !== chosen.length)
     throw new HTTPException(404, { message: 'Voce della dispensa non trovata' });
-  return new Map(
-    owned.map((p) => [
-      p.id,
-      { groupId: p.groupId, tracking: p.tracking, piecesPerPack: p.piecesPerPack },
-    ]),
-  );
+  return new Map(owned.map((p) => [p.id, { groupId: p.groupId, tracking: p.tracking }]));
+}
+
+/** I pezzi delle confezioni scelte; 404 se una non è dell'utente o non è della sua marca. */
+async function chosenPacks(tx: Tx, userId: string, items: readonly Item[]) {
+  const wanted = new Map<string, string>();
+  for (const { target } of items)
+    if ('productId' in target && target.packId) wanted.set(target.packId, target.productId);
+  if (wanted.size === 0) return new Map<string, number>();
+  const owned = await tx
+    .select({
+      id: dispensaPacks.id,
+      productId: dispensaPacks.productId,
+      pieces: dispensaPacks.pieces,
+    })
+    .from(dispensaPacks)
+    .where(and(eq(dispensaPacks.userId, userId), inArray(dispensaPacks.id, [...wanted.keys()])));
+  const fits = owned.filter((p) => wanted.get(p.id) === p.productId);
+  if (fits.length !== wanted.size)
+    throw new HTTPException(404, { message: 'Confezione della dispensa non trovata' });
+  return new Map(fits.map((p) => [p.id, p.pieces]));
 }
 
 /**
@@ -68,37 +81,27 @@ async function namesakes(tx: Tx, userId: string) {
     .where(eq(dispensaGroups.userId, userId))
     .orderBy(asc(dispensaGroups.createdAt), asc(dispensaGroups.id));
   const variants = await tx
-    .select({
-      id: dispensaProducts.id,
-      groupId: dispensaProducts.groupId,
-      piecesPerPack: dispensaProducts.piecesPerPack,
-    })
+    .select({ id: dispensaProducts.id, groupId: dispensaProducts.groupId })
     .from(dispensaProducts)
     .where(eq(dispensaProducts.userId, userId))
     .orderBy(asc(dispensaProducts.createdAt), asc(dispensaProducts.id));
-  const byName = new Map<
-    string,
-    (typeof groups)[number] & { variantId: string | null; piecesPerPack: number }
-  >();
+  const byName = new Map<string, (typeof groups)[number] & { variantId: string | null }>();
   for (const group of groups) {
     if (byName.has(productKey(group.name))) continue;
     const variant = variants.find((v) => v.groupId === group.id);
-    byName.set(productKey(group.name), {
-      ...group,
-      variantId: variant?.id ?? null,
-      piecesPerPack: variant?.piecesPerPack ?? 1,
-    });
+    byName.set(productKey(group.name), { ...group, variantId: variant?.id ?? null });
   }
   return byName;
 }
 
-/** Una variante nuova (senza marca né confezione) nella voce. */
+/** Una marca nuova (senza nome né prezzo) nel prodotto, con la sua confezione singola. */
 async function newVariant(tx: Tx, userId: string, groupId: string): Promise<string> {
   const [row] = await tx
     .insert(dispensaProducts)
     .values({ userId, groupId })
     .returning({ id: dispensaProducts.id });
   if (!row) throw new HTTPException(500, { message: 'Variante non creata' });
+  await tx.insert(dispensaPacks).values({ userId, productId: row.id, pieces: 1 });
   return row.id;
 }
 
@@ -123,11 +126,7 @@ async function createProducts(
     if (same) {
       const variantId = same.variantId ?? (await newVariant(tx, userId, same.id));
       created.set(productKey(name), variantId);
-      targets.set(variantId, {
-        groupId: same.id,
-        tracking: same.tracking,
-        piecesPerPack: same.variantId ? same.piecesPerPack : 1,
-      });
+      targets.set(variantId, { groupId: same.id, tracking: same.tracking });
       continue;
     }
     const [group] = await tx
@@ -137,7 +136,7 @@ async function createProducts(
     if (!group) throw new HTTPException(500, { message: 'Voce non creata' });
     const variantId = await newVariant(tx, userId, group.id);
     created.set(productKey(name), variantId);
-    targets.set(variantId, { groupId: group.id, tracking: 'pieces', piecesPerPack: 1 });
+    targets.set(variantId, { groupId: group.id, tracking: 'pieces' });
   }
   return created;
 }
@@ -181,6 +180,7 @@ async function stockIn(tx: Tx, userId: string, id: string, items: readonly Item[
     return done?.updated ?? 0;
   }
   const targets = await chosenTargets(tx, userId, items);
+  const packs = await chosenPacks(tx, userId, items);
   const created = await createProducts(tx, userId, items, targets);
   const targetOf = (item: Item) =>
     'productId' in item.target
@@ -188,10 +188,12 @@ async function stockIn(tx: Tx, userId: string, id: string, items: readonly Item[
       : (created.get(productKey(item.target.newName)) ?? '');
 
   // Gli acquisti sono confezioni: il carico è in pezzi.
+  const packOf = (item: Item) => ('packId' in item.target ? (item.target.packId ?? null) : null);
   const pieces = new Map<string, number>();
   for (const item of items) {
     const target = targetOf(item);
-    const perPack = targets.get(target)?.piecesPerPack ?? 1;
+    const pack = packOf(item);
+    const perPack = pack ? (packs.get(pack) ?? 1) : 1;
     pieces.set(target, (pieces.get(target) ?? 0) + item.quantity * perPack);
   }
   await load(tx, userId, pieces, targets);
@@ -201,10 +203,15 @@ async function stockIn(tx: Tx, userId: string, id: string, items: readonly Item[
     const target = targetOf(item);
     await tx
       .insert(dispensaLinks)
-      .values({ userId, productKey: productKey(item.productKey), productId: target })
+      .values({
+        userId,
+        productKey: productKey(item.productKey),
+        productId: target,
+        packId: packOf(item),
+      })
       .onConflictDoUpdate({
         target: [dispensaLinks.userId, dispensaLinks.productKey],
-        set: { productId: target },
+        set: { productId: target, packId: packOf(item) },
       });
   }
   await tx.update(dispensaStockIns).set({ updated: pieces.size }).where(thisStockIn(userId, id));
@@ -226,7 +233,11 @@ export function stockInRoutes(router: OpenAPIHono<UserContext>) {
     }),
     async (c) => {
       const rows = await getDb()
-        .select({ productKey: dispensaLinks.productKey, productId: dispensaLinks.productId })
+        .select({
+          productKey: dispensaLinks.productKey,
+          productId: dispensaLinks.productId,
+          packId: dispensaLinks.packId,
+        })
         .from(dispensaLinks)
         .where(eq(dispensaLinks.userId, c.get('userId')));
       return c.json(rows);

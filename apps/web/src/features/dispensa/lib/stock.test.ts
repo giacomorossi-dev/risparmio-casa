@@ -1,7 +1,7 @@
 import { describe, expect, it, test } from 'vitest';
 
 import {
-  cheapestIds,
+  cheapestPackIds,
   type DispensaGroup,
   type DispensaMovement,
   type DispensaProduct,
@@ -24,22 +24,38 @@ import {
 } from './stock.ts';
 
 let nextId = 0;
-const product = (over: Partial<DispensaProduct> & { name?: string }): DispensaProduct => {
+/** Prezzo e negozio di comodo: diventano la sua confezione singola. */
+type ProductOver = Partial<DispensaProduct> & {
+  name?: string;
+  packagePrice?: number | null;
+  storeId?: string | null;
+};
+const product = ({
+  packagePrice = null,
+  storeId = null,
+  ...over
+}: ProductOver): DispensaProduct => {
   nextId += 1;
+  const id = `00000000-0000-4000-8000-${String(nextId).padStart(12, '0')}`;
   const packageQty = over.packageQty ?? null;
-  const packagePrice = over.packagePrice ?? null;
   return {
-    id: `00000000-0000-4000-8000-${String(nextId).padStart(12, '0')}`,
+    id,
     groupId: '00000000-0000-4000-8000-0000000000a0',
     name: 'Prodotto',
     brand: null,
     variantName: null,
     packageQty,
     unit: null,
-    piecesPerPack: 1,
-    packagePrice,
-    unitPrice: packagePrice !== null && packageQty ? packagePrice / packageQty : null,
-    storeId: null,
+    // La confezione ha lo stesso id della marca: «più conveniente» la si riconosce così.
+    packs: [
+      {
+        id,
+        pieces: 1,
+        price: packagePrice,
+        unitPrice: packagePrice !== null && packageQty ? packagePrice / packageQty : null,
+        storeId,
+      },
+    ],
     choice: null,
     note: null,
     sectionId: null,
@@ -70,7 +86,7 @@ const group = (over: Partial<DispensaGroup> & { name: string }): DispensaGroup =
 };
 
 /** Una variante della voce, con la scorta e la confezione. */
-const variant = (g: DispensaGroup, over: Partial<DispensaProduct> = {}): DispensaProduct =>
+const variant = (g: DispensaGroup, over: ProductOver = {}): DispensaProduct =>
   product({ groupId: g.id, name: g.name, sectionId: g.sectionId, ...over });
 
 const section = (id: string, name: string, position = 0): DispensaSection => ({
@@ -94,14 +110,14 @@ const movement = (type: 'add' | 'remove', quantity: number): DispensaMovement =>
 
 describe('unitPrice', () => {
   it('divide il prezzo confezione per la quantità (come la colonna del foglio)', () => {
-    expect(unitPrice({ packagePrice: 2.97, packageQty: 3 })).toBeCloseTo(0.99, 5);
-    expect(unitPrice({ packagePrice: 1.79, packageQty: 3 })).toBeCloseTo(0.5966667, 5);
+    expect(unitPrice({ packageQty: 3 }, { price: 2.97, pieces: 1 })).toBeCloseTo(0.99, 5);
+    expect(unitPrice({ packageQty: 3 }, { price: 1.79, pieces: 1 })).toBeCloseTo(0.5966667, 5);
   });
 
   it('torna null senza prezzo o con quantità mancante o zero', () => {
-    expect(unitPrice({ packagePrice: null, packageQty: 3 })).toBeNull();
-    expect(unitPrice({ packagePrice: 5, packageQty: null })).toBeNull();
-    expect(unitPrice({ packagePrice: 5, packageQty: 0 })).toBeNull();
+    expect(unitPrice({ packageQty: 3 }, { price: null, pieces: 1 })).toBeNull();
+    expect(unitPrice({ packageQty: null }, { price: 5, pieces: 1 })).toBeNull();
+    expect(unitPrice({ packageQty: 0 }, { price: 5, pieces: 1 })).toBeNull();
   });
 });
 
@@ -142,14 +158,14 @@ describe('prezzi', () => {
   });
 
   test('unitPriceText: «0,99 €/Litro», null senza unità o senza prezzo unitario', () => {
-    expect(unitPriceText({ packagePrice: 2.97, packageQty: 3, unit: 'Litro' })).toBe(
+    expect(unitPriceText({ packageQty: 3, unit: 'Litro' }, { price: 2.97, pieces: 1 })).toBe(
       '0,99 €/Litro',
     );
-    expect(unitPriceText({ packagePrice: 2.97, packageQty: 3, unit: null })).toBeNull();
-    expect(unitPriceText({ packagePrice: null, packageQty: 3, unit: 'Litro' })).toBeNull();
+    expect(unitPriceText({ packageQty: 3, unit: null }, { price: 2.97, pieces: 1 })).toBeNull();
+    expect(unitPriceText({ packageQty: 3, unit: 'Litro' }, { price: null, pieces: 1 })).toBeNull();
   });
 
-  test('cheapestIds: il prezzo unitario più basso tra le varianti della voce con la stessa unità', () => {
+  test('cheapestPackIds: il prezzo unitario più basso tra le varianti della voce con la stessa unità', () => {
     const piatti = group({ name: 'Detergente piatti' });
     const svelto = variant(piatti, {
       brand: 'Svelto',
@@ -172,34 +188,34 @@ describe('prezzi', () => {
       unit: 'Litro',
       packagePrice: 0.1,
     });
-    expect([...cheapestIds([svelto, dexal, senzaPrezzo, altrove])]).toEqual([dexal.id]);
+    expect([...cheapestPackIds([svelto, dexal, senzaPrezzo, altrove])]).toEqual([dexal.id]);
   });
 
-  test('cheapestIds: un prodotto solo, o unità diverse, non si confrontano', () => {
+  test('cheapestPackIds: un prodotto solo, o unità diverse, non si confrontano', () => {
     const solo = product({ packageQty: 1, unit: 'Kilo', packagePrice: 1.05 });
-    expect(cheapestIds([solo]).size).toBe(0);
+    expect(cheapestPackIds([solo]).size).toBe(0);
     const litro = product({ packageQty: 1, unit: 'Litro', packagePrice: 4 });
     const lavaggi = product({
       packageQty: 40,
       unit: 'Lavaggio',
       packagePrice: 4,
     });
-    expect(cheapestIds([litro, lavaggi]).size).toBe(0);
+    expect(cheapestPackIds([litro, lavaggi]).size).toBe(0);
   });
 
-  test('cheapestIds: a pari prezzo (come si legge) li segna tutti, e nessuno se sono tutti uguali', () => {
+  test('cheapestPackIds: a pari prezzo (come si legge) li segna tutti, e nessuno se sono tutti uguali', () => {
     const at = (brand: string, packagePrice: number, packageQty = 1) =>
       product({ brand, packageQty, unit: 'Kilo', packagePrice });
     const a = at('A', 1);
     const b = at('B', 2, 2); // 1 €/Kilo anche lui
     const c = at('C', 2);
-    expect(cheapestIds([a, b, c])).toEqual(new Set([a.id, b.id]));
-    expect(cheapestIds([a, b]).size).toBe(0);
+    expect(cheapestPackIds([a, b, c])).toEqual(new Set([a.id, b.id]));
+    expect(cheapestPackIds([a, b]).size).toBe(0);
     // 0,994 e 0,991 si leggono tutti e due «0,99 €»: pari.
-    expect(cheapestIds([at('D', 0.994), at('E', 0.991)]).size).toBe(0);
+    expect(cheapestPackIds([at('D', 0.994), at('E', 0.991)]).size).toBe(0);
     // Un omaggio è il più conveniente.
     const gift = at('F', 0);
-    expect(cheapestIds([a, gift])).toEqual(new Set([gift.id]));
+    expect(cheapestPackIds([a, gift])).toEqual(new Set([gift.id]));
   });
 });
 

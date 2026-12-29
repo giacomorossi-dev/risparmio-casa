@@ -3,6 +3,7 @@ export * as schema from './schema.ts';
 export {
   DISPENSA_COUNT_UNITS,
   type DispensaGroup,
+  type DispensaPack,
   type DispensaProduct,
   type DispensaSection,
   type DispensaStockMovement,
@@ -11,6 +12,7 @@ export {
   dispensaGroups,
   dispensaLinks,
   dispensaMovementType,
+  dispensaPacks,
   dispensaProductImages,
   dispensaProducts,
   dispensaSections,

@@ -169,6 +169,13 @@
       "when": 1798503716626,
       "tag": "0023_dispensa_pezzi_confezione",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798504257196,
+      "tag": "0024_dispensa_confezioni",
+      "breakpoints": true
     }
   ]
 }

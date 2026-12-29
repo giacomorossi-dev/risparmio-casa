@@ -19,6 +19,15 @@ export interface MockGroup {
   updatedAt: string;
 }
 
+/** Una confezione: la singola, il pacco da 6. */
+export interface MockPack {
+  id: string;
+  pieces: number;
+  price: number | null;
+  unitPrice: number | null;
+  storeId: string | null;
+}
+
 /** Un prodotto di partenza: la variante e i campi della sua voce. */
 export interface MockProduct {
   id: string;
@@ -28,10 +37,7 @@ export interface MockProduct {
   variantName: string | null;
   packageQty: number | null;
   unit: string | null;
-  piecesPerPack: number;
-  packagePrice: number | null;
-  unitPrice: number | null;
-  storeId: string | null;
+  packs: MockPack[];
   choice: 'quality' | 'saving' | null;
   note: string | null;
   sectionId: string | null;
@@ -48,27 +54,46 @@ const STAMP = '2026-12-01T10:00:00.000Z';
 
 export const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
-/** Il prezzo unitario come lo calcola l'API: prezzo / quantità, se ci sono tutti e due. */
-const priced = (p: MockProduct): MockProduct => {
-  p.unitPrice =
-    p.packagePrice !== null && p.packageQty !== null && p.packageQty > 0
-      ? p.packagePrice / p.packageQty
-      : null;
-  return p;
+/**
+ * Un prodotto di partenza come lo scrivono i test: prezzo e negozio di comodo diventano la
+ * sua confezione singola, se non dice le sue confezioni.
+ */
+export type MockProductInput = Partial<Omit<MockProduct, 'packs'>> & {
+  name: string;
+  packs?: Partial<MockPack>[];
+  packagePrice?: number | null;
+  storeId?: string | null;
 };
 
-const product = (over: Partial<MockProduct> & { name: string }, i: number): MockProduct =>
-  priced({
+let packSeq = 0;
+
+/** Le confezioni come le dà l'API: l'id (nuovo se non c'è) e il prezzo per unità. */
+const packsOf = (packs: Partial<MockPack>[], packageQty: number | null): MockPack[] =>
+  packs.map((k) => {
+    const price = k.price ?? null;
+    const pieces = k.pieces ?? 1;
+    return {
+      id: k.id ?? `00000000-0000-4000-8000-0000000009${String(packSeq++).padStart(2, '0')}`,
+      pieces,
+      price,
+      unitPrice: price !== null && packageQty ? price / (packageQty * pieces) : null,
+      storeId: k.storeId ?? null,
+    };
+  });
+
+const product = (
+  { packagePrice = null, storeId = null, packs, ...over }: MockProductInput,
+  i: number,
+): MockProduct => {
+  const packageQty = over.packageQty ?? null;
+  return {
     id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
     groupId: '',
     brand: null,
     variantName: null,
     packageQty: null,
     unit: null,
-    piecesPerPack: 1,
-    packagePrice: null,
-    unitPrice: null,
-    storeId: null,
+    packs: packsOf(packs ?? [{ pieces: 1, price: packagePrice, storeId }], packageQty),
     choice: null,
     note: null,
     sectionId: null,
@@ -80,7 +105,8 @@ const product = (over: Partial<MockProduct> & { name: string }, i: number): Mock
     createdAt: STAMP,
     updatedAt: STAMP,
     ...over,
-  });
+  };
+};
 
 export interface MockNamed {
   id: string;
@@ -136,7 +162,7 @@ const newGroup = (over: Partial<MockGroup> & { name: string }, i: number): MockG
 });
 
 /** La voce di un prodotto di partenza: il suo nome, la sua sezione, il suo modo. */
-const groupFields = (p: Partial<MockProduct> & { name: string }) => ({
+const groupFields = (p: MockProductInput) => ({
   name: p.name,
   sectionId: p.sectionId ?? null,
   tracking: p.tracking ?? 'pieces',
@@ -146,7 +172,7 @@ const groupFields = (p: Partial<MockProduct> & { name: string }) => ({
 
 /** Le voci dei prodotti di partenza (una per sezione + nome) più quelle di `extra`. */
 function startGroups(
-  products: (Partial<MockProduct> & { name: string })[],
+  products: MockProductInput[],
   extra: (Partial<MockGroup> & { name: string })[],
 ): MockGroup[] {
   const groups = new Map<string, MockGroup>();
@@ -173,13 +199,13 @@ const PNG_1X1 = Buffer.from(
 
 export async function mockDispensaApi(
   page: Page,
-  products: (Partial<MockProduct> & { name: string })[] = [],
-  links: { productKey: string; productId: string }[] = [],
+  products: MockProductInput[] = [],
+  links: { productKey: string; productId: string; packId?: string | null }[] = [],
   opts: MockOptions = {},
 ) {
   const groups = startGroups(products, opts.groups ?? []);
   /** La voce di un prodotto di partenza: quella della sua sezione col suo nome. */
-  const groupOf = (p: Partial<MockProduct> & { name: string }) =>
+  const groupOf = (p: MockProductInput) =>
     groups.find((g) => groupKey(g.sectionId, g.name) === groupKey(p.sectionId ?? null, p.name))
       ?.id ?? '';
   const state = {
@@ -191,7 +217,7 @@ export async function mockDispensaApi(
     products: products.map((p, i) => product({ ...p, groupId: p.groupId ?? groupOf(p) }, i)),
     /** Le voci create, cambiate e cancellate, nell'ordine. */
     groupWrites: [] as { method: string; id?: string; body?: Record<string, unknown> }[],
-    links,
+    links: links.map((l) => ({ packId: null, ...l })),
     stockIns: [] as { id: string; items: { target: Record<string, string> }[] }[],
     created: [] as Record<string, unknown>[],
     patches: [] as { id: string; body: Record<string, unknown> }[],
@@ -283,7 +309,7 @@ export async function mockDispensaApi(
       state.created.push(body);
       if (!state.groups.some((g) => g.id === body.groupId)) return missing;
       const made = product(
-        { ...(body as Partial<MockProduct>), name: '' },
+        { ...(body as MockProductInput), name: '' },
         state.products.length + 100,
       );
       state.products.push(made);
@@ -300,8 +326,10 @@ export async function mockDispensaApi(
   const onProduct = (method: string, found: MockProduct, sub: string | undefined, body: Body) => {
     if (method === 'PATCH' && !sub) {
       state.patches.push({ id: found.id, body });
-      Object.assign(found, body);
-      return json(served(priced(found)));
+      const { packs, ...rest } = body as Partial<MockProduct>;
+      Object.assign(found, rest);
+      found.packs = packsOf(packs ?? found.packs, found.packageQty);
+      return json(served(found));
     }
     if (method === 'POST' && sub === 'movements') {
       const move = body as { type: 'add' | 'remove'; quantity: number };

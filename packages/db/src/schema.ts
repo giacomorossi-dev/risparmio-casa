@@ -113,40 +113,55 @@ export const dispensaGroups = pgTable(
   (t) => [check('dispensa_groups_level_range', sql`${t.level} between 0 and 3`)],
 );
 
-export const dispensaProducts = pgTable(
-  'dispensa_products',
+export const dispensaProducts = pgTable('dispensa_products', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  /** la voce di cui il prodotto è una variante */
+  groupId: uuid('group_id')
+    .notNull()
+    .references(() => dispensaGroups.id, { onDelete: 'cascade' }),
+  brand: text('brand'),
+  /** il nome che la distingue dalle altre della stessa marca: «Maxipacco», «Ricarica» */
+  variantName: text('variant_name'),
+  /** quanto c'è in un pezzo (una bottiglia, un rotolo), nell'unità della marca, es. 1 Litro */
+  packageQty: numeric('package_qty', { precision: 12, scale: 4 }),
+  /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
+  unit: text('unit'),
+  choice: dispensaChoice('choice'),
+  /** note libere (colonna "Extra" del foglio) */
+  note: text('note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Le confezioni in cui si compra una marca: la singola, il pacco da 6, da 12. Ognuna ha i
+ * suoi pezzi, il suo prezzo e il suo negozio; la scorta della marca conta i pezzi, e un
+ * carico di una confezione li aggiunge tutti.
+ */
+export const dispensaPacks = pgTable(
+  'dispensa_packs',
   {
     id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** la voce di cui il prodotto è una variante */
-    groupId: uuid('group_id')
+    productId: uuid('product_id')
       .notNull()
-      .references(() => dispensaGroups.id, { onDelete: 'cascade' }),
-    brand: text('brand'),
-    /** il nome che la distingue dalle altre della stessa marca: «Maxipacco», «Ricarica» */
-    variantName: text('variant_name'),
-    /** quantità per confezione, nell'unità del prodotto (Qtà/Conf del foglio, es. 0.94) */
-    packageQty: numeric('package_qty', { precision: 12, scale: 4 }),
-    /** unità di misura del prodotto, es. Litro / Kilo / Lavaggio / Unità */
-    unit: text('unit'),
-    /**
-     * quanti pezzi ci sono in una confezione (il pacco da 3 bottiglie: 3). La scorta conta i
-     * pezzi; quantità e prezzo sono della confezione intera.
-     */
-    piecesPerPack: integer('pieces_per_pack').notNull().default(1),
+      .references(() => dispensaProducts.id, { onDelete: 'cascade' }),
+    /** quanti pezzi: 1 la singola, 6 il pacco da 6 */
+    pieces: integer('pieces').notNull().default(1),
     /** prezzo della confezione in € */
-    packagePrice: numeric('package_price', { precision: 12, scale: 4 }),
+    price: numeric('price', { precision: 12, scale: 4 }),
     storeId: uuid('store_id').references(() => dispensaStores.id, { onDelete: 'set null' }),
-    choice: dispensaChoice('choice'),
-    /** note libere (colonna "Extra" del foglio) */
-    note: text('note'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check('dispensa_products_pieces_per_pack_range', sql`${t.piecesPerPack} between 1 and 999`),
+    check('dispensa_packs_pieces_range', sql`${t.pieces} between 1 and 999`),
+    index('dispensa_packs_product_idx').on(t.productId),
   ],
 );
 
@@ -202,6 +217,8 @@ export const dispensaLinks = pgTable(
     productId: uuid('product_id')
       .notNull()
       .references(() => dispensaProducts.id, { onDelete: 'cascade' }),
+    /** la confezione scelta l'ultima volta; null = un pezzo */
+    packId: uuid('pack_id').references(() => dispensaPacks.id, { onDelete: 'set null' }),
   },
   (t) => [primaryKey({ columns: [t.userId, t.productKey] })],
 );
@@ -231,6 +248,7 @@ export type DispensaGroup = typeof dispensaGroups.$inferSelect;
 export type NewDispensaGroup = typeof dispensaGroups.$inferInsert;
 export type DispensaProduct = typeof dispensaProducts.$inferSelect;
 export type NewDispensaProduct = typeof dispensaProducts.$inferInsert;
+export type DispensaPack = typeof dispensaPacks.$inferSelect;
 export type DispensaStockMovement = typeof dispensaStockMovements.$inferSelect;
 export type NewDispensaStockMovement = typeof dispensaStockMovements.$inferInsert;
 

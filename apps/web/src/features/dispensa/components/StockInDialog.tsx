@@ -1,7 +1,8 @@
-// «Metti in dispensa», dopo «Ho fatto la spesa»: una riga per acquisto, con la voce della
-// dispensa in cui va (di partenza quella collegata al prodotto del preset) e cosa le
-// succede. Confermando le voci a pezzi ricevono i pezzi, quelle a occhio vanno a Tanto, e
-// le scelte restano per le prossime spese. «Salta» chiude senza toccare niente.
+// «Metti in dispensa», dopo «Ho fatto la spesa»: una riga per acquisto, con la marca e la
+// confezione in cui va (di partenza quelle collegate al prodotto del preset) e cosa le
+// succede. Confermando le marche a pezzi ricevono i pezzi delle confezioni, i prodotti a
+// occhio vanno a Tanto, e le scelte restano per le prossime spese. «Salta» chiude senza
+// toccare niente.
 
 import { randomId } from '@rc/dc/model';
 import { Button } from '@rc/ui/components/button';
@@ -28,6 +29,8 @@ import { productLabel } from '../lib/stock.ts';
 import {
   type Bought,
   type Choice,
+  choiceOf,
+  choiceValue,
   dropGone,
   effectText,
   initialChoice,
@@ -35,20 +38,13 @@ import {
   newItemName,
   piecesOf,
   stockInItems,
+  stockInOptions,
 } from '../lib/stockIn.ts';
 import type { PantryProduct } from '../lib/usePantry.ts';
 import { useStockIn } from '../lib/useStockIn.ts';
 
-const NONE = 'none';
-const NEW = 'new';
-
-const choiceValue = (c: Choice) => (c.kind === 'product' ? c.id : c.kind === 'new' ? NEW : NONE);
-const choiceOf = (value: string): Choice =>
-  value === NONE
-    ? { kind: 'none' }
-    : value === NEW
-      ? { kind: 'new' }
-      : { kind: 'product', id: value };
+const NONE = choiceValue({ kind: 'none' });
+const NEW = choiceValue({ kind: 'new' });
 
 /** Una riga: l'acquisto, il menu della voce in cui va e cosa le succede. */
 function StockInRow({
@@ -65,6 +61,7 @@ function StockInRow({
   const effectId = useId();
   // Una voce con quel nome c'è già: si sceglie quella, non se ne crea un doppione.
   const fresh = namesake(b, products) ? null : `Nuovo prodotto «${newItemName(b)}»`;
+  const options = stockInOptions(products);
   return (
     <li className="grid gap-2">
       <div className="flex items-baseline justify-between gap-2">
@@ -77,7 +74,7 @@ function StockInRow({
         <Select
           items={[
             { value: NONE, label: 'Non metterlo' },
-            ...products.map((p) => ({ value: p.id, label: productLabel(p) })),
+            ...options,
             ...(fresh ? [{ value: NEW, label: fresh }] : []),
           ]}
           value={choiceValue(choice)}
@@ -92,9 +89,9 @@ function StockInRow({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={NONE}>Non metterlo</SelectItem>
-            {products.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {productLabel(p)}
+            {options.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
               </SelectItem>
             ))}
             {fresh && <SelectItem value={NEW}>{fresh}</SelectItem>}
@@ -129,11 +126,13 @@ export function StockInDialog({ bought, onClose }: { bought: Bought[]; onClose: 
       setChoices(bought.map((b) => initialChoice(b, data.links, data.products)));
       return;
     }
-    // Una voce scelta è stata cancellata altrove: la scelta torna a «Non metterlo» e lo si dice.
+    // Una marca scelta è stata cancellata altrove: la scelta torna a «Non metterlo» e lo si
+    // dice. Una confezione tolta torna, in silenzio, alla prima della marca.
     const { choices: kept, gone } = dropGone(choices, data.products);
-    if (gone.length === 0) return;
+    const same = kept.every((c, i) => choices[i] && choiceValue(c) === choiceValue(choices[i]));
+    if (same) return;
     setChoices(kept);
-    setError(goneText(gone.map((i) => bought[i]?.name ?? '')));
+    if (gone.length > 0) setError(goneText(gone.map((i) => bought[i]?.name ?? '')));
   }, [data, choices, bought]);
 
   const products = [...(data?.products ?? [])].sort((a, b) =>

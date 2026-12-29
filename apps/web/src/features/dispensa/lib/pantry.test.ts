@@ -29,9 +29,9 @@ const pantry = {
   groups: [milkGroup, soapGroup],
   products: [milk, soap],
   links: [
-    { productKey: 'latte intero', productId: 'p-milk' },
-    { productKey: 'sapone', productId: 'p-soap' },
-    { productKey: 'pane', productId: 'p-gone' },
+    { productKey: 'latte intero', productId: 'p-milk', packId: null },
+    { productKey: 'sapone', productId: 'p-soap', packId: null },
+    { productKey: 'pane', productId: 'p-gone', packId: null },
   ],
 };
 
@@ -53,7 +53,7 @@ describe('le Offerte e la dispensa', () => {
     const withVariants = {
       groups: [piatti, group({ id: 'g-altrove', name: 'Detergente piatti' })],
       products: [svelto, dexal, altrove],
-      links: [{ productKey: 'detergente piatti', productId: 'p-dexal' }],
+      links: [{ productKey: 'detergente piatti', productId: 'p-dexal', packId: null }],
     };
     expect(linkedGroup(withVariants, 'Detergente piatti')).toEqual({
       group: piatti,

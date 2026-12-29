@@ -23,8 +23,9 @@ import { TiServe } from '../../../components/TiServe.tsx';
 import { productPhotoSrc } from '../lib/photo.ts';
 import {
   brandText,
-  cheapestIds,
+  cheapestPackIds,
   type DispensaGroup,
+  type DispensaPack,
   type DispensaProduct,
   euro,
   type GroupRow,
@@ -34,11 +35,11 @@ import {
   marcheText,
   matchesSearch,
   neededGroupIds,
-  piecePriceText,
+  packDetails,
+  packName,
   productLabel,
   productTitle,
   sizeText,
-  unitPriceText,
 } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 import { FROM_DISPENSA } from '../lib/useLeavePage.ts';
@@ -99,10 +100,44 @@ function Cheapest() {
 /** La griglia di una riga: foto, testo, azioni; da `sm` la scorta ha una colonna sua. */
 const ROW_GRID = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3';
 
-interface MarcaProps {
+/**
+ * Una confezione della marca: «Pacco da 6 2,10 €», poi prezzo al pezzo, per unità e
+ * negozio, e «più conveniente» se è quella che costa meno tra tutte quelle del prodotto.
+ */
+function PackLine({
+  product,
+  pack,
+  store,
+  cheapest,
+}: {
   product: DispensaProduct;
+  pack: DispensaPack;
   store: string | null;
   cheapest: boolean;
+}) {
+  const details = packDetails(product, pack, store);
+  return (
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm break-words">
+      <span>
+        <span className="text-muted-foreground">{packName(pack)}</span>
+        {pack.price !== null && (
+          <span className="font-medium tabular-nums"> {euro(pack.price)}</span>
+        )}
+        {details.length > 0 && (
+          <span className="text-muted-foreground"> · {details.join(' · ')}</span>
+        )}
+      </span>
+      {cheapest && <Cheapest />}
+    </li>
+  );
+}
+
+interface MarcaProps {
+  product: DispensaProduct;
+  /** Il nome di un negozio dal suo id. */
+  storeName: (id: string | null) => string | null;
+  /** Le confezioni più convenienti, di tutta la dispensa. */
+  cheapest: ReadonlySet<string>;
   /** −1 e +1 qui solo con più marche: con una sola stanno nella riga del prodotto. */
   stock: boolean;
   onAction: (action: RowAction, product: DispensaProduct, from: HTMLElement | null) => void;
@@ -110,17 +145,11 @@ interface MarcaProps {
 
 /**
  * Una marca, aperta sotto il suo prodotto: foto, ⭐/💸, il titolo che porta alla sua pagina,
- * «più conveniente», prezzo, confezione, prezzo per unità, negozio ed Extra. Sul telefono
- * −1/+1 vanno sotto, per lasciare posto al nome.
+ * quanto c'è in un pezzo, una riga per confezione ed Extra. Sul telefono −1/+1 vanno sotto,
+ * per lasciare posto al nome.
  */
-function MarcaRow({ product, store, cheapest, stock, onAction }: MarcaProps) {
-  const price = product.packagePrice === null ? null : euro(product.packagePrice);
-  const details = [
-    sizeText(product),
-    piecePriceText(product),
-    unitPriceText(product),
-    store,
-  ].filter(Boolean);
+function MarcaRow({ product, storeName, cheapest, stock, onAction }: MarcaProps) {
+  const size = sizeText(product);
   return (
     <li
       data-testid="product-row"
@@ -135,19 +164,19 @@ function MarcaRow({ product, store, cheapest, stock, onAction }: MarcaProps) {
         <span className="flex flex-wrap items-center gap-2">
           <QualityMark choice={product.choice} />
           <VariantTitle product={product} />
-          {cheapest && <Cheapest />}
+          {size && <span className="text-muted-foreground text-sm">{size}</span>}
         </span>
-        {(price || details.length > 0) && (
-          <p className="text-sm break-words">
-            {price && <span className="font-medium tabular-nums">{price}</span>}
-            {details.length > 0 && (
-              <span className="text-muted-foreground">
-                {price ? ' · ' : ''}
-                {details.join(' · ')}
-              </span>
-            )}
-          </p>
-        )}
+        <ul aria-label={`Confezioni di ${productTitle(product)}`} className="grid gap-1">
+          {product.packs.map((pack) => (
+            <PackLine
+              key={pack.id}
+              product={product}
+              pack={pack}
+              store={storeName(pack.storeId)}
+              cheapest={cheapest.has(pack.id)}
+            />
+          ))}
+        </ul>
         {product.note && <p className="text-muted-foreground text-xs">{product.note}</p>}
       </div>
       {stock && (
@@ -169,8 +198,8 @@ interface ProductRowProps {
   needed: boolean;
   open: boolean;
   onToggle: () => void;
-  /** Il negozio e se è la marca più conveniente: si calcolano sull'elenco intero. */
-  marca: (product: DispensaProduct) => Pick<MarcaProps, 'store' | 'cheapest'>;
+  /** I negozi e le confezioni più convenienti: si calcolano sull'elenco intero. */
+  marca: Pick<MarcaProps, 'storeName' | 'cheapest'>;
   onAction: MarcaProps['onAction'];
   onGroupAction: (action: GroupAction, group: DispensaGroup, from: HTMLElement | null) => void;
 }
@@ -255,7 +284,7 @@ function ProductRow({
                   product={p}
                   stock={p.tracking === 'pieces' && variants.length > 1}
                   onAction={onAction}
-                  {...marca(p)}
+                  {...marca}
                 />
               ))}
             </ul>
@@ -373,12 +402,10 @@ export function ProductTable({
 }) {
   const { groups, products, sections, stores, deleteProduct, deleteGroup, returnFocus } =
     useDispensa();
-  const cheapest = cheapestIds(products);
-  const storeName = (id: string | null) => stores.find((s) => s.id === id)?.name ?? null;
-  const marca = (p: DispensaProduct) => ({
-    store: storeName(p.storeId),
-    cheapest: cheapest.has(p.id),
-  });
+  const marca = {
+    storeName: (id: string | null) => stores.find((s) => s.id === id)?.name ?? null,
+    cheapest: cheapestPackIds(products),
+  };
   const needed = neededGroupIds(groups, products);
   const passes = (row: GroupRow) =>
     matchesSearch(row, query) && (show !== 'needed' || needed.has(row.group.id));

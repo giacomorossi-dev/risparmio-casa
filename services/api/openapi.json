@@ -548,27 +548,11 @@
               "null"
             ]
           },
-          "piecesPerPack": {
-            "type": "number"
-          },
-          "packagePrice": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "unitPrice": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "storeId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
+          "packs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DispensaPack"
+            }
           },
           "choice": {
             "type": [
@@ -625,10 +609,7 @@
           "variantName",
           "packageQty",
           "unit",
-          "piecesPerPack",
-          "packagePrice",
-          "unitPrice",
-          "storeId",
+          "packs",
           "choice",
           "note",
           "sectionId",
@@ -637,6 +618,44 @@
           "tracking",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "DispensaPack": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pieces": {
+            "type": "number"
+          },
+          "price": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unitPrice": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "storeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "pieces",
+          "price",
+          "unitPrice",
+          "storeId"
         ]
       },
       "DispensaProductInput": {
@@ -678,25 +697,13 @@
             "minLength": 1,
             "maxLength": 40
           },
-          "piecesPerPack": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 999
-          },
-          "packagePrice": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 1000000
-          },
-          "storeId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
+          "packs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DispensaPackInput"
+            },
+            "minItems": 1,
+            "maxItems": 20
           },
           "choice": {
             "type": [
@@ -720,6 +727,38 @@
         },
         "required": [
           "groupId"
+        ]
+      },
+      "DispensaPackInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pieces": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "price": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "storeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "pieces"
         ]
       },
       "DispensaMovement": {
@@ -804,11 +843,19 @@
           "productId": {
             "type": "string",
             "format": "uuid"
+          },
+          "packId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [
           "productKey",
-          "productId"
+          "productId",
+          "packId"
         ]
       },
       "DispensaStockInResult": {
@@ -844,6 +891,10 @@
                       "type": "object",
                       "properties": {
                         "productId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "packId": {
                           "type": "string",
                           "format": "uuid"
                         }
@@ -2741,25 +2792,13 @@
                     "minLength": 1,
                     "maxLength": 40
                   },
-                  "piecesPerPack": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 999
-                  },
-                  "packagePrice": {
-                    "type": [
-                      "number",
-                      "null"
-                    ],
-                    "minimum": 0,
-                    "maximum": 1000000
-                  },
-                  "storeId": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "uuid"
+                  "packs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/DispensaPackInput"
+                    },
+                    "minItems": 1,
+                    "maxItems": 20
                   },
                   "choice": {
                     "type": [

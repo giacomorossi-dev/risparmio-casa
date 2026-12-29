@@ -1,9 +1,12 @@
-// Dalla spesa alla dispensa, la parte pura: per ogni acquisto la voce di partenza (quella
-// collegata al prodotto del preset da cui viene, per nome), cosa le succederà e le righe
-// da mandare all'API. Le voci a pezzi ricevono i pezzi, quelle a occhio vanno a Tanto.
+// Dalla spesa alla dispensa, la parte pura: per ogni acquisto la marca e la confezione di
+// partenza (quelle collegate al prodotto del preset da cui viene, per nome), cosa le
+// succederà e le righe da mandare all'API. Le marche dei prodotti a pezzi ricevono i pezzi
+// della confezione comprata, i prodotti a occhio vanno a Tanto.
 
 import type { Schemas } from '@rc/api-client';
 import { productKey } from '@rc/dc/model';
+
+import { type DispensaProduct, packName, productLabel } from './stock.ts';
 
 /** Un acquisto appena registrato: il nome dell'offerta, il prodotto del preset, quanti. */
 export interface Bought {
@@ -12,8 +15,14 @@ export interface Bought {
   quantity: number;
 }
 
-/** Dove va un acquisto: in nessuna voce, in una voce, o in una voce nuova col nome del prodotto. */
-export type Choice = { kind: 'none' } | { kind: 'product'; id: string } | { kind: 'new' };
+/**
+ * Dove va un acquisto: da nessuna parte, in una marca (con la confezione comprata; null = un
+ * pezzo, o un prodotto a occhio), o in un prodotto nuovo col nome del prodotto del preset.
+ */
+export type Choice =
+  | { kind: 'none' }
+  | { kind: 'product'; id: string; packId: string | null }
+  | { kind: 'new' };
 
 export type Link = Schemas['DispensaLink'];
 type Item = Schemas['DispensaStockInInput']['items'][number];
@@ -22,9 +31,23 @@ interface Target {
   id: string;
   name: string;
   tracking: 'pieces' | 'level';
-  /** i pezzi di una confezione: un acquisto è una confezione */
-  piecesPerPack?: number | undefined;
+  /** le confezioni della marca: un acquisto è una confezione */
+  packs?: readonly Pick<DispensaProduct['packs'][number], 'id' | 'pieces'>[] | undefined;
 }
+
+/** La confezione di partenza di una marca: la prima (la più piccola); a occhio nessuna. */
+const firstPack = (p: Target): string | null =>
+  p.tracking === 'level' ? null : (p.packs?.[0]?.id ?? null);
+
+/** La marca con quella confezione, se ce l'ha ancora; se no la sua prima. */
+const productChoice = (p: Target, packId: string | null): Choice => ({
+  kind: 'product',
+  id: p.id,
+  packId:
+    p.tracking === 'pieces' && packId && p.packs?.some((k) => k.id === packId)
+      ? packId
+      : firstPack(p),
+});
 
 /** Il nome più lungo che l'API accetta per una voce. */
 const MAX_NAME = 120;
@@ -53,20 +76,25 @@ export function initialChoice(
 ): Choice {
   const key = productKey(newItemName(b));
   const link = links.find((l) => l.productKey === key);
-  if (link && products.some((p) => p.id === link.productId))
-    return { kind: 'product', id: link.productId };
+  const linked = link && products.find((p) => p.id === link.productId);
+  if (linked) return productChoice(linked, link.packId);
   const same = namesake(b, products);
-  return same ? { kind: 'product', id: same.id } : { kind: 'none' };
+  return same ? productChoice(same, null) : { kind: 'none' };
 }
 
-/** Le scelte di voci che non ci sono più (cancellate altrove) tornano a «Non metterlo». */
+/**
+ * Le scelte di marche che non ci sono più (cancellate altrove) tornano a «Non metterlo»; una
+ * confezione tolta torna alla prima della marca.
+ */
 export function dropGone(
   choices: readonly Choice[],
-  products: readonly Pick<Target, 'id'>[],
+  products: readonly Target[],
 ): { choices: Choice[]; gone: number[] } {
   const gone: number[] = [];
   const kept = choices.map((c, i): Choice => {
-    if (c.kind !== 'product' || products.some((p) => p.id === c.id)) return c;
+    if (c.kind !== 'product') return c;
+    const product = products.find((p) => p.id === c.id);
+    if (product) return productChoice(product, c.packId);
     gone.push(i);
     return { kind: 'none' };
   });
@@ -82,21 +110,62 @@ export const piecesOf = (quantity: number): number =>
 
 const piecesText = (n: number) => (n === 1 ? '+1 pezzo' : `+${n} pezzi`);
 
-/** Cosa succede alla voce scelta: «+2 pezzi» (2 pacchi da 3: «+6 pezzi»), «→ Tanto». */
+/** Cosa succede alla marca scelta: «+2 pezzi» (2 pacchi da 6: «+12 pezzi»), «→ Tanto». */
 export function effectText(choice: Choice, products: readonly Target[], quantity: number): string {
   if (choice.kind === 'none') return 'resta fuori';
   if (choice.kind === 'new') return `prodotto nuovo, ${piecesText(piecesOf(quantity))}`;
   const product = products.find((p) => p.id === choice.id);
-  return product?.tracking === 'level'
-    ? '→ Tanto'
-    : piecesText(piecesOf(quantity) * (product?.piecesPerPack ?? 1));
+  if (product?.tracking === 'level') return '→ Tanto';
+  const pack = product?.packs?.find((k) => k.id === choice.packId);
+  return piecesText(piecesOf(quantity) * (pack?.pieces ?? 1));
+}
+
+type Option = Target &
+  Pick<DispensaProduct, 'brand' | 'variantName' | 'packageQty' | 'unit'> & {
+    packs: DispensaProduct['packs'];
+  };
+
+/**
+ * Le voci del menu: una per confezione delle marche a pezzi («Levissima Acqua · 1 Litro ·
+ * Pacco da 6»; la sola singola non lo dice), una per marca a occhio, in ordine di nome.
+ */
+export function stockInOptions(products: readonly Option[]): { value: string; label: string }[] {
+  return products
+    .flatMap((p) => {
+      const label = productLabel(p);
+      if (p.tracking === 'level' || p.packs.length === 0)
+        return [{ value: choiceValue({ kind: 'product', id: p.id, packId: null }), label }];
+      const named = p.packs.length > 1 || (p.packs[0]?.pieces ?? 1) > 1;
+      return p.packs.map((pack) => ({
+        value: choiceValue({ kind: 'product', id: p.id, packId: pack.id }),
+        label: named ? `${label} · ${packName(pack)}` : label,
+      }));
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, 'it'));
+}
+
+const NONE = 'none';
+const NEW = 'new';
+
+/** La scelta come valore del menu: «none», «new», l'id della marca o «marca/confezione». */
+export const choiceValue = (c: Choice): string =>
+  c.kind === 'product' ? (c.packId ? `${c.id}/${c.packId}` : c.id) : c.kind === 'new' ? NEW : NONE;
+
+export function choiceOf(value: string): Choice {
+  if (value === NONE) return { kind: 'none' };
+  if (value === NEW) return { kind: 'new' };
+  const [id = '', packId] = value.split('/');
+  return { kind: 'product', id, packId: packId ?? null };
 }
 
 export function stockInItems(rows: readonly { bought: Bought; choice: Choice }[]): Item[] {
   return rows.flatMap(({ bought, choice }): Item[] => {
     if (choice.kind === 'none') return [];
     const key = newItemName(bought);
-    const target = choice.kind === 'product' ? { productId: choice.id } : { newName: key };
+    const target =
+      choice.kind === 'product'
+        ? { productId: choice.id, ...(choice.packId ? { packId: choice.packId } : {}) }
+        : { newName: key };
     return [{ productKey: key, target, quantity: piecesOf(bought.quantity) }];
   });
 }

@@ -17,16 +17,19 @@ import {
   SelectValue,
 } from '@rc/ui/components/select';
 import { useId, useState } from 'react';
-import { type DispensaProduct, productLabel } from '../lib/stock.ts';
+import { type DispensaProduct, packLabel, productLabel } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 const NONE = '__none__';
 
+const piecesText = (n: number) => (n === 1 ? '= 1 pezzo' : `= ${n} pezzi`);
+
 /**
- * Il carico di una marca a pezzi: quante confezioni, quando e dove. Una confezione con più
- * pezzi (il pacco da 3) li aggiunge tutti.
+ * Il carico di una marca a pezzi: quale confezione, quante, quando e dove. Una confezione di
+ * più pezzi (il pacco da 6) li aggiunge tutti; il negozio di partenza è quello della
+ * confezione, se no l'ultimo usato.
  */
 export function StockMovementDialog({
   product,
@@ -42,25 +45,43 @@ export function StockMovementDialog({
   onStoreUsed?: ((storeId: string) => void) | undefined;
 }) {
   const { stores, addMovement } = useDispensa();
+  const packLabelId = useId();
   const qtyId = useId();
+  const piecesId = useId();
   const dateId = useId();
   const storeLabelId = useId();
 
+  const storeName = (id: string | null) => stores.find((s) => s.id === id)?.name ?? null;
+  const storeOf = (packId: string) =>
+    product.packs.find((p) => p.id === packId)?.storeId ?? lastStoreId ?? NONE;
+
+  const [packId, setPackId] = useState(product.packs[0]?.id ?? NONE);
   const [quantity, setQuantity] = useState(1);
   const [date, setDate] = useState(todayIso);
-  // Di partenza il negozio del prodotto, se no l'ultimo usato in questa visita.
-  const [storeId, setStoreId] = useState(product.storeId ?? lastStoreId ?? NONE);
+  const [storeId, setStoreId] = useState(() => storeOf(packId));
+  // Il negozio segue la confezione finché non lo si sceglie a mano.
+  const [storeChosen, setStoreChosen] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const pack = product.packs.find((p) => p.id === packId);
+  const pieces = Number.isFinite(quantity) && quantity > 0 ? quantity * (pack?.pieces ?? 1) : 0;
+
   // Base UI Select: `items` (valore→etichetta) fa mostrare l'etichetta nel trigger.
+  const packItems: Record<string, string> = Object.fromEntries(
+    product.packs.map((p) => [p.id, packLabel(p, storeName(p.storeId))]),
+  );
   const storeItems: Record<string, string> = {
     [NONE]: 'Nessuno',
     ...Object.fromEntries(stores.map((s) => [s.id, s.name])),
   };
-  const perPack = product.piecesPerPack ?? 1;
-  const pieces = Number.isFinite(quantity) && quantity > 0 ? quantity * perPack : 0;
+
+  const choosePack = (id: string) => {
+    setPackId(id);
+    if (!storeChosen) setStoreId(storeOf(id));
+  };
+
   const submit = async () => {
-    if (quantity <= 0) return;
+    if (pieces <= 0) return;
     setBusy(true);
     await addMovement(product.id, {
       type: 'add',
@@ -79,31 +100,44 @@ export function StockMovementDialog({
         <DialogHeader>
           <DialogTitle>Carico di {productLabel(product)}</DialogTitle>
           <DialogDescription>
-            {perPack > 1
-              ? `Quante confezioni, quando e dove le hai comprate: una sono ${perPack} pezzi.`
-              : 'Quanti pezzi, quando e dove li hai comprati.'}
+            Quale confezione, quante, quando e dove le hai comprate.
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4">
+          <div className="grid gap-2">
+            <Label id={packLabelId}>Confezione</Label>
+            <Select items={packItems} value={packId} onValueChange={(v) => v && choosePack(v)}>
+              <SelectTrigger className="w-full" aria-labelledby={packLabelId}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {product.packs.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {packItems[p.id]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor={qtyId}>{perPack > 1 ? 'Confezioni' : 'Quantità (pezzi)'}</Label>
+            <div className="grid content-start gap-2">
+              <Label htmlFor={qtyId}>Quante</Label>
               <Input
                 id={qtyId}
                 type="number"
                 min={1}
                 step={1}
+                aria-describedby={piecesId}
                 value={Number.isFinite(quantity) ? quantity : ''}
                 onChange={(e) => setQuantity(Math.floor(Number(e.target.value)))}
               />
-              {perPack > 1 && (
-                <p aria-live="polite" className="text-muted-foreground text-xs">
-                  {pieces === 1 ? '= 1 pezzo' : `= ${pieces} pezzi`}
-                </p>
-              )}
+              <p id={piecesId} aria-live="polite" className="text-muted-foreground text-xs">
+                {piecesText(pieces)}
+              </p>
             </div>
-            <div className="grid gap-2">
+            <div className="grid content-start gap-2">
               <Label htmlFor={dateId}>Data</Label>
               <Input
                 id={dateId}
@@ -116,7 +150,14 @@ export function StockMovementDialog({
 
           <div className="grid gap-2">
             <Label id={storeLabelId}>Negozio</Label>
-            <Select items={storeItems} value={storeId} onValueChange={(v) => setStoreId(v ?? NONE)}>
+            <Select
+              items={storeItems}
+              value={storeId}
+              onValueChange={(v) => {
+                setStoreId(v ?? NONE);
+                setStoreChosen(true);
+              }}
+            >
               <SelectTrigger className="w-full" aria-labelledby={storeLabelId}>
                 <SelectValue placeholder="Nessuno" />
               </SelectTrigger>
@@ -136,7 +177,7 @@ export function StockMovementDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             Annulla
           </Button>
-          <Button onClick={submit} disabled={busy || quantity <= 0}>
+          <Button onClick={submit} disabled={busy || pieces <= 0}>
             Registra il carico
           </Button>
         </DialogFooter>

@@ -803,10 +803,7 @@ export interface paths {
                         variantName?: string | null;
                         packageQty?: number | null;
                         unit?: string | null;
-                        piecesPerPack?: number;
-                        packagePrice?: number | null;
-                        /** Format: uuid */
-                        storeId?: string | null;
+                        packs?: components["schemas"]["DispensaPackInput"][];
                         /** @enum {string|null} */
                         choice?: "quality" | "saving" | null;
                         note?: string | null;
@@ -2537,11 +2534,7 @@ export interface components {
             variantName: string | null;
             packageQty: number | null;
             unit: string | null;
-            piecesPerPack: number;
-            packagePrice: number | null;
-            unitPrice: number | null;
-            /** Format: uuid */
-            storeId: string | null;
+            packs: components["schemas"]["DispensaPack"][];
             /** @enum {string|null} */
             choice: "quality" | "saving" | null;
             note: string | null;
@@ -2554,6 +2547,15 @@ export interface components {
             createdAt: string;
             updatedAt: string;
         };
+        DispensaPack: {
+            /** Format: uuid */
+            id: string;
+            pieces: number;
+            price: number | null;
+            unitPrice: number | null;
+            /** Format: uuid */
+            storeId: string | null;
+        };
         DispensaProductInput: {
             /** Format: uuid */
             groupId: string;
@@ -2561,13 +2563,18 @@ export interface components {
             variantName?: string | null;
             packageQty?: number | null;
             unit?: string | null;
-            piecesPerPack?: number;
-            packagePrice?: number | null;
-            /** Format: uuid */
-            storeId?: string | null;
+            packs?: components["schemas"]["DispensaPackInput"][];
             /** @enum {string|null} */
             choice?: "quality" | "saving" | null;
             note?: string | null;
+        };
+        DispensaPackInput: {
+            /** Format: uuid */
+            id?: string;
+            pieces: number;
+            price?: number | null;
+            /** Format: uuid */
+            storeId?: string | null;
         };
         DispensaMovement: {
             /** Format: uuid */
@@ -2595,6 +2602,8 @@ export interface components {
             productKey: string;
             /** Format: uuid */
             productId: string;
+            /** Format: uuid */
+            packId: string | null;
         };
         DispensaStockInResult: {
             updated: number;
@@ -2607,6 +2616,8 @@ export interface components {
                 target: {
                     /** Format: uuid */
                     productId: string;
+                    /** Format: uuid */
+                    packId?: string;
                 } | {
                     newName: string;
                 };

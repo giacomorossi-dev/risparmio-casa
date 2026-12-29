@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import {
   type Database,
   dispensaGroups,
+  dispensaPacks,
   dispensaProductImages,
   dispensaProducts,
   dispensaSections,
@@ -20,6 +21,7 @@ import {
   IdParam,
   Movement,
   MovementInput,
+  type PackInput,
   Product,
   ProductIdParam,
   ProductInput,
@@ -105,16 +107,54 @@ const numericText = (value: number | null) => (value === null ? null : String(va
  * I campi del prodotto come le colonne: i numeri in testo (numeric). `null` svuota,
  * un campo assente non c'è nemmeno qui, così una modifica lo lascia com'è.
  */
-const productColumns = ({ packageQty, packagePrice, ...rest }: ProductFields) => ({
+const productColumns = ({ packageQty, packs: _packs, ...rest }: ProductFields) => ({
   ...rest,
   ...(packageQty !== undefined && { packageQty: numericText(packageQty) }),
-  ...(packagePrice !== undefined && { packagePrice: numericText(packagePrice) }),
 });
 
-/** Voce e negozio del prodotto devono essere dell'utente. */
+/** La voce del prodotto e i negozi delle sue confezioni devono essere dell'utente. */
 const assertRefsOwned = async (db: Database, userId: string, input: ProductFields) => {
-  await assertStoreOwned(db, userId, input.storeId);
+  const stores = new Set((input.packs ?? []).flatMap((p) => (p.storeId ? [p.storeId] : [])));
+  for (const storeId of stores) await assertStoreOwned(db, userId, storeId);
   if (input.groupId) await assertGroupOwned(db, userId, input.groupId);
+};
+
+type PackFields = z.infer<typeof PackInput>;
+
+/**
+ * Le confezioni di una marca, tutte: quelle con un id della marca restano (cambiate), le
+ * altre si creano, quelle che mancano spariscono (i collegamenti che le ricordavano tornano
+ * a un pezzo).
+ */
+const savePacks = async (
+  tx: Tx,
+  userId: string,
+  productId: string,
+  packs: readonly PackFields[],
+) => {
+  const current = await tx
+    .select({ id: dispensaPacks.id })
+    .from(dispensaPacks)
+    .where(eq(dispensaPacks.productId, productId));
+  const known = new Set(current.map((r) => r.id));
+  const kept = new Set<string>();
+  const now = new Date();
+  for (const pack of packs) {
+    const values = {
+      pieces: pack.pieces,
+      price: numericText(pack.price ?? null),
+      storeId: pack.storeId ?? null,
+    };
+    if (pack.id && known.has(pack.id) && !kept.has(pack.id)) {
+      kept.add(pack.id);
+      await tx
+        .update(dispensaPacks)
+        .set({ ...values, updatedAt: now })
+        .where(eq(dispensaPacks.id, pack.id));
+    } else await tx.insert(dispensaPacks).values({ ...values, userId, productId });
+  }
+  const gone = [...known].filter((id) => !kept.has(id));
+  if (gone.length > 0) await tx.delete(dispensaPacks).where(inArray(dispensaPacks.id, gone));
 };
 
 /** La modifica di una voce: ogni campo è facoltativo (anche il nome). */
@@ -172,7 +212,7 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
   if (ids.length === 0) return [];
 
   // Delle foto solo quando sono cambiate, mai i byte: l'elenco resta leggero.
-  const [stockRows, photos] = await Promise.all([
+  const [stockRows, photos, packs] = await Promise.all([
     db
       .select({
         productId: dispensaStockMovements.productId,
@@ -188,13 +228,28 @@ const loadProducts = async (db: Database, userId: string, onlyProductId?: string
       })
       .from(dispensaProductImages)
       .where(inArray(dispensaProductImages.productId, ids)),
+    // Dalla più piccola; a pari pezzi la meno cara, poi quella aggiunta prima.
+    db
+      .select()
+      .from(dispensaPacks)
+      .where(inArray(dispensaPacks.productId, ids))
+      .orderBy(
+        asc(dispensaPacks.pieces),
+        sql`${dispensaPacks.price} asc nulls last`,
+        asc(dispensaPacks.createdAt),
+        asc(dispensaPacks.id),
+      ),
   ]);
 
   const stockByProduct = new Map(stockRows.map((r) => [r.productId, r.stock]));
   const photoByProduct = new Map(photos.map((r) => [r.productId, r.updatedAt]));
+  const packsByProduct = new Map<string, (typeof packs)[number][]>();
+  for (const pack of packs)
+    packsByProduct.set(pack.productId, [...(packsByProduct.get(pack.productId) ?? []), pack]);
 
   return rows.map(({ product, group }) =>
     toProduct(product, group, {
+      packs: packsByProduct.get(product.id) ?? [],
       currentStock: stockByProduct.get(product.id) ?? 0,
       imageUpdatedAt: photoByProduct.get(product.id) ?? null,
     }),
@@ -547,12 +602,17 @@ export const dispensaRouter = () => {
       const userId = c.get('userId');
       const input = c.req.valid('json');
       await assertRefsOwned(db, userId, input);
-      const [row] = await db
-        .insert(dispensaProducts)
-        .values({ ...productColumns(input), userId, groupId: input.groupId })
-        .returning();
-      if (!row) throw new HTTPException(500, { message: 'Creazione prodotto non riuscita' });
-      const [product] = await loadProducts(db, userId, row.id);
+      const id = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(dispensaProducts)
+          .values({ ...productColumns(input), userId, groupId: input.groupId })
+          .returning({ id: dispensaProducts.id });
+        if (!row) throw new HTTPException(500, { message: 'Creazione prodotto non riuscita' });
+        // Senza confezioni, la singola senza prezzo: una marca ne ha sempre almeno una.
+        await savePacks(tx, userId, row.id, input.packs ?? [{ pieces: 1 }]);
+        return row.id;
+      });
+      const [product] = await loadProducts(db, userId, id);
       return c.json(product, 201);
     },
   );
@@ -573,10 +633,13 @@ export const dispensaRouter = () => {
       const fields = c.req.valid('json');
       await assertRefsOwned(db, userId, fields);
       if (Object.keys(fields).length > 0) {
-        await db
-          .update(dispensaProducts)
-          .set({ ...productColumns(fields), updatedAt: new Date() })
-          .where(and(eq(dispensaProducts.id, id), eq(dispensaProducts.userId, userId)));
+        await db.transaction(async (tx) => {
+          await tx
+            .update(dispensaProducts)
+            .set({ ...productColumns(fields), updatedAt: new Date() })
+            .where(and(eq(dispensaProducts.id, id), eq(dispensaProducts.userId, userId)));
+          if (fields.packs) await savePacks(tx, userId, id, fields.packs);
+        });
       }
       const [product] = await loadProducts(db, userId, id);
       return c.json(product);

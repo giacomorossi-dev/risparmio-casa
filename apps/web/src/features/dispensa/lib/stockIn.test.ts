@@ -13,8 +13,8 @@ const milk = { id: 'p-milk', name: 'Latte', tracking: 'pieces' as const };
 const soap = { id: 'p-soap', name: 'Sapone', tracking: 'level' as const };
 const products = [milk, soap];
 const links = [
-  { productKey: 'latte', productId: 'p-milk' },
-  { productKey: 'detersivo', productId: 'p-gone' },
+  { productKey: 'latte', productId: 'p-milk', packId: null },
+  { productKey: 'detersivo', productId: 'p-gone', packId: null },
 ];
 const bought = (query: string, quantity = 1, name = `${query} in offerta`) => ({
   name,
@@ -27,6 +27,7 @@ describe('dalla spesa alla dispensa', () => {
     expect(initialChoice(bought('Latte '), links, products)).toEqual({
       kind: 'product',
       id: 'p-milk',
+      packId: null,
     });
     // Collegata a una voce che non c'è più, o mai collegata: niente.
     expect(initialChoice(bought('detersivo'), links, products)).toEqual({ kind: 'none' });
@@ -37,11 +38,16 @@ describe('dalla spesa alla dispensa', () => {
     expect(initialChoice(bought('SAPÓNE'), [], products)).toEqual({
       kind: 'product',
       id: 'p-soap',
+      packId: null,
     });
     // Il collegamento vince sul nome.
     expect(
-      initialChoice(bought('sapone'), [{ productKey: 'sapone', productId: 'p-milk' }], products),
-    ).toEqual({ kind: 'product', id: 'p-milk' });
+      initialChoice(
+        bought('sapone'),
+        [{ productKey: 'sapone', productId: 'p-milk', packId: null }],
+        products,
+      ),
+    ).toEqual({ kind: 'product', id: 'p-milk', packId: null });
   });
 
   test('namesake: la voce che ha già il nome di una «Nuova voce»', () => {
@@ -51,8 +57,8 @@ describe('dalla spesa alla dispensa', () => {
 
   test('dropGone: le scelte di voci sparite tornano a «Non metterlo»', () => {
     const choices = [
-      { kind: 'product' as const, id: 'p-milk' },
-      { kind: 'product' as const, id: 'p-gone' },
+      { kind: 'product' as const, id: 'p-milk', packId: null },
+      { kind: 'product' as const, id: 'p-gone', packId: null },
       { kind: 'new' as const },
     ];
     expect(dropGone(choices, products)).toEqual({
@@ -72,9 +78,15 @@ describe('dalla spesa alla dispensa', () => {
   });
 
   test('effectText: cosa succede alla voce', () => {
-    expect(effectText({ kind: 'product', id: 'p-milk' }, products, 2)).toBe('+2 pezzi');
-    expect(effectText({ kind: 'product', id: 'p-milk' }, products, 1)).toBe('+1 pezzo');
-    expect(effectText({ kind: 'product', id: 'p-soap' }, products, 3)).toBe('→ Tanto');
+    expect(effectText({ kind: 'product', id: 'p-milk', packId: null }, products, 2)).toBe(
+      '+2 pezzi',
+    );
+    expect(effectText({ kind: 'product', id: 'p-milk', packId: null }, products, 1)).toBe(
+      '+1 pezzo',
+    );
+    expect(effectText({ kind: 'product', id: 'p-soap', packId: null }, products, 3)).toBe(
+      '→ Tanto',
+    );
     expect(effectText({ kind: 'new' }, products, 2)).toBe('prodotto nuovo, +2 pezzi');
     expect(effectText({ kind: 'none' }, products, 2)).toBe('resta fuori');
   });
@@ -82,7 +94,7 @@ describe('dalla spesa alla dispensa', () => {
   test('stockInItems: le righe da mandare, senza quelle lasciate fuori', () => {
     expect(
       stockInItems([
-        { bought: bought('latte', 2), choice: { kind: 'product', id: 'p-milk' } },
+        { bought: bought('latte', 2), choice: { kind: 'product', id: 'p-milk', packId: null } },
         { bought: bought('pasta', 1.5), choice: { kind: 'new' } },
         { bought: bought('', 1, 'Biscotti'), choice: { kind: 'new' } },
         { bought: bought('olio'), choice: { kind: 'none' } },
