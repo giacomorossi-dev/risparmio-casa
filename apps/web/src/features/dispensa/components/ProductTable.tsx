@@ -23,26 +23,27 @@ import { productPhotoSrc } from '../lib/photo.ts';
 import {
   brandText,
   cheapestPackIds,
+  type DispensaFilter,
   type DispensaGroup,
   type DispensaPack,
   type DispensaProduct,
+  type DispensaShow,
   euro,
   type GroupRow,
   type GroupSection,
   groupSections,
   groupSummary,
   marcheText,
-  matchesSearch,
   neededGroupIds,
   packDetails,
   packName,
+  passesFilter,
   productLabel,
   productTitle,
   sizeText,
 } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
 import { FROM_DISPENSA } from '../lib/useLeavePage.ts';
-import type { DispensaShow } from './DispensaFilters.tsx';
 import { type GroupAction, GroupActions } from './GroupActions.tsx';
 import { ProductPhoto } from './ProductPhoto.tsx';
 import { type RowAction, RowActions } from './RowActions.tsx';
@@ -373,22 +374,18 @@ const emptyText = (query: string, show: DispensaShow) => {
 
 export function ProductTable({
   newButton,
-  query,
-  show,
+  filter,
 }: {
   /** «Nuovo prodotto»: dopo un'eliminazione il fuoco va lì, la riga non c'è più. */
   newButton: RefObject<HTMLAnchorElement | null>;
-  query: string;
-  /** `all` o `needed`: «Da controllare» sta al posto della tabella. */
-  show: DispensaShow;
+  /** Ricerca e «Mostra» (`all` o `needed`: «Da controllare» sta al posto della tabella). */
+  filter: DispensaFilter;
 }) {
   const { groups, products, sections, deleteProduct, deleteGroup, returnFocus } = useDispensa();
   const marca = {
     cheapest: cheapestPackIds(products),
   };
   const needed = neededGroupIds(groups, products);
-  const passes = (row: GroupRow) =>
-    matchesSearch(row, query) && (show !== 'needed' || needed.has(row.group.id));
 
   // I prodotti con le marche aperte. Tornando dalla pagina di una marca, la sua riga è
   // aperta: il fuoco va sul suo link.
@@ -464,14 +461,14 @@ export function ProductTable({
   return (
     <div className="grid gap-6">
       {groupSections(groups, products, sections).map((section) => {
-        const rows = section.rows.filter(passes);
+        const rows = section.rows.filter((row) => passesFilter(row, filter));
         return (
           <CategoryCard
             key={section.key}
             section={section}
             rows={rows.length}
             neededCount={section.rows.filter((r) => needed.has(r.group.id)).length}
-            emptyText={emptyText(query, show)}
+            emptyText={emptyText(filter.query, filter.show)}
           >
             {rows.map((row) => (
               <ProductRow

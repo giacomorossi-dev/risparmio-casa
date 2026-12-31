@@ -374,3 +374,23 @@ export function needsCheck(
   if (group.levelCheckedAt === null) return true;
   return now.getTime() - Date.parse(group.levelCheckedAt) > CHECK_AFTER_DAYS * 24 * 60 * 60 * 1000;
 }
+
+// ─── Cosa mostra la pagina ───────────────────────────────────────────────────
+
+/** Le scelte di «Mostra»: tutto, quello da comprare, o l'elenco da controllare. */
+export type DispensaShow = 'all' | 'needed' | 'check';
+
+export interface DispensaFilter {
+  query: string;
+  show: DispensaShow;
+  /** L'ora di adesso: «Da controllare» dipende dai giorni passati. */
+  now: Date;
+}
+
+/** La regola unica di ricerca e «Mostra», per la pagina e per il CSV. */
+export function passesFilter(row: GroupRow, { query, show, now }: DispensaFilter): boolean {
+  if (!matchesSearch(row, query)) return false;
+  if (show === 'needed') return groupSummary(row.group, row.variants).needed;
+  if (show === 'check') return needsCheck(row.group, now);
+  return true;
+}

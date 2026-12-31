@@ -6,17 +6,17 @@ import { useEffect, useRef, useState } from 'react';
 import { appBySlug } from '../../apps.ts';
 import { Hero } from '../../components/Hero.tsx';
 import { CategoriesDialog } from '../../features/dispensa/components/CategoriesDialog.tsx';
-import {
-  DispensaFilters,
-  type DispensaShow,
-} from '../../features/dispensa/components/DispensaFilters.tsx';
+import { DispensaFilters } from '../../features/dispensa/components/DispensaFilters.tsx';
+import { DownloadCsv } from '../../features/dispensa/components/DownloadCsv.tsx';
 import { ProductTable } from '../../features/dispensa/components/ProductTable.tsx';
 import { ToCheck } from '../../features/dispensa/components/ToCheck.tsx';
 import {
-  matchesSearch,
+  type DispensaFilter,
+  type DispensaShow,
+  groupSections,
   neededGroupIds,
   needsCheck,
-  variantsOf,
+  passesFilter,
 } from '../../features/dispensa/lib/stock.ts';
 import { useDispensa } from '../../features/dispensa/lib/useDispensa.tsx';
 import { FROM_DISPENSA } from '../../features/dispensa/lib/useLeavePage.ts';
@@ -39,6 +39,12 @@ function DispensaIndex() {
   // I numeri di «Mostra» contano tutta la dispensa, non la ricerca.
   const neededCount = neededGroupIds(groups, products).size;
   const checkCount = groups.filter((g) => needsCheck(g, now)).length;
+  // I prodotti mostrati, nell'ordine della pagina: quelli che vanno nel CSV.
+  const filter: DispensaFilter = { query, show, now };
+  const shown = groupSections(groups, products, sections).map((section) => ({
+    ...section,
+    rows: section.rows.filter((row) => passesFilter(row, filter)),
+  }));
 
   // Tornando dalla pagina di una marca o di un prodotto, il fuoco va sulla sua riga (o su
   // «Nuovo prodotto»), portata in vista. Al frame dopo: prima il router sistema lo scorrimento.
@@ -83,6 +89,7 @@ function DispensaIndex() {
           <Button variant="outline" onClick={() => setSectionsOpen(true)}>
             <Tags className="size-4" /> Categorie
           </Button>
+          <DownloadCsv sections={shown} loaded={loaded} />
         </div>
 
         {error && (
@@ -115,13 +122,11 @@ function DispensaIndex() {
           </p>
         ) : show === 'check' ? (
           <ToCheck
-            groups={groups.filter((g) =>
-              matchesSearch({ group: g, variants: variantsOf(g.id, products) }, query),
-            )}
+            groups={shown.flatMap((section) => section.rows.map((row) => row.group))}
             searching={query.trim() !== ''}
           />
         ) : (
-          <ProductTable newButton={newButton} query={query} show={show} />
+          <ProductTable newButton={newButton} filter={filter} />
         )}
       </div>
 

@@ -7,8 +7,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@rc/ui/components/
 import { Search } from 'lucide-react';
 import { useId } from 'react';
 
-/** Cosa mostra la pagina: tutto, quello da comprare, o l'elenco da controllare. */
-export type DispensaShow = 'all' | 'needed' | 'check';
+import type { DispensaShow } from '../lib/stock.ts';
 
 export function DispensaFilters({
   query,

@@ -4,15 +4,15 @@
 import { Button } from '@rc/ui/components/button';
 import { useEffect, useId, useRef } from 'react';
 
-import { type DispensaGroup, needsCheck } from '../lib/stock.ts';
+import type { DispensaGroup } from '../lib/stock.ts';
 import { useDispensa } from '../lib/useDispensa.tsx';
-import { useNow } from '../lib/useNow.ts';
 import { LevelButtons } from './LevelButtons.tsx';
 
 export function ToCheck({
   groups,
   searching = false,
 }: {
+  /** Quelli da controllare che passano la ricerca (`passesFilter`), in qualunque ordine. */
   groups: readonly DispensaGroup[];
   /** I prodotti sono quelli di una ricerca: vuoto non vuol dire tutto a posto. */
   searching?: boolean;
@@ -21,10 +21,7 @@ export function ToCheck({
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
-  const now = useNow();
-  const due = groups
-    .filter((g) => needsCheck(g, now))
-    .sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  const due = groups.toSorted((a, b) => a.name.localeCompare(b.name, 'it'));
 
   // Una voce controllata esce dall'elenco: il fuoco va sulla voce che la seguiva (o, se
   // non ce n'è, su quella prima), o sul titolo se non resta niente. Si guarda per id: le
