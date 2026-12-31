@@ -1,8 +1,11 @@
 // La pagina della Dispensa in una colonna: una scheda per categoria, una riga per prodotto,
-// le marche a richiesta; la ricerca e «Mostra». API finta nel browser (dispensa-mock.ts).
+// le marche a richiesta; la ricerca, «Mostra» e «Scarica CSV». API finta nel browser
+// (dispensa-mock.ts).
+import { readFile } from 'node:fs/promises';
+
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { mockDispensaApi, openGroup } from './dispensa-mock.ts';
+import { type MockOptions, mockDispensaApi, openGroup } from './dispensa-mock.ts';
 
 const CUCINA = '00000000-0000-4000-8000-000000000601';
 const BAGNO = '00000000-0000-4000-8000-000000000602';
@@ -220,5 +223,151 @@ test.describe('Dispensa: la pagina in una colonna', () => {
     await expect(
       page.getByRole('link', { name: 'Dexal Detergente piatti · 3 Litro' }),
     ).toBeFocused();
+  });
+});
+
+const CSV_HEADER =
+  'Categoria;Prodotto;Marca;Nome;Quantità;Unità;Pezzi;Prezzo;Prezzo per unità;Scorta della marca;Livello;Qualità/risparmio;Note';
+/** «Aceto» viene prima per nome, ma la sua categoria (Bagno) dopo quella di «Sale». */
+const CSV_PRODUCTS = [
+  { name: 'Aceto', sectionId: BAGNO, tracking: 'level' as const, level: 1 },
+  { name: 'Sale', sectionId: CUCINA, tracking: 'level' as const, level: 2 },
+  {
+    ...piatti,
+    brand: 'Dexal',
+    packageQty: 1.5,
+    unit: 'Litro',
+    packagePrice: 1234.5,
+    note: 'Più caro; "raro"',
+  },
+  {
+    ...piatti,
+    brand: 'Svelto',
+    packageQty: 2,
+    unit: 'Litro',
+    packs: [
+      { pieces: 1, price: 1.5 },
+      { pieces: 4, price: 5.2 },
+    ],
+    choice: 'quality' as const,
+    currentStock: 5,
+  },
+  { name: 'Candele', brand: 'Lumè', packagePrice: 0, currentStock: 2 },
+];
+const DETERGENTE_LINES = [
+  'Cucina;Detergente piatti;Svelto;;2;Litro;1;1,50;0,75;5;;Qualità;',
+  'Cucina;Detergente piatti;Svelto;;2;Litro;4;5,20;0,65;5;;Qualità;',
+  'Cucina;Detergente piatti;Dexal;;1,5;Litro;1;1234,50;823,00;0;;;"Più caro; ""raro"""',
+];
+const SALE_LINE = 'Cucina;Sale;;;;;1;;;;Medio;;';
+const ACETO_LINE = 'Bagno;Aceto;;;;;1;;;;Poco;;';
+
+const openCsv = async (page: Page, opts: MockOptions = {}) => {
+  await mockDispensaApi(page, CSV_PRODUCTS, [], {
+    sections: SECTIONS,
+    groups: [{ name: 'Guanti', sectionId: LAVATRICE }],
+    ...opts,
+  });
+  await page.goto('/dispensa');
+};
+const csvButton = (page: Page) => page.getByRole('button', { name: 'Scarica CSV' });
+const nothing = (page: Page) => page.getByText('Niente da scaricare', { exact: true });
+/** Preme «Scarica CSV»: il nome del file e il suo testo. */
+const downloadCsv = async (page: Page) => {
+  const waiting = page.waitForEvent('download');
+  await csvButton(page).click();
+  const file = await waiting;
+  return { name: file.suggestedFilename(), text: await readFile(await file.path(), 'utf8') };
+};
+const csvText = (lines: string[]) =>
+  `\uFEFF${[CSV_HEADER, ...lines].map((line) => `${line}\r\n`).join('')}`;
+
+test.describe('Dispensa: «Scarica CSV»', () => {
+  test.use({ timezoneId: 'Europe/Rome' });
+
+  test('sul telefono si legge per intero; dopo mezzanotte il file ha tutto, nell’ordine della pagina, col giorno nuovo', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.install({ time: new Date('2026-12-31T00:30:00+01:00') });
+    await openCsv(page);
+    await expect(csvButton(page)).toBeEnabled();
+    await expect(csvButton(page)).toBeInViewport({ ratio: 1 });
+    // Le marche sono chiuse: nel file ci sono lo stesso.
+    await expect(page.getByTestId('product-row')).toHaveCount(0);
+    const file = await downloadCsv(page);
+    expect(file.name).toBe('dispensa-2026-12-31.csv');
+    expect(file.text).toBe(
+      csvText([
+        ...DETERGENTE_LINES,
+        SALE_LINE,
+        ACETO_LINE,
+        'Lavatrice;Guanti;;;;;;;;;Terminato;;',
+        'Senza categoria;Candele;Lumè;;;;1;0,00;;2;;;',
+      ]),
+    );
+    await expect(page.getByText('Scaricati 5 prodotti', { exact: true })).toBeVisible();
+  });
+
+  test('solo i prodotti mostrati: ricerca, «Da comprare» e «Da controllare»; senza, è spento', async ({
+    page,
+  }) => {
+    await openCsv(page);
+    const search = page.getByRole('searchbox', { name: 'Cerca un prodotto' });
+    await search.fill('dexal');
+    await expect.poll(() => groupNames(page)).toEqual(['Detergente piatti']);
+    // Tutte e due le marche, ma il prodotto è uno.
+    expect((await downloadCsv(page)).text).toBe(csvText(DETERGENTE_LINES));
+    await expect(page.getByText('Scaricato 1 prodotto', { exact: true })).toBeVisible();
+
+    await search.fill('non c’è');
+    await expect(nothing(page)).toBeVisible();
+    await expect(csvButton(page)).toBeDisabled();
+    await search.fill('');
+    await expect(nothing(page)).toHaveCount(0);
+    await expect(csvButton(page)).toBeEnabled();
+
+    await page.getByRole('button', { name: 'Da comprare 2' }).click();
+    expect((await downloadCsv(page)).text).toBe(
+      csvText([ACETO_LINE, 'Lavatrice;Guanti;;;;;;;;;Terminato;;']),
+    );
+    // A schermo è per nome (Aceto, Sale), nel file per categoria.
+    await page.getByRole('button', { name: 'Da controllare 2' }).click();
+    expect((await downloadCsv(page)).text).toBe(csvText([SALE_LINE, ACETO_LINE]));
+  });
+
+  test('spento, senza scritta, finché la dispensa non è letta e se la lettura fallisce', async ({
+    page,
+  }) => {
+    await openCsv(page, { readDelays: [1500] });
+    await expect(page.getByText('Caricamento…')).toBeVisible();
+    await expect(csvButton(page)).toBeDisabled();
+    await expect(nothing(page)).toHaveCount(0);
+    await expect(csvButton(page)).toBeEnabled();
+
+    await page.unrouteAll();
+    await openCsv(page, { failReads: true });
+    await expect(page.getByText(/La dispensa non si è letta/)).toBeVisible();
+    await expect(csvButton(page)).toBeDisabled();
+    await expect(nothing(page)).toHaveCount(0);
+  });
+
+  test('se il file non si crea lo dice, e si può riprovare', async ({ page }) => {
+    await openCsv(page);
+    await expect(csvButton(page)).toBeEnabled();
+    // Solo la prima volta il browser non crea il file.
+    await page.evaluate(() => {
+      const real = URL.createObjectURL;
+      URL.createObjectURL = () => {
+        URL.createObjectURL = real;
+        throw new Error('niente spazio');
+      };
+    });
+    await csvButton(page).click();
+    await expect(page.getByText('Il file non si è creato: riprova', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Scaricat[io] /)).toHaveCount(0);
+    await expect(csvButton(page)).toBeEnabled();
+    await downloadCsv(page);
+    await expect(page.getByText('Scaricati 5 prodotti', { exact: true })).toBeVisible();
   });
 });

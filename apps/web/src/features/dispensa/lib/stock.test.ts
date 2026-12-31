@@ -7,9 +7,11 @@ import {
   type DispensaMovement,
   type DispensaProduct,
   type DispensaSection,
+  type DispensaShow,
   euro,
   groupSections,
   groupSummary,
+  isShown,
   levelOf,
   marcheText,
   matchesSearch,
@@ -620,5 +622,44 @@ describe('la riga del prodotto', () => {
     expect(summary.total).toBe('3 pezzi · 3 litri');
     const occhio = groupSummary(group({ name: 'Sale', tracking: 'level', level: 2 }), []);
     expect(occhio.total).toBe('');
+  });
+});
+
+describe('isShown: ricerca e «Mostra» insieme', () => {
+  const now = new Date('2026-12-28T12:00:00Z');
+  const piatti = group({ name: 'Detergente piatti' });
+  const checked = '2026-12-27T12:00:00Z';
+  const rows = [
+    {
+      group: piatti,
+      variants: [
+        variant(piatti, { brand: 'Svelto', currentStock: 3 }),
+        variant(piatti, { brand: 'Dexal', currentStock: 2 }),
+      ],
+    },
+    { group: group({ name: 'Guanti' }), variants: [] },
+    {
+      group: group({ name: 'Sale', tracking: 'level', level: 1, levelCheckedAt: checked }),
+      variants: [],
+    },
+    { group: group({ name: 'Miele', tracking: 'level', level: 3 }), variants: [] },
+  ];
+  const names = (query: string, show: DispensaShow) =>
+    rows.filter((r) => isShown(r, { query, show, now })).map((r) => r.group.name);
+
+  test('«Tutti»: quelli che passano la ricerca', () => {
+    expect(names('', 'all')).toEqual(['Detergente piatti', 'Guanti', 'Sale', 'Miele']);
+    expect(names('dexal', 'all')).toEqual(['Detergente piatti']);
+  });
+
+  test('«Da comprare»: terminati o pochi, e solo se passano la ricerca', () => {
+    expect(names('', 'needed')).toEqual(['Guanti', 'Sale']);
+    expect(names('sale', 'needed')).toEqual(['Sale']);
+    expect(names('dexal', 'needed')).toEqual([]);
+  });
+
+  test('«Da controllare»: a occhio e non guardati da poco, e solo se passano la ricerca', () => {
+    expect(names('', 'check')).toEqual(['Miele']);
+    expect(names('guanti', 'check')).toEqual([]);
   });
 });

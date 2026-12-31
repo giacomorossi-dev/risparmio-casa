@@ -12,7 +12,7 @@ export function ToCheck({
   groups,
   searching = false,
 }: {
-  /** Quelli da controllare che passano la ricerca (`passesFilter`), in qualunque ordine. */
+  /** Solo quelli da controllare: li sceglie la pagina (`isShown`). */
   groups: readonly DispensaGroup[];
   /** I prodotti sono quelli di una ricerca: vuoto non vuol dire tutto a posto. */
   searching?: boolean;
@@ -21,7 +21,7 @@ export function ToCheck({
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
-  const due = groups.toSorted((a, b) => a.name.localeCompare(b.name, 'it'));
+  const due = [...groups].sort((a, b) => a.name.localeCompare(b.name, 'it'));
 
   // Una voce controllata esce dall'elenco: il fuoco va sulla voce che la seguiva (o, se
   // non ce n'è, su quella prima), o sul titolo se non resta niente. Si guarda per id: le

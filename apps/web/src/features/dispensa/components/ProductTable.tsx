@@ -23,7 +23,6 @@ import { productPhotoSrc } from '../lib/photo.ts';
 import {
   brandText,
   cheapestPackIds,
-  type DispensaFilter,
   type DispensaGroup,
   type DispensaPack,
   type DispensaProduct,
@@ -37,7 +36,6 @@ import {
   neededGroupIds,
   packDetails,
   packName,
-  passesFilter,
   productLabel,
   productTitle,
   sizeText,
@@ -374,12 +372,18 @@ const emptyText = (query: string, show: DispensaShow) => {
 
 export function ProductTable({
   newButton,
-  filter,
+  passes,
+  query,
+  show,
 }: {
   /** «Nuovo prodotto»: dopo un'eliminazione il fuoco va lì, la riga non c'è più. */
   newButton: RefObject<HTMLAnchorElement | null>;
-  /** Ricerca e «Mostra» (`all` o `needed`: «Da controllare» sta al posto della tabella). */
-  filter: DispensaFilter;
+  /** I prodotti che passano ricerca e «Mostra» (`isShown`). */
+  passes: (row: GroupRow) => boolean;
+  /** Con `show`, per dire perché una categoria non ha righe. */
+  query: string;
+  /** `all` o `needed`: «Da controllare» sta al posto della tabella. */
+  show: DispensaShow;
 }) {
   const { groups, products, sections, deleteProduct, deleteGroup, returnFocus } = useDispensa();
   const marca = {
@@ -461,14 +465,14 @@ export function ProductTable({
   return (
     <div className="grid gap-6">
       {groupSections(groups, products, sections).map((section) => {
-        const rows = section.rows.filter((row) => passesFilter(row, filter));
+        const rows = section.rows.filter(passes);
         return (
           <CategoryCard
             key={section.key}
             section={section}
             rows={rows.length}
             neededCount={section.rows.filter((r) => needed.has(r.group.id)).length}
-            emptyText={emptyText(filter.query, filter.show)}
+            emptyText={emptyText(query, show)}
           >
             {rows.map((row) => (
               <ProductRow

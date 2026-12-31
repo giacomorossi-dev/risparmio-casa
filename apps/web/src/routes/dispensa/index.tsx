@@ -11,12 +11,12 @@ import { DownloadCsv } from '../../features/dispensa/components/DownloadCsv.tsx'
 import { ProductTable } from '../../features/dispensa/components/ProductTable.tsx';
 import { ToCheck } from '../../features/dispensa/components/ToCheck.tsx';
 import {
-  type DispensaFilter,
   type DispensaShow,
+  type GroupRow,
   groupSections,
+  isShown,
   neededGroupIds,
   needsCheck,
-  passesFilter,
 } from '../../features/dispensa/lib/stock.ts';
 import { useDispensa } from '../../features/dispensa/lib/useDispensa.tsx';
 import { FROM_DISPENSA } from '../../features/dispensa/lib/useLeavePage.ts';
@@ -39,11 +39,10 @@ function DispensaIndex() {
   // I numeri di «Mostra» contano tutta la dispensa, non la ricerca.
   const neededCount = neededGroupIds(groups, products).size;
   const checkCount = groups.filter((g) => needsCheck(g, now)).length;
-  // I prodotti mostrati, nell'ordine della pagina: quelli che vanno nel CSV.
-  const filter: DispensaFilter = { query, show, now };
-  const shown = groupSections(groups, products, sections).map((section) => ({
-    ...section,
-    rows: section.rows.filter((row) => passesFilter(row, filter)),
+  const passes = (row: GroupRow) => isShown(row, { query, show, now });
+  const shown = groupSections(groups, products, sections).map((s) => ({
+    ...s,
+    rows: s.rows.filter(passes),
   }));
 
   // Tornando dalla pagina di una marca o di un prodotto, il fuoco va sulla sua riga (o su
@@ -122,11 +121,11 @@ function DispensaIndex() {
           </p>
         ) : show === 'check' ? (
           <ToCheck
-            groups={shown.flatMap((section) => section.rows.map((row) => row.group))}
+            groups={shown.flatMap((s) => s.rows.map((r) => r.group))}
             searching={query.trim() !== ''}
           />
         ) : (
-          <ProductTable newButton={newButton} filter={filter} />
+          <ProductTable newButton={newButton} passes={passes} query={query} show={show} />
         )}
       </div>
 

@@ -377,18 +377,17 @@ export function needsCheck(
 
 // ─── Cosa mostra la pagina ───────────────────────────────────────────────────
 
-/** Le scelte di «Mostra»: tutto, quello da comprare, o l'elenco da controllare. */
+/** Cosa mostra la pagina: tutto, quello da comprare, o l'elenco da controllare. */
 export type DispensaShow = 'all' | 'needed' | 'check';
 
-export interface DispensaFilter {
-  query: string;
-  show: DispensaShow;
-  /** L'ora di adesso: «Da controllare» dipende dai giorni passati. */
-  now: Date;
-}
-
-/** La regola unica di ricerca e «Mostra», per la pagina e per il CSV. */
-export function passesFilter(row: GroupRow, { query, show, now }: DispensaFilter): boolean {
+/**
+ * Se un prodotto passa la ricerca e «Mostra»: la regola unica per le schede, per «Da
+ * controllare» e per il file CSV.
+ */
+export function isShown(
+  row: GroupRow,
+  { query, show, now }: { query: string; show: DispensaShow; now: Date },
+): boolean {
   if (!matchesSearch(row, query)) return false;
   if (show === 'needed') return groupSummary(row.group, row.variants).needed;
   if (show === 'check') return needsCheck(row.group, now);
