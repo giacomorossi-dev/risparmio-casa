@@ -200,3 +200,17 @@
     color: #000 !important;
   }
 }
+
+/* Chi chiede meno movimento al sistema non vede animazioni. La durata non è zero: chi aspetta
+   la fine di un'animazione la riceve comunque. Le transizioni restano: accorciarle su tutti
+   gli elementi ne crea di nuove (una finestra appena mostrata non prende più il fuoco). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    /* biome-ignore lint/complexity/noImportantStyles: vince sulle classi di ogni componente */
+    animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: vince sulle classi di ogni componente */
+    animation-iteration-count: 1 !important;
+  }
+}

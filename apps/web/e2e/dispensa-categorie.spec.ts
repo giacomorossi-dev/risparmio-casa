@@ -29,6 +29,8 @@ const pageOrder = (page: Page) =>
 async function openCategories(page: Page, opts: Parameters<typeof mockDispensaApi>[3] = {}) {
   const mock = await mockDispensaApi(page, PRODUCTS, [], { sections: SECTIONS, ...opts });
   await page.goto('/dispensa');
+  // Il pulsante c'è già nella pagina del server: un clic prima che si attivi va perso.
+  await expect(page.getByTestId('dispensa-section').first()).toBeVisible();
   await page.getByRole('button', { name: 'Categorie' }).click();
   await expect(dialog(page)).toBeVisible();
   return mock;

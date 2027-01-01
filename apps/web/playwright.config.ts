@@ -38,6 +38,9 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     trace: 'on-first-retry',
+    // Senza animazioni: un menu che entra si muove ancora, Playwright scorre la pagina per
+    // riprovare e il clic può cadere accanto alla voce.
+    contextOptions: { reducedMotion: 'reduce' },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   // Serve il build SSR di produzione (più rappresentativo di `vite dev`: copre
