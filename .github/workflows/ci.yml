@@ -1,0 +1,113 @@
+# I controlli di ogni PR e di main. Girano su GitHub, con un Postgres vero e vuoto:
+# nessun segreto e nessun dato di casa. Le action sono fissate al commit, non al tag.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Un nuovo invio su una PR ferma il giro precedente; su main ogni giro arriva in fondo.
+concurrency:
+  group: ci-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DATABASE_URL: postgres://rc:rc@localhost:5433/risparmiocasa
+  TEST_DATABASE_URL: postgres://rc:rc@localhost:5433/risparmiocasa_test
+  VITE_API_URL: http://localhost:4101
+  TURBO_TELEMETRY_DISABLED: 1
+
+jobs:
+  codice:
+    name: Stile, tipi e test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services: &servizi
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: rc
+          POSTGRES_PASSWORD: rc
+          POSTGRES_DB: risparmiocasa
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U rc -d risparmiocasa"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - name: Stile
+        run: bun run lint
+      - name: Database di test
+        run: bun run scripts/test-db.ts
+      - name: Tipi e test
+        run: bunx turbo run typecheck test
+
+  browser:
+    name: Test nel browser (${{ matrix.parte }} di 3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
+    services: *servizi
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - name: Database di test
+        run: bun run scripts/test-db.ts
+      - name: Build
+        run: bunx turbo run build
+      - name: Chromium
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+      # Un test che passa solo al secondo giro è segnato «flaky» nel registro.
+      - name: Test nel browser
+        working-directory: apps/web
+        env:
+          DISPENSA_E2E: 1
+        run: bunx playwright test --shard=${{ matrix.parte }}/3 --workers=4 --retries=1 --forbid-only
+      - name: Conserva le tracce degli errori
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tracce-${{ matrix.parte }}
+          path: apps/web/test-results
+          retention-days: 7
+
+  # L'unico nome da rendere obbligatorio: resta lo stesso anche se i lavori sopra cambiano.
+  controlli:
+    name: Controlli
+    if: always()
+    needs: [codice, browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Tutto verde?
+        env:
+          ESITI: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$ESITI"
+          for esito in $ESITI; do [ "$esito" = success ] || exit 1; done
