@@ -9,8 +9,8 @@ Google Analytics, banner cookie) sono stati tolti il 9 dicembre 2026; la CI di
 GitHub Actions, MailHog e le parti da sito pubblico (SEO, pagine legali e
 contatti, service worker) il 10 dicembre, per rifarli più avanti: com'erano e
 come recuperarli è in
-[`docs/infra-e-cloud-archiviati.md`](docs/infra-e-cloud-archiviati.md). Non c'è
-CI: lint, typecheck, test ed e2e si lanciano in locale.
+[`docs/infra-e-cloud-archiviati.md`](docs/infra-e-cloud-archiviati.md). La CI è
+tornata il 1 gennaio 2027 (`.github/workflows/ci.yml`).
 
 ## Avvio
 
@@ -43,12 +43,14 @@ bun run lint           # biome check
 bun run typecheck      # turbo typecheck
 bun run test           # vitest in tutti i package
 bun run test:e2e       # Playwright sul build SSR
-bun run check          # tutto: lint, typecheck, test, build ed e2e (al posto della CI)
+bun run check          # tutto: lint, typecheck, test, build ed e2e
 bun run db:backup      # copia del DB di sviluppo in backups/ (fuori da git)
 bun run db:restore backups/<file>.dump   # la ripristina, dopo un backup dello stato attuale
 ```
 
-Non c'è CI: `bun run check` lo lancia da solo l'hook di pre-push
+Su ogni PR e su `main` GitHub lancia lint, typecheck, test ed e2e, compresi quelli
+che usano il database (in locale si saltano senza `TEST_DATABASE_URL` e
+`DISPENSA_E2E=1`). In locale `bun run check` lo lancia da solo l'hook di pre-push
 (`.githooks/pre-push`, attivato da `bun install`); `git push --no-verify` lo salta. Il DB di sviluppo ha i
 dati veri: fai un `bun run db:backup` prima di operazioni rischiose
 (migrazioni a mano, aggiornamenti di Postgres).

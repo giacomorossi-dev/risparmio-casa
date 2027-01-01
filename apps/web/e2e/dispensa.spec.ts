@@ -16,9 +16,11 @@ test.describe('dispensa', () => {
     const voce = page.getByRole('region', { name: 'Nuovo prodotto' });
     await voce.getByLabel('Nome').fill(name);
     await voce.getByRole('button', { name: 'Salva' }).click();
+    // Le marche sono chiuse finché non si aprono: il link è in fondo a loro.
+    await page.getByRole('button', { name: `Mostra marche e prezzi di ${name}` }).click();
     await page.getByRole('link', { name: `Aggiungi una marca a ${name}` }).click();
     const form = page.getByRole('region', { name: 'Nuova marca' });
-    await form.getByLabel('Quantità per confezione').fill('0,25');
+    await form.getByLabel('Quantità', { exact: true }).fill('0,25');
     await form.getByLabel('Unità', { exact: true }).fill('Kilo');
     await form.getByLabel('Prezzo (€)').fill('3');
     await form.getByRole('button', { name: 'Salva' }).click();
@@ -32,7 +34,7 @@ test.describe('dispensa', () => {
     // Carico +3
     await row.getByRole('button', { name: `Azioni per ${label}` }).click();
     await page.getByRole('menuitem', { name: 'Carico…' }).click();
-    await page.getByLabel('Quantità (pezzi)').fill('3');
+    await page.getByRole('dialog').getByLabel('Quante').fill('3');
     await page.getByRole('button', { name: 'Registra il carico' }).click();
     await expect(row.getByTestId('current-stock')).toHaveText('3');
 
